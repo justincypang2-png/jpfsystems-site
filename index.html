@@ -497,6 +497,7 @@
   @media(prefers-reduced-motion:no-preference){ .pskel i{animation:shimmer 1.2s linear infinite} }
   @keyframes shimmer{from{background-position:200% 0}to{background-position:-200% 0}}
   [hidden]{display:none !important}
+  footer .amzfoot{margin:10px 0 0;font-size:calc((14px) * var(--fs,1));color:var(--muted)}
   .hp{position:absolute;left:-10000px;top:auto;width:1px;height:1px;overflow:hidden} /* spam trap: people never see or fill it, bots do */ /* hidden always means hidden, even for rows with their own layout */
   section.assist{margin:0 0 24px;padding:0}
   .aform[hidden]{display:none}
@@ -1116,6 +1117,7 @@
 
 <footer><div class="wrap">
   <div><b style="color:var(--ink)">NoLag</b>. Your 25th hour. Part of <a href="/jpf/">J.P. Freglien Systems</a>, London. <span class="contactline"></span></div>
+  <p class="amzfoot" translate="no" lang="en" hidden>As an Amazon Associate, NoLag earns from qualifying purchases.</p>
   <ul class="flinks"><li><a href="#board">Open now</a></li><li><a href="#doit">Do it for me</a></li><li><a href="#help">How it works</a></li><li><a href="#faq">Questions</a></li><li><a href="#about">About</a></li><li><a href="#shops">List your shop</a></li><li id="privlink" hidden><a href="#privacy">Privacy</a></li><li><button type="button" id="a11yfoot" aria-haspopup="dialog" aria-controls="a11y">Accessibility</button></li><li><button type="button" id="langfoot" aria-haspopup="dialog" aria-controls="langdlg">Language</button></li></ul>
 </div></footer>
 
@@ -1162,7 +1164,7 @@
     // Before launch: show labelled sample products when the engine has no real ones yet. Set to false before posting publicly.
     SAMPLE_PRODUCTS: true,
     // Your Amazon Associates tag (e.g. 'nolag-21'). Added to every Amazon link so sales earn commission. Leave '' until you have one.
-    AMAZON_TAG: '',
+    AMAZON_TAG: 'jpfsystems-21',
     // Who runs NoLag, for the privacy page (your full name, or the company name once registered). The Privacy link appears once this is set.
     OPERATOR: '',
     // Optional extra, e.g. ', a sole trader' or ', a company registered in England and Wales (number 12345678), registered office: ...'
@@ -1177,7 +1179,7 @@
   document.querySelectorAll('.opname').forEach(e=>e.textContent=CONFIG.OPERATOR||'its founder');
   document.querySelectorAll('.opdetail').forEach(e=>e.textContent=CONFIG.OPERATOR?CONFIG.OPERATOR_DETAIL:'');
   if(CONFIG.OPERATOR) $('privlink').hidden=false;
-  if(CONFIG.AMAZON_TAG) document.querySelectorAll('.amzline').forEach(e=>e.hidden=false);
+  if(CONFIG.AMAZON_TAG) document.querySelectorAll('.amzline,.amzfoot').forEach(e=>e.hidden=false);
 
   const form=$('f'), feeEl=$('fee');
   // Spam trap: bots fill the hidden field or send the form within seconds of the page opening. Those are quietly dropped.
