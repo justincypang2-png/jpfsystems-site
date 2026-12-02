@@ -1,0 +1,213 @@
+<!DOCTYPE html>
+<html lang="en-GB">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width, initial-scale=1">
+<meta name="robots" content="noindex, nofollow">
+<title>NoLag engine, live</title>
+<style>
+/* VOICE: a calm control room, facts first, for the founder.
+   IDEA: a wiring diagram of the engine: six sources feed four stages, and what flows through lights up.
+   PICTURE: the live flow, sources on the left, the shopper's answer on the right.
+   COLOUR and TYPE: NoLag blue for what flows, green for switched on, grey for off; Atkinson Hyperlegible Next, the site's own face.
+   LAYOUT: finding and key figures, search, the flow, what's blocking, the products the engine returned. */
+@font-face{font-family:'AHN';font-weight:400;font-display:swap;src:url(fonts/ahn-latin-400.woff2) format('woff2')}
+@font-face{font-family:'AHN';font-weight:700;font-display:swap;src:url(fonts/ahn-latin-700.woff2) format('woff2')}
+@font-face{font-family:'AHN';font-weight:800;font-display:swap;src:url(fonts/ahn-latin-800.woff2) format('woff2')}
+:root{color-scheme:light dark;--bg:light-dark(#fff,#0F141C);--soft:light-dark(#F2F5FA,#18202C);--ink:light-dark(#121826,#E9EDF3);--muted:light-dark(#4A5363,#B6BECA);
+  --line:light-dark(#D5DAE3,#3B4554);--blue:light-dark(#0B5CD5,#8AB4FF);--blue-t:light-dark(#E7EFFC,#1C2B45);--ok:light-dark(#0E7A47,#5DD39A);--ok-t:light-dark(#E5F4EC,#123326);
+  --warn:light-dark(#8A4B00,#FFB86B);--warn-t:light-dark(#FFF3E0,#33240F);--off:light-dark(#8A93A3,#6B7585)}
+:root[data-theme=light]{color-scheme:light}:root[data-theme=dark]{color-scheme:dark}
+*{box-sizing:border-box;min-width:0}
+body{margin:0;background:var(--bg);color:var(--ink);font:16px/1.55 'AHN',system-ui,sans-serif;overflow-x:clip}
+.band{padding:clamp(24px,4vw,48px) max(5vw,16px)}.wrap{max-width:1240px;margin:0 auto}
+h1{font-size:clamp(28px,4.2vw,44px);line-height:1.08;margin:6px 0 10px;text-wrap:balance;font-weight:800;max-width:24ch}
+h2{font-size:24px;line-height:1.2;margin:0 0 12px}
+.kick{color:var(--muted);margin:0;font-weight:700}
+.lede{color:var(--muted);max-width:68ch;margin:0}
+.figs{display:grid;grid-template-columns:repeat(auto-fit,minmax(150px,1fr));gap:12px;margin-top:22px}
+.fig1{background:var(--soft);border-radius:12px;padding:12px 16px}.fig1 b{display:block;font-size:30px;line-height:1.1;font-variant-numeric:tabular-nums}.fig1 span{color:var(--muted);font-size:14px}
+form{display:flex;flex-wrap:wrap;gap:10px;align-items:end;margin-top:8px}
+label{display:grid;gap:4px;font-weight:700;font-size:15px}
+input{font:inherit;font-size:16px;min-height:48px;padding:8px 12px;border:2px solid var(--line);border-radius:10px;background:var(--bg);color:var(--ink)}
+#q{width:min(420px,100%)}#pc{width:110px;text-transform:uppercase}
+button{font:inherit;font-weight:700;min-height:48px;padding:8px 18px;border-radius:10px;border:2px solid var(--blue);background:var(--blue);color:light-dark(#fff,#0B1020);cursor:pointer}
+button.ghost{background:transparent;color:var(--blue)}
+:focus-visible{outline:3px solid #FFB000;outline-offset:2px}
+.chips{display:flex;flex-wrap:wrap;gap:8px;margin-top:12px}.chips button{min-height:44px;padding:6px 14px;font-weight:400;background:var(--soft);color:var(--ink);border-color:var(--line)}
+.flow{position:relative;display:grid;grid-template-columns:minmax(0,1.25fr) repeat(3,minmax(0,1fr));gap:28px 44px;align-items:center;margin-top:8px}
+#wires{position:absolute;inset:0;width:100%;height:100%;pointer-events:none;overflow:visible}
+.srcs{display:grid;gap:10px}
+.node{position:relative;background:var(--bg);border:2px solid var(--line);border-radius:12px;padding:10px 14px}
+.node.on{border-color:var(--ok)}.node.hit{border-color:var(--blue);box-shadow:0 0 0 3px var(--blue-t)}
+.node h3{font-size:16px;margin:0;display:flex;justify-content:space-between;gap:8px;align-items:baseline}
+.pill{font-size:13px;font-weight:700;border-radius:6px;padding:1px 8px;white-space:nowrap;background:var(--soft);color:var(--muted)}
+.pill.on{background:var(--ok-t);color:var(--ok)}.pill.empty{background:var(--warn-t);color:var(--warn)}
+.node p{margin:4px 0 0;font-size:14px;color:var(--muted)}.node .nums{color:var(--ink);font-variant-numeric:tabular-nums}
+.ms{height:6px;border-radius:3px;background:var(--soft);margin-top:8px;overflow:hidden}.ms i{display:block;height:100%;background:var(--blue);width:0;transition:width .5s}
+.stage{min-height:200px;display:flex;flex-direction:column;justify-content:center}
+.stage h3{font-size:18px;display:block}.stage .what{font-size:14px;color:var(--muted)}
+.bars{display:grid;gap:6px;margin-top:8px}.bar{display:grid;grid-template-columns:7.2em 1fr 2em;gap:8px;align-items:center;font-size:14px}
+.bar .t{height:10px;border-radius:5px;background:var(--soft);overflow:hidden}.bar .t i{display:block;height:100%;background:var(--blue);transition:width .5s}.bar b{text-align:right;font-variant-numeric:tabular-nums}
+.wchips{display:flex;flex-wrap:wrap;gap:6px;margin-top:8px}.wchips span{background:var(--blue-t);color:var(--blue);border-radius:6px;padding:1px 8px;font-size:14px;font-weight:700}
+.pk{margin:8px 0 0;font-size:14px}.pk b{display:block;font-size:15px}.pk span{color:var(--muted)}
+.answer{background:var(--blue-t);border-color:var(--blue)}
+.verdict{font-size:20px;font-weight:700;margin:18px 0 0;max-width:70ch}
+.block{display:grid;grid-template-columns:repeat(auto-fit,minmax(280px,1fr));gap:14px}
+.todo{border-left:4px solid var(--warn);background:var(--soft);border-radius:0 12px 12px 0;padding:12px 16px}
+.todo.done{border-left-color:var(--ok)}.todo h3{margin:0 0 4px;font-size:17px}.todo p{margin:0;color:var(--muted);font-size:15px}
+table{width:100%;border-collapse:collapse;font-size:15px}th,td{text-align:left;padding:8px 10px;border-bottom:1px solid var(--line);vertical-align:top}
+th{font-size:14px;color:var(--muted)}td.n{text-align:right;white-space:nowrap;font-variant-numeric:tabular-nums}
+.src{font-size:13px;font-weight:700;color:var(--blue)}
+details summary{cursor:pointer;font-weight:700;min-height:44px;display:flex;align-items:center}
+pre{background:var(--soft);padding:12px;border-radius:10px;font-size:13px;max-height:420px;overflow:auto}
+.err{background:var(--warn-t);color:var(--warn);border-radius:10px;padding:10px 14px;font-weight:700}
+.small{font-size:14px;color:var(--muted)}
+@media(max-width:900px){.flow{grid-template-columns:minmax(0,1fr);gap:14px}#wires{display:none}.stage{min-height:0}
+  .stage::before{content:'↓';position:absolute;top:-17px;left:22px;color:var(--blue);font-weight:800;line-height:1}}
+@media(max-width:600px){table{font-size:13px}.stack thead{display:none}.stack tr{display:grid;padding-block:10px;border-bottom:1px solid var(--line)}.stack td{display:flow-root;border:0;padding:3px 0;padding-inline-start:7em;text-align:start}.stack td::before{content:attr(data-l);float:inline-start;width:6.5em;margin-inline-start:-7em;color:var(--muted)}.stack td:empty{display:none}}
+@media(prefers-reduced-motion:reduce){.ms i,.bar .t i{transition:none}}
+</style>
+</head>
+<body>
+<header class="band"><div class="wrap">
+  <p class="kick">NoLag engine, live</p>
+  <h1 id="finding">Checking the engine…</h1>
+  <p class="lede" id="lede">This page asks the live NoLag engine what it has, then lets you send a search through it and watch each part work.</p>
+  <div class="figs" id="figs" aria-live="polite"></div>
+</div></header>
+
+<section class="band" style="background:var(--soft)" aria-labelledby="h-run"><div class="wrap">
+  <h2 id="h-run">Send a search through the engine</h2>
+  <form id="f">
+    <label>What are you looking for?<input id="q" value="phone charger" autocomplete="off"></label>
+    <label>Postcode area<input id="pc" value="SE15" maxlength="4" autocomplete="off"></label>
+    <button type="submit">Run it</button>
+    <button type="button" class="ghost" id="again">Check status again</button>
+  </form>
+  <div class="chips" id="chips"></div>
+  <p class="verdict" id="verdict" aria-live="polite"></p>
+</div></section>
+
+<section class="band" aria-labelledby="h-flow"><div class="wrap">
+  <h2 id="h-flow">How a search moves through NoLag</h2>
+  <p class="small">All six sources are asked at the same time. Each bar under a source shows how long it took.</p>
+  <div class="flow" id="flow">
+    <svg id="wires" aria-hidden="true"></svg>
+    <div class="srcs" id="srcs"></div>
+    <div class="node stage" id="s-match"><h3>1. Match the words</h3><p class="what">Keeps items whose names really contain the search words (or what shops call them: “ps5” also matches “PlayStation 5”). Cases, cables and covers go below the real thing.</p><div id="m-body"></div></div>
+    <div class="node stage" id="s-group"><h3>2. Group by arrival</h3><p class="what">Today, tomorrow, later, or delivery time not listed. Sellers abroad get their own row, only when they cost less all-in.</p><div class="bars" id="g-body"></div></div>
+    <div class="node stage answer" id="s-rank"><h3>3. Pick for the shopper</h3><p class="what">From what arrives within 3 days: the fastest, the cheapest with delivery, and the best, where each extra day of waiting counts as 10% of the price (at least £3).</p><div id="r-body"></div></div>
+  </div>
+</div></section>
+
+<section class="band" style="background:var(--soft)" aria-labelledby="h-block"><div class="wrap">
+  <h2 id="h-block">What’s stopping each part</h2>
+  <div class="block" id="block"></div>
+</div></section>
+
+<section class="band" aria-labelledby="h-prod"><div class="wrap">
+  <h2 id="h-prod">What the engine sent back</h2>
+  <div id="prods"><p class="small">Run a search to see every product the engine returned, which source it came from and its price with delivery.</p></div>
+  <details><summary>Raw answer from the engine</summary><pre id="raw">Nothing yet.</pre></details>
+</div></section>
+
+<script>
+{
+const API=(/^(localhost|127\.0\.0\.1)$/.test(location.hostname) && new URLSearchParams(location.search).get('api')) || 'https://nolag-api.justincypang2.workers.dev';
+const $=id=>document.getElementById(id);
+const esc=v=>String(v??'').replace(/[&<>"']/g,c=>({'&':'&amp;','<':'&lt;','>':'&gt;','"':'&quot;',"'":'&#39;'}[c]));
+const GBP=n=>'£'+Number(n).toFixed(2);
+const ago=iso=>{ if(!iso) return 'never'; const m=Math.round((Date.now()-Date.parse(iso))/6e4); return m<1?'just now':m<60?m+' min ago':m<1440?Math.round(m/60)+' h ago':Math.round(m/1440)+' days ago'; };
+const NAMES={feeds:'Shop product feeds',local:'Local shops’ lists',ebay:'eBay UK',amazon:'Amazon Prime',cj:'Argos and other CJ shops',abroad:'eBay sellers abroad'};
+let STATUS=null, LAST=null;
+const PRESETS=['phone charger','PS5 console','paracetamol','HDMI cable 2m','sunscreen SPF50','air fryer'];
+$('chips').innerHTML=PRESETS.map(p=>`<button type="button" data-q="${esc(p)}">${esc(p)}</button>`).join('');
+
+function drawSources(trace){
+  const S=STATUS?STATUS.sources:Object.keys(NAMES).map(id=>({id,name:NAMES[id]}));
+  const T=trace?Object.fromEntries(trace.sources.map(s=>[s.id,s])):{};
+  const maxMs=Math.max(300,...Object.values(T).map(s=>s.ms||0));
+  $('srcs').innerHTML=S.map(s=>{ const t=T[s.id], on=t?t.on&&(s.id!=='feeds'&&s.id!=='local'||s.on):s.on;
+    const pill=s.on===undefined?'':s.on?'<span class="pill on">Switched on</span>':(s.id==='feeds'||s.id==='local')?'<span class="pill empty">Empty</span>':'<span class="pill">Off</span>';
+    const nums=t?`<p class="nums">Found ${t.found||0}${t.matched!=null?`, matched ${t.matched}`:''}, kept ${t.kept||0}${t.error?` (${esc(t.error)})`:''}</p>`:`<p>${esc(s.detail||(s.kind==='live'?'Asked live for every search':''))}</p>`;
+    return `<div class="node src-n${on?' on':''}${t&&t.kept?' hit':''}" data-id="${esc(s.id)}"><h3><span>${esc(s.name||NAMES[s.id])}</span>${pill}</h3>${nums}${t?`<div class="ms" title="${t.ms} ms"><i style="width:${Math.round(100*(t.ms||0)/maxMs)}%"></i></div>`:''}</div>`; }).join('');
+  requestAnimationFrame(wires);
+}
+function wires(){
+  const svg=$('wires'), box=$('flow').getBoundingClientRect(); if(getComputedStyle(svg).display==='none') return;
+  const pt=(el,side)=>{ const r=el.getBoundingClientRect(); return [side==='r'?r.right-box.left:r.left-box.left, r.top-box.top+r.height/2]; };
+  const m=pt($('s-match'),'l'); let d='';
+  document.querySelectorAll('.src-n').forEach(n=>{ const [x,y]=pt(n,'r'), k=n.classList.contains('hit')?'hit':n.classList.contains('on')?'on':'off', cx=(x+m[0])/2;
+    d+=`<path class="${k}" d="M${x} ${y} C${cx} ${y} ${cx} ${m[1]} ${m[0]-2} ${m[1]}"/>`; });
+  [['s-match','s-group'],['s-group','s-rank']].forEach(([a,b])=>{ const [x1,y1]=pt($(a),'r'), [x2]=pt($(b),'l'); d+=`<path class="hit" d="M${x1} ${y1} L${x2-8} ${y1}"/><path class="head" d="M${x2-10} ${y1-6} L${x2-2} ${y1} L${x2-10} ${y1+6}"/>`; });
+  svg.innerHTML=`<style>path{fill:none;stroke-width:2}.off{stroke:var(--off);stroke-dasharray:4 5}.on{stroke:var(--ok)}.hit{stroke:var(--blue);stroke-width:3}.head{stroke:var(--blue);stroke-width:3}</style>${d}`;
+}
+const wireRO=new ResizeObserver(()=>wires()); wireRO.observe($('flow'));
+
+function drawBlock(){
+  if(!STATUS) return;
+  const items=[...STATUS.sources,...STATUS.extras].sort((a,b)=>a.on-b.on).map(s=>`<div class="todo${s.on?' done':''}"><h3>${esc(s.name)}: ${s.on?'working':'not yet'}</h3><p>${s.on?esc(s.detail||'Switched on.'):esc(s.needs)}</p></div>`);
+  $('block').innerHTML=items.join('');
+}
+async function loadStatus(){
+  $('finding').textContent='Checking the engine…';
+  try{ const r=await fetch(API+'/status',{cache:'no-store'}); if(!r.ok) throw new Error('status '+r.status); STATUS=await r.json(); }
+  catch(e){ STATUS=null; $('finding').textContent='The engine didn’t answer';
+    $('lede').innerHTML=`<span class="err">Couldn’t reach ${esc(API)}/status (${esc(e.message)}). If this is right after a change, the new engine may still be deploying: try again in a minute.</span>`; drawSources(null); return; }
+  const live=STATUS.sources.filter(s=>s.on).length, C=STATUS.catalogue, W=STATUS.week;
+  $('finding').textContent = live===0||(C.products===0&&!STATUS.sources.some(s=>s.kind==='live'&&s.on))
+    ? 'No real products yet: every search on the site shows samples'
+    : `${live} of ${STATUS.sources.length} sources are switched on`;
+  $('lede').textContent=`Live from the engine at ${new Date(STATUS.time).toLocaleTimeString('en-GB',{hour:'2-digit',minute:'2-digit'})}. Products in the database load from shop feeds every night; eBay, Amazon and CJ are asked live for every search.`;
+  $('figs').innerHTML=[[C.products,'products in the database'],[STATUS.sources.filter(s=>s.kind==='live'&&s.on).length+' of 4','live sources switched on'],[W.searches,'searches in the last 7 days'],[W.clicks,'clicks to shops, 7 days'],[ago(W.lastSearch),'last search']]
+    .map(([b,s])=>`<div class="fig1"><b>${esc(b)}</b><span>${esc(s)}</span></div>`).join('');
+  drawSources(LAST&&LAST.trace); drawBlock();
+}
+
+// The same picks the site makes: within 3 days; best = total + days × max(£3, 10% of the fastest)
+function dayOf(p){ if(p.speed==='today') return 0; if(p.speed==='tomorrow') return 1;
+  if(p.arriveDate){ const t=new Date(); t.setHours(12,0,0,0); return Math.max(0,Math.round((Date.parse(p.arriveDate+'T12:00:00')-t)/864e5)); } return null; }
+function totalOf(p){ const f=String(p.fee||''), m=f.match(/£\s*(\d+(?:\.\d+)?)/), imp=p.importEst||0;
+  if(p.prime||/free/i.test(f)) return {v:p.price+imp,known:true}; return m?{v:p.price+parseFloat(m[1])+imp,known:true}:{v:p.price+imp,known:false}; }
+function picks(ps){
+  let c=ps.map(p=>({p,day:dayOf(p),t:totalOf(p)})).filter(x=>x.day!=null&&x.day<=3);
+  if(c.some(x=>!x.p.accessory)) c=c.filter(x=>!x.p.accessory); if(!c.length) return null;
+  const fees=c.filter(x=>x.t.known).map(x=>x.t.v-x.p.price).sort((a,b)=>a-b), typ=fees.length?fees[Math.floor(fees.length/2)]:3.99;
+  c.forEach(x=>x.r=x.t.known?x.t.v:x.t.v+typ);
+  const fast=[...c].sort((a,b)=>a.day-b.day||a.r-b.r)[0], cheap=[...c].sort((a,b)=>a.r-b.r||a.day-b.day)[0], per=Math.max(3,fast.r*0.1);
+  const best=[...c].sort((a,b)=>(a.r+a.day*per)-(b.r+b.day*per)||a.day-b.day)[0];
+  return {best,fast,cheap,n:c.length};
+}
+const when=d=>d===0?'today':d===1?'tomorrow':'in '+d+' days';
+
+async function run(q,pc){
+  $('verdict').textContent=`Sending “${q}” through the engine…`;
+  let j, t0=performance.now();
+  try{ const r=await fetch(`${API}/search?trace=1&q=${encodeURIComponent(q)}&area=${encodeURIComponent(pc)}`,{cache:'no-store'}); if(!r.ok) throw new Error('search '+r.status); j=await r.json(); }
+  catch(e){ $('verdict').innerHTML=`<span class="err">The engine didn’t answer (${esc(e.message)}).</span>`; return; }
+  const rtt=Math.round(performance.now()-t0);
+  LAST=j; const T=j.trace||{sources:[],groups:{},words:[]}, P=j.products||[];
+  drawSources(T);
+  $('m-body').innerHTML=`<div class="wchips">${(T.words||[]).map(w=>`<span>${esc(w)}</span>`).join('')}</div><p class="nums">${P.length} items kept${T.accessoriesMovedDown?`, ${T.accessoriesMovedDown} accessories moved down`:''}</p>`;
+  const G=T.groups||{}, rows=[['Today',G.today],['Tomorrow',G.tomorrow],['Later',G.later],['Not listed',G.unknown],['From abroad',G.abroad]], mx=Math.max(1,...rows.map(r=>r[1]||0));
+  $('g-body').innerHTML=rows.map(([l,n])=>`<div class="bar"><span>${l}</span><span class="t"><i style="width:${Math.round(100*(n||0)/mx)}%"></i></span><b>${n||0}</b></div>`).join('');
+  const K=picks(P), line=(k,x)=>`<p class="pk"><b>${k}: ${GBP(x.r)}${x.t.known?'':' (est. delivery)'}</b><span>${esc(x.p.shop)}, arrives ${when(x.day)}</span></p>`;
+  $('r-body').innerHTML=K?line('Best',K.best)+(K.fast!==K.best?line('Fastest',K.fast):'')+(K.cheap!==K.best&&K.cheap!==K.fast?line('Cheapest',K.cheap):''):'<p class="pk"><b>No picks</b><span>Nothing real arrives within 3 days, so the site falls back to sample results.</span></p>';
+  const used=(T.sources||[]).filter(s=>s.kept).length;
+  $('verdict').textContent = P.length
+    ? `“${q}”: ${P.length} real products from ${used} source${used===1?'':'s'}, answered in ${T.ms} ms (${rtt} ms including the trip to your browser).${K?` Best pick: ${K.best.p.shop}, ${GBP(K.best.r)}, ${when(K.best.day)}.`:''}`
+    : `“${q}”: no real products. None of the switched-on sources had it, so a shopper on the site sees sample results.`;
+  $('prods').innerHTML=P.length?`<table class="stack"><thead><tr><th>Source</th><th>Shop</th><th>Product</th><th>Arrives</th><th class="n">Price</th><th class="n">With delivery</th></tr></thead><tbody>${P.map(p=>{ const d=dayOf(p), t=totalOf(p);
+      return `<tr><td><span class="src">${esc(NAMES[p.src]||p.src)}</span></td><td>${esc(p.shop)}${p.abroad?` (from ${esc(p.fromName||p.from)})`:''}</td><td>${esc(p.name)}${p.accessory?' <span class="small">(accessory, moved down)</span>':''}${p.save?` <span class="small">${GBP(p.save)} less than the same item in the UK</span>`:''}</td><td>${d==null?'not listed':when(d)}</td><td class="n">${GBP(p.price)}</td><td class="n">${t.known?GBP(t.v):GBP(t.v)+' + delivery'}</td></tr>`; }).join('')}</tbody></table>`
+    :'<p class="small">The engine returned no real products for this search.</p>';
+  $('raw').textContent=JSON.stringify(j,null,2);
+}
+$('f').addEventListener('submit',e=>{ e.preventDefault(); const q=$('q').value.trim(); if(q) run(q,$('pc').value.trim().toUpperCase()); });
+$('chips').addEventListener('click',e=>{ const b=e.target.closest('[data-q]'); if(!b) return; $('q').value=b.dataset.q; run(b.dataset.q,$('pc').value.trim().toUpperCase()); });
+$('again').addEventListener('click',loadStatus);
+drawSources(null); loadStatus();
+}
+</script>
+</body>
+</html>

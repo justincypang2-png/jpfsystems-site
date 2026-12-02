@@ -2,6 +2,7 @@
 // 1) POST /event        : the website records one anonymous event (search, click, sort, do-it-for-me)
 // 2) GET  /report?key=… : a summary for you (top searches, searches we didn't understand, clicks by shop…)
 // 3) GET  /export.csv?key=… : every event as a spreadsheet file
+// 3b) GET /status       : which sources are switched on and what the database holds (for the live engine view)
 // 4) GET  /search?q=…&area=SE15 : real products (photo, price, stock, delivery) from the shops' own feeds (loaded nightly by
 //    engine/import.mjs) plus live Amazon Prime items, CJ shops such as Argos, and eBay listings, grouped by when they arrive,
 //    and eBay sellers abroad who post to the UK when they cost less all-in (item + postage + any import VAT and fees)
@@ -60,9 +61,35 @@ export default {
       } catch { return reply({ ai: false }); }
     }
 
+    // ---------- engine status: which sources are switched on and what the database holds (no keys, no personal data) ----------
+    if (url.pathname === '/status' && req.method === 'GET') {
+      const one = async (sql, ...a) => { try { const st = env.DB.prepare(sql); return ((await (a.length ? st.bind(...a) : st).all()).results || [])[0] || {}; } catch { return {}; } };
+      const week = new Date(Date.now() - 7 * 864e5).toISOString();
+      const [cat, loc, ev, gap] = await Promise.all([
+        one("SELECT SUM(id NOT LIKE 'local:%') AS products, SUM(id LIKE 'local:%') AS local_products, MAX(updated) AS last_product FROM products"),
+        one('SELECT COUNT(*) AS shops, MAX(updated) AS last FROM local_shops'),
+        one("SELECT SUM(type = 'search') AS searches, SUM(type = 'click') AS clicks, SUM(type = 'doit') AS doit, MAX(ts) AS last FROM events WHERE ts >= ?", week),
+        one('SELECT COUNT(*) AS n, SUM(uk_min > abroad_min) AS cheaper FROM gaps WHERE ts >= ?', week),
+      ]);
+      const feedShops = await one('SELECT COUNT(*) AS n, MAX(updated) AS last FROM shops');
+      const n = v => Number(v) || 0;
+      const detail = { feeds: `${n(cat.products)} products from ${n(feedShops.n)} shops`, local: `${n(loc.shops)} local shops, ${n(cat.local_products)} products` };
+      const sources = SOURCES.map(([id, name, kind, needs]) => ({ id, name, kind, on: id === 'feeds' ? n(cat.products) > 0 : id === 'local' ? n(cat.local_products) > 0 : sourceOn(env, id), detail: detail[id], needs }));
+      const extras = [['ai', 'Search assistant (Cloudflare AI)', !!env.AI, 'The AI binding in wrangler.toml.'],
+        ['epn', 'eBay commission (Partner Network)', !!env.EPN_CAMPAIGN_ID, 'An eBay Partner Network campaign ID saved as EPN_CAMPAIGN_ID.'],
+        ['report', 'Private report', !!env.REPORT_KEY, 'A REPORT_KEY secret, so /report can show your numbers.']].map(([id, name, on, needs]) => ({ id, name, on, needs }));
+      return new Response(JSON.stringify({ time: new Date().toISOString(), sources, extras,
+        catalogue: { products: n(cat.products), feedShops: n(feedShops.n), lastFeed: feedShops.last || null, localShops: n(loc.shops), localProducts: n(cat.local_products), lastLocal: loc.last || null },
+        week: { searches: n(ev.searches), clicks: n(ev.clicks), doItForMe: n(ev.doit), lastSearch: ev.last || null, abroadChecked: n(gap.n), cheaperAbroad: n(gap.cheaper) } }, null, 2),
+        { headers: { 'Content-Type': 'application/json', 'Access-Control-Allow-Origin': '*', 'Cache-Control': 'no-store' } });
+    }
+
     // ---------- product search: real products from the shops' own feeds ----------
     if (url.pathname === '/search' && req.method === 'GET') {
-      const out = body => new Response(JSON.stringify(body), { headers: { 'Content-Type': 'application/json', 'Access-Control-Allow-Origin': '*', 'Cache-Control': 'public, max-age=300' } });
+      // ?trace=1 also returns what each source did (switched on, found, kept, milliseconds): the live engine view at /engine.html shows it.
+      const trace = url.searchParams.get('trace') === '1', T0 = Date.now(), TR = {};
+      const out = body => new Response(JSON.stringify(body), { headers: { 'Content-Type': 'application/json', 'Access-Control-Allow-Origin': '*', 'Cache-Control': trace ? 'no-store' : 'public, max-age=300' } });
+      const time = (k, p) => { const t = Date.now(); return p.then(v => { TR[k] = { ms: Date.now() - t, found: v.length }; return v; }, e => { TR[k] = { ms: Date.now() - t, found: 0, error: String((e && e.message) || e).slice(0, 120) }; return []; }); };
       const q = (url.searchParams.get('q') || '').toLowerCase().replace(/[^a-z0-9 ]+/g, ' ').trim().slice(0, 80);
       const words = q.split(/\s+/).filter(w => w.length > 1).slice(0, 6);
       if (!words.length) return out({ products: [] });
@@ -71,11 +98,12 @@ export default {
       const term = w => '(' + [`"${w}"*`, ...(SYN[w] || []).map(s => `"${s}"`)].join(' OR ') + ')';
       const find = match => env.DB.prepare('SELECT p.*, bm25(pfts, 10.0, 4.0, 1.0) AS score FROM pfts JOIN products p ON p.rid = pfts.rowid WHERE pfts MATCH ? ORDER BY score LIMIT 120').bind(match).all().then(r => r.results);
       const area = (url.searchParams.get('area') || '').toUpperCase().replace(/[^A-Z0-9]/g, '').match(/^[A-Z]{1,2}\d[A-Z\d]?/)?.[0] || '';
-      const livePromise = ebayLive(env, q, area).catch(() => []); // runs while the database is searched
-      const abroadPromise = ebayAbroad(env, q, area).catch(() => []); // the same search with sellers in other countries
-      const amazonPromise = amazonLive(env, q).catch(() => []);
-      const cjPromise = cjLive(env, q).catch(() => []);
-      let rows = [];
+      const livePromise = time('ebay', ebayLive(env, q, area)); // runs while the database is searched
+      const abroadPromise = time('abroad', ebayAbroad(env, q, area)); // the same search with sellers in other countries
+      const amazonPromise = time('amazon', amazonLive(env, q));
+      const cjPromise = time('cj', cjLive(env, q));
+      let rows = [], feedErr;
+      const tf = Date.now();
       try {
         rows = await find(words.map(term).join(' AND '));
         // Wordy searches ("hdmi cable 2m"): if nothing has every word, accept products with most of them.
@@ -84,7 +112,10 @@ export default {
           const has = (name, w) => [w, ...(SYN[w] || [])].some(s => name.includes(s));
           rows = (await find(words.map(term).join(' OR '))).filter(r => words.filter(w => has(r.name.toLowerCase(), w)).length >= need);
         }
-      } catch { rows = []; } // tables not filled yet
+      } catch { rows = []; feedErr = 'product tables not created yet'; } // tables not filled yet
+      const isLocal = r => String(r.id).startsWith('local:');
+      TR.feeds = { ms: Date.now() - tf, found: rows.filter(r => !isLocal(r)).length, error: feedErr };
+      TR.local = { ms: TR.feeds.ms, found: rows.filter(isLocal).length };
       // Local shops' products: only where the shop delivers (postcode district or whole area), and only while its list is fresh.
       if (rows.some(r => String(r.id).startsWith('local:'))) {
         const shops = await localShops(env), now = Date.now();
@@ -101,27 +132,31 @@ export default {
         });
       }
       // Someone searching "ps5" wants the console, not a controller or a case: accessories go below the real thing.
-      const ACC = /\b(case|cases|cover|covers|cable|lead|charger|charging|controller|strap|protector|skin|stand|mount|adapter|replacement|refill|sleeve|holder|bag|grip|dock|tips|decal|sticker|compatible)\b/;
-      const wantsAcc = ACC.test(q);
+      // An item is an accessory when it has an accessory word the person didn't type: for "phone charger" a "charger cable" goes down,
+      // for "hdmi cable" the cables stay up.
+      const ACC = /\b(case|cases|cover|covers|cable|cables|lead|leads|charger|chargers|charging|controller|strap|protector|skin|stand|mount|adapter|replacement|refill|sleeve|holder|bag|grip|dock|tips|decal|sticker|compatible)\b/g;
+      const isAcc = name => (name.match(ACC) || []).some(w => !words.some(q => q === w || q + 's' === w || q === w + 's'));
       const seen = new Set(), groups = { today: [], tomorrow: [], unknown: [], later: [] };
       // Live Amazon and eBay items: keep only ones that really are the thing searched for, at most 4 per source in each arrival group.
       const has = (name, w) => [w, ...(SYN[w] || [])].some(s => name.includes(s));
       // eBay titles must have every word; Amazon's own search is sharper, so its titles need only half of them ("phone charger usb" → "Anker USB C Charger").
       const half = Math.ceil(words.length / 2);
-      const live = [...[...await amazonPromise, ...await cjPromise].filter(p => words.filter(w => has(p.name.toLowerCase(), w)).length >= half),
-        ...(await livePromise).filter(p => words.every(w => has(p.name.toLowerCase(), w)))];
+      const tag = (src, list) => list.map(p => ({ ...p, src }));
+      const live = [...[...tag('amazon', await amazonPromise), ...tag('cj', await cjPromise)].filter(p => words.filter(w => has(p.name.toLowerCase(), w)).length >= half),
+        ...tag('ebay', await livePromise).filter(p => words.every(w => has(p.name.toLowerCase(), w)))];
+      live.forEach(p => { TR[p.src].matched = (TR[p.src].matched || 0) + 1; });
       const liveCount = {};
-      rows.map(r => ({ ...r, acc: !wantsAcc && ACC.test(r.name.toLowerCase()) ? 1 : 0 }))
+      rows.map(r => ({ ...r, acc: isAcc(r.name.toLowerCase()) ? 1 : 0 }))
         .sort((a, b) => a.acc - b.acc || a.score - b.score || a.price - b.price)
         .forEach(r => {
           const key = r.shop + '|' + r.name.toLowerCase();
           const g = groups[r.speed] || groups.unknown;
           if (seen.has(key) || g.length >= (r.local ? 12 : 8)) return; // local shops keep a place even when big shops fill the group
           seen.add(key);
-          g.push({ shop: r.shop, name: r.name, brand: r.brand, price: r.price, was: r.was, img: r.img, url: r.url, stock: r.stock, speed: r.speed in groups ? r.speed : 'unknown', cutoff: r.cutoff, arrive: r.arrive, fee: r.dfee, accessory: !!r.acc, updated: r.updated,
+          g.push({ src: r.local ? 'local' : 'feeds', shop: r.shop, name: r.name, brand: r.brand, price: r.price, was: r.was, img: r.img, url: r.url, stock: r.stock, speed: r.speed in groups ? r.speed : 'unknown', cutoff: r.cutoff, arrive: r.arrive, fee: r.dfee, accessory: !!r.acc, updated: r.updated,
             ...(r.local ? { local: true, collect: r.collect, shopId: r.shopId, phone: r.phone, arriveDate: r.arriveDate || undefined } : {}) });
         });
-      live.map((p, i) => ({ ...p, acc: !wantsAcc && ACC.test(p.name.toLowerCase()) ? 1 : 0, i }))
+      live.map((p, i) => ({ ...p, acc: isAcc(p.name.toLowerCase()) ? 1 : 0, i }))
         .sort((a, b) => a.acc - b.acc || a.i - b.i)
         .forEach(p => {
           const g = groups[p.speed] || groups.unknown;
@@ -132,9 +167,16 @@ export default {
         });
       const uk = [...groups.today, ...groups.tomorrow, ...groups.unknown, ...groups.later];
       const abroadAll = (await abroadPromise).filter(p => words.every(w => has(p.name.toLowerCase(), w)));
-      const abroad = pickAbroad(abroadAll, uk, wantsAcc ? null : ACC);
+      const abroad = pickAbroad(abroadAll, uk, isAcc);
       if (abroadAll.length) logGap(env, ctx, q, uk, abroad, abroadAll.length);
-      return out({ products: [...uk, ...abroad.items] });
+      TR.abroad.matched = abroadAll.length;
+      const products = [...uk, ...abroad.items.map(p => ({ ...p, src: 'abroad' }))];
+      if (!trace) return out({ products: products.map(({ src, ...p }) => p) });
+      const kept = {}; products.forEach(p => { kept[p.src] = (kept[p.src] || 0) + 1; });
+      const sources = SOURCES.map(([id, name, kind]) => ({ id, name, kind, on: sourceOn(env, id), ...TR[id], kept: kept[id] || 0 }));
+      return out({ products, trace: { q, words, area, ms: Date.now() - T0, sources,
+        groups: { today: groups.today.length, tomorrow: groups.tomorrow.length, unknown: groups.unknown.length, later: groups.later.length, abroad: abroad.items.length },
+        accessoriesMovedDown: products.filter(p => p.accessory).length, ukCheapest: uk.filter(p => !p.accessory).length ? r2(Math.min(...uk.filter(p => !p.accessory).map(ukTotal))) : null } });
     }
 
     // ---------- record an event ----------
@@ -228,6 +270,22 @@ export default {
     return new Response('NoLag API is running.', { headers: { ...cors, 'Content-Type': 'text/plain' } });
   },
 };
+
+// ---------- the sources the engine searches, and what each needs to switch on ----------
+const SOURCES = [
+  ['feeds', 'Shop product feeds (Awin)', 'database', 'Awin publisher approval and shops accepting NoLag, then the AWIN_FEED_LIST_URL secret in GitHub. Loads every night at about 3am.'],
+  ['local', 'Local shops’ product lists', 'database', 'A shop in local-shops.json with a product list (sheet, Shopify or WooCommerce). Reloads every 2 hours, 7am to 9pm.'],
+  ['ebay', 'eBay UK', 'live', 'eBay developer account approval, then EBAY_CLIENT_ID and EBAY_CLIENT_SECRET in GitHub secrets.'],
+  ['amazon', 'Amazon Prime', 'live', '10 Amazon sales in 30 days through jpfsystems-21 links, then Creators API keys (AMAZON_CREDENTIAL_ID, AMAZON_CREDENTIAL_SECRET, AMAZON_PARTNER_TAG).'],
+  ['cj', 'Argos and other CJ shops', 'live', 'A CJ account with Argos approval, then CJ_TOKEN, CJ_COMPANY_ID and CJ_WEBSITE_ID.'],
+  ['abroad', 'eBay sellers abroad', 'live', 'The same eBay keys as eBay UK.'],
+];
+function sourceOn(env, id) {
+  if (id === 'ebay' || id === 'abroad') return !!(env.EBAY_CLIENT_ID && env.EBAY_CLIENT_SECRET);
+  if (id === 'amazon') return !!(env.AMAZON_CREDENTIAL_ID && env.AMAZON_CREDENTIAL_SECRET && env.AMAZON_PARTNER_TAG);
+  if (id === 'cj') return !!(env.CJ_TOKEN && env.CJ_COMPANY_ID && env.CJ_WEBSITE_ID);
+  return true; // the database is always searched; /status says whether it holds anything
+}
 
 // ---------- live listings from eBay's free Browse API ----------
 // Items people can pay for straight away, with the seller's own delivery estimate to the searcher's area.
@@ -343,7 +401,7 @@ function ukTotal(p) {
 // When eBay's catalogue says it's the very same product as a UK listing (same epid), say exactly how much less it is.
 function pickAbroad(list, uk, acc) {
   if (!list.length) return { items: [], cheapest: null };
-  let c = list.map(p => ({ ...p, accessory: !!(acc && acc.test(p.name.toLowerCase())) }));
+  let c = list.map(p => ({ ...p, accessory: !!(acc && acc(p.name.toLowerCase())) }));
   if (c.some(p => !p.accessory)) c = c.filter(p => !p.accessory);
   c.sort((a, b) => a.total - b.total);
   const ukReal = uk.filter(p => !p.accessory), ukMin = ukReal.length ? Math.min(...ukReal.map(ukTotal)) : null;
