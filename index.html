@@ -1650,8 +1650,12 @@
   const reaches=(s,pc)=>{ if(!pc) return true; const p=pc.replace(/\s/g,''); if(s.national && REMOTE.test(p)) return false; if(s.noNI && NI.test(p)) return false; return true; };
   const amzUrl=q=>`https://www.amazon.co.uk/s?k=${encodeURIComponent(q)}`+(CONFIG.AMAZON_TAG?`&tag=${encodeURIComponent(CONFIG.AMAZON_TAG)}`:'');
   const SOURCES=[
-    {id:'amznow', how:"Amazon's 30-minute delivery, only in parts of Southwark so far", etaBig:'30 min',etaSmall:'after ordering',promise:'in about 30 minutes', opens:8, name:'Amazon Now', via:'Amazon, 30-minute delivery pilot', cats:['health','home','grocery'], cutoff:22, speed:30,
-     eta:'about 30 minutes', fee:'Prime: £1.99, without Prime: £3.99, free over £20', area:/^SE(1|5|15|16|17|22)\b/i, areaNote:'Only in parts of Southwark so far',
+    {id:'amznow', how:"Amazon's 30-minute delivery, in parts of London and Manchester", etaBig:'30 min',etaSmall:'after ordering',promise:'in about 30 minutes', opens:8, name:'Amazon Now', via:'Amazon, 30-minute delivery', cats:['health','home','grocery'], cutoff:22, speed:30,
+     eta:'about 30 minutes', fee:'Prime: from £1.99, without Prime: £3.99, free over £20, £2 extra under £15',
+     // Postcode districts around Amazon Now's sites (Southwark, Lewisham, Battersea, Bethnal Green and East-Central London, Hampstead,
+     // Notting Hill, Haringey, Walthamstow, Wembley; Central and East Manchester). Approximate: Amazon shows the real answer for each address.
+     area:/^(SE(1|4|5|6|8|13|14|15|16|17|22|23)|SW(8|11)|E(1|2|3|14|17)|EC(1|2)[A-Z]?|WC1[A-Z]?|N(1|4|8|15|17|22)|NW(3|6)|W(10|11)|HA(0|9)|M(1|2|3|4|11|12|13|40))\b/i,
+     areaNote:'Only in parts of London and Manchester. Amazon shows if your address is covered.',
      url:q=>amzUrl(q)},
     {id:'boots', how:'From nearby Boots shops through Deliveroo, Uber Eats or Just Eat. The app shows the delivery time', etaBig:'20–45 min',etaSmall:'after ordering',promise:'in 20 to 45 minutes', opens:8, name:'Boots', via:'on Deliveroo, Uber Eats or Just Eat', cats:['health','beauty','gift'], cutoff:21.5, speed:40,
      eta:'about 20 to 45 minutes', fee:'app delivery fee, shown at checkout', url:q=>`https://www.boots.com/sitesearch?searchTerm=${encodeURIComponent(q)}`},
@@ -1659,12 +1663,12 @@
      eta:'about 20 to 45 minutes', fee:'app delivery fee, shown at checkout', url:q=>`https://www.ubereats.com/gb/search?q=${encodeURIComponent(q)}`},
     {id:'deliveroo', how:'Local shops such as B&Q, Screwfix and The Perfume Shop. The app shows the delivery time', etaBig:'20–45 min',etaSmall:'after ordering',promise:'in 20 to 45 minutes', opens:8, name:'Shops on Deliveroo', via:'B&Q, Screwfix, The Perfume Shop and more', cats:['home','beauty','health','gift','grocery'], cutoff:21.5, speed:45,
      eta:'about 20 to 45 minutes', fee:'app delivery fee, shown at checkout', note:'Search in the Deliveroo app or site', url:q=>`https://deliveroo.co.uk/`},
-    {id:'johnlewis', national:true, noNI:true, how:'From John Lewis shops through Deliveroo and Uber Eats. The app shows the delivery time', etaBig:'30–60 min',etaSmall:'after ordering',promise:'within the hour', opens:9, name:'John Lewis', via:'on Deliveroo and Uber Eats', cats:['tech','home','gift','beauty'], cutoff:19.5, speed:45,
+    {id:'johnlewis', area:/^(E|EC|N|NW|SE|SW|W|WC|BR|CR|DA|EN|HA|IG|KT|RM|SM|TW|UB|AL|WD|ME|CB|L)\d/i, areaNote:'Only near some John Lewis shops in London, Hertfordshire, Kent, Cambridge and Liverpool. The app shows if your area is covered.', how:'From John Lewis shops through Deliveroo and Uber Eats. The app shows the delivery time', etaBig:'30–60 min',etaSmall:'after ordering',promise:'within the hour', opens:9, name:'John Lewis', via:'on Deliveroo and Uber Eats', cats:['tech','home','gift','beauty'], cutoff:19.5, speed:45,
      eta:'about 30 to 60 minutes', fee:'app delivery fee, shown at checkout', url:q=>`https://www.johnlewis.com/search?search-term=${encodeURIComponent(q)}`},
     {id:'argos', national:true, noNI:true, how:'Same-day delivery by 10pm tonight', etaBig:'By 10pm',etaSmall:'tonight',promise:'by 10pm tonight', name:'Argos', via:'Fast Track same-day delivery', cats:['tech','home','gift'], cutoff:17, speed:240,
      eta:'by 10pm tonight', fee:'from £5.95 to £7.95', note:'Some items must be ordered by 1pm', url:q=>`https://www.argos.co.uk/search/${encodeURIComponent(q.trim().toLowerCase().replace(/\s+/g,'-'))}/`},
     {id:'amazon', national:true, how:'Same-day delivery in eligible postcodes', etaBig:'Today',etaSmall:'same-day',promise:'today', name:'Amazon same-day', via:'Amazon same-day delivery, in eligible postcodes', cats:['tech','home','gift','health','beauty'], cutoff:12, speed:420,
-     eta:'later today', fee:'Prime: free over £20, £1.99 under. Without Prime: £5.99', note:'Cut-off varies by item', url:q=>amzUrl(q)},
+     eta:'later today', fee:'Prime: free over £20, £1.99 under. Without Prime: £5.99', note:'Cut-off varies by item', after:'Same-day orders usually close at noon. In some cities Amazon takes them until 5pm, so check the item.', url:q=>amzUrl(q)},
     {id:'currys', national:true, how:'Next-day delivery, or collect from a store', today:false, etaBig:'Tomorrow',etaSmall:'next-day delivery',promise:'tomorrow', name:'Currys', via:'Next-day delivery, or collect from a store', cats:['tech','home'], cutoff:21, speed:1440,
      eta:'tomorrow', fee:'£5.99 next-day', url:q=>`https://www.currys.co.uk/search?q=${encodeURIComponent(q)}`}
   ];
@@ -1796,7 +1800,7 @@
         </li>`; }).join('') + shut.map(s=>`
         <li class="srow closed">
           ${badgeFor(s)}
-          <div class="sinfo"><h3>${s.name}</h3><p class="show">${HOL.closed&&HOL.closed.includes(s.id)?esc(HOL.closedWhy):`Closed for today: orders stopped at ${clock(s.cutoff)}.`}</p></div>
+          <div class="sinfo"><h3>${s.name}</h3><p class="show">${HOL.closed&&HOL.closed.includes(s.id)?esc(HOL.closedWhy):s.after?esc(s.after):`Closed for today: orders stopped at ${clock(s.cutoff)}.`}</p></div>
           <a class="shop" href="${s.url(q)}" target="_blank" rel="noopener" data-shop="${s.id}">Search for tomorrow<span class="sr"> on ${s.name} (opens in a new tab)</span></a>
         </li>`).join('');
     }
@@ -1822,7 +1826,10 @@
     if(jump && !fromHistory){ try{ const qs='?'+(PREVIEW_FLAG?'preview=1&':'')+'q='+encodeURIComponent(label); if(location.search!==qs) history.pushState({q:label},'',location.pathname+qs); }catch(e){} }
     $('mbar').hidden=false; document.body.classList.add('has-mbar');
     if(jump) loadProducts(spec);
-    if(jump && !fromAssist && !fromHistory){ if(!banned && isVague(spec,unknown)) startAssist(spec,unknown); else if(AS || !$('assist').hidden){ asSeq++; AS=null; $('assist').hidden=true; } }
+    // Typed in another language and not one of our known products: let the AI turn it into English shop words first.
+    const said=String(spec.typed||spec.l||'').trim().toLowerCase();
+    const foreign=!banned && I18N.lang!=='en' && !!said && !ALLOPTS[said];
+    if(jump && !fromAssist && !fromHistory){ if(!banned && (isVague(spec,unknown) || foreign)) startAssist(spec,unknown,foreign && !isVague(spec,unknown)); else if(AS || !$('assist').hidden){ asSeq++; AS=null; $('assist').hidden=true; } }
     current.banned=banned; drawLocal();
   }
   // Amazon-style live countdown: refresh every 30 seconds, redraw when a shop closes
@@ -1944,13 +1951,17 @@
     $('ain').placeholder = st.options&&st.options.length ? 'Or type your answer' : 'For example: Samsung, 55 inch, for a laptop…';
     $('refine').hidden=true; // the question replaces the "Which one?" row
   }
-  async function startAssist(spec,unknown){
+  // translate: the search was typed in another language ("fraldas", "充電器"). Shops search in English, so the AI gives the English words.
+  async function startAssist(spec,unknown,translate){
     const my=++asSeq; AS={base:spec.typed||spec.l, spec, history:[], q:null};
     showAssist({thinking:true});
     const ai=await aiAsk(AS.base,[]);
     if(!AS || my!==asSeq) return;
     if(ai && !ai.done && ai.question){ AS.mode='ai'; AS.q={question:ai.question, options:ai.options||[]}; }
-    else if(ai && ai.done){ closeAssist(); return; } // the AI thinks the search is already specific
+    else if(ai && ai.done){ // the AI thinks the search is already specific: search with its English words if they differ
+      if(ai.search && norm(ai.search)!==norm(AS.base)) return runAssistSearch(ai.search);
+      closeAssist(); return; }
+    else if(translate && !unknown){ closeAssist(); return; } // no AI right now: keep what was found
     else { AS.mode='rules'; AS.q=ruleQuestion(spec); }
     showAssist(AS.q);
   }
@@ -2142,10 +2153,10 @@
   // ---------- holidays: big shops don't deliver on Christmas Day; other dates get a warning ----------
   const londonDay=(offset=0)=>new Intl.DateTimeFormat('en-GB',{timeZone:'Europe/London',month:'2-digit',day:'2-digit'}).format(new Date(Date.now()+offset*864e5)).split('/').reverse().join('-'); // "12-25"
   const HOLIDAYS={
-    '12-24':{note:'Christmas Eve: shops may stop taking orders earlier than usual, so check the cut-off on the shop’s site.'},
+    '12-24':{closed:['currys'], closedWhy:'No next-day delivery: Currys doesn’t deliver on bank holidays.', note:'Christmas Eve: shops may stop taking orders earlier than usual, so check the cut-off on the shop’s site.'},
     '12-25':{closed:['argos','amazon','currys','johnlewis','amznow','boots'], closedWhy:'Closed on Christmas Day.', note:'Christmas Day: big shops are closed. Some small shops on the delivery apps may be open.'},
     '12-26':{note:'Boxing Day: hours are different, so check the shop before you order.'},
-    '12-31':{note:'New Year’s Eve: cut-offs may be earlier than usual.'},
+    '12-31':{closed:['currys'], closedWhy:'No next-day delivery: Currys doesn’t deliver on bank holidays.', note:'New Year’s Eve: cut-offs may be earlier than usual.'},
     '01-01':{note:'New Year’s Day: many shops are closed or on holiday hours.'}
   };
   let HOL=HOLIDAYS[londonDay()]||{};
@@ -2506,7 +2517,7 @@
   // Dates and times are re-written the way each language writes them. Shop and product names stay in English.
   const LANGS=[['en','English','English'],['fr','Français','French'],['es','Español','Spanish'],['de','Deutsch','German'],['it','Italiano','Italian'],['pt','Português','Portuguese'],['pl','Polski','Polish'],['zh','中文（简体）','Chinese'],['yue','廣東話（繁體）','Cantonese'],['ja','日本語','Japanese'],['ar','العربية','Arabic'],['hi','हिन्दी','Hindi']];
   const LOCALE={en:'en-GB',fr:'fr-FR',es:'es-ES',de:'de-DE',it:'it-IT',pt:'pt-PT',pl:'pl-PL',zh:'zh-CN',yue:'zh-HK',ja:'ja-JP',ar:'ar-u-nu-latn',hi:'hi-IN'};
-  const I18N={lang:'en',x:null,t:[]}, I18N_CACHE={}, I18N_VER='7';
+  const I18N={lang:'en',x:null,t:[]}, I18N_CACHE={}, I18N_VER='8';
   const TXT=new WeakMap(), ATT=new WeakMap(), I18N_ATTRS=['placeholder','aria-label','title','alt'];
   const splitSent=s=>s.split(/(?<![A-Z]\.[A-Z]\.)(?<=[.!?])\s+(?=[A-Z“])/);
   const tplRe=en=>new RegExp('^'+en.replace(/[.*+?^${}()|[\]\\]/g,'\\$&').replace(/\\\{#\d\\\}/g,'([\\d.,]+)').replace(/\\\{\d\\\}/g,'(.+?)')+'$');
@@ -2529,11 +2540,14 @@
     for(const [re,out] of I18N.t){ const m=s.match(re); if(m) return out.replace(/\{#?(\d)\}/g,(_,i)=>i18nArg(m[+i+1]||'')); }
     return i18nDate(s) ?? i18nTime(s);
   }
+  // Whole text first if it's a known phrase; otherwise sentence by sentence, so a template like "Delivering to {0}."
+  // can't swallow the sentence after it as its {0}.
   function tr(s){
-    const r=tr1(s); if(r!=null) return r;
-    const parts=splitSent(s); if(parts.length<2) return null;
-    let any=false; const out=parts.map(p=>{ const q=tr1(p); if(q!=null){ any=true; return q; } return p; });
-    return any ? out.join(/^(zh|yue|ja)$/.test(I18N.lang)?'':' ') : null;
+    if(I18N.x[s]!=null) return I18N.x[s];
+    const parts=splitSent(s);
+    if(parts.length>1){ let any=false; const out=parts.map(p=>{ const q=tr1(p); if(q!=null){ any=true; return q; } return p; });
+      if(any) return out.join(/^(zh|yue|ja)$/.test(I18N.lang)?'':' '); }
+    return tr1(s);
   }
   function trText(n){
     const p=n.parentElement; if(!p || p.closest('script,style,.notr,[translate=no]')) return;
