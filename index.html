@@ -1800,7 +1800,7 @@
         </li>`; }).join('') + shut.map(s=>`
         <li class="srow closed">
           ${badgeFor(s)}
-          <div class="sinfo"><h3>${s.name}</h3><p class="show">${HOL.closed&&HOL.closed.includes(s.id)?esc(HOL.closedWhy):s.after?esc(s.after):`Closed for today: orders stopped at ${clock(s.cutoff)}.`}</p></div>
+          <div class="sinfo"><h3>${s.name}</h3><p class="show">${HOL.closed&&HOL.closed.includes(s.id)?esc(HOL.closedWhy):s.regClosed?esc(s.regClosed):s.after?esc(s.after):`Closed for today: orders stopped at ${clock(s.cutoff)}.`}</p></div>
           <a class="shop" href="${s.url(q)}" target="_blank" rel="noopener" data-shop="${s.id}">Search for tomorrow<span class="sr"> on ${s.name} (opens in a new tab)</span></a>
         </li>`).join('');
     }
@@ -2161,7 +2161,24 @@
   };
   let HOL=HOLIDAYS[londonDay()]||{};
   setInterval(()=>{ HOL=HOLIDAYS[londonDay()]||{}; },60000);
-  const shutToday=(s,now)=> now>=s.cutoff || !!(HOL.closed && HOL.closed.includes(s.id));
+  const shutToday=(s,now)=> now>=s.cutoff || !!(HOL.closed && HOL.closed.includes(s.id)) || !!s.regClosed;
+  // ---------- shop registry (data/registry.json): today's cut-off and opening time for each shop, closed days and bank holidays ----------
+  // The same file the engine uses. The values written in SOURCES above are the fallback if it can't load.
+  let REG=null;
+  function applyRegistry(){
+    if(!REG||!REG.services) return;
+    const ukDate=o=>new Intl.DateTimeFormat('en-CA',{timeZone:'Europe/London'}).format(new Date(Date.now()+o*864e5));
+    const wd=new Intl.DateTimeFormat('en-GB',{timeZone:'Europe/London',weekday:'short'}).format(new Date()).toLowerCase().slice(0,3);
+    const md=ukDate(0).slice(5), hol=(REG.bankHolidays||{})['england-wales']||[], H=t=>t?+t.slice(0,2)+(+t.slice(3,5))/60:undefined;
+    SOURCES.forEach(s=>{ const r=REG.services.find(x=>x.id===s.id); if(!r) return;
+      const h=(r.hours||{})[wd]||(r.hours||{}).all||{};
+      if(h.cutoff) s.cutoff=H(h.cutoff);
+      if('opens' in h) s.opens=H(h.opens);
+      s.regClosed = (r.closedOn||[]).includes(md) ? 'Closed today'
+        : r.kind==='next_day' && r.noDeliveryOnBankHolidays && hol.includes(ukDate(1)) ? 'No next-day delivery: Currys doesn’t deliver on bank holidays.' : null; });
+  }
+  fetch('data/registry.json?h='+Math.floor(Date.now()/36e5)).then(r=>r.ok?r.json():null).then(j=>{ if(!j) return; REG=j; applyRegistry(); if(current && !$('results').hidden) draw(); }).catch(()=>{});
+  setInterval(applyRegistry,60000);
   // Arrival as a clock time, not a speed ("by about 2:35pm"): people care when it arrives.
   const notOpenYet=(s,now)=> s.opens!=null && now<s.opens;
   function arriveBy(s,now){

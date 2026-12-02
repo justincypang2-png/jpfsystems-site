@@ -63,6 +63,9 @@ details summary{cursor:pointer;font-weight:700;min-height:44px;display:flex;alig
 pre{background:var(--soft);padding:12px;border-radius:10px;font-size:13px;max-height:420px;overflow:auto}
 .err{background:var(--warn-t);color:var(--warn);border-radius:10px;padding:10px 14px;font-weight:700}
 .small{font-size:14px;color:var(--muted)}
+.st{font-weight:700;border-radius:6px;padding:1px 8px;font-size:13px;white-space:nowrap}.st.open{background:var(--ok-t);color:var(--ok)}.st.maybe,.st.not_open_yet{background:var(--warn-t);color:var(--warn)}
+.st.closed,.st.after_cutoff,.st.not_here{background:var(--soft);color:var(--muted)}.est{color:var(--warn);font-weight:700}.overdue{color:var(--warn);font-weight:700}
+td a{color:var(--blue)}
 @media(max-width:900px){.flow{grid-template-columns:minmax(0,1fr);gap:14px}#wires{display:none}.stage{min-height:0}
   .stage::before{content:'↓';position:absolute;top:-17px;left:22px;color:var(--blue);font-weight:800;line-height:1}}
 @media(max-width:600px){table{font-size:13px}.stack thead{display:none}.stack tr{display:grid;padding-block:10px;border-bottom:1px solid var(--line)}.stack td{display:flow-root;border:0;padding:3px 0;padding-inline-start:7em;text-align:start}.stack td::before{content:attr(data-l);float:inline-start;width:6.5em;margin-inline-start:-7em;color:var(--muted)}.stack td:empty{display:none}}
@@ -106,7 +109,13 @@ pre{background:var(--soft);padding:12px;border-radius:10px;font-size:13px;max-he
   <div class="block" id="block"></div>
 </div></section>
 
-<section class="band" aria-labelledby="h-prod"><div class="wrap">
+<section class="band" aria-labelledby="h-rules"><div class="wrap">
+  <h2 id="h-rules">Shop rules right now</h2>
+  <p class="small" id="rules-sub">From the shop registry (data/registry.json): the cut-offs, hours and areas the site and the engine use, with where each fact comes from.</p>
+  <div id="rules"><p class="small">Loading…</p></div>
+</div></section>
+
+<section class="band" style="background:var(--soft)" aria-labelledby="h-prod"><div class="wrap">
   <h2 id="h-prod">What the engine sent back</h2>
   <div id="prods"><p class="small">Run a search to see every product the engine returned, which source it came from and its price with delivery.</p></div>
   <details><summary>Raw answer from the engine</summary><pre id="raw">Nothing yet.</pre></details>
@@ -206,7 +215,24 @@ async function run(q,pc){
 $('f').addEventListener('submit',e=>{ e.preventDefault(); const q=$('q').value.trim(); if(q) run(q,$('pc').value.trim().toUpperCase()); });
 $('chips').addEventListener('click',e=>{ const b=e.target.closest('[data-q]'); if(!b) return; $('q').value=b.dataset.q; run(b.dataset.q,$('pc').value.trim().toUpperCase()); });
 $('again').addEventListener('click',loadStatus);
-drawSources(null); loadStatus();
+const STATE={open:'Open',maybe:'Maybe',not_open_yet:'Not open yet',closed:'Closed today',after_cutoff:'Closed for today',not_here:'Not this area'};
+async function loadRules(pc){
+  let j=null, live=true;
+  try{ const r=await fetch(`${API}/services?area=${encodeURIComponent(pc)}`,{cache:'no-store'}); if(r.ok) j=await r.json(); }catch(e){}
+  if(!j){ live=false; try{ const r=await fetch('data/registry.json',{cache:'no-store'}); const reg=await r.json(); j={updated:reg.updated,services:reg.services.map(s=>({...s,checked:(s.sources||[]).map(x=>x.checked).sort().pop(),cutoff:(s.hours.all||{}).cutoff,coverageNote:(s.coverage||{}).note}))}; }catch(e){ $('rules').innerHTML='<p class="err">Couldn’t load the shop registry.</p>'; return; } }
+  $('rules-sub').textContent = live ? `Live from the engine for ${pc||'no postcode'} at ${j.time}. Registry updated ${j.updated}.` : `The engine didn’t answer, so this is the registry file as written (updated ${j.updated}), without today’s state.`;
+  const today=new Date().toISOString().slice(0,10);
+  $('rules').innerHTML=`<table class="stack"><thead><tr><th>Service</th><th>Right now</th><th>Cut-off</th><th>Hours</th><th>Checked</th><th>Next check</th><th>Sources</th></tr></thead><tbody>${j.services.map(s=>`<tr>
+    <td><b>${esc(s.retailer)}</b><br><span class="small">${esc(s.service)}</span></td>
+    <td>${s.state?`<span class="st ${esc(s.state)}">${esc(STATE[s.state]||s.state)}</span>${s.minutesLeft!=null?`<br><span class="small">${Math.floor(s.minutesLeft/60)} h ${s.minutesLeft%60} min left</span>`:''}${s.why?`<br><span class="small">${esc(s.why)}</span>`:''}`:'–'}</td>
+    <td>${esc(s.cutoff||'–')}${s.laterInSomeAreas?` <span class="small">(${esc(s.laterInSomeAreas)} in some areas)</span>`:''}</td>
+    <td>${s.hoursConfidence==='official'?'From the shop':'<span class="est">Estimate</span>'}</td>
+    <td>${esc(s.checked||'never')}</td>
+    <td class="${s.nextCheck&&s.nextCheck<=today?'overdue':''}">${esc(s.nextCheck||'–')}</td>
+    <td>${(s.sources||[]).length?(s.sources||[]).map((x,i)=>`<a href="${esc(x.url)}" rel="noopener" target="_blank">Source ${i+1}</a>`).join(', '):'<span class="est">None yet</span>'}</td></tr>`).join('')}</tbody></table>`;
+}
+$('f').addEventListener('submit',()=>loadRules($('pc').value.trim().toUpperCase()));
+drawSources(null); loadStatus(); loadRules($('pc').value.trim().toUpperCase());
 }
 </script>
 </body>

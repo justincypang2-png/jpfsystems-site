@@ -3,6 +3,7 @@
 // 2) GET  /report?key=… : a summary for you (top searches, searches we didn't understand, clicks by shop…)
 // 3) GET  /export.csv?key=… : every event as a spreadsheet file
 // 3b) GET /status       : which sources are switched on and what the database holds (for the live engine view)
+// 3c) GET /services?area=SE15 : which delivery services can still deliver there today, and why (from the shop registry)
 // 4) GET  /search?q=…&area=SE15 : real products (photo, price, stock, delivery) from the shops' own feeds (loaded nightly by
 //    engine/import.mjs) plus live Amazon Prime items, CJ shops such as Argos, and eBay listings, grouped by when they arrive,
 //    and eBay sellers abroad who post to the UK when they cost less all-in (item + postage + any import VAT and fees)
@@ -61,6 +62,17 @@ export default {
       } catch { return reply({ ai: false }); }
     }
 
+    // ---------- shop registry: which delivery services can still deliver here today, and why (facts from data/registry.json) ----------
+    if (url.pathname === '/services' && req.method === 'GET') {
+      const reply = (b, status = 200) => new Response(JSON.stringify(b, null, 2), { status, headers: { 'Content-Type': 'application/json', 'Access-Control-Allow-Origin': '*', 'Cache-Control': 'no-store' } });
+      const reg = await registry(env);
+      if (!reg) return reply({ error: 'The shop registry could not be loaded.', services: [] }, 503);
+      const at = url.searchParams.get('at'), now = londonNow(at && !isNaN(Date.parse(at)) ? at : undefined);
+      const area = outward(url.searchParams.get('area')) || '';
+      const hol = (reg.bankHolidays && reg.bankHolidays['england-wales']) || [];
+      return reply({ updated: reg.updated, time: `${now.date} ${String(Math.floor(now.h)).padStart(2, '0')}:${String(Math.round((now.h % 1) * 60)).padStart(2, '0')} UK`, area, services: (reg.services || []).map(sv => serviceState(sv, now, area, hol)) });
+    }
+
     // ---------- engine status: which sources are switched on and what the database holds (no keys, no personal data) ----------
     if (url.pathname === '/status' && req.method === 'GET') {
       const one = async (sql, ...a) => { try { const st = env.DB.prepare(sql); return ((await (a.length ? st.bind(...a) : st).all()).results || [])[0] || {}; } catch { return {}; } };
@@ -78,7 +90,11 @@ export default {
       const extras = [['ai', 'Search assistant (Cloudflare AI)', !!env.AI, 'The AI binding in wrangler.toml.'],
         ['epn', 'eBay commission (Partner Network)', !!env.EPN_CAMPAIGN_ID, 'An eBay Partner Network campaign ID saved as EPN_CAMPAIGN_ID.'],
         ['report', 'Private report', !!env.REPORT_KEY, 'A REPORT_KEY secret, so /report can show your numbers.']].map(([id, name, on, needs]) => ({ id, name, on, needs }));
-      return new Response(JSON.stringify({ time: new Date().toISOString(), sources, extras,
+      const reg = await registry(env), today = londonNow().date;
+      const registryInfo = reg ? { updated: reg.updated, services: (reg.services || []).length,
+        estimates: (reg.services || []).filter(x => x.hoursConfidence !== 'official').map(x => x.id),
+        dueForCheck: (reg.services || []).filter(x => x.nextCheck && x.nextCheck <= today).map(x => x.id) } : null;
+      return new Response(JSON.stringify({ time: new Date().toISOString(), sources, extras, registry: registryInfo,
         catalogue: { products: n(cat.products), feedShops: n(feedShops.n), lastFeed: feedShops.last || null, localShops: n(loc.shops), localProducts: n(cat.local_products), lastLocal: loc.last || null },
         week: { searches: n(ev.searches), clicks: n(ev.clicks), doItForMe: n(ev.doit), lastSearch: ev.last || null, abroadChecked: n(gap.n), cheaperAbroad: n(gap.cheaper) } }, null, 2),
         { headers: { 'Content-Type': 'application/json', 'Access-Control-Allow-Origin': '*', 'Cache-Control': 'no-store' } });
@@ -270,6 +286,48 @@ export default {
     return new Response('NoLag API is running.', { headers: { ...cors, 'Content-Type': 'text/plain' } });
   },
 };
+
+// ---------- shop registry (data/registry.json on the website): cut-offs, hours, fees, coverage, with sources and checked dates ----------
+let REG = null, REG_T = 0;
+async function registry(env) {
+  if (REG && Date.now() - REG_T < 10 * 60 * 1000) return REG;
+  try { const r = await fetch(env.REGISTRY_URL || 'https://www.jpfsystems.co/data/registry.json'); if (r.ok) { REG = await r.json(); REG_T = Date.now(); } } catch { /* keep the last copy */ }
+  return REG;
+}
+// UK time as date, month-day, weekday and decimal hour.
+function londonNow(at) {
+  const d = at != null ? new Date(at) : new Date();
+  const p = Object.fromEntries(new Intl.DateTimeFormat('en-GB', { timeZone: 'Europe/London', year: 'numeric', month: '2-digit', day: '2-digit', weekday: 'short', hour: '2-digit', minute: '2-digit', hourCycle: 'h23' }).formatToParts(d).map(x => [x.type, x.value]));
+  return { d, date: `${p.year}-${p.month}-${p.day}`, md: `${p.month}-${p.day}`, wd: p.weekday.toLowerCase().slice(0, 3), h: +p.hour + +p.minute / 60 };
+}
+const hoursOf = t => (t ? +t.slice(0, 2) + +t.slice(3, 5) / 60 : null);
+const REMOTE_OUT = /^(GY|JE|IM|HS|ZE)\d|^KW1[5-7]$|^TR2[1-5]$|^PH4\d$|^IV(4[1-9]|5\d)$|^PA(2\d|[3-7]\d)$/;
+// Does a service reach this postcode area ("SE15")? sure = we know; otherwise the shop or app has the final say.
+function covers(cov, area) {
+  if (!cov || !area) return { ok: true, sure: false };
+  const letters = (area.match(/^[A-Z]+/) || [''])[0], ex = cov.except || [];
+  if (cov.type === 'national') return { ok: !(ex.includes('remote') && REMOTE_OUT.test(area)) && !(ex.includes('NI') && letters === 'BT'), sure: true };
+  if (cov.type === 'districts') return { ok: cov.list.includes(area) || cov.list.includes(area.replace(/[A-Z]$/, '')), sure: false }; // EC1A counts as EC1
+  if (cov.type === 'areas') return { ok: cov.list.includes(letters), sure: false };
+  return { ok: true, sure: false }; // "app": the delivery app decides
+}
+function serviceState(s, now, area, holidays) {
+  const checked = (s.sources || []).map(x => x.checked).filter(Boolean).sort().pop() || null;
+  const base = { id: s.id, retailer: s.retailer, service: s.service, kind: s.kind, arrives: s.arrives, fee: s.fee, coverageNote: (s.coverage && s.coverage.note) || '',
+    hoursConfidence: s.hoursConfidence, checked, nextCheck: s.nextCheck || null, overdue: !!(s.nextCheck && s.nextCheck < now.date), sources: s.sources || [] };
+  const cov = covers(s.coverage, area);
+  if (!cov.ok) return { ...base, state: 'not_here', why: 'Doesn’t reach this area' };
+  if ((s.closedOn || []).includes(now.md)) return { ...base, state: 'closed', why: 'Closed today' };
+  if (s.kind === 'next_day' && s.noDeliveryOnBankHolidays && holidays.includes(londonNow(now.d.getTime() + 864e5).date))
+    return { ...base, state: 'closed', why: 'No delivery tomorrow: it’s a bank holiday' };
+  const h = (s.hours && (s.hours[now.wd] || s.hours.all)) || {}, opens = hoursOf(h.opens), cutoff = hoursOf(h.cutoff), later = hoursOf(h.laterInSomeAreas);
+  if (opens != null && now.h < opens) return { ...base, state: 'not_open_yet', opens: h.opens, cutoff: h.cutoff, why: `Opens at ${h.opens}` };
+  if (cutoff != null && now.h >= cutoff) {
+    if (later != null && now.h < later) return { ...base, state: 'maybe', cutoff: h.cutoff, laterInSomeAreas: h.laterInSomeAreas, why: `Usual cut-off ${h.cutoff} passed; some areas until ${h.laterInSomeAreas}` };
+    return { ...base, state: 'after_cutoff', cutoff: h.cutoff, why: `Orders closed at ${h.cutoff}` };
+  }
+  return { ...base, state: 'open', opens: h.opens || null, cutoff: h.cutoff || null, minutesLeft: cutoff != null ? Math.round((cutoff - now.h) * 60) : null, areaSure: cov.sure };
+}
 
 // ---------- the sources the engine searches, and what each needs to switch on ----------
 const SOURCES = [
