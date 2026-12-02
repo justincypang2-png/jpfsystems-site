@@ -3,7 +3,8 @@
 // 2) GET  /report?key=… : a summary for you (top searches, searches we didn't understand, clicks by shop…)
 // 3) GET  /export.csv?key=… : every event as a spreadsheet file
 // 4) GET  /search?q=…&area=SE15 : real products (photo, price, stock, delivery) from the shops' own feeds (loaded nightly by
-//    engine/import.mjs) plus live Amazon Prime items, CJ shops such as Argos, and eBay listings, grouped by when they arrive
+//    engine/import.mjs) plus live Amazon Prime items, CJ shops such as Argos, and eBay listings, grouped by when they arrive,
+//    and eBay sellers abroad who post to the UK when they cost less all-in (item + postage + any import VAT and fees)
 // 5) POST /ask          : the search assistant. Reads a vague search ("tv", "present for dad") and asks one short
 //    question with tap-able answers, or returns precise search words. Uses Cloudflare Workers AI (free daily allowance).
 // Stores no names, emails, IP addresses or cookies. Postcodes are cut to the area (e.g. "SE15").
@@ -18,7 +19,7 @@ const outward = pc => {
 };
 
 export default {
-  async fetch(req, env) {
+  async fetch(req, env, ctx) {
     const url = new URL(req.url);
     const origin = req.headers.get('Origin') || '';
     const cors = {
@@ -71,6 +72,7 @@ export default {
       const find = match => env.DB.prepare('SELECT p.*, bm25(pfts, 10.0, 4.0, 1.0) AS score FROM pfts JOIN products p ON p.rid = pfts.rowid WHERE pfts MATCH ? ORDER BY score LIMIT 120').bind(match).all().then(r => r.results);
       const area = (url.searchParams.get('area') || '').toUpperCase().replace(/[^A-Z0-9]/g, '').match(/^[A-Z]{1,2}\d[A-Z\d]?/)?.[0] || '';
       const livePromise = ebayLive(env, q, area).catch(() => []); // runs while the database is searched
+      const abroadPromise = ebayAbroad(env, q, area).catch(() => []); // the same search with sellers in other countries
       const amazonPromise = amazonLive(env, q).catch(() => []);
       const cjPromise = cjLive(env, q).catch(() => []);
       let rows = [];
@@ -128,7 +130,11 @@ export default {
           seen.add(key); liveCount[n] = (liveCount[n] || 0) + 1;
           const { acc, i, ...rest } = p; g.push({ ...rest, accessory: !!acc });
         });
-      return out({ products: [...groups.today, ...groups.tomorrow, ...groups.unknown, ...groups.later] });
+      const uk = [...groups.today, ...groups.tomorrow, ...groups.unknown, ...groups.later];
+      const abroadAll = (await abroadPromise).filter(p => words.every(w => has(p.name.toLowerCase(), w)));
+      const abroad = pickAbroad(abroadAll, uk, wantsAcc ? null : ACC);
+      if (abroadAll.length) logGap(env, ctx, q, uk, abroad, abroadAll.length);
+      return out({ products: [...uk, ...abroad.items] });
     }
 
     // ---------- record an event ----------
@@ -187,6 +193,11 @@ export default {
         q("SELECT area, COUNT(*) AS searches FROM events WHERE ts >= ? AND type = 'search' AND area IS NOT NULL GROUP BY area ORDER BY searches DESC LIMIT 20"),
         q("SELECT shop, SUM(sort = 'call') AS calls, SUM(sort = 'web') AS website_visits, COUNT(*) AS leads FROM events WHERE ts >= ? AND type = 'local' GROUP BY shop ORDER BY leads DESC"),
       ]);
+      // Searches where buying from abroad was cheaper, all costs included: the shortlist of products worth bringing in.
+      const priceGaps = await q(`SELECT q AS search, COUNT(*) AS searches, ROUND(AVG(uk_min), 2) AS uk_cheapest, ROUND(AVG(uk_fast_min), 2) AS uk_cheapest_today_or_tomorrow,
+        ROUND(AVG(abroad_min), 2) AS abroad_cheapest_all_in, ROUND(AVG(uk_min - abroad_min), 2) AS average_gap, MAX(same_item_save) AS best_same_item_saving,
+        GROUP_CONCAT(DISTINCT origin) AS from_countries FROM gaps WHERE ts >= ? AND abroad_min IS NOT NULL GROUP BY q
+        ORDER BY SUM(CASE WHEN uk_min > abroad_min THEN 1 ELSE 0 END) DESC, searches DESC LIMIT 30`).catch(() => []);
       const count = t => (byType.find(r => r.type === t) || {}).n || 0;
       const searches = count('search'), clicks = count('click');
       const report = {
@@ -209,6 +220,7 @@ export default {
         searches_by_hour_utc: byHour,
         leads_by_local_shop: localLeads,
         searches_by_area: byArea,
+        cheaper_from_abroad: priceGaps,
       };
       return new Response(JSON.stringify(report, null, 2), { headers: { 'Content-Type': 'application/json; charset=utf-8' } });
     }
@@ -257,7 +269,7 @@ async function ebayLive(env, q, area) {
     return {
       shop: 'eBay', seller: it.seller?.username || '', name: String(it.title || '').slice(0, 200), price: Number(it.price?.value),
       img: it.image?.imageUrl || it.thumbnailImages?.[0]?.imageUrl || '', url: it.itemAffiliateWebUrl || it.itemWebUrl,
-      stock: 'in', speed, cutoff: null, live: true, arriveDate: max,
+      stock: 'in', speed, cutoff: null, live: true, arriveDate: max, epid: it.epid || undefined,
       arrive: !maxD ? '' : speed === 'later' ? 'by ' + shortDate(maxD) + ' (seller’s estimate)' : 'seller’s estimate',
       fee: cost === 0 ? 'Free delivery' : cost != null ? `£${cost.toFixed(2)} delivery` : '',
     };
@@ -265,6 +277,98 @@ async function ebayLive(env, q, area) {
   if (LIVE_CACHE.size > 500) LIVE_CACHE.clear();
   LIVE_CACHE.set(key, { t: Date.now(), v });
   return v;
+}
+
+// ---------- from abroad: the same search on eBay, sellers in other countries who post to the UK ----------
+// Shown only when it is cheaper than buying in the UK, all costs included (or when no UK shop has it at all).
+// What it costs to bring an item into each country, on top of the price and postage. Only the UK for now; more countries in stage 2.
+// UK: on parcels worth £135 or less, eBay adds UK VAT at checkout and it is already in the price shown; no duty is due.
+// Above £135 the buyer pays 20% import VAT (on the item and postage), any duty, and the courier's clearance fee when it arrives.
+const IMPORT_RULES = { GB: { vat: 0.2, collectedUpTo: 135, clearanceFee: 12 } };
+const r2 = n => Math.round(n * 100) / 100;
+function importCost(dest, price, ship, from) {
+  const rule = IMPORT_RULES[dest];
+  if (!rule || from === dest) return { est: 0, note: '' };
+  if (price <= rule.collectedUpTo) return { est: 0, note: 'vat-in' };
+  return { est: r2(rule.vat * (price + (ship || 0)) + rule.clearanceFee), note: 'vat-door' };
+}
+const COUNTRY = { JP: 'Japan', CN: 'China', HK: 'Hong Kong', KR: 'South Korea', TW: 'Taiwan', US: 'United States', CA: 'Canada', AU: 'Australia',
+  DE: 'Germany', FR: 'France', IT: 'Italy', ES: 'Spain', NL: 'Netherlands', IE: 'Ireland', PL: 'Poland', BE: 'Belgium', SG: 'Singapore',
+  TH: 'Thailand', MY: 'Malaysia', IN: 'India', VN: 'Vietnam' };
+const countryName = c => { if (COUNTRY[c]) return COUNTRY[c]; try { return new Intl.DisplayNames(['en'], { type: 'region' }).of(c) || c; } catch { return c; } };
+async function ebayAbroad(env, q, area) {
+  if (!env.EBAY_CLIENT_ID || !env.EBAY_CLIENT_SECRET || !q) return [];
+  const key = 'abroad|' + q + '|' + area, hit = LIVE_CACHE.get(key);
+  if (hit && Date.now() - hit.t < 15 * 60 * 1000) return hit.v;
+  const token = await ebayToken(env);
+  // On eBay UK the location filter only offers WORLDWIDE, Europe or the EU, so UK sellers are taken out below.
+  const filter = 'buyingOptions:{FIXED_PRICE},conditions:{NEW},deliveryCountry:GB,itemLocationRegion:WORLDWIDE';
+  const ctx = 'contextualLocation=' + encodeURIComponent('country=GB,zip=' + (area || 'SE1')) + (env.EPN_CAMPAIGN_ID ? ',affiliateCampaignId=' + env.EPN_CAMPAIGN_ID : '');
+  const r = await fetch('https://api.ebay.com/buy/browse/v1/item_summary/search?limit=50&q=' + encodeURIComponent(q) + '&filter=' + encodeURIComponent(filter), {
+    headers: { Authorization: 'Bearer ' + token, 'X-EBAY-C-MARKETPLACE-ID': 'EBAY_GB', 'X-EBAY-C-ENDUSERCTX': ctx },
+  });
+  if (!r.ok) return [];
+  const j = await r.json(), today = londonDate(new Date()), tomorrow = londonDate(new Date(Date.now() + 864e5));
+  const v = (j.itemSummaries || []).map(it => {
+    const from = String(it.itemLocation?.country || '').toUpperCase();
+    if (!/^[A-Z]{2}$/.test(from) || from === 'GB' || (it.price?.currency && it.price.currency !== 'GBP')) return null;
+    // Cheapest postage the seller offers to this postcode; without a postage price we can't say what it costs all-in, so it's left out.
+    const so = (it.shippingOptions || []).filter(o => o.shippingCost).sort((a, b) => Number(a.shippingCost.value) - Number(b.shippingCost.value))[0];
+    if (!so) return null;
+    const price = Number(it.price?.value), ship = Number(so.shippingCost.value);
+    const maxD = so.maxEstimatedDeliveryDate ? new Date(so.maxEstimatedDeliveryDate) : null, max = maxD ? londonDate(maxD) : null;
+    const imp = importCost('GB', price, ship, from);
+    return {
+      shop: 'eBay', seller: it.seller?.username || '', name: String(it.title || '').slice(0, 200), price,
+      img: it.image?.imageUrl || it.thumbnailImages?.[0]?.imageUrl || '', url: it.itemAffiliateWebUrl || it.itemWebUrl,
+      stock: 'in', speed: !max ? 'later' : max <= today ? 'today' : max <= tomorrow ? 'tomorrow' : 'later', cutoff: null, live: true,
+      abroad: true, from, fromName: countryName(from), epid: it.epid || undefined,
+      arriveDate: max, arrive: max ? 'seller’s estimate' : 'Delivery date not given by the seller',
+      fee: ship === 0 ? 'Free delivery' : `£${ship.toFixed(2)} delivery`,
+      importEst: imp.est || undefined, importNote: imp.note || undefined, total: r2(price + ship + imp.est),
+    };
+  }).filter(p => p && p.price > 0 && p.url && p.name);
+  if (LIVE_CACHE.size > 500) LIVE_CACHE.clear();
+  LIVE_CACHE.set(key, { t: Date.now(), v });
+  return v;
+}
+// What a UK result costs with delivery. When a shop doesn't say, count a typical £3.99, so a missing charge never makes the UK look cheaper.
+function ukTotal(p) {
+  if (p.prime) return p.price;
+  const f = String(p.fee || ''); if (/free/i.test(f)) return p.price;
+  const m = f.match(/£\s*(\d+(?:\.\d+)?)/);
+  return p.price + (m ? parseFloat(m[1]) : 3.99);
+}
+// Keep overseas items that cost less all-in than the cheapest UK option (or everything, cheapest first, when no UK shop has it).
+// When eBay's catalogue says it's the very same product as a UK listing (same epid), say exactly how much less it is.
+function pickAbroad(list, uk, acc) {
+  if (!list.length) return { items: [], cheapest: null };
+  let c = list.map(p => ({ ...p, accessory: !!(acc && acc.test(p.name.toLowerCase())) }));
+  if (c.some(p => !p.accessory)) c = c.filter(p => !p.accessory);
+  c.sort((a, b) => a.total - b.total);
+  const ukReal = uk.filter(p => !p.accessory), ukMin = ukReal.length ? Math.min(...ukReal.map(ukTotal)) : null;
+  const same = new Map();
+  uk.forEach(p => { if (p.epid) { const t = ukTotal(p); if (!same.has(p.epid) || t < same.get(p.epid)) same.set(p.epid, t); } });
+  const items = c.map(p => { const s = p.epid != null ? same.get(p.epid) : undefined; return { ...p, save: s != null && s - p.total >= 1 ? r2(s - p.total) : undefined }; })
+    .filter(p => ukMin == null || p.total < ukMin || p.save)
+    .slice(0, 6)
+    .map(({ total, ...p }) => ({ ...p, onlyAbroad: ukMin == null ? true : undefined }));
+  return { items, cheapest: c[0] };
+}
+// Anonymous price-gap log: the search words, the cheapest UK and overseas totals and where the cheapest came from. Nothing about the person.
+// It shows which products are worth bringing in, and is written after the answer has gone so it never slows the search.
+function logGap(env, ctx, q, uk, pick, n) {
+  const job = (async () => {
+    try {
+      const ukReal = uk.filter(p => !p.accessory), fast = ukReal.filter(p => p.speed === 'today' || p.speed === 'tomorrow');
+      const min = a => (a.length ? r2(Math.min(...a)) : null);
+      const save = pick.items.reduce((m, p) => Math.max(m, p.save || 0), 0) || null;
+      await env.DB.prepare('INSERT INTO gaps (ts, q, uk_min, uk_fast_min, abroad_min, origin, same_item_save, n_abroad) VALUES (?, ?, ?, ?, ?, ?, ?, ?)')
+        .bind(new Date().toISOString(), q, min(ukReal.map(ukTotal)), min(fast.map(ukTotal)), pick.cheapest ? pick.cheapest.total : null,
+          pick.cheapest ? pick.cheapest.from : null, save, n).run();
+    } catch { /* table not created yet */ }
+  })();
+  if (ctx && typeof ctx.waitUntil === 'function') ctx.waitUntil(job);
 }
 
 // ---------- local shops (copied from local-shops.json into D1 by the importer) ----------

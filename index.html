@@ -498,7 +498,7 @@
   @keyframes shimmer{from{background-position:200% 0}to{background-position:-200% 0}}
   [hidden]{display:none !important}
   footer .amzfoot{margin:10px 0 0;font-size:calc((14px) * var(--fs,1));color:var(--muted)}
-  .hp{position:absolute;left:-10000px;top:auto;width:1px;height:1px;overflow:hidden} /* spam trap: people never see or fill it, bots do */ /* hidden always means hidden, even for rows with their own layout */
+  .hp{position:absolute;width:1px;height:1px;overflow:hidden;clip-path:inset(50%);white-space:nowrap;opacity:0;pointer-events:none} /* spam trap: people never see or fill it, bots do */ /* hidden always means hidden, even for rows with their own layout */
   section.assist{margin:0 0 24px;padding:0}
   .aform[hidden]{display:none}
   .alog{display:flex;flex-direction:column;gap:6px;margin:0 0 8px}
@@ -589,6 +589,11 @@
   .pcard.later .parr b,.pcard.unknown .parr b{color:var(--ink)}
   .pfee{margin:0;font-size:calc((14px) * var(--fs,1));color:var(--muted)}
   .ptotal{margin:0;font-size:calc((16px) * var(--fs,1));font-weight:700}
+  /* From abroad: where it ships from, what it costs at the door, and what's included */
+  .pshop .abadge{display:inline-block;font-size:calc((13px) * var(--fs,1));font-weight:700;color:var(--blue-dark);background:var(--blue-tint);border-radius:6px;padding:1px 8px;margin-left:8px;vertical-align:middle}
+  .pimp{margin:0;font-size:calc((14px) * var(--fs,1));color:var(--muted)}
+  .psave{margin:2px 0 0;font-size:calc((15px) * var(--fs,1));font-weight:700;color:var(--ok)}
+  .pgroup summary .pabwhere{margin-left:6px}
   .pbuy{margin-top:auto;display:flex;align-items:center;justify-content:center;min-height:48px;border-radius:12px;font-weight:700;text-decoration:none;background:var(--paper);color:var(--blue);border:2px solid var(--blue)}
   .pcard.first .pbuy{background:var(--blue);color:var(--on-fill)}
   .pbuy:hover{background:var(--blue-tint)} .pcard.first .pbuy:hover{background:var(--blue-dark)}
@@ -1864,6 +1869,9 @@
       [/charger|cable|adapter|case|protector|mouse|keyboard|bulb|batter|torch|lead|kettle|toaster|game|controller/i,[8,35]]];
     const band=(PRICE.find(([re])=>re.test(label))||[0,[6,30]])[1];
     const b=band[0]+h%(band[1]-band[0]+1), r=x=>Math.round(x)+0.99, img=artFor(label);
+    // From abroad: the same item from a seller in Japan, postage £3.20; over £135 the buyer also pays import VAT and a courier fee on delivery
+    const jp=r(b*0.55), jpImp=jp>135?Math.round((0.2*(jp+3.2)+12)*100)/100:0, jpSave=Math.round((r(b*0.9)-(jp+3.2+jpImp))*100)/100;
+    const day=n=>new Intl.DateTimeFormat('en-CA',{timeZone:'Europe/London'}).format(new Date(Date.now()+n*864e5));
     return [
       {shop:'Argos',name:label,price:r(b),was:r(b*1.15),stock:'in',speed:'today',cutoff:17,arrive:'by 10pm',fee:'£5.95 to £7.95 delivery'},
       {shop:'Argos',name:label+', bundle',price:r(b*1.4),stock:'low',speed:'today',cutoff:17,arrive:'by 10pm',fee:'£5.95 to £7.95 delivery'},
@@ -1874,7 +1882,9 @@
       {shop:'eBay',seller:'another-seller',live:true,name:label+', new',price:r(b*0.7),stock:'in',speed:'later',arriveDate:new Intl.DateTimeFormat('en-CA',{timeZone:'Europe/London'}).format(new Date(Date.now()+2*864e5)),arrive:'seller’s estimate',fee:'£3.49 delivery'},
       {shop:'eBay',seller:'example-seller',live:true,name:label+', new',price:r(b*0.6),stock:'in',speed:'later',arriveDate:new Intl.DateTimeFormat('en-CA',{timeZone:'Europe/London'}).format(new Date(Date.now()+3*864e5)),arrive:'seller’s estimate',fee:'£2.99 delivery'},
       {shop:'AliExpress',name:label+' (similar item)',price:r(b*0.35),stock:null,speed:'later',arrive:'usually 3 to 7 days from UK stock'},
-      {shop:'Temu',name:label+' (similar item)',price:r(b*0.3),stock:null,speed:'later',arrive:'usually 5 to 14 working days'}
+      {shop:'Temu',name:label+' (similar item)',price:r(b*0.3),stock:null,speed:'later',arrive:'usually 5 to 14 working days'},
+      {shop:'eBay',seller:'example-seller-jp',live:true,abroad:true,from:'JP',fromName:'Japan',name:label+', new',price:jp,stock:'in',speed:'later',arriveDate:day(10),arrive:'seller’s estimate',fee:'£3.20 delivery',
+        importNote:jpImp?'vat-door':'vat-in',importEst:jpImp||undefined,save:jpSave>=1?jpSave:undefined}
     ].map(p=>({...p,img,url:'#',sample:true}));
   }
   function showSkeleton(){
@@ -1985,12 +1995,19 @@
     return null;
   }
   let hasPrime=false; try{ hasPrime=localStorage.getItem('nolag-prime')==='1'; }catch(e){}
-  function totalOf(p){ // item + delivery when the shop says what delivery costs
+  function totalOf(p){ // item + delivery when the shop says what delivery costs (+ import VAT and fees paid on delivery, for some items from abroad)
     if(p.prime) return {v:p.price, known:hasPrime}; // free with Prime; without it Amazon shows its charge at checkout
-    const f=String(p.fee||'');
-    if(/free/i.test(f)) return {v:p.price, known:true};
+    const f=String(p.fee||''), imp=p.importEst||0;
+    if(/free/i.test(f)) return {v:p.price+imp, known:true};
     const m=f.match(/£\s*(\d+(?:\.\d+)?)/);
-    return m ? {v:p.price+parseFloat(m[1]), known:true} : {v:p.price, known:false};
+    return m ? {v:p.price+parseFloat(m[1])+imp, known:true} : {v:p.price+imp, known:false};
+  }
+  // Items from abroad: the price at your door. Up to £135 eBay adds the UK VAT at checkout; above that the buyer pays it, a courier fee and any duty on delivery.
+  function abroadLines(p){
+    const t=Math.round(totalOf(p).v*100)/100, door=p.importNote==='vat-door';
+    return `<p class="ptotal">${door?'About ':''}${GBP(t)} all-in to your door</p>`
+      + (door ? `<p class="pimp">Includes about ${GBP(p.importEst)} import VAT and courier fee, paid on delivery. Duty may also apply.</p>` : p.importNote==='vat-in' ? '<p class="pimp">UK VAT included</p>' : '')
+      + (p.save ? `<p class="psave">${GBP(p.save)} less than the same item from a UK seller</p>` : '');
   }
   function drawCalendar(items){
     const cells=[0,1,2,3,4,5,6,7].map(i=>{ const c=items.filter(x=>x.day!=null && (i===7 || x.day<=i)).map(x=>({...x,t:totalOf(x.p)})).sort((a,b)=>a.t.v-b.t.v)[0]; return {i,c}; });
@@ -2002,7 +2019,7 @@
       if(!c) return `<button type="button" class="pday none" disabled><span class="d">${dayLabel(i)}</span><span class="p">–</span><span class="sr">, nothing arrives by then</span></button>`;
       const tag = i===cheapDay ? 'Cheapest' : i===firstDay ? 'Fastest' : '';
       const price = GBP(Math.round(c.t.v*100)/100) + (c.t.known?'':'+');
-      return `<button type="button" class="pday${i===cheapDay?' cheap':''}${i===firstDay&&i!==cheapDay?' fast':''}" data-day="${i}" aria-pressed="${calSel===i}"><span class="d">${dayLabel(i)}</span><span class="p">${price}</span>${tag?`<span class="t">${tag}</span>`:''}<span class="sr">, ${i===7?'any day':'arrives by '+dayLong(i)}${c.t.known?'':', plus delivery'}</span></button>`;
+      return `<button type="button" class="pday${i===cheapDay?' cheap':''}${i===firstDay&&i!==cheapDay?' fast':''}" data-day="${i}" aria-pressed="${calSel===i}"><span class="d">${dayLabel(i)}</span><span class="p">${price}</span>${tag?`<span class="t">${tag}</span>`:''}<span class="sr">${i===7?(c.t.known?', any day':', any day, plus delivery'):', arrives by '+dayLong(i)}</span>${i!==7&&!c.t.known?'<span class="sr">, </span><span class="sr">plus delivery</span>':''}</button>`;
     }).join('');
     wrap.hidden=false;
     $('pcalon').hidden = calSel==null;
@@ -2083,27 +2100,34 @@
       return `<li class="pcard ${g}${first?' first':''}"${pk?` data-pick="${pk}"`:''}>
         <div class="pimg">${p.sample?'<span class="ptag">Sample</span>':''}${badge}<img src="${esc(p.img||phImg('No photo'))}" alt="" loading="lazy" referrerpolicy="no-referrer"></div>
         <div class="pbody">
-          <p class="pshop">${p.local?`<span class="notr">${shop}</span><span class="lbadge">Local shop</span>`:shop}${p.seller?`<span class="pseller">, sold by ${esc(p.seller)}</span>`:''}</p>
+          <p class="pshop">${p.local?`<span class="notr">${shop}</span><span class="lbadge">Local shop</span>`:shop}${p.seller?`<span class="pseller">, sold by ${esc(p.seller)}</span>`:''}${p.abroad?`<span class="abadge">Ships from ${esc(p.fromName||p.from)}</span>`:''}</p>
           <h4 class="pname">${esc(p.name)}</h4>
           <p class="pprice">${GBP(p.price)}${p.was?`<s><span class="sr">was </span>${GBP(p.was)}</s>`:''}</p>
           ${p.deal?`<p class="pdeal">${esc(p.deal)}</p>`:''}
           ${stock}
           <p class="parr">${arrival(p,g)}</p>
           ${p.fee?`<p class="pfee">${esc(p.fee)}${p.prime&&!hasPrime?' (without Prime, Amazon shows the charge)':''}</p>`:''}
-          ${flat?(()=>{ const t=totalOf(p); return t.known?`<p class="ptotal">${GBP(Math.round(t.v*100)/100)} with delivery</p>`:'<p class="ptotal">plus delivery</p>'; })():''}
+          ${p.abroad?abroadLines(p):flat?(()=>{ const t=totalOf(p); return t.known?`<p class="ptotal">${GBP(Math.round(t.v*100)/100)} with delivery</p>`:'<p class="ptotal">plus delivery</p>'; })():''}
           ${(()=>{ const tel=/^tel:/.test(p.url||''), loc=p.local?` data-local="${esc(p.shopId||'')}" data-act="${tel?'call':'web'}"`:'';
             return `<a class="pbuy${p.sample?' sample':''}" href="${esc(p.url)}"${tel?'':` target="_blank" rel="noopener${p.local?'':' sponsored'}"`} data-shop="${esc(p.shop.toLowerCase().slice(0,20))}" data-pos="${pos}"${loc}>${tel?'Call':p.live?'Buy on':'Buy at'} ${shop}<span class="sr">: ${esc(p.name)}, ${GBP(p.price)}${tel?'':' (opens in a new tab)'}</span></a>`; })()}
         </div></li>`; };
     const count=n=>`<small>${n} product${n>1?'s':''}</small>`;
     const block=(g,title)=>G[g].length ? `<div class="pgroup"><h3>${title} ${count(G[g].length)}</h3><ul class="pgrid">${G[g].map(p=>card(p,g)).join('')}</ul></div>` : '';
+    // Slower UK options and overseas sellers are kept apart: from abroad gets its own row, with the price at your door
+    const abroad=G.later.filter(p=>p.abroad); G.later=G.later.filter(p=>!p.abroad);
     const shopsLater=[...new Set(G.later.map(p=>p.shop))].slice(0,3).join(', ');
+    const abroadBlock=()=>{ if(!abroad.length) return '';
+      const low=Math.min(...abroad.map(p=>totalOf(p).v)), only=abroad.every(p=>p.onlyAbroad);
+      const where=[...new Set(abroad.map(p=>p.fromName||p.from))].slice(0,3).map(c=>`<span>${esc(c)}</span>`).join(', ');
+      return `<div class="pgroup pabroad"><details${only?' open':''}><summary>${only?'Only found abroad':'From abroad, if you can wait'} <small class="pabwhere">${where}</small> <small>from ${GBP(Math.round(low*100)/100)} all-in</small></summary><ul class="pgrid">${abroad.map(p=>card(p,'later')).join('')}</ul></details></div>`; };
     if(calSel!=null){
       // A day is chosen: one list, cheapest first, of everything that arrives by then (each card keeps its own arrival day)
       const pick=all.filter(x=>x.day!=null && (calSel===7 || x.day<=calSel)).map(x=>({...x,t:totalOf(x.p).v})).sort((a,b)=>a.t-b.t);
       const title = calSel===7 ? 'Cheapest overall, any delivery day' : calSel===0 ? 'Cheapest ways to have it today' : `Cheapest ways to have it by ${dayLong(calSel)}`;
       $('pgroups').innerHTML = `<div class="pgroup"><h3>${esc(title)} ${count(pick.length)}</h3><ul class="pgrid">${pick.map(x=>card(x.p,x.g,true)).join('')}</ul></div>`;
     } else $('pgroups').innerHTML = block('today','Arrives today') + block('tomorrow','Arrives tomorrow') + block('unknown','Delivery time not listed')
-      + (G.later.length ? `<div class="pgroup"><details${calSel!=null?' open':''}><summary>Takes longer, often cheaper <small>${G.later.length} from ${esc(shopsLater)}</small></summary><ul class="pgrid">${G.later.map(p=>card(p,'later')).join('')}</ul></details></div>` : '');
+      + (G.later.length ? `<div class="pgroup"><details${calSel!=null?' open':''}><summary>Takes longer, often cheaper <small>${G.later.length} from ${esc(shopsLater)}</small></summary><ul class="pgrid">${G.later.map(p=>card(p,'later')).join('')}</ul></details></div>` : '')
+      + abroadBlock();
     $('pgroups').querySelectorAll('img').forEach(i=>i.addEventListener('error',()=>{ i.src=phImg('No photo'); },{once:true}));
     const sample=prodList.some(p=>p.sample);
     $('pbanner').hidden=!sample;
@@ -2482,7 +2506,7 @@
   // Dates and times are re-written the way each language writes them. Shop and product names stay in English.
   const LANGS=[['en','English','English'],['fr','Français','French'],['es','Español','Spanish'],['de','Deutsch','German'],['it','Italiano','Italian'],['pt','Português','Portuguese'],['pl','Polski','Polish'],['zh','中文（简体）','Chinese'],['yue','廣東話（繁體）','Cantonese'],['ja','日本語','Japanese'],['ar','العربية','Arabic'],['hi','हिन्दी','Hindi']];
   const LOCALE={en:'en-GB',fr:'fr-FR',es:'es-ES',de:'de-DE',it:'it-IT',pt:'pt-PT',pl:'pl-PL',zh:'zh-CN',yue:'zh-HK',ja:'ja-JP',ar:'ar-u-nu-latn',hi:'hi-IN'};
-  const I18N={lang:'en',x:null,t:[]}, I18N_CACHE={}, I18N_VER='6';
+  const I18N={lang:'en',x:null,t:[]}, I18N_CACHE={}, I18N_VER='7';
   const TXT=new WeakMap(), ATT=new WeakMap(), I18N_ATTRS=['placeholder','aria-label','title','alt'];
   const splitSent=s=>s.split(/(?<![A-Z]\.[A-Z]\.)(?<=[.!?])\s+(?=[A-Z“])/);
   const tplRe=en=>new RegExp('^'+en.replace(/[.*+?^${}()|[\]\\]/g,'\\$&').replace(/\\\{#\d\\\}/g,'([\\d.,]+)').replace(/\\\{\d\\\}/g,'(.+?)')+'$');
