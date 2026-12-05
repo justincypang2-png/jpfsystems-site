@@ -202,6 +202,14 @@ const app = {
         accessoriesMovedDown: products.filter(p => p.accessory).length, ukCheapest: uk.filter(p => !p.accessory).length ? r2(Math.min(...uk.filter(p => !p.accessory).map(ukTotal))) : null } });
     }
 
+    // ---------- overseas supplier database: private, shown only in the engine view until JP decides to put it live ----------
+    // Open while no control key exists; once REPORT_KEY is saved it needs ?key= (the engine view sends the key saved in the control room).
+    if (url.pathname === '/suppliers' && req.method === 'GET') {
+      const reply = (b, status = 200) => new Response(JSON.stringify(b), { status, headers: { 'Content-Type': 'application/json', 'Access-Control-Allow-Origin': '*', 'Cache-Control': 'no-store' } });
+      if (env.REPORT_KEY && url.searchParams.get('key') !== env.REPORT_KEY) return reply({ locked: true, error: 'Needs your control key (saved in the control room on this device).' }, 401);
+      return reply(await supplierReport(env, (url.searchParams.get('q') || '').replace(/[<>]/g, '').replace(/\s+/g, ' ').trim().slice(0, 80)));
+    }
+
     // ---------- record an event ----------
     if (url.pathname === '/event' && req.method === 'POST') {
       if (!ALLOWED_ORIGINS.includes(origin)) return new Response('forbidden', { status: 403, headers: cors });
@@ -333,7 +341,7 @@ const SITE = 'https://www.jpfsystems.co';
 const LANGS = ['ar', 'de', 'es', 'fr', 'hi', 'it', 'ja', 'pl', 'pt', 'yue', 'zh'];
 const CHECK_LABELS = { database: 'Database', registry: 'Shop rules file', ebay: 'eBay UK (live products)', abroad: 'eBay sellers abroad',
   search: 'Search, end to end', ai: 'Search assistant (AI)', website: 'Website', languages: 'Translations', pages: 'Engine view and control room',
-  feeds: 'Nightly shop feeds', activity: 'Visitors (last 24 hours)', deep: 'Nightly deep test' };
+  feeds: 'Nightly shop feeds', activity: 'Visitors (last 24 hours)', suppliers: 'Overseas supplier research (private)', deep: 'Nightly deep test' };
 async function timed(name, fn) {
   const t = Date.now();
   try { const r = await fn(); return { name, label: CHECK_LABELS[name] || name, ms: Date.now() - t, ...r }; }
@@ -411,6 +419,14 @@ async function runChecks(env, ctx, app) {
       const day = new Date(Date.now() - 864e5).toISOString();
       const r = (await env.DB.prepare("SELECT SUM(type = 'search') AS s, SUM(type = 'click') AS c, SUM(type = 'doit') AS d FROM events WHERE ts >= ?").bind(day).all()).results[0];
       return { status: 'info', detail: `${Number(r.s) || 0} searches, ${Number(r.c) || 0} clicks to shops, ${Number(r.d) || 0} Do it for me` };
+    }),
+    timed('suppliers', async () => {
+      let r; try { r = (await env.DB.prepare("SELECT COUNT(*) AS n, SUM(status = 'verified') AS v, MAX(updated) AS u FROM suppliers").all()).results[0]; }
+      catch { return { status: 'info', detail: 'Supplier tables not set up yet' }; }
+      if (!r.n) return { status: 'info', detail: 'No suppliers yet' };
+      const hrs = r.u ? (Date.now() - Date.parse(r.u)) / 36e5 : 999;
+      const detail = `${r.n} suppliers, ${Number(r.v) || 0} verified; last research update ${hrs < 1 ? 'under an hour' : Math.round(hrs) + ' h'} ago`;
+      return hrs > 50 ? { status: 'warn', detail: detail + ' (the daily research has not run for 2 days)' } : { status: 'info', detail };
     }),
   ]);
   return checks;
@@ -799,4 +815,77 @@ function askAllowed(ip) {
   h.push(now); ASK_HITS.set(k, h);
   if (ASK_HITS.size > 5000) ASK_HITS.clear();
   return true;
+}
+
+// ---------- overseas supplier database (tables suppliers and supplier_changes, filled by the daily research task) ----------
+const MARKETS = { CN: 'China', JP: 'Japan', TW: 'Taiwan', HK: 'Hong Kong', KR: 'South Korea' };
+const ROUTE_ORDER = { direct: 0, proxy: 1, forwarder: 2, unknown: 3, none: 4 };
+const LANG_FOR = { ja: 'Japanese', 'zh-Hans': 'Simplified Chinese (mainland China)', 'zh-Hant': 'Traditional Chinese (Taiwan and Hong Kong)', ko: 'Korean' };
+// What a search is about, so it only meets suppliers that sell that kind of thing. Marketplaces that sell everything always match.
+const SUPPLIER_CATS = {
+  food: /\b(snacks?|ramen|noodles?|tea|matcha|sweets?|chocolates?|kit ?kats?|sauces?|spices?|coffee|rice|candy|sweets|biscuits?|crisps?|miso|seaweed|mochi)\b/,
+  beauty: /\b(skin ?care|sunscreen|sun ?cream|spf\d*|serums?|toners?|moisturi[sz]ers?|cleansers?|face ?masks?|sheet ?masks?|make ?up|lipsticks?|foundation|cosmetics?|lotions?|shampoo|perfume|nail)\b/,
+  health: /\b(vitamins?|supplements?|eye ?drops?|plasters?|thermometers?|face ?masks?|masks?|first ?aid)\b/,
+  electronics: /\b(chargers?|cables?|headphones?|earbuds?|earphones?|cameras?|lens(es)?|phones?|laptops?|keyboards?|mouse|consoles?|ps5|switch|speakers?|power ?banks?|adapters?|smart ?watch|tablets?|ipad|iphone)\b/,
+  fashion: /\b(clothes|t ?shirts?|shirts?|dress(es)?|jackets?|coats?|hoodies?|jeans|trousers|shoes|trainers|sneakers|bags?|handbags?|wallets?|socks|hats?|caps?|scarf|scarves)\b/,
+  toys: /\b(anime|figures?|figurines?|gundam|gunpla|lego|plush(ies)?|toys?|manga|trading ?cards?|pokemon|games?|model ?kits?|kawaii)\b/,
+  home: /\b(kitchen|rice ?cookers?|knife|knives|pans?|towels?|bedding|storage|lamps?|mugs?|bowls?|chopsticks|bento|teapots?)\b/,
+  books: /\b(books?|stationery|pens?|pencils?|notebooks?|planners?|washi|journals?)\b/,
+  baby: /\b(nappies|diapers|baby|babies|formula|wipes|toddler)\b/,
+};
+function supplierCategories(q) { const s = String(q || '').toLowerCase(); return Object.keys(SUPPLIER_CATS).filter(c => SUPPLIER_CATS[c].test(s)); }
+const listOf = v => String(v || '').split(',').map(x => x.trim()).filter(Boolean);
+const httpsList = v => { try { const j = JSON.parse(v || '[]'); return Array.isArray(j) ? j.filter(u => /^https:\/\/[^\s"'<>]+$/.test(u)).slice(0, 6) : []; } catch { return []; } };
+const TRANSLATED = new Map();
+async function translateQuery(env, q, lang) {
+  if (!q || !LANG_FOR[lang] || !env.AI) return q;
+  const k = lang + '|' + q.toLowerCase();
+  if (TRANSLATED.has(k)) return TRANSLATED.get(k);
+  try {
+    const out = await env.AI.run('@cf/meta/llama-3.1-8b-instruct-fast', { messages: [
+      { role: 'system', content: 'You translate shopping searches. Reply with only the search words in the requested language, the way a shopper in that country would type them into a shopping site. Keep brand names the way they are sold there. No quotes, no notes, one line.' },
+      { role: 'user', content: `Language: ${LANG_FOR[lang]}\nSearch: ${q}` }], max_tokens: 40, temperature: 0 });
+    const t = String((out && out.response) || '').split('\n')[0].replace(/["'<>「」“”]/g, '').trim().slice(0, 60) || q;
+    if (TRANSLATED.size > 500) TRANSLATED.clear();
+    TRANSLATED.set(k, t);
+    return t;
+  } catch { return q; }
+}
+async function supplierReport(env, q) {
+  let rows, changes = [];
+  try { rows = (await env.DB.prepare('SELECT * FROM suppliers').all()).results || []; }
+  catch { return { live: false, error: 'The supplier tables are not set up yet.', total: 0, markets: [], changes: [] }; }
+  try { changes = (await env.DB.prepare('SELECT c.ts, c.supplier, s.name, c.field, c.old, c.new, c.source FROM supplier_changes c LEFT JOIN suppliers s ON s.id = c.supplier ORDER BY c.ts DESC, c.id DESC LIMIT 20').all()).results || []; } catch {}
+  const now = Date.now(), stale = s => !s.checked || now - Date.parse(s.checked) > 30 * 864e5;
+  const open = rows.filter(s => s.status !== 'closed');
+  const markets = Object.entries(MARKETS).map(([code, name]) => {
+    const m = open.filter(s => s.market === code);
+    return { code, name, suppliers: m.length, verified: m.filter(s => s.status === 'verified').length, toCheck: m.filter(s => s.status !== 'verified').length,
+      directToUK: m.filter(s => s.uk_route === 'direct').length, viaService: m.filter(s => s.uk_route === 'proxy' || s.uk_route === 'forwarder').length,
+      noUK: m.filter(s => s.uk_route === 'none').length, needsRecheck: m.filter(s => s.status === 'verified' && stale(s)).length,
+      lastChecked: m.map(s => s.checked).filter(Boolean).sort().pop() || null };
+  });
+  const out = { live: false, note: 'Private: only the engine view shows this, until you decide to put it live.', total: open.length,
+    lastUpdate: rows.map(s => s.updated).filter(Boolean).sort().pop() || null, markets, changes };
+  if (!q) return out;
+  const cats = supplierCategories(q), byId = Object.fromEntries(rows.map(s => [s.id, s]));
+  const shops = open.filter(s => s.kind !== 'proxy' && s.kind !== 'forwarder');
+  const hits = shops.filter(s => listOf(s.sells).includes('everything') || listOf(s.sells).some(c => cats.includes(c)));
+  const every = s => listOf(s.sells).includes('everything') ? 1 : 0;
+  hits.sort((a, b) => (ROUTE_ORDER[a.uk_route] ?? 3) - (ROUTE_ORDER[b.uk_route] ?? 3) || (a.status === 'verified' ? 0 : 1) - (b.status === 'verified' ? 0 : 1)
+    || every(a) - every(b) || String(a.name).localeCompare(String(b.name)));
+  const top = hits.slice(0, 24), langs = [...new Set(top.map(s => s.lang).filter(l => LANG_FOR[l]))];
+  const tr = Object.fromEntries(await Promise.all(langs.map(async l => [l, await translateQuery(env, q, l)])));
+  out.query = { q, categories: cats, translations: tr };
+  out.matchCount = hits.length;
+  out.matches = top.map(s => {
+    const t = tr[s.lang] || q, tpl = /^https:\/\/[^\s"'<>]+$/.test(s.search_url || '') && (s.search_url || '').includes('{q}') ? s.search_url : '';
+    return { id: s.id, name: s.name, nameLocal: s.name_local, market: s.market, marketName: MARKETS[s.market] || s.market, kind: s.kind,
+      website: /^https:\/\//.test(s.website || '') ? s.website : '', route: s.uk_route || 'unknown', routeNote: s.uk_note || '',
+      via: listOf(s.via).map(v => (byId[v] && byId[v].name) || v), days: s.days || '', ukCards: s.uk_cards || 'unknown', api: s.api || '',
+      status: s.status, checked: s.checked, needsRecheck: s.status === 'verified' && stale(s),
+      why: every(s) ? 'Sells almost everything' : 'Sells ' + listOf(s.sells).filter(c => cats.includes(c)).join(', '),
+      searchedFor: t, searchLink: tpl ? tpl.replace('{q}', encodeURIComponent(t)) : (/^https:\/\//.test(s.website || '') ? s.website : ''), sources: httpsList(s.sources) };
+  });
+  return out;
 }

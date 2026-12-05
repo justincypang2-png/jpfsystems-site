@@ -36,3 +36,15 @@ CREATE INDEX IF NOT EXISTS idx_checks_run ON checks (run);
 CREATE TABLE IF NOT EXISTS incidents (id INTEGER PRIMARY KEY AUTOINCREMENT, name TEXT, opened TEXT, closed TEXT, detail TEXT, fixes TEXT, status TEXT);
 -- Ideas to improve NoLag. status: proposed (waiting for the founder), approved, declined, building, done. Nothing is built until approved.
 CREATE TABLE IF NOT EXISTS ideas (id INTEGER PRIMARY KEY AUTOINCREMENT, created TEXT, title TEXT, why TEXT, effort TEXT, source TEXT, status TEXT, decided TEXT, note TEXT);
+
+-- Overseas supplier database (private until JP puts it live). Filled and re-checked by the daily supplier research task.
+-- kind: marketplace, retailer, brand, proxy (buys for you in that country) or forwarder (gives you an address there).
+-- sells: comma list of everything, food, beauty, health, electronics, fashion, toys, home, books, baby.
+-- uk_route: direct (ships to the UK itself), proxy or forwarder (needs a service, listed in via), none, or unknown until checked.
+-- status: candidate (facts not checked yet), verified (facts checked against the supplier's own pages, see sources) or closed.
+-- search_url: the supplier's own search page with {q} where the search words go. sources: JSON list of the pages the facts came from.
+CREATE TABLE IF NOT EXISTS suppliers (id TEXT PRIMARY KEY, name TEXT, name_local TEXT, market TEXT, kind TEXT, website TEXT, sells TEXT, uk_route TEXT, uk_note TEXT, via TEXT, days TEXT, uk_cards TEXT, lang TEXT, search_url TEXT, api TEXT, sources TEXT, status TEXT, checked TEXT, added TEXT, updated TEXT, notes TEXT);
+CREATE INDEX IF NOT EXISTS idx_suppliers_market ON suppliers (market);
+-- Every change the research makes, so the engine view can show what changed and why.
+CREATE TABLE IF NOT EXISTS supplier_changes (id INTEGER PRIMARY KEY AUTOINCREMENT, ts TEXT, supplier TEXT, field TEXT, old TEXT, new TEXT, source TEXT);
+CREATE INDEX IF NOT EXISTS idx_supplier_changes_ts ON supplier_changes (ts);

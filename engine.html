@@ -66,6 +66,10 @@ pre{background:var(--soft);padding:12px;border-radius:10px;font-size:13px;max-he
 .st{font-weight:700;border-radius:6px;padding:1px 8px;font-size:13px;white-space:nowrap}.st.open{background:var(--ok-t);color:var(--ok)}.st.maybe,.st.not_open_yet{background:var(--warn-t);color:var(--warn)}
 .st.closed,.st.after_cutoff,.st.not_here{background:var(--soft);color:var(--muted)}.est{color:var(--warn);font-weight:700}.overdue{color:var(--warn);font-weight:700}
 td a{color:var(--blue)}
+.priv{display:inline-block;background:var(--warn-t);color:var(--warn);font-weight:700;border-radius:6px;padding:2px 10px;font-size:14px;margin-bottom:8px}
+.rt{font-weight:700;border-radius:6px;padding:1px 8px;font-size:13px;white-space:nowrap}.rt.direct{background:var(--ok-t);color:var(--ok)}.rt.proxy,.rt.forwarder{background:var(--blue-t);color:var(--blue)}
+.rt.none{background:var(--soft);color:var(--muted)}.rt.unknown{background:var(--warn-t);color:var(--warn)}
+.loc{color:var(--muted);font-size:14px}h3.sub{font-size:18px;margin:22px 0 8px}
 @media(max-width:900px){.flow{grid-template-columns:minmax(0,1fr);gap:14px}#wires{display:none}.stage{min-height:0}
   .stage::before{content:'↓';position:absolute;top:-17px;left:22px;color:var(--blue);font-weight:800;line-height:1}}
 @media(max-width:600px){table{font-size:13px}.stack thead{display:none}.stack tr{display:grid;padding-block:10px;border-bottom:1px solid var(--line)}.stack td{display:flow-root;border:0;padding:3px 0;padding-inline-start:7em;text-align:start}.stack td::before{content:attr(data-l);float:inline-start;width:6.5em;margin-inline-start:-7em;color:var(--muted)}.stack td:empty{display:none}}
@@ -119,6 +123,15 @@ td a{color:var(--blue)}
   <h2 id="h-prod">What the engine sent back</h2>
   <div id="prods"><p class="small">Run a search to see every product the engine returned, which source it came from and its price with delivery.</p></div>
   <details><summary>Raw answer from the engine</summary><pre id="raw">Nothing yet.</pre></details>
+</div></section>
+
+<section class="band" aria-labelledby="h-sup"><div class="wrap">
+  <h2 id="h-sup">Overseas suppliers</h2>
+  <p class="priv">Private: only this page shows it. The site won’t use it until you say go live.</p>
+  <p class="small" id="sup-sub">Every online shop in China, Japan, Taiwan, Hong Kong and Korea that could sell to UK shoppers, with how each gets to the UK. Researched in the background every day; every fact keeps the page it came from.</p>
+  <div id="sup-cov"><p class="small">Loading…</p></div>
+  <div id="sup-match"></div>
+  <div id="sup-chg"></div>
 </div></section>
 
 <script>
@@ -212,6 +225,36 @@ async function run(q,pc){
     :'<p class="small">The engine returned no real products for this search.</p>';
   $('raw').textContent=JSON.stringify(j,null,2);
 }
+const ROUTE={direct:'Ships to the UK',proxy:'Through a buying service',forwarder:'Through a forwarding address',none:'Doesn’t reach the UK',unknown:'Not checked yet'};
+const FIELD={uk_route:'Gets to the UK',status:'Status',days:'Delivery days',sells:'Sells',via:'Through',uk_cards:'Takes UK cards',search_url:'Search link',website:'Website',kind:'Type',added:'Added to the list',uk_note:'Note'};
+const val=(f,v)=>f==='uk_route'?(ROUTE[v]||v):f==='status'?({candidate:'not checked yet',verified:'checked',closed:'closed'}[v]||v):v;
+const ctlKey=()=>{ try{ return localStorage.getItem('nolag-control-key')||''; }catch(e){ return ''; } };
+const day=iso=>iso?new Date(iso).toLocaleDateString('en-GB',{day:'numeric',month:'short'}):'never';
+async function loadSuppliers(q){
+  if(q) $('sup-match').innerHTML=`<p class="small">Looking up overseas suppliers for “${esc(q)}”…</p>`;
+  let j; try{ const k=ctlKey(), r=await fetch(`${API}/suppliers?q=${encodeURIComponent(q||'')}${k?'&key='+encodeURIComponent(k):''}`,{cache:'no-store'}); j=await r.json(); }
+  catch(e){ $('sup-cov').innerHTML=`<p class="err">Couldn’t reach the supplier database (${esc(e.message)}).</p>`; $('sup-match').innerHTML=''; return; }
+  if(j.locked){ $('sup-cov').innerHTML='<p class="err">Locked: type your control key once in the <a href="control.html">control room</a> on this device, then reload this page.</p>'; $('sup-match').innerHTML=''; return; }
+  if(j.error){ $('sup-cov').innerHTML=`<p class="err">${esc(j.error)}</p>`; return; }
+  $('sup-sub').textContent=`${j.total} suppliers so far. Last research update: ${j.lastUpdate?ago(j.lastUpdate):'not started yet'}. Researched in the background every day; every fact keeps the page it came from.`;
+  $('sup-cov').innerHTML=`<table class="stack"><thead><tr><th>Market</th><th class="n">Suppliers</th><th class="n">Checked</th><th class="n">Still to check</th><th class="n">Ship to the UK</th><th class="n">Through a service</th><th class="n">Don’t reach the UK</th><th>Last checked</th></tr></thead><tbody>${j.markets.map(m=>`<tr>
+    <td data-l="Market"><b>${esc(m.name)}</b></td><td class="n" data-l="Suppliers">${m.suppliers}</td><td class="n" data-l="Checked">${m.verified}${m.needsRecheck?` <span class="overdue">(${m.needsRecheck} due again)</span>`:''}</td><td class="n" data-l="To check">${m.toCheck}</td>
+    <td class="n" data-l="To the UK">${m.directToUK}</td><td class="n" data-l="Via service">${m.viaService}</td><td class="n" data-l="Not to UK">${m.noUK}</td><td data-l="Last checked">${day(m.lastChecked)}</td></tr>`).join('')}</tbody></table>`;
+  if(q&&j.matches){
+    const Q=j.query||{}, cats=(Q.categories||[]).join(', ');
+    $('sup-match').innerHTML=`<h3 class="sub">Where “${esc(q)}” could come from abroad</h3><p class="small">${cats?`Read as: ${esc(cats)}. `:'Not sure what kind of item this is, so only shops that sell almost everything are shown. '}${j.matchCount} supplier${j.matchCount===1?'':'s'} match; ones that ship to the UK come first. The links open each shop’s own search, already in its language.</p>`+
+      (j.matches.length?`<table class="stack"><thead><tr><th>Supplier</th><th>Gets to the UK</th><th>Why it’s here</th><th>Search there</th><th>Checked</th></tr></thead><tbody>${j.matches.map(m=>`<tr>
+        <td data-l="Supplier"><b>${esc(m.name)}</b>${m.nameLocal?` <span class="loc">${esc(m.nameLocal)}</span>`:''}<br><span class="small">${esc(m.marketName)}, ${esc(m.kind)}</span></td>
+        <td data-l="To the UK"><span class="rt ${esc(m.route)}">${esc(ROUTE[m.route]||m.route)}</span>${m.via.length?`<br><span class="small">Via ${esc(m.via.join(', '))}</span>`:''}${m.days?`<br><span class="small">${esc(m.days)} days</span>`:''}${m.routeNote?`<br><span class="small">${esc(m.routeNote)}</span>`:''}</td>
+        <td data-l="Why">${esc(m.why)}</td>
+        <td data-l="Search">${m.searchLink?`<a href="${esc(m.searchLink)}" rel="noopener noreferrer" target="_blank">${esc(m.searchedFor)}</a>`:'–'}</td>
+        <td data-l="Checked">${m.status==='verified'?`${day(m.checked)}${m.needsRecheck?' <span class="overdue">due again</span>':''}${m.sources.length?'<br>'+m.sources.map((u,i)=>`<a href="${esc(u)}" rel="noopener noreferrer" target="_blank">Source ${i+1}</a>`).join(', '):''}`:'<span class="est">Not checked yet</span>'}</td></tr>`).join('')}</tbody></table>`
+      :'<p class="small">No supplier in the database sells this kind of thing yet.</p>');
+  } else if(!q) $('sup-match').innerHTML='<p class="small">Send a search above to see which overseas suppliers it would reach.</p>';
+  $('sup-chg').innerHTML=(j.changes||[]).length?`<h3 class="sub">Latest changes from the research</h3><table class="stack"><thead><tr><th>When</th><th>Supplier</th><th>What changed</th><th>Source</th></tr></thead><tbody>${j.changes.map(c=>`<tr><td data-l="When">${esc(ago(c.ts))}</td><td data-l="Supplier">${esc(c.name||c.supplier)}</td><td data-l="Changed">${esc(FIELD[c.field]||c.field)}: ${esc(val(c.field,c.old)||'–')} → ${esc(val(c.field,c.new)||'–')}</td><td data-l="Source">${/^https:\/\//.test(c.source||'')?`<a href="${esc(c.source)}" rel="noopener noreferrer" target="_blank">Page</a>`:esc(c.source||'')}</td></tr>`).join('')}</tbody></table>`:'';
+}
+$('f').addEventListener('submit',()=>loadSuppliers($('q').value.trim()));
+$('chips').addEventListener('click',e=>{ const b=e.target.closest('[data-q]'); if(b) loadSuppliers(b.dataset.q); });
 $('f').addEventListener('submit',e=>{ e.preventDefault(); const q=$('q').value.trim(); if(q) run(q,$('pc').value.trim().toUpperCase()); });
 $('chips').addEventListener('click',e=>{ const b=e.target.closest('[data-q]'); if(!b) return; $('q').value=b.dataset.q; run(b.dataset.q,$('pc').value.trim().toUpperCase()); });
 $('again').addEventListener('click',loadStatus);
@@ -232,7 +275,7 @@ async function loadRules(pc){
     <td>${(s.sources||[]).length?(s.sources||[]).map((x,i)=>`<a href="${esc(x.url)}" rel="noopener" target="_blank">Source ${i+1}</a>`).join(', '):'<span class="est">None yet</span>'}</td></tr>`).join('')}</tbody></table>`;
 }
 $('f').addEventListener('submit',()=>loadRules($('pc').value.trim().toUpperCase()));
-drawSources(null); loadStatus(); loadRules($('pc').value.trim().toUpperCase());
+drawSources(null); loadStatus(); loadRules($('pc').value.trim().toUpperCase()); loadSuppliers('');
 }
 </script>
 </body>
