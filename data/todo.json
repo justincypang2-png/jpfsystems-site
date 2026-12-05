@@ -70,6 +70,24 @@
       "title": "Optional: apply to Sovrn Commerce",
       "why": "A second shopping-search network (millions of products from hundreds of shops), useful where Kelkoo has gaps.",
       "done": false
+    },
+    {
+      "id": "direct-first-shops",
+      "title": "Get the first 3 shops onto NoLag Direct",
+      "why": "The sign-up page is live at jpfsystems.co/#sell. HQ > NoLag Direct > Invite shops lists fast-delivery shops the source finder found, with an email you can copy, check and send yourself. Each shop that joins adds its whole range with live prices, and you keep the customer relationship.",
+      "done": false
+    },
+    {
+      "id": "direct-approve",
+      "title": "Approve or turn down NoLag Direct applications in HQ",
+      "why": "New applications wait for you in HQ > NoLag Direct, with the product-file check already done. If HQ says the email isn't at the shop's own website, ask them to reply from the shop's address before approving. The daily care check reminds you.",
+      "done": false
+    },
+    {
+      "id": "direct-charging",
+      "title": "Later: decide Direct pricing and set up Stripe before charging any shop",
+      "why": "Shops are free while NoLag launches, and the terms promise 30 days' notice before any charge. HQ already drafts monthly statements per shop (per click, monthly or commission), but nothing can be charged until you choose a price, tell shops, and connect Stripe.",
+      "done": false
     }
   ]
 }
