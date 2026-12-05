@@ -210,6 +210,13 @@ const app = {
       return reply(await supplierReport(env, (url.searchParams.get('q') || '').replace(/[<>]/g, '').replace(/\s+/g, ' ').trim().slice(0, 80), url.searchParams.get('all') === '1'));
     }
 
+    // ---------- source finder: which shops NoLag could connect, and the permitted route for each (private, like /suppliers) ----------
+    if (url.pathname === '/sources' && req.method === 'GET') {
+      const reply = (b, status = 200) => new Response(JSON.stringify(b), { status, headers: { 'Content-Type': 'application/json', 'Access-Control-Allow-Origin': '*', 'Cache-Control': 'no-store' } });
+      if (env.REPORT_KEY && url.searchParams.get('key') !== env.REPORT_KEY) return reply({ locked: true, error: 'Needs your control key (type it once in HQ, Settings, on this device).' }, 401);
+      return reply(await sourceReport(env));
+    }
+
     // ---------- HQ: add or correct a supplier. Only with the control key; switched off until REPORT_KEY exists. Every change is logged. ----------
     if (url.pathname === '/admin/suppliers' && req.method === 'POST') {
       const reply = (b, status = 200) => new Response(JSON.stringify(b), { status, headers: { 'Content-Type': 'application/json', 'Access-Control-Allow-Origin': '*', 'Cache-Control': 'no-store' } });
@@ -962,4 +969,55 @@ async function saveSupplier(env, b) {
   await env.DB.batch([env.DB.prepare(`UPDATE suppliers SET ${sets.join(', ')} WHERE id = ?`).bind(...vals, id),
     ...changed.map(f => log(f, String(old[f] ?? ''), clean[f])), ...(addSrc && !changed.length ? [log('sources', '', src)] : [])]);
   return { ok: true, id, changed: addSrc ? [...changed, 'sources'] : changed };
+}
+
+// ---------- source finder (table shop_routes, filled by the "NoLag source finder" research task) ----------
+// The stage before the sources: for every shop worth having, which permitted route could bring its products into NoLag
+// (an affiliate network, an official API, the shop's own product file, or just a link to its own search), and whether NoLag
+// already has the code for that route. One network approval can unlock many shops, so routes are also counted per network.
+const ROUTES = {
+  ebay: { name: 'eBay Browse API', kind: 'api', built: true, live: env => sourceOn(env, 'ebay') },
+  amazon: { name: 'Amazon Creators API', kind: 'api', built: true, live: env => sourceOn(env, 'amazon'), needs: '10 Amazon sales in 30 days through your links, then the Creators API keys' },
+  awin: { name: 'Awin', kind: 'network', built: true, live: () => false, needs: 'Awin publisher approval, then the shop accepting NoLag; its feed then loads every night' },
+  cj: { name: 'CJ', kind: 'network', built: true, live: env => sourceOn(env, 'cj'), needs: 'The shop accepting NoLag on CJ, then the CJ keys' },
+  kelkoo: { name: 'Kelkoo Group', kind: 'network', built: false, needs: 'Kelkoo publisher approval; the connector is still to build' },
+  rakuten: { name: 'Rakuten Advertising', kind: 'network', built: false, needs: 'Publisher approval; the connector is still to build' },
+  impact: { name: 'impact.com', kind: 'network', built: false, needs: 'Publisher approval; the connector is still to build' },
+  webgains: { name: 'Webgains', kind: 'network', built: false, needs: 'Publisher approval; the connector is still to build' },
+  partnerize: { name: 'Partnerize', kind: 'network', built: false, needs: 'Publisher approval; the connector is still to build' },
+  tradedoubler: { name: 'Tradedoubler', kind: 'network', built: false, needs: 'Publisher approval; the connector is still to build' },
+  sovrn: { name: 'Sovrn Commerce', kind: 'network', built: false, needs: 'Publisher approval; the connector is still to build' },
+  api: { name: 'The shop’s own API', kind: 'api', built: false, needs: 'A developer key from the shop; the connector is still to build' },
+  file: { name: 'The shop’s own product file', kind: 'file', built: true, live: () => false, needs: 'The shop agreeing to share its file (List your shop, or asking them)' },
+  link: { name: 'Link to its own search', kind: 'link', built: true, live: () => true },
+};
+const ROUTE_STATUS = ['found', 'applied', 'approved', 'connected'];
+async function sourceReport(env) {
+  let rows;
+  try { rows = (await env.DB.prepare('SELECT * FROM shop_routes').all()).results || []; }
+  catch { return { ready: false, error: 'The source finder tables are not set up yet.', shops: [], networks: [] }; }
+  const parseRoutes = v => { try { const j = JSON.parse(v || '[]'); return Array.isArray(j) ? j : []; } catch { return []; } };
+  const shops = rows.map(r => {
+    const routes = parseRoutes(r.routes).filter(x => x && ROUTES[x.via]).map(x => {
+      const R = ROUTES[x.via];
+      return { via: x.via, name: R.name, kind: R.kind, built: R.built, live: !!(R.live && R.live(env)) && (x.via === 'link' || x.status === 'connected' || x.via === 'ebay'),
+        status: ROUTE_STATUS.includes(x.status) ? x.status : 'found', detail: String(x.detail || '').replace(/[<>]/g, '').slice(0, 200),
+        url: /^https:\/\/[^\s"'<>]+$/.test(x.url || '') ? x.url : '', needs: R.needs || '' };
+    });
+    const real = routes.filter(x => x.kind !== 'link');
+    const stage = routes.some(x => x.live && x.kind !== 'link') ? 'live' : real.some(x => x.built) ? 'ready' : real.length ? 'route' : 'found';
+    return { id: r.id, name: r.name, site: /^https:\/\//.test(r.site || '') ? r.site : '', market: r.market || 'GB', sells: listOf(r.sells), delivery: r.delivery || 'unknown',
+      routes, stage, needs: r.needs || '', notes: r.notes || '', status: r.status || 'candidate', checked: r.checked || null, updated: r.updated || null, sources: httpsList(r.sources) };
+  }).sort((a, b) => ['live', 'ready', 'route', 'found'].indexOf(a.stage) - ['live', 'ready', 'route', 'found'].indexOf(b.stage) || a.name.localeCompare(b.name));
+  // Per network or API: how many shops one approval would unlock, fastest delivery first.
+  const by = {};
+  shops.forEach(s => s.routes.filter(x => x.kind !== 'link').forEach(x => {
+    const n = by[x.via] || (by[x.via] = { via: x.via, name: x.name, kind: x.kind, built: x.built, live: false, needs: x.needs, shops: [], nextDay: 0 });
+    n.shops.push(s.name); if (s.delivery === 'same_day' || s.delivery === 'next_day') n.nextDay++; if (x.live) n.live = true;
+  }));
+  const networks = Object.values(by).sort((a, b) => Number(a.live) - Number(b.live) || b.nextDay - a.nextDay || b.shops.length - a.shops.length);
+  const count = st => shops.filter(s => s.stage === st).length;
+  return { ready: true, note: 'Private: the shops NoLag could connect and how. Filled by the source finder research task.', total: shops.length,
+    pipeline: { found: shops.length, route: shops.length - count('found'), ready: count('ready') + count('live'), live: count('live') },
+    lastUpdate: rows.map(r => r.updated).filter(Boolean).sort().pop() || null, networks, shops };
 }

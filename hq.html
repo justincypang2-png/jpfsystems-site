@@ -91,6 +91,7 @@ iframe{width:100%;height:calc(100vh - 170px);min-height:600px;border:1px solid v
   <a href="#overview">Overview</a>
   <a href="#health">Health <span class="n" id="n-health" hidden></span></a>
   <a href="#engine">Engine</a>
+  <a href="#sources">Source finder</a>
   <a href="#suppliers">Suppliers</a>
   <a href="#ideas">Ideas <span class="n" id="n-ideas" hidden></span></a>
   <a href="#sandbox">Sandbox <span class="n" id="n-sandbox" hidden></span></a>
@@ -129,6 +130,18 @@ iframe{width:100%;height:calc(100vh - 170px);min-height:600px;border:1px solid v
   <h1 id="h-engine">Engine</h1>
   <p class="sub">Send a search through the live engine and watch each part work, including the private overseas suppliers. <a href="engine.html" target="_blank" rel="noopener">Open on its own page</a>.</p>
   <iframe id="engine-frame" title="NoLag engine view" loading="lazy"></iframe>
+</section>
+
+<section class="view" id="v-sources" aria-labelledby="h-src">
+  <h1 id="h-src">Source finder</h1>
+  <p class="sub">The step before the sources: shops NoLag could connect, and the permitted way to bring each one’s products in (an affiliate network, an official API, the shop’s own product file, or a link to its search). The source finder research task adds and checks shops every 2 hours. One network approval can unlock many shops at once.</p>
+  <div id="src-note"></div>
+  <div class="figs" id="src-pipe"></div>
+  <h2>Unlock the most shops</h2>
+  <p class="cap">Each line is one approval or key. Shops with next-day or faster delivery count first.</p>
+  <ul class="list" id="src-nets"></ul>
+  <h2>Every shop found</h2>
+  <div id="src-list"></div>
 </section>
 
 <section class="view" id="v-suppliers" aria-labelledby="h-sup">
@@ -203,7 +216,7 @@ iframe{width:100%;height:calc(100vh - 170px);min-height:600px;border:1px solid v
     <tr><td data-l="Tool"><a href="https://github.com/justincypang2-png/jpfsystems-site/settings/secrets/actions" target="_blank" rel="noopener">GitHub: keys (secrets)</a></td><td data-l="Use">Where you save REPORT_KEY, the eBay keys and the rest. Only you do this.</td></tr>
     <tr><td data-l="Tool"><a href="https://dash.cloudflare.com/" target="_blank" rel="noopener">Cloudflare</a></td><td data-l="Use">The engine (Worker “nolag-api”), the sandbox (Worker “nolag-lab”) and the database (“nolag”): logs, and every table row.</td></tr>
     <tr><td data-l="Tool"><a href="https://platform.claude.com/" target="_blank" rel="noopener">Claude Console</a></td><td data-l="Use">Where you create the Claude API key for the “Claude finds other shops” experiment, see what it costs and set a spending limit.</td></tr>
-    <tr><td data-l="Tool">Claude scheduled tasks</td><td data-l="Use">Research and development every hour (fills the Sandbox), daily care check at 5:47am and supplier research at 2:37am. Pause or change them in your Claude scheduled tasks.</td></tr>
+    <tr><td data-l="Tool">Claude scheduled tasks</td><td data-l="Use">Research and development every hour (fills the Sandbox), source finder every 2 hours, daily care check at 5:47am and supplier research at 2:37am. Pause or change them in your Claude scheduled tasks.</td></tr>
     <tr><td data-l="Tool">Claude project “Project NoLag”</td><td data-l="Use">The Project Log and the Marketing &amp; SEO page. Start a chat there to change anything here.</td></tr>
   </tbody></table>
 </section>
@@ -242,7 +255,7 @@ const getKey=()=>{ try{ return localStorage.getItem('nolag-control-key')||''; }c
 let H=null,S=null,TODO=null,SUP=null,EDITING=null,LABD=null;
 
 // ---------- sections ----------
-const VIEWS=['overview','health','engine','suppliers','ideas','sandbox','needs','rules','tools','settings'];
+const VIEWS=['overview','health','engine','sources','suppliers','ideas','sandbox','needs','rules','tools','settings'];
 function show(){ const v=VIEWS.includes(location.hash.slice(1))?location.hash.slice(1):'overview';
   VIEWS.forEach(x=>$('v-'+x).classList.toggle('on',x===v));
   document.querySelectorAll('#nav a').forEach(a=>a.toggleAttribute('aria-current',a.getAttribute('href')==='#'+v)&&a.setAttribute('aria-current','page'));
@@ -250,6 +263,7 @@ function show(){ const v=VIEWS.includes(location.hash.slice(1))?location.hash.sl
   if(v==='engine'&&!$('engine-frame').src) $('engine-frame').src='engine.html'+(API.startsWith('http://localhost')?'?api='+encodeURIComponent(API):'');
   if(v==='rules'&&!$('rules').dataset.loaded) loadRules();
   if(v==='sandbox') loadLab();
+  if(v==='sources') loadSources();
   document.title=(v==='overview'?'':$('v-'+v).querySelector('h1').textContent+' · ')+'NoLag HQ'; }
 window.addEventListener('hashchange',()=>{ show(); window.scrollTo(0,0); });
 
@@ -344,6 +358,25 @@ document.addEventListener('click',async e=>{ const b=e.target.closest('[data-d]'
   b.disabled=false; });
 $('addidea').addEventListener('submit',async e=>{ e.preventDefault(); const t=$('ititle').value.trim(), m=$('addmsg'); if(!t){ m.textContent='Write the idea first.'; m.className='msg bad'; return; }
   if(await post('/ideas',{action:'add',title:t,why:$('iwhy').value.trim()},m)){ m.textContent='Added and approved.'; m.className='msg good'; $('ititle').value=''; $('iwhy').value=''; load(); } });
+
+// ---------- source finder: shops NoLag could connect, and how ----------
+const STAGE={live:['ok','Live on NoLag'],ready:['info','Code ready, needs approval'],route:['warn','Route found, code to build'],found:['','Route not found yet']};
+const DELIV={same_day:'Same-day',next_day:'Next-day',standard:'Standard delivery',unknown:'Delivery not checked'};
+const RST={found:'found',applied:'you applied',approved:'approved',connected:'connected'};
+async function loadSources(){
+  const k=getKey(); let D;
+  try{ D=await fetch(`${API}/sources${k?'?key='+encodeURIComponent(k):''}`,{cache:'no-store'}).then(r=>r.json()); }catch(e){ D={error:'The engine didn’t answer ('+e.message+').'}; }
+  if(D.locked){ $('src-note').innerHTML='<p class="note">Locked: type your control key in <a href="#settings">Settings</a> on this device.</p>'; $('src-pipe').innerHTML=$('src-nets').innerHTML=$('src-list').innerHTML=''; return; }
+  if(D.error||!D.ready){ $('src-note').innerHTML=`<p class="note">${esc(D.error||'Not ready yet.')}</p>`; return; }
+  $('src-note').innerHTML=D.lastUpdate?`<p class="cap">Last research update ${esc(ago(D.lastUpdate))}.</p>`:'<p class="cap">The research task hasn’t added shops yet.</p>';
+  const P=D.pipeline; $('src-pipe').innerHTML=[[P.found,'shops found'],[P.route,'with a permitted route'],[P.ready,'code already built'],[P.live,'live on NoLag']].map(([b,t])=>`<div class="fig"><b>${esc(b)}</b><span>${esc(t)}</span></div>`).join('');
+  $('src-nets').innerHTML=(D.networks||[]).filter(n=>!n.live).slice(0,8).map(n=>`<li class="item"><h3><span class="st ${n.built?'building':'proposed'}">${n.built?'Code built':'Code to build'}</span>${esc(n.name)}: ${n.shops.length} shop${n.shops.length===1?'':'s'}${n.nextDay?`, ${n.nextDay} with next-day or faster`:''}</h3><p>${esc(n.needs)}</p><p class="cap">${esc(n.shops.slice(0,12).join(', '))}${n.shops.length>12?' and more':''}</p></li>`).join('')||'<li class="empty">Nothing to unlock yet.</li>';
+  $('src-list').innerHTML=(D.shops||[]).length?`<table class="stack"><thead><tr><th>Shop</th><th>Stage</th><th>How it could connect</th><th>What it needs</th></tr></thead><tbody>${D.shops.map(s=>`<tr>
+    <td data-l="Shop"><b>${s.site?`<a href="${esc(s.site)}" target="_blank" rel="noopener noreferrer">${esc(s.name)}</a>`:esc(s.name)}</b><br><span class="cap">${esc(DELIV[s.delivery]||s.delivery)}${s.sells.length?', '+esc(s.sells.join(', ')):''}</span></td>
+    <td data-l="Stage"><span class="pill ${STAGE[s.stage][0]}">${STAGE[s.stage][1]}</span></td>
+    <td data-l="Routes">${s.routes.map(x=>`${x.url?`<a href="${esc(x.url)}" target="_blank" rel="noopener noreferrer">${esc(x.name)}</a>`:esc(x.name)} <span class="cap">(${esc(RST[x.status]||x.status)}${x.detail?', '+esc(x.detail):''})</span>`).join('<br>')||'<span class="est">Not checked yet</span>'}</td>
+    <td data-l="Needs">${esc(s.needs||'–')}</td></tr>`).join('')}</tbody></table>`:'<p class="empty">No shops yet.</p>';
+}
 
 // ---------- sandbox (the lab: experiments away from the live site) ----------
 const XST={ready:'Waiting for you',testing:'Being tested',building:'Being built',idea:'Idea',approved:'Approved, going live',published:'Live',parked:'Set aside',rejected:'Rejected'};
@@ -525,7 +558,7 @@ function drawSettings(){
 $('keyform').addEventListener('submit',e=>{ e.preventDefault(); const v=$('ckey').value.trim(), m=$('keymsg');
   try{ if(!v) throw new Error('empty'); localStorage.setItem('nolag-control-key',v); m.textContent='Saved on this device.'; m.className='msg good'; $('ckey').value=''; }
   catch(err){ m.textContent=err.message==='empty'?'Type the key first.':'This browser won’t store it; private browsing may be on.'; m.className='msg bad'; }
-  if(H){ drawSettings(); drawOverview(); drawIdeas(); } loadSuppliers(); loadLab(); });
+  if(H){ drawSettings(); drawOverview(); drawIdeas(); } loadSuppliers(); loadLab(); if(location.hash==='#sources') loadSources(); });
 $('keyclear').addEventListener('click',()=>{ try{ localStorage.removeItem('nolag-control-key'); }catch(e){} $('keymsg').textContent='Removed from this device.'; $('keymsg').className='msg good'; if(H){ drawSettings(); drawOverview(); } loadSuppliers(); });
 
 $('runnow').addEventListener('click',async()=>{ const b=$('runnow'); b.disabled=true; b.textContent='Checking every part…'; await load(true); b.disabled=false; b.textContent='Run checks now'; });
