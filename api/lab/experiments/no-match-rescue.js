@@ -1,0 +1,67 @@
+// Experiment: when a search finds nothing, offer links to the same search on the UK shops most likely to sell it.
+// Why: in the week to 5 Dec, 3 of 12 searches matched nothing, and on 5 Dec "Laptop" and "laptop GTX1050 graphics card" came back with
+// 0 results, so the shopper had nowhere to go. NoLag copies nothing here: it only builds links to each shop's OWN search page.
+// It guesses what kind of thing was searched for (electronics, health and beauty, baby, toys, home) from simple words, then puts the
+// shops that sell that kind of thing first (from the source finder's shop list, shop_routes), then the everything shops.
+// Publishing plan: on the live site, under "Nothing matched", show up to 5 of these links (the Amazon link keeps the NoLag tag).
+import { UK_SHOPS } from './open-every-shop.js';
+import { httpsUrl, wordsOf } from './lib.js';
+
+// Simple word lists for the kind of thing searched for. A word matches if the search contains it (or it plus "s").
+export const KINDS = {
+  electronics: ['laptop', 'notebook', 'computer', 'pc', 'gpu', 'graphics', 'gtx', 'rtx', 'monitor', 'keyboard', 'mouse', 'ssd', 'hdmi', 'usb', 'cable',
+    'charger', 'phone', 'iphone', 'samsung', 'tablet', 'ipad', 'tv', 'television', 'headphone', 'earbud', 'speaker', 'bluetooth', 'ps5', 'ps4',
+    'playstation', 'xbox', 'nintendo', 'switch', 'controller', 'console', 'camera', 'printer', 'ink', 'router', 'kettle', 'toaster', 'fryer',
+    'hoover', 'vacuum', 'drill', 'lamp', 'radiator', 'heater', 'fan', 'dryer', 'toothbrush'],
+  health: ['paracetamol', 'ibuprofen', 'vitamin', 'plaster', 'cold', 'flu', 'allergy', 'hayfever', 'medicine', 'thermometer', 'toothpaste', 'toothbrush'],
+  beauty: ['perfume', 'aftershave', 'sunscreen', 'spf', 'moisturiser', 'moisturizer', 'serum', 'shampoo', 'conditioner', 'makeup', 'mascara',
+    'lipstick', 'foundation', 'skincare', 'cream', 'lotion', 'deodorant', 'nail', 'hair'],
+  baby: ['baby', 'nappy', 'nappies', 'wipes', 'formula', 'dummy', 'pram', 'buggy', 'bottle'],
+  toys: ['lego', 'toy', 'toys', 'game', 'puzzle', 'doll', 'pokemon', 'barbie', 'nerf', 'jigsaw'],
+  home: ['candle', 'towel', 'duvet', 'pillow', 'mug', 'pan', 'knife', 'umbrella', 'mat', 'blanket', 'radiator', 'heater', 'lamp'],
+};
+export function kindsOf(q) {
+  const words = String(q || '').toLowerCase().split(/[^\p{L}\p{N}]+/u).filter(Boolean);
+  // "gtx1050" and "rtx4060" count as graphics cards.
+  const has = w => words.some(x => x === w || x === w + 's' || x + 's' === w || ((w === 'gtx' || w === 'rtx') && x.startsWith(w)));
+  return Object.keys(KINDS).filter(k => KINDS[k].some(has));
+}
+// What each of the built-in shops sells (the source finder's own rows win when they exist).
+const BUILT_IN_SELLS = { argos: 'electronics,home,toys', amazon: 'everything', currys: 'electronics,home', johnlewis: 'home,electronics,toys,beauty',
+  boots: 'health,beauty,baby', ebay: 'everything' };
+const MAX_LINKS = 5;
+
+export function pickShops(q, kinds, routes) {
+  const byId = new Map((routes || []).filter(r => !r.hidden).map(r => [r.id, r]));
+  const shops = UK_SHOPS.map(s => ({ id: s.id, name: s.name, url: s.url(q), sells: (byId.get(s.id)?.sells || BUILT_IN_SELLS[s.id] || '').split(',') }));
+  // Shops the source finder found that have a confirmed search page (search_url with {q} in it), UK only.
+  for (const r of byId.values()) {
+    if (shops.some(s => s.id === r.id) || r.market !== 'GB' || !r.search_url || !String(r.search_url).includes('{q}')) continue;
+    const url = httpsUrl(String(r.search_url).replace('{q}', encodeURIComponent(q)));
+    if (url) shops.push({ id: r.id, name: String(r.name || r.id).slice(0, 40), url, sells: String(r.sells || '').split(',') });
+  }
+  const score = s => (s.sells.some(x => kinds.includes(x.trim())) ? 2 : 0) + (s.sells.includes('everything') ? 1 : 0);
+  const ranked = shops.map((s, i) => ({ ...s, i, score: score(s) })).sort((a, b) => b.score - a.score || a.i - b.i);
+  // With no idea what it is, only the everything shops make sense; otherwise shops that sell that kind of thing, then everything shops.
+  return ranked.filter(s => kinds.length ? s.score > 0 : s.sells.includes('everything')).slice(0, MAX_LINKS)
+    .map(({ id, name, url, score }) => ({ id, name, url, why: score >= 2 ? 'Sells ' + kinds.join(' and ') : 'Sells almost everything' }));
+}
+
+export default {
+  id: 'no-match-rescue',
+  async run({ env, q, area, live }) {
+    const res = await live('/search?q=' + encodeURIComponent(q) + '&area=' + encodeURIComponent(area || '')).catch(() => null);
+    if (!res) return { ok: false, error: 'The live search didn’t answer, so the lab couldn’t tell whether anything matched.' };
+    const liveResults = (res.products || []).length;
+    let routes = [];
+    try { routes = (await env.DB.prepare('SELECT id, name, market, sells, search_url, hidden FROM shop_routes').all()).results || []; } catch { /* table not there */ }
+    const kinds = kindsOf(q), links = pickShops(q, kinds, routes);
+    const wouldShow = liveResults === 0;
+    return {
+      ok: links.length > 0, links, liveResults, kinds,
+      summary: { found: links.length, liveResults, wouldShow: wouldShow ? 1 : 0, guessedKind: kinds.length ? 1 : 0 },
+      verdict: (wouldShow ? `The live search found nothing for “${q}”, so shoppers would see ` : `The live search found ${liveResults} result${liveResults === 1 ? '' : 's'}, so nothing extra would show; if it had found nothing, shoppers would see `) +
+        `${links.length} shop link${links.length === 1 ? '' : 's'} (${links.map(l => l.name).join(', ')})` + (kinds.length ? `, chosen for ${kinds.join(' and ')}.` : ', the shops that sell almost everything (the kind of item wasn’t clear).'),
+    };
+  },
+};

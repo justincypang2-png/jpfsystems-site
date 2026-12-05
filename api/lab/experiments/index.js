@@ -4,5 +4,6 @@ import ebayAsia from './ebay-asia.js';
 import openEveryShop from './open-every-shop.js';
 import claudeWebSearch from './claude-web-search.js';
 import shopPermissions from './shop-permissions.js';
+import noMatchRescue from './no-match-rescue.js';
 
-export const EXPERIMENTS = Object.fromEntries([ebayAsia, openEveryShop, claudeWebSearch, shopPermissions].map(e => [e.id, e]));
+export const EXPERIMENTS = Object.fromEntries([ebayAsia, openEveryShop, claudeWebSearch, shopPermissions, noMatchRescue].map(e => [e.id, e]));
