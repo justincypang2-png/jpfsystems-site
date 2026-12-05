@@ -83,17 +83,20 @@ const ymd = d => d.toISOString().slice(0, 10);
 // same_day: today if before the cut-off and today is a delivery day, otherwise the next delivery day.
 // next_day: the order is sent on the next working day it can be (today if before the cut-off; weekends count only if the shop
 // delivers only at weekends), and arrives on the next delivery day after that. Cautious on purpose: never promise too early.
-export function arrival(kind, cutoff, days, now) {
+// Days couriers don't move parcels, on top of the official bank holidays passed in: Christmas Day, Boxing Day and New Year's Day.
+const CLOSED_MD = ['12-25', '12-26', '01-01'];
+export function arrival(kind, cutoff, days, now, holidays = []) {
   const dd = dayList(days); if (!dd.length || (kind !== 'same_day' && kind !== 'next_day')) return null;
   const base = new Date(now.date + 'T12:00:00Z'), h = cutoffHour(cutoff), late = h != null && now.h >= h;
   const at = i => new Date(base.getTime() + i * 864e5);
+  const open = (d, list) => list.includes(d.getUTCDay()) && !holidays.includes(ymd(d)) && !CLOSED_MD.includes(ymd(d).slice(5));
   if (kind === 'same_day') {
-    for (let i = late ? 1 : 0; i < 9; i++) if (dd.includes(at(i).getUTCDay())) return { date: ymd(at(i)), days: i };
+    for (let i = late ? 1 : 0; i < 14; i++) if (open(at(i), dd)) return { date: ymd(at(i)), days: i };
     return null;
   }
   const weekdays = dd.filter(d => d >= 1 && d <= 5), send = weekdays.length ? weekdays : dd;
-  let s = late ? 1 : 0; while (s < 9 && !send.includes(at(s).getUTCDay())) s++;
-  for (let i = s + 1; i < s + 9; i++) if (dd.includes(at(i).getUTCDay())) return { date: ymd(at(i)), days: i };
+  let s = late ? 1 : 0; while (s < 14 && !open(at(s), send)) s++;
+  for (let i = s + 1; i < s + 14; i++) if (open(at(i), dd)) return { date: ymd(at(i)), days: i };
   return null;
 }
 

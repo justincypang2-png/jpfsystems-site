@@ -23,6 +23,11 @@ const wed = { date: '2026-12-09', h: 14 }, wedLate = { date: '2026-12-09', h: 21
 ok(D.arrival('next_day', '20:00', '1,2,3,4,5,6', wed).date === '2026-12-10' && D.arrival('next_day', '20:00', '1,2,3,4,5,6', wedLate).date === '2026-12-11', 'next day: tomorrow before the cut-off, the day after once it has passed');
 ok(D.arrival('next_day', '20:00', '1,2,3,4,5,6', { date: '2026-12-11', h: 10 }).date === '2026-12-12' && D.arrival('next_day', '20:00', '1,2,3,4,5,6', { date: '2026-12-12', h: 10 }).date === '2026-12-15', 'a Monday-to-Saturday shop: Friday morning arrives Saturday; Saturday orders are sent Monday, arriving Tuesday');
 ok(D.arrival('next_day', '20:00', '1,2,3,4,5', fri).date === '2026-12-15', 'a Friday-night order from a Monday-to-Friday shop arrives on Tuesday');
+{ const H = ['2026-12-25', '2026-12-28', '2027-01-01'];
+  ok(D.arrival('next_day', '20:00', '1,2,3,4,5,6', { date: '2026-12-23', h: 10 }, H).date === '2026-12-24'
+    && D.arrival('next_day', '20:00', '1,2,3,4,5,6', { date: '2026-12-24', h: 10 }, H).date === '2026-12-29'
+    && D.arrival('next_day', '20:00', '1,2,3,4,5,6', { date: '2026-12-24', h: 21 }, H).date === '2026-12-30'
+    && D.arrival('same_day', '15:00', '1,2,3,4,5,6', { date: '2026-12-25', h: 9 }, H).date === '2026-12-29', 'Christmas: nothing arrives on 25, 26 or 28 Dec (bank holiday); Christmas Eve orders arrive Tue 29 Dec'); }
 ok(D.arrival('same_day', '15:00', '1,2,3,4,5,6', sat).days === 0 && D.arrival('same_day', '15:00', '1,2,3,4,5', sat).date === '2026-12-14', 'same day: today if it delivers today, otherwise the next delivery day');
 const chk = D.checkFeed([it, { ...it, id: 'a1' }, { ...it, id: 'a2', price: null }, { ...it, id: 'a3', url: 'https://other.test/x' }, { ...it, id: 'a4', img: '' }], shopRow);
 ok(chk.items === 5 && chk.usable === 3 && chk.dupes === 1 && chk.noPrice === 1 && chk.offSite === 1 && chk.verdict === 'fix' && chk.problems.length >= 3, 'the file check counts usable items and explains problems plainly');

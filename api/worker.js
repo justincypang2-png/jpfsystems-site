@@ -153,11 +153,12 @@ const app = {
       TR.direct = { ms: TR.feeds.ms, found: rows.filter(isDirect).length };
       if (rows.some(isDirect)) {
         const ds = await directShops(env), nowL = londonNow(), withTest = url.searchParams.get('test') === '1';
+        const reg = await registry(env).catch(() => null), hols = (reg && reg.bankHolidays && reg.bankHolidays['england-wales']) || [];
         rows = rows.flatMap(r => {
           if (!isDirect(r)) return [r];
           const s = ds.get(String(r.id).split(':')[1]);
           if (!s || !(s.status === 'live' || (s.status === 'test' && withTest)) || !s.feed_ok || Date.now() - Date.parse(s.feed_ok) > 48 * 3600e3) return [];
-          const a = arrival(s.delivery, s.cutoff, s.days, nowL), speed = !a ? 'later' : a.days === 0 ? 'today' : a.days === 1 ? 'tomorrow' : 'later';
+          const a = arrival(s.delivery, s.cutoff, s.days, nowL, hols), speed = !a ? 'later' : a.days === 0 ? 'today' : a.days === 1 ? 'tomorrow' : 'later';
           const go = `${url.origin}/go/${s.id}?u=${encodeURIComponent(r.url)}&p=${encodeURIComponent(String(r.id).split(':').slice(2).join(':'))}${area ? '&a=' + area : ''}`;
           return [{ ...r, direct: true, shopId: s.id, speed, cutoff: speed === 'today' ? cutoffHour(s.cutoff) : null, arriveDate: a ? a.date : null,
             arrive: s.delivery_text || '', url: go }];
