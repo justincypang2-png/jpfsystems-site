@@ -155,7 +155,7 @@ iframe{width:100%;height:calc(100vh - 170px);min-height:600px;border:1px solid v
   <div class="bar"><label>Month<input type="month" id="dmonth"></label></div>
   <div id="dstate"></div>
   <h2>Invite shops</h2>
-  <p class="cap">Shops the source finder found with fast delivery that haven’t applied yet. Copy the email, check it, and send it yourself from your NoLag address.</p>
+  <p class="cap">Independent UK shops with same-day or next-day delivery that the source finder found and that haven’t applied yet. Big retailers aren’t listed here: they work through affiliate networks instead. Copy the email, check it, send it yourself from your NoLag address, then mark it sent.</p>
   <ul class="list" id="dinvite"></ul>
 </section>
 
@@ -442,26 +442,44 @@ function drawDirect(){
     <p class="cap">Drafts only. NoLag never charges anyone from here; invoicing comes later, with your agreement and Stripe.</p>`:'<p class="empty">No live shops yet.</p>';
   drawInvites();
 }
+// Shops to invite to NoLag Direct: independent UK shops the source finder found that deliver same-day or next-day and would suit
+// a free listing (big retailers work through affiliate networks instead). JP checks each email and sends it himself.
+const SENT_KEY='nolag-invites-sent';
+const sentGet=()=>{ try{ return JSON.parse(localStorage.getItem(SENT_KEY)||'{}'); }catch{ return {}; } };
+const SELLS_WORDS={electronics:'tech',home:'home and kitchen',gifts:'gifts',baby:'baby things',toys:'toys',pets:'pet supplies',beauty:'beauty',health:'health',diy:'DIY',sports:'sports kit',books:'books',fashion:'fashion',food:'food',everything:'everything'};
 async function drawInvites(){
   const k=getKey(); let src; try{ src=await fetch(`${API}/sources${k?'?key='+encodeURIComponent(k):''}`,{cache:'no-store'}).then(r=>r.json()); }catch(e){ src=null; }
-  const have=new Set(((DIR&&DIR.shops)||[]).map(x=>String(x.site||'').replace(/^https:\/\/(www\.)?/,'').replace(/\/.*$/,'')));
-  const L=((src&&src.shops)||[]).filter(x=>(x.delivery==='same_day'||x.delivery==='next_day') && x.status==='checked' && x.site && !have.has(x.site.replace(/^https:\/\/(www\.)?/,'').replace(/\/.*$/,''))).slice(0,12);
-  $('dinvite').innerHTML=L.map(x=>{ const mail=`Subject: Your products on NoLag, free while we launch
+  const host=u=>String(u||'').replace(/^https:\/\/(www\.)?/,'').replace(/\/.*$/,'');
+  const have=new Set(((DIR&&DIR.shops)||[]).map(x=>host(x.site))), sent=sentGet();
+  const L=((src&&src.shops)||[]).filter(x=>x.directFit && (x.delivery==='same_day'||x.delivery==='next_day') && x.status==='checked' && x.site && !x.hidden && !have.has(host(x.site)))
+    .sort((a,b)=>(sent[a.id]?1:0)-(sent[b.id]?1:0)||a.name.localeCompare(b.name));
+  if(src&&src.locked){ $('dinvite').innerHTML='<li class="empty">Locked: type your control key in Settings on this device.</li>'; return; }
+  $('dinvite').innerHTML=L.map(x=>{
+    const speed=x.delivery==='same_day'?'same-day':'next-day', what=(x.sells||[]).map(c=>SELLS_WORDS[c]||c).slice(0,2).join(' and ');
+    const mail=`Subject: Your products on NoLag, free while we launch
 
 Hi ${x.name} team,
 
-I run NoLag (www.jpfsystems.co), a UK shopping search for people who need something soon. One search shows which shops can get the item to them today or tomorrow, with the price including delivery, and sends them straight to the shop’s own website to buy.
+I run NoLag (www.jpfsystems.co), a new UK shopping search for people who need something soon. One search shows which shops can get the item to them today or tomorrow, with the price including delivery, and sends them straight to the shop’s own website to buy.
 
-Your ${x.delivery==='same_day'?'same-day':'next-day'} delivery is exactly what our shoppers look for, so I’d like to show your products on NoLag. It’s free while we launch, there’s no contract, and you keep the sale and the customer. If you already have a Google Shopping product file, or a Shopify or WooCommerce shop, applying takes about three minutes:
+Your ${speed} delivery${x.cutoff?` (order by ${x.cutoff})`:''}${what?` on ${what}`:''} is exactly what our shoppers look for, so I’d like to list your products on NoLag. It’s free while we launch, there’s no contract, you keep the sale and the customer, and you can pause or leave any time from your own page.
+
+If you have a Google Shopping product file, or a Shopify or WooCommerce shop, it takes about five minutes to sign up here:
 https://www.jpfsystems.co/#sell
 
 You’d get a private page showing every click NoLag sends you.
 
 Best wishes,
-[Your name]
+JP
 NoLag, www.jpfsystems.co`;
-    return `<li class="item"><h3>${esc(x.name)} <span class="cap">${esc(x.delivery==='same_day'?'Same-day':'Next-day')}${x.cutoff?', order by '+esc(x.cutoff):''}</span></h3><div class="acts"><button type="button" class="small ghost" data-copy="${esc(mail)}">Copy invite email</button>${x.site?`<a class="btn ghost small" href="${esc(x.site)}" target="_blank" rel="noopener noreferrer" style="min-height:36px;padding:4px 12px;font-size:14px">Their site</a>`:''}</div></li>`; }).join('')||'<li class="empty">None yet: the source finder adds checked shops every hour.</li>';
+    const to=x.contact&&x.contact.includes('@')?x.contact:'', page=x.contact&&!to?x.contact:'';
+    return `<li class="item"><h3>${esc(x.name)} <span class="cap">${esc(speed[0].toUpperCase()+speed.slice(1))}${x.cutoff?', order by '+esc(x.cutoff):''}${what?' · '+esc(what):''}</span></h3>
+      <p class="cap">${to?`Send to: <b>${esc(to)}</b>`:page?`No email listed: use their <a href="${esc(page)}" target="_blank" rel="noopener noreferrer">contact page</a>`:'No contact found yet'}${sent[x.id]?` · You marked this sent on ${esc(sent[x.id])}`:''}</p>
+      <div class="acts"><button type="button" class="small ghost" data-copy="${esc(mail)}">Copy invite email</button>${to?`<button type="button" class="small ghost" data-copy="${esc(to)}">Copy address</button>`:''}
+      <button type="button" class="small ghost" data-sent="${esc(x.id)}">${sent[x.id]?'Not sent after all':'Mark as sent'}</button>${x.site?`<a class="btn ghost small" href="${esc(x.site)}" target="_blank" rel="noopener noreferrer" style="min-height:36px;padding:4px 12px;font-size:14px">Their site</a>`:''}</div></li>`; }).join('')||'<li class="empty">None yet: the source finder adds independent shops that would suit NoLag Direct every hour.</li>';
 }
+document.addEventListener('click',e=>{ const b=e.target.closest('[data-sent]'); if(!b) return; const s=sentGet(), id=b.dataset.sent;
+  if(s[id]) delete s[id]; else s[id]=new Date().toLocaleDateString('en-GB',{day:'numeric',month:'short'}); try{ localStorage.setItem(SENT_KEY,JSON.stringify(s)); }catch{} drawInvites(); });
 document.addEventListener('click',async e=>{
   const cp=e.target.closest('[data-copy]'); if(cp){ const was=cp.dataset.label||(cp.dataset.label=cp.textContent); try{ await navigator.clipboard.writeText(cp.dataset.copy); cp.textContent='Copied'; setTimeout(()=>{ cp.textContent=was; },1500); }catch(err){ alertMsg(cp,'Copy didn’t work in this browser: select the text and copy it by hand.'); } return; }
   const b=e.target.closest('[data-da]'); if(!b) return;

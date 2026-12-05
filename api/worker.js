@@ -1070,7 +1070,9 @@ async function sourceReport(env) {
     return { id: r.id, name: r.name, site: /^https:\/\//.test(r.site || '') ? r.site : '', market: r.market || 'GB', sells: listOf(r.sells), delivery: r.delivery || 'unknown',
       routes, stage, needs: r.needs || '', notes: r.notes || '', status: r.status || 'candidate', checked: r.checked || null, updated: r.updated || null, sources: httpsList(r.sources),
       searchUrl: searchTemplate(r.search_url), cutoff: r.cutoff || '', fee: r.fee || '', deliveryUrl: /^https:\/\/[^\s"'<>]+$/.test(r.delivery_url || '') ? r.delivery_url : '',
-      hidden: !!r.hidden, shown: shownToShoppers(r) };
+      hidden: !!r.hidden, shown: shownToShoppers(r),
+      // An independent shop that would suit NoLag Direct, with the public contact address or page from its own website (for JP's invites)
+      directFit: !!r.direct_fit, contact: /^[^\s@<>"']+@[^\s@<>"']+\.[a-z]{2,}$/i.test(r.contact || '') || /^https:\/\/[^\s"'<>]+$/.test(r.contact || '') ? r.contact : '' };
   }).sort((a, b) => ['live', 'ready', 'route', 'found'].indexOf(a.stage) - ['live', 'ready', 'route', 'found'].indexOf(b.stage) || a.name.localeCompare(b.name));
   // Per network or API: how many shops one approval would unlock, fastest delivery first.
   const by = {};

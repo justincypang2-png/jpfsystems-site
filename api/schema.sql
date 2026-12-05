@@ -61,7 +61,7 @@ CREATE TABLE IF NOT EXISTS lab_cache (k TEXT PRIMARY KEY, ts TEXT, v TEXT);
 -- Source finder: shops NoLag could connect and the permitted route for each (filled by the source finder research task).
 -- routes: JSON list of {via (ebay, amazon, awin, cj, kelkoo, rakuten, impact, webgains, partnerize, tradedoubler, sovrn, api, file, link), detail, url (source), status (found, applied, approved, connected)}
 -- delivery: same_day, next_day, standard or unknown. status: candidate (not checked) or checked.
-CREATE TABLE IF NOT EXISTS shop_routes (id TEXT PRIMARY KEY, name TEXT, site TEXT, market TEXT, sells TEXT, delivery TEXT, routes TEXT, needs TEXT, notes TEXT, sources TEXT, status TEXT, checked TEXT, added TEXT, updated TEXT, search_url TEXT, cutoff TEXT, fee TEXT, delivery_url TEXT, hidden INTEGER DEFAULT 0);
+CREATE TABLE IF NOT EXISTS shop_routes (id TEXT PRIMARY KEY, name TEXT, site TEXT, market TEXT, sells TEXT, delivery TEXT, routes TEXT, needs TEXT, notes TEXT, sources TEXT, status TEXT, checked TEXT, added TEXT, updated TEXT, search_url TEXT, cutoff TEXT, fee TEXT, delivery_url TEXT, hidden INTEGER DEFAULT 0, direct_fit INTEGER DEFAULT 0, contact TEXT);
 -- search_url is the shop's own search page with {q}, cutoff and fee are its fast-delivery cut-off and charge, delivery_url is the page that says so,
 -- hidden means JP hid it from shoppers in HQ. Checked shops with same-day or next-day delivery are shown to shoppers under the results, through /shops.
 
