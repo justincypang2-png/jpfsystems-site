@@ -15,6 +15,11 @@ import { cleanText } from './experiments/lib.js';
 
 const ALLOWED_ORIGINS = ['https://www.jpfsystems.co', 'https://jpfsystems.co'];
 export const TRIAL_QUERIES = ['air fryer', 'phone charger', 'ps5 controller', 'sunscreen', 'lego'];
+// One extra search per experiment every hour (except 06:17, the full morning trial), a different everyday item each time, so the hourly research run always has fresh
+// results to read (it doesn't have the control key, so it can't press Try itself). Free experiments only; nothing paid runs here.
+export const HOURLY_QUERIES = ['hdmi cable', 'kettle', 'baby wipes', 'umbrella', 'usb c cable', 'desk lamp', 'yoga mat', 'perfume gift set',
+  'bluetooth speaker', 'electric toothbrush', 'hair dryer', 'board game', 'water bottle', 'extension lead', 'scented candle', 'headphones',
+  'phone case', 'nintendo switch game', 'face moisturiser', 'cordless drill', 'printer ink', 'kids headphones', 'running shoes', 'matcha'];
 const ORDER = ['ready', 'testing', 'building', 'idea', 'approved', 'published', 'parked', 'rejected'];
 const DECISIONS = { approve: 'approved', 'not-now': 'parked', reject: 'rejected' };
 const nowIso = () => new Date().toISOString();
@@ -72,6 +77,17 @@ export async function trials(env) {
       averages: Object.fromEntries(keys.map(k => [k, avg(k)])), perQuery: per.map(({ summary, ...p }) => p) };
     try { await env.DB.prepare('UPDATE experiments SET results = ?, updated = ? WHERE id = ?').bind(JSON.stringify(results), nowIso(), row.id).run(); } catch {}
     await logLine(env, row.id, 'Lab', `Morning trial on ${per.length} searches: ${worked.length} worked, on average ${results.averages.found ?? 0} found, ${results.avgMs ?? '–'} ms.`);
+  }
+}
+
+export async function hourlyTry(env, at = new Date()) {
+  let rows = [];
+  try { rows = (await env.DB.prepare("SELECT id FROM experiments WHERE status IN ('building', 'testing', 'ready')").all()).results || []; } catch { return; }
+  const hour = Math.floor(at.getTime() / 3600e3), q = HOURLY_QUERIES[hour % HOURLY_QUERIES.length];
+  for (const row of rows) {
+    const exp = EXPERIMENTS[row.id];
+    if (!exp || exp.paid) continue;
+    await runExperiment(env, row.id, q, 'SE1', 'auto-hourly');
   }
 }
 

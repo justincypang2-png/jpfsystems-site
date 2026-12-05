@@ -1,7 +1,7 @@
 // NoLag Lab (sandbox): experiments run here, never on the live engine; JP's decisions need the control key; Claude web search is
 // capped, cached, only links to shops that appeared in the search results, and never to Amazon or eBay. eBay and Claude are mocked.
 import { DatabaseSync } from 'node:sqlite'; import { readFileSync } from 'node:fs';
-const { app, trials, TRIAL_QUERIES } = await import('../../lab/lab.js?t=' + Date.now());
+const { app, trials, hourlyTry, TRIAL_QUERIES, HOURLY_QUERIES } = await import('../../lab/lab.js?t=' + Date.now());
 const ok = (c, m) => { if (!c) { console.error('FAIL', m); process.exitCode = 1; } else console.log('ok  ', m); };
 const db = new DatabaseSync(':memory:');
 readFileSync(new URL('../../schema.sql', import.meta.url), 'utf8').split(';').map(s => s.trim()).filter(Boolean).forEach(s => db.exec(s));
@@ -133,6 +133,15 @@ ok(!auto.some(a => a.experiment === 'claude-web-search'), 'paid experiment skipp
 const res = JSON.parse(db.prepare("SELECT results FROM experiments WHERE id = 'ebay-asia'").get().results);
 ok(res.searches === 5 && res.perQuery.length === 5 && 'found' in res.averages, 'results saved per experiment');
 ok(db.prepare("SELECT COUNT(*) AS n FROM experiments WHERE id = 'old-idea' AND results IS NULL").get().n === 1, 'ideas that aren’t built yet are not run');
+
+// 5b) Hourly extra search: one new everyday item per free experiment, never the paid one, recorded for the research run
+const hb = db.prepare("SELECT COUNT(*) AS n FROM lab_runs WHERE source = 'auto-hourly'").get().n;
+await hourlyTry({ ...base, ANTHROPIC_API_KEY: 'sk-test' }, new Date('2026-12-05T21:17:00Z'));
+const hr = db.prepare("SELECT experiment, q FROM lab_runs WHERE source = 'auto-hourly'").all();
+ok(hb === 0 && hr.length === 2 && hr.every(x => x.q === hr[0].q && HOURLY_QUERIES.includes(x.q)), 'hourly: one search per free experiment, same item for each');
+ok(!hr.some(x => x.experiment === 'claude-web-search') && claudeCalls.length === 2, 'hourly: the paid experiment never runs on its own, even with its key');
+await hourlyTry(base, new Date('2026-12-05T22:17:00Z'));
+ok(db.prepare("SELECT COUNT(DISTINCT q) AS n FROM lab_runs WHERE source = 'auto-hourly'").get().n === 2, 'hourly: a different item each hour');
 
 // 6) Unknown experiment, empty search, the live engine untouched
 r = await call('/try/nope?q=x'); ok(r.status === 404, 'unknown experiment: 404');
