@@ -1242,6 +1242,9 @@ async function directStats(env, url) {
 
 // The link behind every NoLag Direct product: counts the click (once per person per item per half hour; bots not counted), then sends
 // the shopper straight to the shop's own page, tagged so the shop sees NoLag in its own analytics. Only links on the shop's own site.
+// Visits that aren't a person choosing a product: search and AI crawlers, link previews, scripts, test browsers, uptime checks.
+// Shops may pay per click one day, so when in doubt a visit is not counted.
+const NOT_A_SHOPPER = /bot|crawl|spider|slurp|preview|facebookexternalhit|curl|wget|python|headless|monitor|claude|anthropic|openai|gpt|perplexity|bytespider|semrush|ahrefs|httpclient|axios|node-fetch|undici|go-http|java\/|okhttp|postman|lighthouse|pingdom|uptime/i;
 async function directGo(req, env, ctx, url, id) {
   const s = (await directShops(env)).get(id), u = url.searchParams.get('u') || '';
   if (!s) return Response.redirect(SITE + '/', 302);
@@ -1249,7 +1252,7 @@ async function directGo(req, env, ctx, url, id) {
   const dest = new URL(u);
   if (!dest.searchParams.has('utm_source')) { dest.searchParams.set('utm_source', 'nolag'); dest.searchParams.set('utm_medium', 'referral'); dest.searchParams.set('utm_campaign', 'nolag-direct'); }
   const ua = req.headers.get('User-Agent') || '';
-  if ((s.status === 'live' || s.status === 'test') && ua && !/bot|crawl|spider|slurp|preview|facebookexternalhit|curl|wget|python|headless|monitor/i.test(ua)) {
+  if ((s.status === 'live' || s.status === 'test') && ua && !NOT_A_SHOPPER.test(ua) && req.headers.get('Purpose') !== 'prefetch' && req.headers.get('Sec-Purpose') !== 'prefetch') {
     const job = (async () => {
       try {
         const day = new Date().toISOString().slice(0, 10), ip = req.headers.get('CF-Connecting-IP') || '';

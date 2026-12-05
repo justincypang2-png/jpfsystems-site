@@ -113,6 +113,7 @@ const gourl = 'https://nolag-api.test/go/gadget-hub?u=' + encodeURIComponent('ht
 let res = await go(gourl);
 ok(res.status === 302 && res.headers.get('Location') === 'https://www.gadgethub.test/p/sku1?utm_source=nolag&utm_medium=referral&utm_campaign=nolag-direct', 'the shopper goes straight to the shop’s page, tagged as coming from NoLag');
 await go(gourl); await go(gourl, 'Googlebot/2.1'); await go(gourl, 'Mozilla/5.0', '8.8.8.8');
+await go(gourl, 'Claude-User (claude-code/1.0; +https://support.anthropic.com/)', '7.7.7.7'); await go(gourl, 'node-fetch/1.0', '6.6.6.6');
 ok(db.prepare("SELECT COUNT(*) AS n FROM direct_clicks WHERE shop = 'gadget-hub'").get().n === 2, 'clicks counted once per person per item (repeat and bot clicks ignored)');
 ok(!db.prepare('SELECT * FROM direct_clicks').all().some(c => /9\.9\.9\.9|8\.8\.8\.8/.test(JSON.stringify(c))), 'no IP address is stored');
 res = await go('https://nolag-api.test/go/gadget-hub?u=' + encodeURIComponent('https://evil.test/phish'));
