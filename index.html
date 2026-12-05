@@ -2037,7 +2037,7 @@
     if(!list){
       if(DEMO) list=spec.w ? sampleProducts(label) : [];
       else if(CONFIG.API_URL){ showSkeleton(); try{ const ac=new AbortController(), t=setTimeout(()=>ac.abort(),3500);
-          const r=await fetch(CONFIG.API_URL.replace(/\/$/,'')+'/search?q='+encodeURIComponent(label)+(area?'&area='+area:''),{signal:ac.signal}); clearTimeout(t);
+          const r=await fetch(CONFIG.API_URL.replace(/\/$/,'')+'/search?q='+encodeURIComponent(label)+(area?'&area='+area:'')+(TESTSHOPS?'&test=1':''),{signal:ac.signal}); clearTimeout(t);
           list=r.ok ? ((await r.json()).products||[]) : []; }catch(e){ list=[]; } }
       else list=[];
       if(!list.length && !DEMO && CONFIG.SAMPLE_PRODUCTS && spec.w) list=sampleProducts(label);
@@ -2153,6 +2153,8 @@
   }
   let hasPrime=false; try{ hasPrime=localStorage.getItem('nolag-prime')==='1'; }catch(e){}
   document.addEventListener('error',e=>{ const i=e.target; if(i && i.tagName==='IMG' && i.dataset.ph==='1'){ i.dataset.ph='0'; i.src=phImg('No photo'); } },true);
+  // ?test=1 on the page also shows NoLag's own hidden test shop (fictional items, clearly labelled), for checking the whole flow live
+  const TESTSHOPS=new URLSearchParams(location.search).get('test')==='1';
   function totalOf(p){ // item + delivery when the shop says what delivery costs (+ import VAT and fees paid on delivery, for some items from abroad)
     if(p.prime) return {v:p.price, known:hasPrime}; // free with Prime; without it Amazon shows its charge at checkout
     const imp=p.importEst||0, d=feeOf(p.fee,p.price);
