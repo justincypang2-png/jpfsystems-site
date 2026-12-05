@@ -8,7 +8,7 @@ name: Deploy API
 on:
   push:
     branches: [main]
-    paths: ['api/worker.js', 'api/wrangler.toml', '.github/workflows/deploy-api.yml']
+    paths: ['api/worker.js', 'api/engine/direct.mjs', 'api/wrangler.toml', '.github/workflows/deploy-api.yml']  # direct.mjs is part of the API worker (NoLag Direct)
   workflow_dispatch: {}
 jobs:
   deploy:
