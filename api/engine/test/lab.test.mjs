@@ -52,6 +52,11 @@ ok(m.perCountry.byCountry.find(c => c.code === 'TW').ok === false && /Taiwan/.te
 ok(ebayCalls.length === 7 && ebayCalls.every(f => f.includes('deliveryCountry:GB')), '7 eBay calls, all only for items that post to the UK');
 ok(r.j.area === 'SE15', 'postcode cut to the area');
 ok(!ebayCalls.some(f => f.includes('itemLocationRegion:ASIA')), 'no Asia region filter (eBay UK doesn’t accept it)');
+EBAY.CN.push(item('Air fryer rubber feet set of 4', 3, 'CN', 1), item('Air fryer 2L mini', 8, 'CN', 1));
+r = await call('/try/ebay-asia?q=air%20fryer&area=SE1');
+ok(!r.j.methods.perCountry.sample.some(o => /feet/.test(o.name)), 'spare parts (rubber feet) are not counted as the product');
+ok(r.j.summary.tooCheapToBeTheProduct === 1 && !r.j.methods.perCountry.sample.some(o => o.total < 20), 'an offer under a third of the typical UK price is left out as too cheap to be the product');
+EBAY.CN.splice(-2, 2);
 
 // 2) Open every shop: links only, UK shops that reach the postcode, Amazon links carry the NoLag tag, overseas from the supplier list
 db.prepare(`INSERT INTO suppliers (id, name, market, kind, website, sells, uk_route, via, lang, search_url, sources, status, added, updated)

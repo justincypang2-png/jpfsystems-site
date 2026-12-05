@@ -6,8 +6,9 @@ export const r2 = n => Math.round(n * 100) / 100;
 export const wordsOf = q => String(q || '').toLowerCase().split(/[^\p{L}\p{N}]+/u).filter(w => w.length > 2);
 export const hasWords = (name, words) => { const n = String(name || '').toLowerCase(); return words.every(w => n.includes(w)); };
 export const cleanText = (v, max) => String(v ?? '').replace(/[<>]/g, '').replace(/\s+/g, ' ').trim().slice(0, max);
-// Accessories (a case for the thing, not the thing), the same rule as the live engine: a word like "case" counts unless it was searched for.
-const ACC = /\b(case|cases|cover|covers|cable|cables|lead|leads|charger|chargers|charging|controller|strap|protector|skin|stand|mount|adapter|replacement|refill|sleeve|holder|bag|grip|dock|tips|decal|sticker|compatible)\b/g;
+// Accessories and spare parts (a case or a rack for the thing, not the thing): the live engine's words plus spare-part words found in the
+// lab's first real trial (5 Dec: the cheapest "air fryers" from China were rubber feet and racks). A word counts unless it was searched for.
+const ACC = /\b(case|cases|cover|covers|cable|cables|lead|leads|charger|chargers|charging|controller|strap|protector|skin|stand|mount|adapter|replacement|refill|sleeve|holder|bag|grip|dock|tips|decal|sticker|compatible|feet|foot|rack|racks|liner|liners|paper|tray|trays|basket|baskets|mat|mats|pad|pads|lid|lids|knob|knobs|handle|handles|seal|gasket|filter|filters|spare|spares|part|parts|accessory|accessories|insert|inserts)\b/g;
 export const isAccessory = (name, words) => (String(name || '').toLowerCase().match(ACC) || []).some(w => !words.some(q => q === w || q + 's' === w || q === w + 's'));
 export const httpsUrl = u => (/^https:\/\/[^\s"'<>]+$/.test(String(u || '')) ? String(u) : '');
 
