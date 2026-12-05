@@ -1,0 +1,89 @@
+// Experiment: which UK shops allow automated price reading? (Stage 1 of an in-house price reader, research only.)
+// For each shop it reads, live, the shop's robots.txt (its published rules for bots) and checks whether a bot may open the shop's
+// search and product pages. It combines that with what the shop's own terms of use say (researched by hand or by the R&D run, each
+// with its source page). It never opens a product, search or price page: only robots.txt.
+//   green = robots.txt allows it AND the terms don't forbid it; red = either forbids it; amber = not known yet.
+// The research run extends SHOPS (about 50 UK shops with same-day or next-day delivery) and fills in terms with sources.
+import { cleanText } from './lib.js';
+
+export const BOT = 'NoLagBot';
+export const SHOPS = [
+  { id: 'amazon', name: 'Amazon UK', site: 'https://www.amazon.co.uk', paths: ['/s?k=air+fryer', '/dp/B0EXAMPLE1'],
+    route: 'Amazon Creators API (after 10 sales in 30 days); links with the NoLag tag today',
+    terms: { verdict: 'forbids', note: 'Conditions of Use exclude data mining, robots and collecting product listings or prices (Amazon.com version; UK page to confirm).', url: 'https://conductatlas.com/platform/amazon/amazon-conditions-of-use/license-and-access-restrictions/', checked: '2026-12-05' } },
+  { id: 'ebay', name: 'eBay UK', site: 'https://www.ebay.co.uk', paths: ['/sch/i.html?_nkw=air+fryer', '/itm/123456789012'],
+    route: 'eBay Browse API (live on NoLag)',
+    terms: { verdict: 'forbids', note: 'User Agreement (Jan 2026) bans robots, scrapers and LLM-driven bots without eBay’s permission.', url: 'https://www.theregister.com/2026/01/22/ebay_updates_legalese_to_ban/', checked: '2026-12-05' } },
+  { id: 'argos', name: 'Argos', site: 'https://www.argos.co.uk', paths: ['/search/air-fryer/', '/product/1234567/'],
+    route: 'CJ affiliate network (waiting for Argos to accept NoLag)',
+    terms: { verdict: 'forbids', note: 'Website for personal, non-commercial use; the Argos and Habitat terms (both run by Argos Limited) forbid scraping.', url: 'https://www.habitat.co.uk/terms-and-conditions', checked: '2026-12-05' } },
+  { id: 'currys', name: 'Currys', site: 'https://www.currys.co.uk', paths: ['/search?q=air+fryer', '/products/example-10299058.html'],
+    route: 'Not checked yet', terms: { verdict: 'unknown', note: 'Website terms not checked yet.', url: '', checked: null } },
+  { id: 'johnlewis', name: 'John Lewis', site: 'https://www.johnlewis.com', paths: ['/search?search-term=air+fryer'],
+    route: 'Not checked yet', terms: { verdict: 'unknown', note: 'Website terms not checked yet.', url: '', checked: null } },
+  { id: 'boots', name: 'Boots', site: 'https://www.boots.com', paths: ['/sitesearch?searchTerm=air+fryer'],
+    route: 'Awin affiliate programme (Boots.com is on Awin)',
+    terms: { verdict: 'unknown', note: 'Website terms not checked yet.', url: '', checked: null } },
+];
+
+// robots.txt rules for one bot: the group naming the bot if there is one, otherwise the "*" group (standard practice, RFC 9309).
+export function rulesFor(txt, bot = BOT) {
+  const groups = []; let cur = null, lastWasAgent = false;
+  for (const raw of String(txt || '').split(/\r?\n/)) {
+    const line = raw.replace(/#.*$/, '').trim(); if (!line) continue;
+    const m = line.match(/^([A-Za-z-]+)\s*:\s*(.*)$/); if (!m) continue;
+    const k = m[1].toLowerCase(), v = m[2].trim();
+    if (k === 'user-agent') { if (!lastWasAgent) { cur = { agents: [], rules: [] }; groups.push(cur); } cur.agents.push(v.toLowerCase()); lastWasAgent = true; continue; }
+    lastWasAgent = false;
+    if (cur && (k === 'allow' || k === 'disallow')) cur.rules.push({ allow: k === 'allow', path: v });
+  }
+  const mine = groups.filter(g => g.agents.includes(bot.toLowerCase()));
+  const any = groups.filter(g => g.agents.includes('*'));
+  return (mine.length ? mine : any).flatMap(g => g.rules);
+}
+// Is this path allowed? Longest matching rule wins; on a tie Allow wins; an empty Disallow allows everything.
+export function allowed(rules, path) {
+  let best = null;
+  for (const r of rules) {
+    if (!r.path) continue;
+    const re = new RegExp('^' + r.path.split('*').map(s => s.replace(/[.+?^${}()|[\]\\]/g, '\\$&')).join('.*').replace(/\\\$$/, '$'));
+    if (re.test(path) && (!best || r.path.length > best.path.length || (r.path.length === best.path.length && r.allow))) best = r;
+  }
+  return !best || best.allow;
+}
+// What the shop says to bots in its robots.txt comments (eBay, for example, writes its bot policy there). Short, for the source column.
+const notesIn = txt => String(txt || '').split(/\r?\n/).filter(l => /^\s*#/.test(l) && /scrap|automated|robot|crawl|agent|AI\b|LLM/i.test(l))
+  .map(l => cleanText(l.replace(/^\s*#+\s*/, ''), 160)).filter(Boolean).slice(0, 2);
+
+export default {
+  id: 'shop-permissions',
+  async run({ cacheGet, cachePut }) {
+    const shops = await Promise.all(SHOPS.map(async s => {
+      const ck = 'robots|' + s.site;
+      let got = await cacheGet(ck, 12 * 3600e3);
+      if (!got) {
+        try {
+          const r = await fetch(s.site + '/robots.txt', { headers: { 'User-Agent': BOT + '/0.1 (+https://www.jpfsystems.co/)' }, redirect: 'follow' });
+          got = { status: r.status, txt: r.ok ? (await r.text()).slice(0, 200000) : '' };
+        } catch (e) { got = { status: 0, txt: '', error: cleanText(e.message, 120) }; }
+        if (got.status) await cachePut(ck, got);
+      }
+      // 404: no robots.txt, so robots allows everything. Any other failure: we can't tell.
+      const reachable = got.status === 200 || got.status === 404;
+      const rules = got.status === 200 ? rulesFor(got.txt) : [];
+      const paths = s.paths.map(p => ({ path: p, ok: allowed(rules, p) }));
+      const robots = !reachable ? 'unreachable' : paths.every(p => p.ok) ? 'allows' : 'blocks';
+      const overall = robots === 'blocks' || s.terms.verdict === 'forbids' ? 'red' : robots === 'allows' && s.terms.verdict === 'allows' ? 'green' : 'amber';
+      return { id: s.id, name: s.name, site: s.site, robots, robotsStatus: got.status, paths, robotsNotes: got.status === 200 ? notesIn(got.txt) : [],
+        terms: s.terms, route: s.route, overall };
+    }));
+    const n = c => shops.filter(s => s.overall === c).length;
+    return {
+      ok: shops.some(s => s.robots !== 'unreachable'), shops,
+      summary: { found: n('green'), green: n('green'), amber: n('amber'), red: n('red'), checked: shops.length,
+        shops: shops.map(s => `${s.id}:${s.overall}(robots ${s.robots}, terms ${s.terms.verdict})`).join('; ') },
+      verdict: `Of ${shops.length} UK shops checked, ${n('green')} allow automated price reading, ${n('red')} forbid it and ${n('amber')} are not clear yet.` +
+        (shops.some(s => s.robots === 'unreachable') ? ` ${shops.filter(s => s.robots === 'unreachable').map(s => s.name).join(', ')} didn’t let the Sandbox read their robots.txt.` : ''),
+    };
+  },
+};

@@ -20,7 +20,14 @@ const EBAY = {
   CN: [item('Air fryer 4L digital', 25, 'CN', 8), item('Air fryer no postage price', 10, 'CN', null), item('Air fryer USD', 9, 'CN', 2, 'USD')],
   HK: [], KR: [item('Air fryer premium 6L', 90, 'KR', 20)], TW: 'error',
 };
-let ebayCalls = [], claudeCalls = [], claudeAnswer = null;
+let ebayCalls = [], claudeCalls = [], claudeAnswer = null, robotsCalls = 0;
+const ROBOTS = {
+  'www.amazon.co.uk': 'User-agent: *\nDisallow: /s?\nAllow: /s?k=lego$\nDisallow: /dp/\n',
+  'www.ebay.co.uk': '# Automated scraping, buy-for-me agents, LLM-driven bots ... is strictly prohibited.\nUser-agent: *\nDisallow: /sch/\n',
+  'www.argos.co.uk': 'User-agent: Googlebot\nDisallow:\n\nUser-agent: *\nAllow: /\n',
+  'www.johnlewis.com': 'User-agent: *\nDisallow: /search\n\nUser-agent: NoLagBot\nDisallow:\n',
+  'www.boots.com': 403,
+};
 globalThis.fetch = async (u, o = {}) => {
   u = String(u);
   if (u.includes('/oauth2/token')) return new Response(JSON.stringify({ access_token: 't', expires_in: 7200 }));
@@ -31,6 +38,7 @@ globalThis.fetch = async (u, o = {}) => {
     return new Response(JSON.stringify({ itemSummaries: EBAY[c] || [] }));
   }
   if (u.endsWith('/data/registry.json')) return new Response(REGISTRY);
+  if (u.endsWith('/robots.txt')) { const r = ROBOTS[new URL(u).hostname]; robotsCalls++; return r === undefined ? new Response('', { status: 404 }) : r === 403 ? new Response('no', { status: 403 }) : new Response(r); }
   if (u === 'https://api.anthropic.com/v1/messages') { claudeCalls.push(JSON.parse(o.body)); return new Response(JSON.stringify(claudeAnswer)); }
   throw new Error('unexpected fetch ' + u);
 };
@@ -142,6 +150,23 @@ ok(hb === 0 && hr.length === 2 && hr.every(x => x.q === hr[0].q && HOURLY_QUERIE
 ok(!hr.some(x => x.experiment === 'claude-web-search') && claudeCalls.length === 2, 'hourly: the paid experiment never runs on its own, even with its key');
 await hourlyTry(base, new Date('2026-12-05T22:17:00Z'));
 ok(db.prepare("SELECT COUNT(DISTINCT q) AS n FROM lab_runs WHERE source = 'auto-hourly'").get().n === 2, 'hourly: a different item each hour');
+
+// 5c) Which shops allow automated price reading: robots.txt read live (and only robots.txt), combined with the shop's terms
+const { rulesFor, allowed } = await import('../../lab/experiments/shop-permissions.js');
+const rr = rulesFor('User-agent: *\nDisallow: /a\nAllow: /a/ok\nDisallow: /*.pdf$\n\nUser-agent: OtherBot\nDisallow: /');
+ok(!allowed(rr, '/a/x') && allowed(rr, '/a/ok/1') && allowed(rr, '/b') && !allowed(rr, '/doc.pdf') && allowed(rr, '/doc.pdf?x'), 'robots.txt rules: longest match wins, Allow beats Disallow, * and $ work');
+ok(allowed(rulesFor('User-agent: *\nDisallow: /\n\nUser-agent: NoLagBot\nDisallow:'), '/search'), 'a group naming NoLagBot overrides the * group');
+r = await call('/try/shop-permissions?q=anything');
+const sp = Object.fromEntries(r.j.shops.map(x => [x.id, x]));
+ok(r.j.ok && sp.amazon.robots === 'blocks' && sp.amazon.overall === 'red', 'Amazon: robots.txt blocks search and product pages, and its terms forbid it: red');
+ok(sp.ebay.robotsNotes[0].includes('strictly prohibited') && sp.ebay.overall === 'red', 'eBay: its own words to bots are shown from robots.txt');
+ok(sp.argos.robots === 'allows' && sp.argos.overall === 'red', 'Argos: robots.txt allows it but the terms forbid it, so still red');
+ok(sp.currys.robots === 'allows' && sp.currys.overall === 'amber', 'Currys: no robots.txt (allowed) but terms not checked yet: amber, not green');
+ok(sp.johnlewis.robots === 'allows' && sp.boots.robots === 'unreachable' && sp.boots.overall === 'amber', 'a NoLagBot group is honoured; a robots.txt the Sandbox can’t read gives amber');
+ok(r.j.summary.green === 0 && r.j.summary.red === 3 && r.j.summary.amber === 3 && /0 allow/.test(r.j.verdict), 'summary counts green, amber and red');
+const rc = robotsCalls; await call('/try/shop-permissions?q=other');
+ok(rc === 6 && robotsCalls === rc, 'robots.txt files are kept for 12 hours, not fetched every time');
+ok(r.j.shops.length === 6, 'only robots.txt is fetched from the shops (any other shop address would fail this test)');
 
 // 6) Unknown experiment, empty search, the live engine untouched
 r = await call('/try/nope?q=x'); ok(r.status === 404, 'unknown experiment: 404');

@@ -406,6 +406,13 @@ function drawTry(id,j){
   } else if(id==='claude-web-search'&&j.shops){
     h+=`<ul>${j.shops.map(s=>`<li>${link(s.url,s.shop)} <span class="cap">${esc(s.site)}${s.price!=null?', '+esc(gbp(s.price)):''}${s.delivery?', '+esc(s.delivery):''}${s.note?', '+esc(s.note):''}</span></li>`).join('')}</ul>
     <p class="cap">${j.searches} web search${j.searches===1?'':'es'}${j.costUSD?', about $'+esc(j.costUSD)+' plus a little model time':''}.</p>`;
+  } else if(id==='shop-permissions'&&j.shops){
+    const OV={green:['ok','Allowed'],amber:['warn','Not clear yet'],red:['fail','Not allowed']}, RB={allows:'Allows bots',blocks:'Blocks bots',unreachable:'Couldn’t read it'}, TV={forbids:'Forbid it',allows:'Allow it',unknown:'Not checked yet'};
+    h+=`<table class="stack"><thead><tr><th>Shop</th><th>Overall</th><th>Its rules for bots (robots.txt)</th><th>Its terms</th><th>Permitted route</th></tr></thead><tbody>
+    ${j.shops.map(s=>`<tr><td data-l="Shop"><b>${esc(s.name)}</b></td><td data-l="Overall"><span class="pill ${OV[s.overall][0]}">${OV[s.overall][1]}</span></td>
+      <td data-l="robots.txt">${link(s.site+'/robots.txt',RB[s.robots]||s.robots)}${s.robots==='blocks'?'<br><span class="cap">Blocked: '+esc(s.paths.filter(p=>!p.ok).map(p=>p.path.split('?')[0]).join(', '))+'</span>':''}${s.robotsNotes.length?'<br><span class="cap">“'+esc(s.robotsNotes[0])+'”</span>':''}</td>
+      <td data-l="Terms">${s.terms.url?link(s.terms.url,TV[s.terms.verdict]):esc(TV[s.terms.verdict])}<br><span class="cap">${esc(s.terms.note)}</span></td>
+      <td data-l="Route">${esc(s.route)}</td></tr>`).join('')}</tbody></table>`;
   } else if(j.summary) h+=`<p class="cap">${esc(Object.entries(j.summary).map(([k,v])=>k+': '+v).join(', '))}</p>`;
   return h; }
 const OPENALL={};
