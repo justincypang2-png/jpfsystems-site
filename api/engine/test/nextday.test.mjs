@@ -34,3 +34,10 @@ ok(dates.length===6 && dates.every((d,i)=>!i||dates[i-1]<=d), 'slower items are 
 ok(!dates.includes(new Date(Date.now()+6*864e5).toISOString().slice(0,10)), 'the slowest (6 days) is the one left out');
 const bd=tr.trace.sources.find(x=>x.id==='ebay').byDay;
 ok(bd && Object.values(bd).reduce((a,b)=>a+b,0)===8, 'trace counts eBay arrivals by day: '+JSON.stringify(bd));
+
+// Listings with no delivery estimate: at most 2, so dated ones aren't pushed down
+globalThis.fetch = async (u) => { u=String(u); if (u.includes('oauth2/token')||u.includes('itemLocationRegion')) return realFetch(u);
+  const item=(i,days)=>({ title:'Blender '+i, price:{value:String(20+i)}, itemWebUrl:'https://www.ebay.co.uk/itm/b'+i, shippingOptions:[days==null?{shippingCost:{value:'0.00'}}:{shippingCost:{value:'0.00'}, maxEstimatedDeliveryDate: iso(days)}] });
+  return new Response(JSON.stringify({ itemSummaries: [item(1,null), item(2,null), item(3,null), item(4,null), item(5,3), item(6,4)] })); };
+const rb=(await (await worker.fetch(new Request('https://api.test/search?q=blender&area=SE1'),env)).json()).products;
+ok(rb.filter(p=>p.speed==='unknown').length===2 && rb.filter(p=>p.speed==='later').length===2, 'only 2 no-estimate listings; both dated ones still show');

@@ -176,7 +176,8 @@ const app = {
       // Next day first: a live source can fill the today and tomorrow groups (up to 8 each), but adds only 3 slower items
       // once something faster exists, so the page leads with what arrives soonest. With nothing fast, it shows up to 6 slower ones.
       const liveFast = live.some(p => (p.speed === 'today' || p.speed === 'tomorrow') && !isAcc(p.name.toLowerCase()));
-      const liveCap = speed => speed === 'today' || speed === 'tomorrow' ? 8 : liveFast ? 3 : 6;
+      // Items with no delivery estimate are listed above slower dated ones, so only 2 of those per source.
+      const liveCap = speed => speed === 'today' || speed === 'tomorrow' ? 8 : speed === 'unknown' ? 2 : liveFast ? 3 : 6;
       // Soonest arrival first within each group (so Monday beats Wednesday when nothing comes tomorrow), then the source's own order.
       live.map((p, i) => ({ ...p, acc: isAcc(p.name.toLowerCase()) ? 1 : 0, i }))
         .sort((a, b) => a.acc - b.acc || (a.arriveDate || '9').localeCompare(b.arriveDate || '9') || a.i - b.i)
