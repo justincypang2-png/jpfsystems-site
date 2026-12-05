@@ -48,3 +48,12 @@ CREATE INDEX IF NOT EXISTS idx_suppliers_market ON suppliers (market);
 -- Every change the research makes, so the engine view can show what changed and why.
 CREATE TABLE IF NOT EXISTS supplier_changes (id INTEGER PRIMARY KEY AUTOINCREMENT, ts TEXT, supplier TEXT, field TEXT, old TEXT, new TEXT, source TEXT);
 CREATE INDEX IF NOT EXISTS idx_supplier_changes_ts ON supplier_changes (ts);
+
+-- NoLag Lab (sandbox): experiments JP can try in HQ, their trial runs, an activity log and a small answer cache.
+-- status: idea, building, testing, ready (waiting for JP), approved (JP approved in HQ), published, parked, rejected.
+CREATE TABLE IF NOT EXISTS experiments (id TEXT PRIMARY KEY, title TEXT, kind TEXT, what TEXT, why TEXT, status TEXT, by TEXT, created TEXT, updated TEXT, needs TEXT, publish_plan TEXT, findings TEXT, results TEXT, decision TEXT, decision_note TEXT, decided_at TEXT, decided_by TEXT);
+CREATE TABLE IF NOT EXISTS lab_runs (id INTEGER PRIMARY KEY AUTOINCREMENT, ts TEXT, experiment TEXT, q TEXT, ok INTEGER, ms INTEGER, found INTEGER, paid INTEGER, summary TEXT, source TEXT);
+CREATE INDEX IF NOT EXISTS idx_lab_runs_exp ON lab_runs (experiment, ts);
+CREATE TABLE IF NOT EXISTS lab_log (id INTEGER PRIMARY KEY AUTOINCREMENT, ts TEXT, experiment TEXT, who TEXT, text TEXT);
+CREATE INDEX IF NOT EXISTS idx_lab_log_ts ON lab_log (ts);
+CREATE TABLE IF NOT EXISTS lab_cache (k TEXT PRIMARY KEY, ts TEXT, v TEXT);

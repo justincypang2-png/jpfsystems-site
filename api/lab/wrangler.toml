@@ -1,0 +1,20 @@
+# NoLag Lab (sandbox) on Cloudflare Workers. Separate from the live engine (api/wrangler.toml), so experiments can't break the live search.
+# Deployed automatically by .github/workflows/deploy-lab.yml.
+name = "nolag-lab"
+main = "worker.js"
+compatibility_date = "2026-11-01"
+workers_dev = true
+
+# The same database as the live engine. The lab only writes its own tables: experiments, lab_runs, lab_log, lab_cache.
+[[d1_databases]]
+binding = "DB"
+database_name = "nolag"
+database_id = "41be4cd8-59f5-4518-9196-1639c5fcd78c"
+
+# Workers AI, used when the lab calls the live engine's supplier search (translations).
+[ai]
+binding = "AI"
+
+# Morning trial: every experiment being tested runs on five sample searches.
+[triggers]
+crons = ["17 6 * * *"]

@@ -1,0 +1,44 @@
+# Puts the NoLag Lab (the private sandbox, api/lab/) live on Cloudflare as its own Worker, "nolag-lab", whenever it changes.
+# It is separate from the live search engine, so an experiment can never break the live search.
+# Uses the same repository secrets as Deploy API: CLOUDFLARE_API_TOKEN, CLOUDFLARE_ACCOUNT_ID, EBAY_CLIENT_ID, EBAY_CLIENT_SECRET, REPORT_KEY.
+# Optional: ANTHROPIC_API_KEY (a Claude API key from the Claude Console, for the "Claude finds other shops" experiment; it costs money per search,
+# so the lab caps it at LAB_CLAUDE_DAILY_CAP searches a day, 30 unless you set that secret).
+name: Deploy lab
+on:
+  push:
+    branches: [main]
+    paths: ['api/lab/**', 'api/worker.js', '.github/workflows/deploy-lab.yml']
+  workflow_dispatch: {}
+jobs:
+  deploy:
+    runs-on: ubuntu-latest
+    env:
+      CLOUDFLARE_API_TOKEN: ${{ secrets.CLOUDFLARE_API_TOKEN }}
+      CLOUDFLARE_ACCOUNT_ID: ${{ secrets.CLOUDFLARE_ACCOUNT_ID }}
+      EBAY_CLIENT_ID: ${{ secrets.EBAY_CLIENT_ID }}
+      EBAY_CLIENT_SECRET: ${{ secrets.EBAY_CLIENT_SECRET }}
+      REPORT_KEY: ${{ secrets.REPORT_KEY }}
+      ANTHROPIC_API_KEY: ${{ secrets.ANTHROPIC_API_KEY }}
+      LAB_CLAUDE_DAILY_CAP: ${{ secrets.LAB_CLAUDE_DAILY_CAP }}
+    steps:
+      - uses: actions/checkout@v4
+      - uses: actions/setup-node@v4
+        with:
+          node-version: '22'
+      - name: Check the Cloudflare token is saved
+        run: |
+          if [ -z "$CLOUDFLARE_API_TOKEN" ]; then echo "::notice::No CLOUDFLARE_API_TOKEN secret yet, so nothing was deployed."; echo "SKIP=1" >> "$GITHUB_ENV"; fi
+      - name: Run the lab tests first
+        if: env.SKIP != '1'
+        run: node api/engine/test/lab.test.mjs
+      - name: Deploy
+        if: env.SKIP != '1'
+        working-directory: api/lab
+        run: npx --yes wrangler@4 deploy
+      - name: Save keys as lab secrets
+        if: env.SKIP != '1'
+        working-directory: api/lab
+        run: |
+          for k in EBAY_CLIENT_ID EBAY_CLIENT_SECRET REPORT_KEY ANTHROPIC_API_KEY LAB_CLAUDE_DAILY_CAP; do
+            v="${!k}"; if [ -n "$v" ]; then printf %s "$v" | npx --yes wrangler@4 secret put "$k"; fi
+          done

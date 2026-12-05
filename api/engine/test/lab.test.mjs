@@ -1,0 +1,135 @@
+// NoLag Lab (sandbox): experiments run here, never on the live engine; JP's decisions need the control key; Claude web search is
+// capped, cached, only links to shops that appeared in the search results, and never to Amazon or eBay. eBay and Claude are mocked.
+import { DatabaseSync } from 'node:sqlite'; import { readFileSync } from 'node:fs';
+const { app, trials, TRIAL_QUERIES } = await import('../../lab/lab.js?t=' + Date.now());
+const ok = (c, m) => { if (!c) { console.error('FAIL', m); process.exitCode = 1; } else console.log('ok  ', m); };
+const db = new DatabaseSync(':memory:');
+readFileSync(new URL('../../schema.sql', import.meta.url), 'utf8').split(';').map(s => s.trim()).filter(Boolean).forEach(s => db.exec(s));
+const D1 = { prepare(sql) { const st = db.prepare(sql); let a = []; return { bind(...x) { a = x; return this; }, async all() { return { results: st.all(...a) }; }, async run() { return st.run(...a); }, _run() { return st.run(...a); } }; }, async batch(l) { return l.map(s => s._run()); } };
+const AI = { run: async () => ({ response: 'エアフライヤー' }) };
+const REGISTRY = readFileSync(new URL('../../../data/registry.json', import.meta.url), 'utf8');
+
+// ---------- mocked outside world ----------
+const days = n => new Date(Date.now() + n * 864e5).toISOString();
+const item = (title, price, from, ship = 3, cur = 'GBP') => ({ title, price: { value: String(price), currency: cur }, itemWebUrl: 'https://www.ebay.co.uk/itm/' + Math.random().toString(36).slice(2),
+  itemLocation: { country: from }, shippingOptions: ship == null ? [{ maxEstimatedDeliveryDate: days(9) }] : [{ shippingCost: { value: String(ship), currency: 'GBP' }, maxEstimatedDeliveryDate: days(from === 'GB' ? 1 : 10) }] });
+const EBAY = {
+  GB: [item('Tower air fryer 4L', 45, 'GB', 0), item('Ninja air fryer AF100', 79, 'GB', 0)],
+  WORLDWIDE: [item('Tower air fryer 4L', 44, 'GB', 0), item('Air fryer 5L uk stock', 50, 'GB', 0)],  // what eBay really does: UK sellers first
+  JP: [item('Air fryer compact 3L Japan', 30, 'JP', 9), item('Air fryer silicone case', 5, 'JP', 2), item('Rice cooker', 20, 'JP', 5)],
+  CN: [item('Air fryer 4L digital', 25, 'CN', 8), item('Air fryer no postage price', 10, 'CN', null), item('Air fryer USD', 9, 'CN', 2, 'USD')],
+  HK: [], KR: [item('Air fryer premium 6L', 90, 'KR', 20)], TW: 'error',
+};
+let ebayCalls = [], claudeCalls = [], claudeAnswer = null;
+globalThis.fetch = async (u, o = {}) => {
+  u = String(u);
+  if (u.includes('/oauth2/token')) return new Response(JSON.stringify({ access_token: 't', expires_in: 7200 }));
+  if (u.includes('/item_summary/search')) {
+    const f = decodeURIComponent(new URL(u).searchParams.get('filter')); ebayCalls.push(f);
+    const c = (f.match(/itemLocationCountry:([A-Z]{2})/) || [])[1] || (f.includes('WORLDWIDE') ? 'WORLDWIDE' : '');
+    if (EBAY[c] === 'error') return new Response(JSON.stringify({ errors: [{ message: 'Temporary problem' }] }), { status: 500 });
+    return new Response(JSON.stringify({ itemSummaries: EBAY[c] || [] }));
+  }
+  if (u.endsWith('/data/registry.json')) return new Response(REGISTRY);
+  if (u === 'https://api.anthropic.com/v1/messages') { claudeCalls.push(JSON.parse(o.body)); return new Response(JSON.stringify(claudeAnswer)); }
+  throw new Error('unexpected fetch ' + u);
+};
+
+const base = { DB: D1, AI, EBAY_CLIENT_ID: 'id', EBAY_CLIENT_SECRET: 's' };
+const call = async (path, env = base, init) => { const r = await app.fetch(new Request('https://lab.test' + path, init), env, { waitUntil() {} }); return { status: r.status, j: await r.json().catch(() => null) }; };
+const post = (path, body, env) => call(path, env, { method: 'POST', body: JSON.stringify(body), headers: { 'Content-Type': 'text/plain' } });
+const seed = (id, status, title = id) => db.prepare('INSERT INTO experiments (id, title, kind, what, why, status, by, created, updated) VALUES (?, ?, ?, ?, ?, ?, ?, ?, ?)')
+  .run(id, title, 'source', 'what', 'why', status, 'Claude', new Date().toISOString(), new Date().toISOString());
+
+// 1) eBay Asia: one search per country finds overseas offers the worldwide search misses, cheaper than the UK all-in
+let r = await call('/try/ebay-asia?q=air%20fryer&area=SE15%204AB');
+const m = r.j.methods;
+ok(r.status === 200 && r.j.ok && r.j.ukCheapest === 45, 'UK benchmark is the cheapest matching UK eBay offer all-in (£45, free postage)');
+ok(m.today.found === 0 && m.today.shown === 0, 'today’s worldwide search finds no overseas sellers (eBay returns UK sellers)');
+ok(m.perCountry.found === 3 && m.perCountry.shown === 2, 'per country: 3 matching overseas offers, 2 cheaper than the UK (accessory, rice cooker, USD and no-postage listings left out)');
+ok(m.perCountry.sample[0].from === 'CN' && m.perCountry.sample[0].total === 33, 'cheapest first, total = price + postage (+ import costs only above £135)');
+ok(m.perCountry.byCountry.find(c => c.code === 'TW').ok === false && /Taiwan/.test(r.j.verdict), 'a country eBay fails on is reported, the others still count');
+ok(ebayCalls.length === 7 && ebayCalls.every(f => f.includes('deliveryCountry:GB')), '7 eBay calls, all only for items that post to the UK');
+ok(r.j.area === 'SE15', 'postcode cut to the area');
+ok(!ebayCalls.some(f => f.includes('itemLocationRegion:ASIA')), 'no Asia region filter (eBay UK doesn’t accept it)');
+
+// 2) Open every shop: links only, UK shops that reach the postcode, Amazon links carry the NoLag tag, overseas from the supplier list
+db.prepare(`INSERT INTO suppliers (id, name, market, kind, website, sells, uk_route, via, lang, search_url, sources, status, added, updated)
+  VALUES ('rakuten', 'Rakuten Ichiba', 'JP', 'marketplace', 'https://www.rakuten.co.jp', 'everything', 'direct', '', 'ja', 'https://search.rakuten.co.jp/search/mall/{q}/', '[]', 'verified', ?, ?)`).run(new Date().toISOString(), new Date().toISOString());
+db.prepare(`INSERT INTO suppliers (id, name, market, kind, website, sells, uk_route, lang, search_url, sources, status, added, updated)
+  VALUES ('nouk', 'No UK shop', 'HK', 'marketplace', 'https://nouk.example', 'everything', 'none', 'zh-Hant', 'https://nouk.example/s?q={q}', '[]', 'candidate', ?, ?)`).run(new Date().toISOString(), new Date().toISOString());
+const before = ebayCalls.length;
+r = await call('/try/open-every-shop?q=air%20fryer&area=SE15');
+ok(r.j.ok && r.j.uk.length >= 5 && r.j.uk.every(s => s.url.startsWith('https://')), 'UK shops each get their own search link');
+ok(r.j.uk.find(s => s.id === 'amazon').url.includes('tag=jpfsystems-21'), 'Amazon link carries the NoLag Associates tag');
+ok(!r.j.uk.some(s => /ubereats|deliveroo/.test(s.url)), 'parked food-delivery apps are not included');
+ok(r.j.abroad.length === 1 && r.j.abroad[0].url.includes(encodeURIComponent('エアフライヤー')), 'overseas shops from the private list, searched in their language; shops that can’t reach the UK left out');
+ok(ebayCalls.length === before, 'no shop data is fetched: it only builds links');
+r = await call('/try/open-every-shop?q=air%20fryer&area=BT1');
+ok(!r.j.uk.some(s => s.id === 'argos'), 'shops that don’t deliver to the postcode (Argos in Northern Ireland) are left out');
+
+// 3) Claude web search: needs its API key and the control key; capped; cached; only links from the search results; never Amazon or eBay
+r = await call('/try/claude-web-search?q=air%20fryer');
+ok(r.status === 401 && r.j.locked, 'without a control key the paid experiment doesn’t run at all');
+const keyed = { ...base, REPORT_KEY: 'k3y' };
+r = await call('/try/claude-web-search?q=air%20fryer&key=k3y', keyed);
+ok(r.j.ok === false && r.j.needs === 'ANTHROPIC_API_KEY' && claudeCalls.length === 0, 'without a Claude API key it says what’s needed and calls nothing');
+const env3 = { ...keyed, ANTHROPIC_API_KEY: 'sk-test', LAB_CLAUDE_DAILY_CAP: '3' };
+claudeAnswer = { content: [
+  { type: 'server_tool_use', id: 's1', name: 'web_search', input: { query: 'air fryer uk' } },
+  { type: 'web_search_tool_result', tool_use_id: 's1', content: [{ type: 'web_search_result', url: 'https://www.lakeland.co.uk/air-fryers', title: 'Lakeland' }, { type: 'web_search_result', url: 'https://ao.com/l/air_fryers', title: 'AO' }] },
+  { type: 'text', text: 'Here you go: {"shops":[{"shop":"Lakeland","url":"https://www.lakeland.co.uk/air-fryers","price":59.99,"delivery":"Next day £5.99"},' +
+    '{"shop":"AO","url":"https://ao.com/l/air_fryers","price":"cheap","delivery":null},{"shop":"Made up","url":"https://invented.example/fryer","price":10},' +
+    '{"shop":"Amazon","url":"https://www.amazon.co.uk/x","price":40},{"shop":"Bad","url":"javascript:alert(1)"}]}' }],
+  usage: { input_tokens: 900, output_tokens: 200, server_tool_use: { web_search_requests: 2 } } };
+r = await call('/try/claude-web-search?q=air%20fryer&key=k3y', env3);
+const req = claudeCalls[0], tool = req.tools[0];
+ok(tool.type === 'web_search_20250305' && tool.max_uses === 2 && tool.blocked_domains.includes('amazon.co.uk') && tool.blocked_domains.includes('ebay.co.uk'), 'uses Anthropic’s web search tool, at most 2 searches, Amazon and eBay blocked');
+ok(r.j.ok && r.j.shops.length === 2 && r.j.shops[0].shop === 'Lakeland' && r.j.shops[0].price === 59.99, 'shops whose links appeared in the search results are kept');
+ok(r.j.shops[1].price === null, 'a price that isn’t a number is blanked, not guessed');
+ok(r.j.dropped.length === 3, 'invented link, Amazon link and unsafe link dropped');
+ok(r.j.paid === 2 && r.j.costUSD === 0.02, 'paid searches counted ($10 per 1,000)');
+r = await call('/try/claude-web-search?q=Air%20Fryer&key=k3y', env3);
+ok(r.j.cached && claudeCalls.length === 1, 'the same search within 24 hours comes from the cache at no cost');
+await call('/try/claude-web-search?q=kettle&key=k3y', env3);
+r = await call('/try/claude-web-search?q=toaster&key=k3y', env3);
+ok(r.j.ok === false && /limit of 3/.test(r.j.error) && claudeCalls.length === 2, 'daily limit stops further paid searches');
+
+// 4) Listing, locking and JP's decisions
+seed('ebay-asia', 'ready', 'Sellers in Asia on eBay'); seed('open-every-shop', 'testing'); seed('claude-web-search', 'testing'); seed('old-idea', 'idea');
+r = await call('/experiments');
+ok(r.j.ready && r.j.experiments[0].id === 'ebay-asia' && r.j.experiments[0].trials.length >= 1, 'experiments listed, waiting-for-you first, with their recent trials');
+ok(r.j.keys.ebay === true && r.j.keys.claude === false && !JSON.stringify(r.j).includes('sk-test'), 'says which keys exist, never the keys');
+r = await call('/experiments', keyed);
+ok(r.status === 401 && r.j.locked, 'once the control key exists, the sandbox needs it');
+r = await call('/experiments?key=k3y', keyed);
+ok(r.status === 200 && r.j.controlKeySet, 'with the key it opens');
+r = await post('/decide', { id: 'ebay-asia', decision: 'approve' }, base);
+ok(r.status === 403 && /switched off/.test(r.j.error), 'decisions are off until a control key exists');
+r = await post('/decide', { id: 'ebay-asia', decision: 'approve', key: 'wrong' }, keyed);
+ok(r.status === 403 && db.prepare("SELECT status FROM experiments WHERE id = 'ebay-asia'").get().status === 'ready', 'wrong key: nothing changes');
+r = await post('/decide', { id: 'old-idea', decision: 'approve', key: 'k3y' }, keyed);
+ok(r.status === 409, 'an untested idea can’t be approved to publish');
+r = await post('/decide', { id: 'ebay-asia', decision: 'approve', note: 'go', key: 'k3y' }, keyed);
+const row = db.prepare("SELECT * FROM experiments WHERE id = 'ebay-asia'").get();
+ok(r.j.ok && row.status === 'approved' && row.decided_by === 'JP in HQ' && row.decision_note === 'go', 'JP’s approval is recorded as his, with the time');
+ok(db.prepare("SELECT text FROM lab_log WHERE who = 'JP' ORDER BY id DESC").get().text.startsWith('Approved to publish'), 'and logged');
+r = await post('/suggest', { title: 'Price drop alerts <b>', why: 'People asked', key: 'k3y' }, keyed);
+const sug = db.prepare('SELECT * FROM experiments WHERE id = ?').get(r.j.id);
+ok(r.j.ok && sug.status === 'idea' && sug.by === 'JP' && !sug.title.includes('<'), 'JP can add an idea; text cleaned');
+
+// 5) Morning trial: tested experiments run on the five sample searches; the paid one is skipped without its key
+db.prepare("UPDATE experiments SET status = 'testing' WHERE id = 'ebay-asia'").run();
+const runsBefore = db.prepare("SELECT COUNT(*) AS n FROM lab_runs WHERE source = 'auto'").get().n;
+await trials(base);
+const auto = db.prepare("SELECT experiment, COUNT(*) AS n FROM lab_runs WHERE source = 'auto' GROUP BY experiment").all();
+ok(runsBefore === 0 && auto.find(a => a.experiment === 'ebay-asia').n === TRIAL_QUERIES.length && auto.find(a => a.experiment === 'open-every-shop').n === TRIAL_QUERIES.length, 'morning trial runs each tested experiment on 5 searches');
+ok(!auto.some(a => a.experiment === 'claude-web-search'), 'paid experiment skipped when the lab has no Claude key');
+const res = JSON.parse(db.prepare("SELECT results FROM experiments WHERE id = 'ebay-asia'").get().results);
+ok(res.searches === 5 && res.perQuery.length === 5 && 'found' in res.averages, 'results saved per experiment');
+ok(db.prepare("SELECT COUNT(*) AS n FROM experiments WHERE id = 'old-idea' AND results IS NULL").get().n === 1, 'ideas that aren’t built yet are not run');
+
+// 6) Unknown experiment, empty search, the live engine untouched
+r = await call('/try/nope?q=x'); ok(r.status === 404, 'unknown experiment: 404');
+r = await call('/try/ebay-asia?q='); ok(r.status === 400, 'empty search: asks for words');
+ok(db.prepare('SELECT COUNT(*) AS n FROM gaps').get().n === 0 && db.prepare('SELECT COUNT(*) AS n FROM events').get().n === 0, 'the lab writes nothing to the live engine’s tables');

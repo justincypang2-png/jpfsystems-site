@@ -1,0 +1,58 @@
+// Small helpers shared by the lab's experiments. Kept separate from the live engine on purpose: an experiment can change these
+// without any risk to the live search. When an experiment is approved and published, its code is moved into api/worker.js with tests.
+
+export const londonDate = d => new Intl.DateTimeFormat('en-CA', { timeZone: 'Europe/London' }).format(d); // 2026-12-05
+export const r2 = n => Math.round(n * 100) / 100;
+export const wordsOf = q => String(q || '').toLowerCase().split(/[^\p{L}\p{N}]+/u).filter(w => w.length > 2);
+export const hasWords = (name, words) => { const n = String(name || '').toLowerCase(); return words.every(w => n.includes(w)); };
+export const cleanText = (v, max) => String(v ?? '').replace(/[<>]/g, '').replace(/\s+/g, ' ').trim().slice(0, max);
+// Accessories (a case for the thing, not the thing), the same rule as the live engine: a word like "case" counts unless it was searched for.
+const ACC = /\b(case|cases|cover|covers|cable|cables|lead|leads|charger|chargers|charging|controller|strap|protector|skin|stand|mount|adapter|replacement|refill|sleeve|holder|bag|grip|dock|tips|decal|sticker|compatible)\b/g;
+export const isAccessory = (name, words) => (String(name || '').toLowerCase().match(ACC) || []).some(w => !words.some(q => q === w || q + 's' === w || q === w + 's'));
+export const httpsUrl = u => (/^https:\/\/[^\s"'<>]+$/.test(String(u || '')) ? String(u) : '');
+
+// UK import costs on top of the price and postage (same rule as the live engine): eBay adds VAT at checkout up to £135;
+// above that the buyer pays 20% VAT on item and postage plus a courier clearance fee of about £12 on arrival.
+export function importEstimate(price, ship) { return price <= 135 ? 0 : r2(0.2 * (price + (ship || 0)) + 12); }
+
+// ---------- eBay (Browse API, the same official keys as the live engine) ----------
+let TOKEN = null, EXP = 0;
+export async function ebayToken(env) {
+  if (TOKEN && Date.now() < EXP) return TOKEN;
+  const r = await fetch('https://api.ebay.com/identity/v1/oauth2/token', {
+    method: 'POST',
+    headers: { 'Content-Type': 'application/x-www-form-urlencoded', Authorization: 'Basic ' + btoa(env.EBAY_CLIENT_ID + ':' + env.EBAY_CLIENT_SECRET) },
+    body: 'grant_type=client_credentials&scope=' + encodeURIComponent('https://api.ebay.com/oauth/api_scope'),
+  });
+  const j = await r.json();
+  if (!j.access_token) throw new Error('eBay sign-in failed');
+  TOKEN = j.access_token; EXP = Date.now() + ((j.expires_in || 7200) - 120) * 1000;
+  return TOKEN;
+}
+// One search on eBay UK. Returns { ok, status, items, warning } and never throws, so one failed country doesn't stop the others.
+export async function ebaySearch(env, q, filter, area, limit = 50) {
+  try {
+    const token = await ebayToken(env);
+    const ctx = 'contextualLocation=' + encodeURIComponent('country=GB,zip=' + (area || 'SE1'));
+    const r = await fetch(`https://api.ebay.com/buy/browse/v1/item_summary/search?limit=${limit}&q=${encodeURIComponent(q)}&filter=${encodeURIComponent(filter)}`, {
+      headers: { Authorization: 'Bearer ' + token, 'X-EBAY-C-MARKETPLACE-ID': 'EBAY_GB', 'X-EBAY-C-ENDUSERCTX': ctx },
+    });
+    const j = await r.json().catch(() => ({}));
+    if (!r.ok) return { ok: false, status: r.status, items: [], warning: cleanText((j.errors || [])[0]?.message || 'eBay answered ' + r.status, 160) };
+    return { ok: true, status: r.status, items: j.itemSummaries || [], warning: cleanText((j.warnings || [])[0]?.message || '', 160) };
+  } catch (e) { return { ok: false, status: 0, items: [], warning: cleanText(e.message, 160) }; }
+}
+// An eBay listing as an offer to a UK buyer: price, cheapest postage to the postcode, import costs, total and arrival estimate.
+// Listings in another currency or without a postage price are left out (we can't say what they cost all-in).
+export function ebayOffer(it) {
+  const from = String(it.itemLocation?.country || '').toUpperCase();
+  if (!/^[A-Z]{2}$/.test(from) || (it.price?.currency && it.price.currency !== 'GBP')) return null;
+  const so = (it.shippingOptions || []).filter(o => o.shippingCost).sort((a, b) => Number(a.shippingCost.value) - Number(b.shippingCost.value))[0];
+  const price = Number(it.price?.value);
+  if (!so || !(price > 0)) return null;
+  const ship = Number(so.shippingCost.value), imp = from === 'GB' ? 0 : importEstimate(price, ship);
+  const url = httpsUrl(it.itemAffiliateWebUrl || it.itemWebUrl);
+  if (!url) return null;
+  return { name: cleanText(it.title, 160), from, price: r2(price), ship: r2(ship), importEst: imp, total: r2(price + ship + imp),
+    arrive: so.maxEstimatedDeliveryDate ? londonDate(new Date(so.maxEstimatedDeliveryDate)) : null, url };
+}

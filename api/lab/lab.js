@@ -1,0 +1,155 @@
+// NoLag Lab: the sandbox's logic (the Cloudflare Worker "nolag-lab" in worker.js uses it), separate from the live search engine "nolag-api".
+// Experiments are built and tried here. Nothing here is shown to shoppers, and a broken experiment can't break the live search.
+// An experiment reaches the live site only after JP presses "Approve to publish" in NoLag HQ (which needs his control key);
+// the background R&D run then builds it into the live engine with tests.
+//   GET  /health                      : is the lab running, which keys it has (never the keys themselves)
+//   GET  /experiments                 : every experiment, its latest trial results and the activity log
+//   GET  /try/<id>?q=…&area=SE1       : run one experiment for one search, right now
+//   POST /decide {key,id,decision,note} : JP's decision: approve (publish), not-now (set aside) or reject. Control key only.
+//   POST /suggest {key,title,why}     : JP adds an experiment idea. Control key only.
+// Once the control key (REPORT_KEY) exists, /experiments and /try need ?key=. Claude web search always needs it, because it costs money.
+// Every morning (06:17 UTC) it tries each experiment being tested on five sample searches and saves the results.
+import live from '../worker.js';
+import { EXPERIMENTS } from './experiments/index.js';
+import { cleanText } from './experiments/lib.js';
+
+const ALLOWED_ORIGINS = ['https://www.jpfsystems.co', 'https://jpfsystems.co'];
+export const TRIAL_QUERIES = ['air fryer', 'phone charger', 'ps5 controller', 'sunscreen', 'lego'];
+const ORDER = ['ready', 'testing', 'building', 'idea', 'approved', 'published', 'parked', 'rejected'];
+const DECISIONS = { approve: 'approved', 'not-now': 'parked', reject: 'rejected' };
+const nowIso = () => new Date().toISOString();
+const area = v => { const m = String(v || '').toUpperCase().replace(/[^A-Z0-9]/g, '').match(/^([A-Z]{1,2}\d[A-Z\d]?)(\d[A-Z]{2})?$/); return m ? m[1] : 'SE1'; };
+// Midnight UK time today, as an ISO time in UTC (for the daily limit on paid searches).
+function ukMidnight() {
+  const d = new Date(), date = new Intl.DateTimeFormat('en-CA', { timeZone: 'Europe/London' }).format(d);
+  const offset = Date.parse(d.toLocaleString('sv-SE', { timeZone: 'Europe/London' }).replace(' ', 'T') + 'Z') - d.getTime();
+  return new Date(Date.parse(date + 'T00:00:00Z') - Math.round(offset / 6e4) * 6e4).toISOString();
+}
+const parse = s => { try { return s ? JSON.parse(s) : null; } catch { return null; } };
+
+export async function logLine(env, experiment, who, text) {
+  try { await env.DB.prepare('INSERT INTO lab_log (ts, experiment, who, text) VALUES (?, ?, ?, ?)').bind(nowIso(), experiment || null, who, cleanText(text, 600)).run(); } catch { /* tables not set up */ }
+}
+
+// Runs one experiment for one search and records the run. source: 'hq' (JP pressed Try), 'auto' (morning trial).
+export async function runExperiment(env, id, q, pc, source) {
+  const exp = EXPERIMENTS[id];
+  if (!exp) return { ok: false, error: 'No experiment called ' + id };
+  const ctx = {
+    env, q, area: area(pc),
+    live: async path => { const r = await live.fetch(new Request('https://nolag-api.lab' + path), env, { waitUntil() {} }); return r.json(); },
+    cacheGet: async (k, maxAgeMs) => {
+      try { const row = ((await env.DB.prepare('SELECT ts, v FROM lab_cache WHERE k = ?').bind(k).all()).results || [])[0];
+        return row && Date.now() - Date.parse(row.ts) < maxAgeMs ? parse(row.v) : null; } catch { return null; }
+    },
+    cachePut: async (k, v) => { try { await env.DB.prepare('INSERT OR REPLACE INTO lab_cache (k, ts, v) VALUES (?, ?, ?)').bind(k, nowIso(), JSON.stringify(v)).run(); } catch {} },
+    paidToday: async () => { try { return Number(((await env.DB.prepare('SELECT SUM(paid) AS n FROM lab_runs WHERE experiment = ? AND ts >= ?').bind(id, ukMidnight()).all()).results || [])[0]?.n) || 0; } catch { return 0; } },
+  };
+  const t0 = Date.now();
+  let res;
+  try { res = await exp.run(ctx); } catch (e) { res = { ok: false, error: cleanText(e.message, 200) }; }
+  const ms = Date.now() - t0, found = res.summary && Number.isFinite(res.summary.found) ? res.summary.found : null;
+  try {
+    await env.DB.prepare('INSERT INTO lab_runs (ts, experiment, q, ok, ms, found, paid, summary, source) VALUES (?, ?, ?, ?, ?, ?, ?, ?, ?)')
+      .bind(nowIso(), id, q, res.ok ? 1 : 0, ms, found, Number(res.paid) || 0, JSON.stringify({ ...(res.summary || {}), verdict: res.verdict || res.error || '' }).slice(0, 1500), source).run();
+  } catch { /* tables not set up */ }
+  return { id, q, area: ctx.area, ms, ...res };
+}
+
+// Morning trial: every experiment being built, tested or waiting for JP is tried on the same five searches.
+export async function trials(env) {
+  let rows = [];
+  try { rows = (await env.DB.prepare("SELECT id, title FROM experiments WHERE status IN ('building', 'testing', 'ready')").all()).results || []; } catch { return; }
+  for (const row of rows) {
+    const exp = EXPERIMENTS[row.id];
+    if (!exp) continue;
+    if (exp.paid && !env.ANTHROPIC_API_KEY) { await logLine(env, row.id, 'Lab', 'Morning trial skipped: waiting for the Claude API key.'); continue; }
+    const per = [];
+    for (const q of TRIAL_QUERIES) { const r = await runExperiment(env, row.id, q, 'SE1', 'auto'); per.push({ q, ok: !!r.ok, found: r.summary?.found ?? null, ms: r.ms, verdict: r.verdict || r.error || '', summary: r.summary || null }); }
+    const worked = per.filter(p => p.ok), avg = k => worked.length ? Math.round(10 * worked.reduce((s, p) => s + (Number(p.summary?.[k]) || 0), 0) / worked.length) / 10 : null;
+    const keys = [...new Set(worked.flatMap(p => Object.keys(p.summary || {})))];
+    const results = { at: nowIso(), searches: per.length, worked: worked.length, avgMs: worked.length ? Math.round(worked.reduce((s, p) => s + p.ms, 0) / worked.length) : null,
+      averages: Object.fromEntries(keys.map(k => [k, avg(k)])), perQuery: per.map(({ summary, ...p }) => p) };
+    try { await env.DB.prepare('UPDATE experiments SET results = ?, updated = ? WHERE id = ?').bind(JSON.stringify(results), nowIso(), row.id).run(); } catch {}
+    await logLine(env, row.id, 'Lab', `Morning trial on ${per.length} searches: ${worked.length} worked, on average ${results.averages.found ?? 0} found, ${results.avgMs ?? '–'} ms.`);
+  }
+}
+
+async function report(env) {
+  let rows = [], log = [], runs = [];
+  try { rows = (await env.DB.prepare('SELECT * FROM experiments').all()).results || []; }
+  catch { return { ready: false, error: 'The lab tables are not set up yet.', experiments: [], log: [] }; }
+  try { log = (await env.DB.prepare('SELECT ts, experiment, who, text FROM lab_log ORDER BY ts DESC, id DESC LIMIT 40').all()).results || []; } catch {}
+  try { runs = (await env.DB.prepare('SELECT ts, experiment, q, ok, ms, found, source FROM lab_runs ORDER BY ts DESC, id DESC LIMIT 200').all()).results || []; } catch {}
+  let paid = 0;
+  try { paid = Number(((await env.DB.prepare("SELECT SUM(paid) AS n FROM lab_runs WHERE experiment = 'claude-web-search' AND ts >= ?").bind(ukMidnight()).all()).results || [])[0]?.n) || 0; } catch {}
+  const experiments = rows.map(e => ({ ...e, results: parse(e.results), runnable: !!EXPERIMENTS[e.id], paid: !!EXPERIMENTS[e.id]?.paid,
+    trials: runs.filter(r => r.experiment === e.id).slice(0, 6) }))
+    .sort((a, b) => (ORDER.indexOf(a.status) + 1 || 99) - (ORDER.indexOf(b.status) + 1 || 99) || String(b.updated || '').localeCompare(String(a.updated || '')));
+  return { ready: true, note: 'Private sandbox: nothing here is shown to shoppers until you approve it.', controlKeySet: !!env.REPORT_KEY,
+    keys: { ebay: !!(env.EBAY_CLIENT_ID && env.EBAY_CLIENT_SECRET), claude: !!env.ANTHROPIC_API_KEY },
+    claude: { searchesToday: paid, dailyLimit: Number(env.LAB_CLAUDE_DAILY_CAP) || 30 }, trialSearches: TRIAL_QUERIES, experiments, log };
+}
+
+const slug = t => String(t || '').toLowerCase().normalize('NFKD').replace(/[^a-z0-9]+/g, '-').replace(/^-+|-+$/g, '').slice(0, 32) || 'idea';
+
+export const app = {
+  async fetch(req, env) {
+    const url = new URL(req.url), origin = req.headers.get('Origin') || '';
+    const allow = ALLOWED_ORIGINS.includes(origin) || (env.LAB_DEV && /^http:\/\/(localhost|127\.0\.0\.1)(:\d+)?$/.test(origin));
+    const cors = { 'Access-Control-Allow-Origin': allow ? origin : ALLOWED_ORIGINS[0], 'Access-Control-Allow-Methods': 'GET, POST, OPTIONS', 'Access-Control-Allow-Headers': 'Content-Type', Vary: 'Origin' };
+    const reply = (b, status = 200) => new Response(JSON.stringify(b, null, 1), { status, headers: { ...cors, 'Content-Type': 'application/json', 'Cache-Control': 'no-store' } });
+    if (req.method === 'OPTIONS') return new Response(null, { headers: cors });
+    const key = url.searchParams.get('key') || '';
+    const locked = () => env.REPORT_KEY && key !== env.REPORT_KEY;
+    const LOCKED = { locked: true, error: 'Needs your control key (type it once in HQ, Settings, on this device).' };
+
+    if (url.pathname === '/health') return reply({ ok: true, lab: true, experiments: Object.keys(EXPERIMENTS), keys: { ebay: !!(env.EBAY_CLIENT_ID && env.EBAY_CLIENT_SECRET), claude: !!env.ANTHROPIC_API_KEY }, controlKeySet: !!env.REPORT_KEY });
+
+    if (url.pathname === '/experiments' && req.method === 'GET') {
+      if (locked()) return reply(LOCKED, 401);
+      return reply(await report(env));
+    }
+
+    const t = url.pathname.match(/^\/try\/([a-z0-9-]{2,40})$/);
+    if (t && req.method === 'GET') {
+      if (locked()) return reply(LOCKED, 401);
+      const exp = EXPERIMENTS[t[1]];
+      if (!exp) return reply({ ok: false, error: 'No experiment called ' + t[1] + ' in the lab yet.' }, 404);
+      if (exp.paid && (!env.REPORT_KEY || key !== env.REPORT_KEY)) return reply({ ok: false, locked: true, error: 'This experiment costs money per search, so it only runs with your control key (REPORT_KEY saved in GitHub and typed in HQ Settings).' }, 401);
+      const q = cleanText(url.searchParams.get('q'), 100);
+      if (!q) return reply({ ok: false, error: 'Type what to search for.' }, 400);
+      return reply(await runExperiment(env, t[1], q, url.searchParams.get('area'), 'hq'));
+    }
+
+    if ((url.pathname === '/decide' || url.pathname === '/suggest') && req.method === 'POST') {
+      const text = await req.text();
+      if (text.length > 4000) return reply({ ok: false, error: 'Too long.' }, 413);
+      const b = parse(text) || {};
+      if (!env.REPORT_KEY) return reply({ ok: false, error: 'Decisions are switched off until you save a control key (REPORT_KEY) in GitHub.' }, 403);
+      if (b.key !== env.REPORT_KEY) return reply({ ok: false, error: 'That control key doesn’t match the REPORT_KEY saved in GitHub.' }, 403);
+      if (url.pathname === '/decide') {
+        const status = DECISIONS[b.decision];
+        if (!status) return reply({ ok: false, error: 'Unknown decision.' }, 400);
+        const row = ((await env.DB.prepare('SELECT id, title, status FROM experiments WHERE id = ?').bind(String(b.id || '')).all()).results || [])[0];
+        if (!row) return reply({ ok: false, error: 'No such experiment.' }, 404);
+        if (status === 'approved' && !['ready', 'testing'].includes(row.status)) return reply({ ok: false, error: 'Only an experiment that has been tested can be approved to publish.' }, 409);
+        const note = cleanText(b.note, 400), ts = nowIso();
+        await env.DB.prepare('UPDATE experiments SET status = ?, decision = ?, decision_note = ?, decided_at = ?, decided_by = ?, updated = ? WHERE id = ?')
+          .bind(status, b.decision, note, ts, 'JP in HQ', ts, row.id).run();
+        await logLine(env, row.id, 'JP', (status === 'approved' ? 'Approved to publish: ' : status === 'parked' ? 'Set aside for now: ' : 'Rejected: ') + row.title + (note ? ' (' + note + ')' : ''));
+        return reply({ ok: true, id: row.id, status });
+      }
+      const title = cleanText(b.title, 80), why = cleanText(b.why, 400);
+      if (!title) return reply({ ok: false, error: 'Write the idea first.' }, 400);
+      const id = slug(title) + '-' + Date.now().toString(36).slice(-4), ts = nowIso();
+      await env.DB.prepare('INSERT INTO experiments (id, title, kind, what, why, status, by, created, updated) VALUES (?, ?, ?, ?, ?, ?, ?, ?, ?)')
+        .bind(id, title, 'idea', '', why, 'idea', 'JP', ts, ts).run();
+      await logLine(env, id, 'JP', 'New experiment idea: ' + title);
+      return reply({ ok: true, id });
+    }
+
+    return new Response('NoLag Lab is running. Private sandbox; nothing here is shown to shoppers.', { headers: { ...cors, 'Content-Type': 'text/plain' } });
+  },
+};
+

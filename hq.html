@@ -39,6 +39,7 @@ button.ghost,.btn.ghost{background:transparent;color:var(--blue)}button.small{mi
 .pill,.rt,.st{font-size:13px;font-weight:700;border-radius:6px;padding:2px 9px;white-space:nowrap;display:inline-block}
 .pill.ok,.st.resolved,.st.auto-fixed,.st.done,.rt.direct,.st.open-now{background:var(--ok-t);color:var(--ok)}.pill.warn,.st.proposed,.rt.unknown,.st.maybe,.st.not_open_yet{background:var(--warn-t);color:var(--warn)}
 .pill.fail,.st.open{background:var(--bad-t);color:var(--bad)}.pill.info,.st.approved,.st.building,.rt.proxy,.rt.forwarder{background:var(--blue-t);color:var(--blue)}
+.st.ready{background:var(--warn-t);color:var(--warn)}.st.testing,.st.idea{background:var(--blue-t);color:var(--blue)}.st.published{background:var(--ok-t);color:var(--ok)}.st.parked,.st.rejected,
 .st.declined,.rt.none,.st.closed,.st.after_cutoff,.st.not_here,.st.candidate{background:var(--soft);color:var(--muted)}.st.verified{background:var(--ok-t);color:var(--ok)}
 .list{display:grid;gap:8px;margin:0;padding:0;list-style:none}
 .item{border:1px solid var(--line);border-radius:12px;padding:10px 14px;background:var(--bg)}
@@ -67,6 +68,11 @@ fieldset label{display:inline-flex;align-items:center;gap:6px;font-weight:400;ma
 .editor h3{margin:0;font-size:18px}
 iframe{width:100%;height:calc(100vh - 170px);min-height:600px;border:1px solid var(--line);border-radius:12px;background:var(--bg)}
 .tools td:first-child{font-weight:700}
+.exp{padding:14px 16px}.exp .what{color:var(--ink)}.exp details{margin-top:6px}.exp summary{cursor:pointer;font-weight:700;color:var(--blue);min-height:32px}
+.tryf{display:flex;flex-wrap:wrap;gap:8px;align-items:end;margin-top:10px}.tryf label{width:auto}.tryf input{width:min(220px,100%)}.tryf input.pc{width:7.5em}
+.out{margin-top:10px;border-top:1px solid var(--line);padding-top:10px}.out table{margin-top:6px}.out ul{margin:6px 0 0;padding-left:1.2em}.out li{margin:3px 0}
+.trial{display:flex;flex-wrap:wrap;gap:6px;margin-top:6px}.trial span{font-size:13px;background:var(--soft);border-radius:6px;padding:2px 8px}
+.log li{font-size:15px}.log b{font-weight:700}
 @media(max-width:860px){.top{position:static}.when{flex-basis:100%;order:3}.shell{grid-template-columns:minmax(0,1fr);align-content:start}nav{flex-direction:row;overflow-x:auto;border-right:0;border-bottom:1px solid var(--line);padding:8px;position:sticky;top:0;z-index:4;scrollbar-width:thin}
   nav a{white-space:nowrap;flex:0 0 auto}.part{grid-template-columns:minmax(0,1fr)}.part .pill{justify-self:start}}
 @media(max-width:600px){table{font-size:14px}.stack thead{display:none}.stack tr{display:grid;padding-block:10px;border-bottom:1px solid var(--line)}.stack td{display:flow-root;border:0;padding:3px 0;padding-inline-start:7.5em;text-align:start}.stack td::before{content:attr(data-l);float:inline-start;width:7em;margin-inline-start:-7.5em;color:var(--muted)}.stack td:empty{display:none}td.n{text-align:start}}
@@ -87,6 +93,7 @@ iframe{width:100%;height:calc(100vh - 170px);min-height:600px;border:1px solid v
   <a href="#engine">Engine</a>
   <a href="#suppliers">Suppliers</a>
   <a href="#ideas">Ideas <span class="n" id="n-ideas" hidden></span></a>
+  <a href="#sandbox">Sandbox <span class="n" id="n-sandbox" hidden></span></a>
   <a href="#needs">Needs you <span class="n" id="n-needs" hidden></span></a>
   <a href="#rules">Shop rules</a>
   <a href="#tools">Tools</a>
@@ -156,6 +163,22 @@ iframe{width:100%;height:calc(100vh - 170px);min-height:600px;border:1px solid v
   </form>
 </section>
 
+<section class="view" id="v-sandbox" aria-labelledby="h-sandbox">
+  <h1 id="h-sandbox">Sandbox</h1>
+  <p class="sub">Experiments are built and tried here, away from the live site. The background research run builds them, tries each one every morning on five sample searches, and suggests new ones. Nothing reaches shoppers until you press Approve to publish.</p>
+  <div id="sbnote"></div>
+  <div class="figs" id="sb-figs"></div>
+  <div id="sb-groups"></div>
+  <h2>Suggest an experiment</h2>
+  <form id="sbsuggest" class="grid">
+    <label class="wide">What should we try?<input id="sbtitle" maxlength="80" required></label>
+    <label class="wide">Why? (optional)<textarea id="sbwhy" maxlength="400"></textarea></label>
+    <div><button type="submit">Add to the sandbox</button><p class="msg" id="sbmsg" aria-live="polite"></p></div>
+  </form>
+  <h2>Activity</h2>
+  <ul class="list log" id="sb-log"></ul>
+</section>
+
 <section class="view" id="v-needs" aria-labelledby="h-needs">
   <h1 id="h-needs">Needs you</h1>
   <p class="sub">Things only you can do, in order. They tick themselves where the engine can see them done. <a href="https://github.com/justincypang2-png/jpfsystems-site/edit/main/data/todo.json" target="_blank" rel="noopener">Edit this list on GitHub</a>.</p>
@@ -178,8 +201,9 @@ iframe{width:100%;height:calc(100vh - 170px);min-height:600px;border:1px solid v
     <tr><td data-l="Tool"><a href="https://github.com/justincypang2-png/jpfsystems-site/actions" target="_blank" rel="noopener">GitHub: deploys and nightly test</a></td><td data-l="Use">See each deploy and the nightly test; run any of them by hand.</td></tr>
     <tr><td data-l="Tool"><a href="https://github.com/justincypang2-png/jpfsystems-site/issues" target="_blank" rel="noopener">GitHub: problem alerts</a></td><td data-l="Use">Opened by the nightly test when the automatic fixes didn’t work; GitHub emails you.</td></tr>
     <tr><td data-l="Tool"><a href="https://github.com/justincypang2-png/jpfsystems-site/settings/secrets/actions" target="_blank" rel="noopener">GitHub: keys (secrets)</a></td><td data-l="Use">Where you save REPORT_KEY, the eBay keys and the rest. Only you do this.</td></tr>
-    <tr><td data-l="Tool"><a href="https://dash.cloudflare.com/" target="_blank" rel="noopener">Cloudflare</a></td><td data-l="Use">The engine (Worker “nolag-api”) and the database (“nolag”): logs, and every table row.</td></tr>
-    <tr><td data-l="Tool">Claude scheduled tasks</td><td data-l="Use">Daily care check at 5:47am and supplier research at 2:37am. Pause or change them in your Claude scheduled tasks.</td></tr>
+    <tr><td data-l="Tool"><a href="https://dash.cloudflare.com/" target="_blank" rel="noopener">Cloudflare</a></td><td data-l="Use">The engine (Worker “nolag-api”), the sandbox (Worker “nolag-lab”) and the database (“nolag”): logs, and every table row.</td></tr>
+    <tr><td data-l="Tool"><a href="https://platform.claude.com/" target="_blank" rel="noopener">Claude Console</a></td><td data-l="Use">Where you create the Claude API key for the “Claude finds other shops” experiment, see what it costs and set a spending limit.</td></tr>
+    <tr><td data-l="Tool">Claude scheduled tasks</td><td data-l="Use">Research and development every 4 hours (fills the Sandbox), daily care check at 5:47am and supplier research at 2:37am. Pause or change them in your Claude scheduled tasks.</td></tr>
     <tr><td data-l="Tool">Claude project “Project NoLag”</td><td data-l="Use">The Project Log and the Marketing &amp; SEO page. Start a chat there to change anything here.</td></tr>
   </tbody></table>
 </section>
@@ -201,6 +225,7 @@ iframe{width:100%;height:calc(100vh - 170px);min-height:600px;border:1px solid v
 <script>
 {
 const API=(/^(localhost|127\.0\.0\.1)$/.test(location.hostname) && new URLSearchParams(location.search).get('api')) || 'https://nolag-api.justincypang2.workers.dev';
+const LAB=(/^(localhost|127\.0\.0\.1)$/.test(location.hostname) && new URLSearchParams(location.search).get('lab')) || 'https://nolag-lab.justincypang2.workers.dev';
 const $=id=>document.getElementById(id);
 const esc=v=>String(v??'').replace(/[&<>"']/g,c=>({'&':'&amp;','<':'&lt;','>':'&gt;','"':'&quot;',"'":'&#39;'}[c]));
 const ago=iso=>{ if(!iso) return 'never'; const m=Math.round((Date.now()-Date.parse(iso))/6e4); return m<1?'just now':m<60?m+' min ago':m<1440?Math.round(m/60)+' h ago':Math.round(m/1440)+' days ago'; };
@@ -214,16 +239,17 @@ const val=(f,v)=>f==='uk_route'?(ROUTE[v]||v):f==='status'?(STATUS[v]||v):v;
 const MKT={CN:'China',JP:'Japan',TW:'Taiwan',HK:'Hong Kong',KR:'South Korea'};
 const SELLS=['everything','food','beauty','health','electronics','fashion','toys','home','books','baby'];
 const getKey=()=>{ try{ return localStorage.getItem('nolag-control-key')||''; }catch(e){ return ''; } };
-let H=null,S=null,TODO=null,SUP=null,EDITING=null;
+let H=null,S=null,TODO=null,SUP=null,EDITING=null,LABD=null;
 
 // ---------- sections ----------
-const VIEWS=['overview','health','engine','suppliers','ideas','needs','rules','tools','settings'];
+const VIEWS=['overview','health','engine','suppliers','ideas','sandbox','needs','rules','tools','settings'];
 function show(){ const v=VIEWS.includes(location.hash.slice(1))?location.hash.slice(1):'overview';
   VIEWS.forEach(x=>$('v-'+x).classList.toggle('on',x===v));
   document.querySelectorAll('#nav a').forEach(a=>a.toggleAttribute('aria-current',a.getAttribute('href')==='#'+v)&&a.setAttribute('aria-current','page'));
   const cur=document.querySelector('#nav a[aria-current]'); if(cur&&cur.scrollIntoView) cur.scrollIntoView({block:'nearest',inline:'nearest'});
   if(v==='engine'&&!$('engine-frame').src) $('engine-frame').src='engine.html'+(API.startsWith('http://localhost')?'?api='+encodeURIComponent(API):'');
   if(v==='rules'&&!$('rules').dataset.loaded) loadRules();
+  if(v==='sandbox') loadLab();
   document.title=(v==='overview'?'':$('v-'+v).querySelector('h1').textContent+' · ')+'NoLag HQ'; }
 window.addEventListener('hashchange',()=>{ show(); window.scrollTo(0,0); });
 
@@ -283,7 +309,9 @@ function drawOverview(){
     [H.uptime24h!=null?H.uptime24h+'%':'–','working, last 24 hours','#health'],[sup?`${ver} of ${sup.total}`:'–','overseas suppliers checked','#suppliers'],[(H.ideas||[]).filter(i=>i.status==='proposed').length,'ideas waiting for you','#ideas']]
     .map(([b,s,h])=>`<a class="fig" href="${h}"><b>${esc(b)}</b><span>${esc(s)}</span></a>`).join('');
   const N=needsList(); $('ov-needs').innerHTML=N.slice(0,4).map(t=>`<li class="item"><h3>${esc(t.title)}</h3><p>${esc(t.why)}</p></li>`).join('')||'<li class="empty">Nothing waiting on you.</li>';
-  const P=(H.ideas||[]).filter(i=>i.status==='proposed'); $('ov-ideas').innerHTML=P.slice(0,3).map(i=>ideaItem(i,true)).join('')||'<li class="empty">No ideas waiting.</li>';
+  const P=(H.ideas||[]).filter(i=>i.status==='proposed'), XR=LABD&&LABD.experiments?LABD.experiments.filter(x=>x.status==='ready'):[];
+  $('ov-ideas').innerHTML=[...XR.slice(0,3).map(x=>`<li class="item"><h3><span class="st ready">Sandbox</span><a href="#sandbox">${esc(x.title)}</a></h3>${x.findings?`<p>${esc(x.findings)}</p>`:''}</li>`),
+    ...P.slice(0,3).map(i=>ideaItem(i,true))].join('')||'<li class="empty">Nothing waiting.</li>';
   $('ov-chg').innerHTML=sup&&sup.changes.length?sup.changes.slice(0,5).map(chgItem).join(''):`<li class="empty">${SUP&&SUP.locked?'Locked: save your control key in Settings.':'No changes yet.'}</li>`;
   $('ov-inc').innerHTML=(H.incidents||[]).slice(0,3).map(incItem).join('')||'<li class="empty">Nothing has gone wrong yet.</li>';
   $('keynote').innerHTML=!H.controlKeySet?'<p class="note">Your control key isn’t saved in GitHub yet, so Approve and supplier edits are switched off. <a href="#settings">How to fix this</a>.</p>':!getKey()?'<p class="note">Type your control key once on this device to approve ideas and edit suppliers. <a href="#settings">Settings</a>.</p>':'';
@@ -304,9 +332,9 @@ function drawIdeas(){
   $('ideanote').innerHTML=!H.controlKeySet?'<p class="note">Approve and Not now work once your control key (REPORT_KEY) is saved in GitHub. Until then, tell Claude in the chat which ideas to approve.</p>':!getKey()?'<p class="note">Type your control key in <a href="#settings">Settings</a> to use Approve and Not now on this device.</p>':'';
   $('ideas').innerHTML=(H.ideas||[]).map(i=>ideaItem(i,true)).join('')||'<li class="empty">No ideas yet. The daily care check adds them here.</li>';
 }
-async function post(path,body,msgEl){
+async function post(path,body,msgEl,base=API){
   const key=getKey(); if(!key){ msgEl.textContent='Save your control key in Settings first.'; msgEl.className='msg bad'; return null; }
-  try{ const r=await fetch(API+path,{method:'POST',headers:{'Content-Type':'text/plain'},body:JSON.stringify({...body,key})}), j=await r.json().catch(()=>({}));
+  try{ const r=await fetch(base+path,{method:'POST',headers:{'Content-Type':'text/plain'},body:JSON.stringify({...body,key})}), j=await r.json().catch(()=>({}));
     if(!r.ok||j.ok!==true){ msgEl.textContent=j.error||('Couldn’t save (the engine answered '+r.status+'). Try again in a moment.'); msgEl.className='msg bad'; return null; } return j;
   }catch(e){ msgEl.textContent='Couldn’t save ('+e.message+'). Try again in a moment.'; msgEl.className='msg bad'; return null; }
 }
@@ -316,6 +344,87 @@ document.addEventListener('click',async e=>{ const b=e.target.closest('[data-d]'
   b.disabled=false; });
 $('addidea').addEventListener('submit',async e=>{ e.preventDefault(); const t=$('ititle').value.trim(), m=$('addmsg'); if(!t){ m.textContent='Write the idea first.'; m.className='msg bad'; return; }
   if(await post('/ideas',{action:'add',title:t,why:$('iwhy').value.trim()},m)){ m.textContent='Added and approved.'; m.className='msg good'; $('ititle').value=''; $('iwhy').value=''; load(); } });
+
+// ---------- sandbox (the lab: experiments away from the live site) ----------
+const XST={ready:'Waiting for you',testing:'Being tested',building:'Being built',idea:'Idea',approved:'Approved, going live',published:'Live',parked:'Set aside',rejected:'Rejected'};
+const XGROUPS=[['Waiting for your decision',['ready']],['Being tested',['testing','building']],['Approved, going live',['approved']],['Ideas',['idea']],['Live on the site',['published']],['Set aside',['parked','rejected']]];
+const gbp=n=>n==null?'–':'£'+Number(n).toFixed(2);
+async function loadLab(){
+  const k=getKey();
+  try{ const r=await fetch(`${LAB}/experiments${k?'?key='+encodeURIComponent(k):''}`,{cache:'no-store'}); LABD=await r.json(); }
+  catch(e){ LABD={error:'The sandbox didn’t answer ('+e.message+'). If it was just set up, try again in a few minutes.'}; }
+  drawLab(); if(H) drawOverview();
+}
+function trialLine(x){ const t=x.results; if(!t) return x.runnable?'<p class="cap">No morning trial yet: it runs every day at about 6am on five sample searches.</p>':'';
+  return `<p class="cap">Morning trial ${esc(when(t.at))}: ${t.worked} of ${t.searches} searches worked${t.averages&&t.averages.found!=null?', on average '+esc(t.averages.found)+' found':''}${t.avgMs!=null?', '+(t.avgMs/1000).toFixed(1)+' s each':''}.</p>
+    <div class="trial">${(t.perQuery||[]).map(p=>`<span title="${esc(p.verdict)}">${esc(p.q)}: ${p.ok?esc(p.found??'–'):'didn’t work'}</span>`).join('')}</div>`; }
+function expItem(x){
+  const canDecide=x.status==='ready'||(x.status==='testing'&&!!x.results), locked=!LABD.controlKeySet||!getKey();
+  return `<li class="item exp" id="x-${esc(x.id)}"><h3><span class="st ${esc(x.status)}">${esc(XST[x.status]||x.status)}</span>${esc(x.title)}</h3>
+    ${x.what?`<p class="what">${esc(x.what)}</p>`:''}${x.why?`<p>Why: ${esc(x.why)}</p>`:''}
+    ${x.needs?`<p class="note">Needs: ${esc(x.needs)}</p>`:''}
+    ${x.findings?`<p><b>What we’ve learned:</b> ${esc(x.findings)}</p>`:''}
+    ${trialLine(x)}
+    ${x.publish_plan?`<details><summary>What happens if you approve</summary><p>${esc(x.publish_plan)}</p></details>`:''}
+    ${x.runnable?`<form class="tryf" data-try="${esc(x.id)}"><label>Search for<input name="q" value="air fryer" maxlength="100" required></label><label>Postcode<input name="pc" class="pc" value="SE1" maxlength="8"></label><button type="submit" class="ghost">Try it</button></form><div class="out" data-out="${esc(x.id)}" hidden aria-live="polite"></div>`:''}
+    ${canDecide?`<div class="acts"><button type="button" data-x="approve" data-id="${esc(x.id)}"${locked?' disabled':''}>Approve to publish</button><button type="button" class="ghost" data-x="not-now" data-id="${esc(x.id)}"${locked?' disabled':''}>Not now</button></div>`:''}
+    ${x.status==='approved'?`<p class="cap">You approved this ${esc(when(x.decided_at))}. The next research run builds it into the live site with tests.</p>`:''}
+    <p class="msg" data-xm aria-live="polite"></p>
+    <p class="cap">${x.by==='JP'?'Your idea':'From Claude'}${x.updated?', updated '+esc(ago(x.updated)):''}</p></li>`; }
+function drawLab(){
+  const D=LABD||{};
+  if(D.locked){ $('sbnote').innerHTML='<p class="note">Locked: type your control key in <a href="#settings">Settings</a> on this device.</p>'; $('sb-figs').innerHTML=$('sb-groups').innerHTML=$('sb-log').innerHTML=''; return; }
+  if(D.error||!D.ready){ $('sbnote').innerHTML=`<p class="note">${esc(D.error||'The sandbox isn’t ready yet.')}</p>`; return; }
+  const X=D.experiments||[], ready=X.filter(x=>x.status==='ready').length;
+  $('n-sandbox').hidden=!ready; $('n-sandbox').textContent=ready;
+  $('sbnote').innerHTML=!D.controlKeySet?'<p class="note">Approve to publish and Claude web search work once your control key (REPORT_KEY) is saved in GitHub and typed in Settings. Trying the free experiments works now.</p>'
+    :!getKey()?'<p class="note">Type your control key in <a href="#settings">Settings</a> to approve experiments on this device.</p>':'';
+  $('sb-figs').innerHTML=[[ready,'waiting for you'],[X.filter(x=>['testing','building'].includes(x.status)).length,'being tested'],[X.filter(x=>x.status==='idea').length,'ideas'],
+    [X.filter(x=>x.status==='published').length,'live on the site'],[`${D.claude?D.claude.searchesToday:0} of ${D.claude?D.claude.dailyLimit:30}`,D.keys&&D.keys.claude?'Claude web searches today':'Claude web search: no API key yet']]
+    .map(([b,t])=>`<div class="fig"><b>${esc(b)}</b><span>${esc(t)}</span></div>`).join('');
+  $('sb-groups').innerHTML=XGROUPS.map(([h,st])=>{ const L=X.filter(x=>st.includes(x.status)); if(!L.length) return '';
+    const body=`<ul class="list">${L.map(expItem).join('')}</ul>`;
+    return st.includes('parked')?`<details><summary><h2 style="display:inline">${esc(h)} (${L.length})</h2></summary>${body}</details>`:`<h2>${esc(h)}</h2>${body}`; }).join('')||'<p class="empty">No experiments yet. The research run adds them here.</p>';
+  $('sb-log').innerHTML=(D.log||[]).slice(0,25).map(l=>`<li class="item"><p><b>${esc(l.who)}</b>, ${esc(when(l.ts))}: ${esc(l.text)}</p></li>`).join('')||'<li class="empty">Nothing yet.</li>';
+}
+function drawTry(id,j){
+  if(!j||j.ok===false&&!j.methods&&!j.uk) return `<p class="msg bad">${esc((j&&j.error)||'It didn’t work. Try again in a moment.')}</p>`;
+  let h=`<p><b>${esc(j.verdict||'Done.')}</b> <span class="cap">${j.ms!=null?(j.ms/1000).toFixed(1)+' s':''}${j.cached?', from earlier today (free)':''}</span></p>`;
+  const link=(u,t)=>`<a href="${esc(u)}" target="_blank" rel="noopener noreferrer">${esc(t)}</a>`;
+  if(id==='ebay-asia'&&j.methods){ const pc=j.methods.perCountry, td=j.methods.today;
+    h+=`<p class="cap">Cheapest UK eBay offer all-in: ${esc(gbp(j.ukCheapest))} (${j.ukFound} UK offers matched).</p>
+    <table class="stack"><thead><tr><th>Asked eBay</th><th class="n">Overseas offers</th><th class="n">Cheaper than the UK</th><th>Cheapest</th></tr></thead><tbody>
+    <tr><td data-l="Asked eBay"><b>${esc(td.label)}</b></td><td class="n" data-l="Offers">${td.found}</td><td class="n" data-l="Cheaper">${td.shown}</td><td data-l="Cheapest">${td.sample[0]?link(td.sample[0].url,gbp(td.sample[0].total)):'–'}</td></tr>
+    ${pc.byCountry.map(c=>`<tr><td data-l="Asked eBay">${esc(c.name)}${c.ok?'':' <span class="est">(eBay didn’t answer)</span>'}</td><td class="n" data-l="Offers">${c.found}</td><td class="n" data-l="Cheaper">${c.cheaperThanUK}</td><td data-l="Cheapest">${c.cheapest?link(c.cheapest.url,gbp(c.cheapest.total))+' <span class="cap">'+esc(c.cheapest.name.slice(0,60))+'</span>':'–'}</td></tr>`).join('')}
+    </tbody></table>`;
+    if(pc.sample.length) h+=`<p class="cap">What the “From abroad” row would show (item + postage + import costs):</p><ul>${pc.sample.map(o=>`<li>${link(o.url,o.name)}: ${esc(gbp(o.total))} from ${esc(o.from)}${o.arrive?', arrives by '+esc(day(o.arrive)):''}</li>`).join('')}</ul>`;
+  } else if(id==='open-every-shop'&&j.uk){ const all=[...j.uk,...j.abroad];
+    h+=`<p><button type="button" data-openall="${esc(id)}">Open every shop (${all.length})</button> <span class="cap">This is how the button would look under the results. Your browser may ask once to allow several tabs.</span></p>
+    <p class="cap">UK shops</p><ul>${j.uk.map(s=>`<li>${link(s.url,s.name)}${s.note?' <span class="cap">'+esc(s.note)+'</span>':''}</li>`).join('')}</ul>
+    ${j.abroad.length?`<p class="cap">Overseas shops (private until you put the supplier list live)</p><ul>${j.abroad.map(s=>`<li>${link(s.url,s.name)} <span class="cap">${esc(s.market)}, searched for “${esc(s.searchedFor)}”, ${esc(s.routeNote)}</span></li>`).join('')}</ul>`:''}`;
+    OPENALL[id]=all.map(s=>s.url);
+  } else if(id==='claude-web-search'&&j.shops){
+    h+=`<ul>${j.shops.map(s=>`<li>${link(s.url,s.shop)} <span class="cap">${esc(s.site)}${s.price!=null?', '+esc(gbp(s.price)):''}${s.delivery?', '+esc(s.delivery):''}${s.note?', '+esc(s.note):''}</span></li>`).join('')}</ul>
+    <p class="cap">${j.searches} web search${j.searches===1?'':'es'}${j.costUSD?', about $'+esc(j.costUSD)+' plus a little model time':''}.</p>`;
+  } else if(j.summary) h+=`<p class="cap">${esc(Object.entries(j.summary).map(([k,v])=>k+': '+v).join(', '))}</p>`;
+  return h; }
+const OPENALL={};
+document.addEventListener('submit',async e=>{ const f=e.target.closest('[data-try]'); if(!f) return; e.preventDefault();
+  const id=f.dataset.try, out=document.querySelector(`[data-out="${CSS.escape(id)}"]`), b=f.querySelector('button'), k=getKey();
+  b.disabled=true; b.textContent='Trying…'; out.hidden=false; out.innerHTML='<p class="cap">Running the experiment…</p>';
+  try{ const r=await fetch(`${LAB}/try/${encodeURIComponent(id)}?q=${encodeURIComponent(f.q.value.trim())}&area=${encodeURIComponent(f.pc.value.trim())}${k?'&key='+encodeURIComponent(k):''}`,{cache:'no-store'});
+    out.innerHTML=drawTry(id,await r.json()); }
+  catch(err){ out.innerHTML=`<p class="msg bad">The sandbox didn’t answer (${esc(err.message)}).</p>`; }
+  b.disabled=false; b.textContent='Try it'; });
+document.addEventListener('click',async e=>{
+  const o=e.target.closest('[data-openall]');
+  if(o){ (OPENALL[o.dataset.openall]||[]).forEach(u=>{ const w=window.open(u,'_blank'); if(w) w.opener=null; }); return; }
+  const b=e.target.closest('[data-x]'); if(!b) return;
+  const m=b.closest('li').querySelector('[data-xm]'); b.disabled=true;
+  if(await post('/decide',{id:b.dataset.id,decision:b.dataset.x},m,LAB)){ m.textContent=b.dataset.x==='approve'?'Approved. The next research run builds it into the live site with tests and tells you when it’s live.':'Set aside.'; m.className='msg good'; setTimeout(loadLab,900); }
+  b.disabled=false; });
+$('sbsuggest').addEventListener('submit',async e=>{ e.preventDefault(); const t=$('sbtitle').value.trim(), m=$('sbmsg'); if(!t){ m.textContent='Write the idea first.'; m.className='msg bad'; return; }
+  if(await post('/suggest',{title:t,why:$('sbwhy').value.trim()},m,LAB)){ m.textContent='Added. The research run will look at it.'; m.className='msg good'; $('sbtitle').value=''; $('sbwhy').value=''; loadLab(); } });
 
 // ---------- needs you ----------
 function drawNeeds(){ $('needs').innerHTML=needsList().map(t=>`<li class="item"><h3>${esc(t.title)}</h3><p>${esc(t.why)}</p></li>`).join('')||'<li class="empty">Nothing waiting on you.</li>'; }
@@ -409,11 +518,11 @@ function drawSettings(){
 $('keyform').addEventListener('submit',e=>{ e.preventDefault(); const v=$('ckey').value.trim(), m=$('keymsg');
   try{ if(!v) throw new Error('empty'); localStorage.setItem('nolag-control-key',v); m.textContent='Saved on this device.'; m.className='msg good'; $('ckey').value=''; }
   catch(err){ m.textContent=err.message==='empty'?'Type the key first.':'This browser won’t store it; private browsing may be on.'; m.className='msg bad'; }
-  if(H){ drawSettings(); drawOverview(); drawIdeas(); } loadSuppliers(); });
+  if(H){ drawSettings(); drawOverview(); drawIdeas(); } loadSuppliers(); loadLab(); });
 $('keyclear').addEventListener('click',()=>{ try{ localStorage.removeItem('nolag-control-key'); }catch(e){} $('keymsg').textContent='Removed from this device.'; $('keymsg').className='msg good'; if(H){ drawSettings(); drawOverview(); } loadSuppliers(); });
 
 $('runnow').addEventListener('click',async()=>{ const b=$('runnow'); b.disabled=true; b.textContent='Checking every part…'; await load(true); b.disabled=false; b.textContent='Run checks now'; });
-show(); load().then(loadSuppliers); setInterval(()=>load(),60000);
+show(); load().then(loadSuppliers).then(loadLab); setInterval(()=>load(),60000);
 }
 </script>
 </body>

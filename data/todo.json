@@ -24,6 +24,12 @@
       "done": false
     },
     {
+      "id": "anthropic-key",
+      "title": "Optional: create a Claude API key in the Claude Console and save it in GitHub as ANTHROPIC_API_KEY",
+      "why": "Switches on the Sandbox experiment “Claude finds other shops”. It costs about 1 to 2p a search, paid from your Claude API account (set a spending limit there); the Sandbox stops at 30 searches a day. It also needs your control key (REPORT_KEY).",
+      "done": false
+    },
+    {
       "id": "amazon-pay",
       "title": "Add bank and tax details in Amazon Associates Central",
       "why": "Otherwise Amazon holds your earnings.",

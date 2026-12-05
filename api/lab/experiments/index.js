@@ -1,0 +1,7 @@
+// Every experiment the lab can run. To add one: write experiments/<id>.js exporting { id, run }, add it to this list,
+// add a row to the experiments table, and add a test in api/engine/test/lab.test.mjs.
+import ebayAsia from './ebay-asia.js';
+import openEveryShop from './open-every-shop.js';
+import claudeWebSearch from './claude-web-search.js';
+
+export const EXPERIMENTS = Object.fromEntries([ebayAsia, openEveryShop, claudeWebSearch].map(e => [e.id, e]));
