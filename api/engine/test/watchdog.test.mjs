@@ -25,7 +25,7 @@ globalThis.fetch = async (u, o = {}) => {
   if (u.includes('/data/registry.json')) return new Response(JSON.stringify(REG));
   if (u.includes('jpfsystems.co/?watchdog')) return S.siteDown ? new Response('down', { status: 503 }) : new Response('<html>NoLag ... https://nolag-api.example ...</html>');
   if (u.includes('/i18n/')) return new Response(JSON.stringify({ x: Object.fromEntries([...Array(520)].map((_, i) => ['k' + i, 'v' + i])), t: [] }));
-  if (u.endsWith('/engine.html') || u.endsWith('/control.html')) return new Response('<html></html>');
+  if (u.endsWith('/engine.html') || u.endsWith('/hq.html')) return new Response('<html></html>');
   return new Response('not found', { status: 404 });
 };
 const env = { DB: D1, EBAY_CLIENT_ID: 'e', EBAY_CLIENT_SECRET: 's', REPORT_KEY: 'k3y',

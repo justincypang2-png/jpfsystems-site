@@ -74,3 +74,30 @@ ok(!JSON.stringify(s).includes('Don Quijote'), 'the public search never includes
 const bare = { prepare() { return { bind() { return this; }, async all() { throw new Error('no such table: suppliers'); } }; } };
 rr = await get('/suppliers', { DB: bare });
 ok(rr.status === 200 && /not set up/.test(rr.j.error), 'missing tables give a plain message');
+
+// 7) HQ edits: only with the control key, checked, and logged
+const post = async (body, e) => { const r = await worker.fetch(new Request('https://api.test/admin/suppliers', { method: 'POST', body: JSON.stringify(body) }), e, { waitUntil() {} }); return { status: r.status, j: await r.json() }; };
+const keyed = { ...env, REPORT_KEY: 'k3y' };
+let pr = await post({ key: 'x', action: 'save', supplier: { id: 'donki', days: '7-14' } }, env);
+ok(pr.status === 403 && /switched off/.test(pr.j.error), 'edits are switched off until a control key exists');
+pr = await post({ key: 'wrong', action: 'save', supplier: { id: 'donki', days: '7-14' } }, keyed);
+ok(pr.status === 403, 'a wrong key cannot edit');
+pr = await post({ key: 'k3y', action: 'save', supplier: { id: 'donki', uk_route: 'teleport', website: 'http://x.com' } }, keyed);
+ok(pr.status === 400 && /must be one of/.test(pr.j.error) && /https/.test(pr.j.error), 'bad values are refused with a plain reason');
+pr = await post({ key: 'k3y', action: 'save', supplier: { id: 'donki', days: '7-14', uk_route: 'none', via: 'buyee' }, source: 'https://buyee.jp/help' }, keyed);
+ok(pr.j.ok && pr.j.changed.sort().join() === 'days,sources,uk_route', 'an edit saves only what changed (via was already buyee), plus the new source');
+const row = db.prepare("SELECT * FROM suppliers WHERE id = 'donki'").get();
+ok(row.days === '7-14' && JSON.parse(row.sources).includes('https://buyee.jp/help'), 'the new source is kept with the supplier');
+ok(db.prepare("SELECT COUNT(*) AS n FROM supplier_changes WHERE supplier = 'donki' AND source = 'https://buyee.jp/help'").get().n === 2, 'each changed field is logged with its source');
+pr = await post({ key: 'k3y', action: 'save', supplier: { id: 'oliveyoung', status: 'verified' } }, keyed);
+ok(!pr.j.ok && /proves it/.test(pr.j.error), 'marking checked needs a source');
+pr = await post({ key: 'k3y', action: 'add', supplier: { id: 'musinsa', name: 'Musinsa', market: 'KR', kind: 'retailer', sells: 'fashion', lang: 'ko' } }, keyed);
+ok(pr.j.ok && db.prepare("SELECT status FROM suppliers WHERE id = 'musinsa'").get().status === 'candidate', 'a new supplier is added as not checked yet');
+pr = await post({ key: 'k3y', action: 'add', supplier: { id: 'musinsa', name: 'Again', market: 'KR' } }, keyed);
+ok(!pr.j.ok && /already exists/.test(pr.j.error), 'the same id cannot be added twice');
+pr = await post({ key: 'k3y', action: 'save', supplier: { id: 'musinsa', name: '<script>x</script>Musinsa' } }, keyed);
+ok(db.prepare("SELECT name FROM suppliers WHERE id = 'musinsa'").get().name === 'scriptx/scriptMusinsa', 'angle brackets are stripped from text');
+rr = await get('/suppliers?all=1&key=k3y', keyed);
+ok(rr.j.list && rr.j.list.length === 8 && rr.j.list[0].market <= rr.j.list[rr.j.list.length - 1].market, 'HQ gets the full supplier list, sorted by market');
+pr = await post({ key: 'k3y', action: 'save', supplier: { id: 'donki', sells: 'toys,home,food,beauty' } }, keyed);
+ok(pr.j.ok && pr.j.changed.length === 0, 'ticking the same categories in a different order is not a change');

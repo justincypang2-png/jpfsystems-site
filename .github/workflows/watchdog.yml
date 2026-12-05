@@ -69,6 +69,6 @@ jobs:
         run: |
           { echo "The nightly deep test found a problem that the automatic fix did not solve."; echo; echo "**Summary:** $DEEP_DETAIL"; echo;
             echo "Engine tests:"; echo '```'; cat unit.txt; echo '```'; echo "Live site:"; echo '```'; cat /tmp/smoke/smoke.json 2>/dev/null; echo '```';
-            echo; echo "The daily care check will look at this. Control room: https://www.jpfsystems.co/control.html"; } > issue.md
+            echo; echo "The daily care check will look at this. NoLag HQ: https://www.jpfsystems.co/hq.html"; } > issue.md
           gh issue create --repo "$GITHUB_REPOSITORY" --title "NoLag watchdog: nightly test failed ($(date -u +%d\ %b))" --body-file issue.md
           exit 1

@@ -1,0 +1,420 @@
+<!DOCTYPE html>
+<html lang="en-GB">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width, initial-scale=1">
+<meta name="robots" content="noindex, nofollow">
+<title>NoLag HQ</title>
+<style>
+/* NoLag HQ: the founder's one place. Same type, colours and states as the engine view and the site, so nothing needs relearning.
+   Left rail of sections (top strip on phones); each section is one job: look, decide or edit. */
+@font-face{font-family:'AHN';font-weight:400;font-display:swap;src:url(fonts/ahn-latin-400.woff2) format('woff2')}
+@font-face{font-family:'AHN';font-weight:700;font-display:swap;src:url(fonts/ahn-latin-700.woff2) format('woff2')}
+@font-face{font-family:'AHN';font-weight:800;font-display:swap;src:url(fonts/ahn-latin-800.woff2) format('woff2')}
+:root{color-scheme:light dark;--bg:light-dark(#fff,#0F141C);--soft:light-dark(#F2F5FA,#18202C);--ink:light-dark(#121826,#E9EDF3);--muted:light-dark(#4A5363,#B6BECA);
+  --line:light-dark(#D5DAE3,#3B4554);--blue:light-dark(#0B5CD5,#8AB4FF);--blue-t:light-dark(#E7EFFC,#1C2B45);--ok:light-dark(#0E7A47,#5DD39A);--ok-t:light-dark(#E5F4EC,#123326);
+  --warn:light-dark(#8A4B00,#FFB86B);--warn-t:light-dark(#FFF3E0,#33240F);--bad:light-dark(#B3261E,#FF8A80);--bad-t:light-dark(#FDECEA,#3A1A18)}
+*{box-sizing:border-box;min-width:0}
+body{margin:0;background:var(--bg);color:var(--ink);font:16px/1.55 'AHN',system-ui,sans-serif;overflow-x:clip}
+a{color:var(--blue)}
+:focus-visible{outline:3px solid #FFB000;outline-offset:2px}
+.top{position:sticky;top:0;z-index:5;display:flex;flex-wrap:wrap;gap:8px 14px;align-items:center;padding:10px max(3vw,14px);background:var(--bg);border-bottom:1px solid var(--line)}
+.brand{font-weight:800;font-size:20px;margin-right:4px}.when{color:var(--muted);font-size:14px;flex:1}
+.shell{display:grid;grid-template-columns:220px minmax(0,1fr);min-height:calc(100vh - 60px)}
+nav{border-right:1px solid var(--line);padding:14px 10px;display:flex;flex-direction:column;gap:2px;background:var(--soft)}
+nav a{display:flex;justify-content:space-between;align-items:center;gap:8px;min-height:44px;padding:8px 12px;border-radius:10px;text-decoration:none;color:var(--ink);font-weight:700}
+nav a[aria-current=page]{background:var(--blue);color:light-dark(#fff,#0B1020)}
+nav a .n{font-size:13px;border-radius:6px;padding:0 7px;background:var(--warn-t);color:var(--warn)}
+main{padding:clamp(18px,3vw,36px) max(3vw,16px);max-width:1280px;width:100%}
+.view{display:none}.view.on{display:block}
+h1{font-size:clamp(26px,3.4vw,38px);line-height:1.1;margin:0 0 8px;font-weight:800;text-wrap:balance;max-width:28ch}
+h1.ok{color:var(--ok)}h1.warn{color:var(--warn)}h1.fail{color:var(--bad)}
+h2{font-size:21px;margin:26px 0 8px}.sub{color:var(--muted);margin:0 0 12px;max-width:72ch}
+.figs{display:grid;grid-template-columns:repeat(auto-fit,minmax(150px,1fr));gap:12px;margin:18px 0 6px}
+.fig{background:var(--soft);border-radius:12px;padding:12px 16px;text-decoration:none;color:inherit;display:block}.fig b{display:block;font-size:28px;line-height:1.1;font-variant-numeric:tabular-nums}.fig span{color:var(--muted);font-size:14px}
+a.fig:hover{outline:2px solid var(--line)}
+.cols{display:grid;grid-template-columns:repeat(auto-fit,minmax(min(100%,400px),1fr));gap:4px 28px}
+button,.btn{font:inherit;font-weight:700;min-height:44px;padding:8px 16px;border-radius:10px;border:2px solid var(--blue);background:var(--blue);color:light-dark(#fff,#0B1020);cursor:pointer;text-decoration:none;display:inline-flex;align-items:center;gap:6px}
+button.ghost,.btn.ghost{background:transparent;color:var(--blue)}button.small{min-height:36px;padding:4px 12px;font-size:14px}button:disabled{opacity:.55;cursor:wait}
+.pill,.rt,.st{font-size:13px;font-weight:700;border-radius:6px;padding:2px 9px;white-space:nowrap;display:inline-block}
+.pill.ok,.st.resolved,.st.auto-fixed,.st.done,.rt.direct,.st.open-now{background:var(--ok-t);color:var(--ok)}.pill.warn,.st.proposed,.rt.unknown,.st.maybe,.st.not_open_yet{background:var(--warn-t);color:var(--warn)}
+.pill.fail,.st.open{background:var(--bad-t);color:var(--bad)}.pill.info,.st.approved,.st.building,.rt.proxy,.rt.forwarder{background:var(--blue-t);color:var(--blue)}
+.st.declined,.rt.none,.st.closed,.st.after_cutoff,.st.not_here,.st.candidate{background:var(--soft);color:var(--muted)}.st.verified{background:var(--ok-t);color:var(--ok)}
+.list{display:grid;gap:8px;margin:0;padding:0;list-style:none}
+.item{border:1px solid var(--line);border-radius:12px;padding:10px 14px;background:var(--bg)}
+.item h3{margin:0 0 2px;font-size:16px;display:flex;gap:8px;align-items:baseline;flex-wrap:wrap}.item p{margin:2px 0 0;color:var(--muted);font-size:15px}
+.acts{display:flex;gap:8px;margin-top:8px;flex-wrap:wrap}
+.cap{font-size:13px;color:var(--muted)}.empty{color:var(--muted);font-size:15px}
+.note{background:var(--warn-t);color:var(--warn);border-radius:10px;padding:10px 14px;font-weight:700;font-size:15px;margin:10px 0}
+.msg{font-weight:700;min-height:1.4em;margin:6px 0 0}.msg.bad{color:var(--bad)}.msg.good{color:var(--ok)}
+.part{display:grid;grid-template-columns:6em minmax(0,1fr) minmax(0,320px);gap:6px 16px;align-items:center;border:1px solid var(--line);border-radius:12px;padding:10px 14px}
+.part h3{margin:0;font-size:16px}.part p{margin:2px 0 0;font-size:14px;color:var(--muted)}.part .fx{color:var(--ok);font-weight:700}
+.strip{display:grid;grid-template-columns:repeat(48,minmax(0,1fr));gap:2px;height:20px}.strip i{border-radius:2px;background:var(--soft)}
+.strip i.ok{background:var(--ok)}.strip i.warn{background:#E8A33D}.strip i.fail{background:var(--bad)}.strip i.info{background:var(--blue);opacity:.45}
+table{width:100%;border-collapse:collapse;font-size:15px}th,td{text-align:left;padding:8px 10px;border-bottom:1px solid var(--line);vertical-align:top}
+th{font-size:14px;color:var(--muted)}td.n,th.n{text-align:right;white-space:nowrap;font-variant-numeric:tabular-nums}
+.loc{color:var(--muted);font-size:14px}.est{color:var(--warn);font-weight:700}
+.bar{display:flex;flex-wrap:wrap;gap:10px;align-items:end;margin:6px 0 12px}
+label{display:grid;gap:4px;font-weight:700;font-size:14px}
+input,select,textarea{font:inherit;font-size:16px;min-height:44px;padding:8px 12px;border:2px solid var(--line);border-radius:10px;background:var(--bg);color:var(--ink);width:100%}
+textarea{min-height:72px;resize:vertical}
+.bar label{width:auto}.bar input{width:min(260px,100%)}
+form.grid{display:grid;grid-template-columns:repeat(auto-fit,minmax(min(100%,240px),1fr));gap:12px;margin-top:10px}
+form.grid .wide{grid-column:1/-1}
+fieldset{border:2px solid var(--line);border-radius:10px;padding:8px 12px;margin:0}legend{font-weight:700;font-size:14px;padding:0 4px}
+fieldset label{display:inline-flex;align-items:center;gap:6px;font-weight:400;margin:4px 12px 4px 0}fieldset input{width:auto;min-height:0}
+.editor{border:2px solid var(--blue);border-radius:14px;padding:14px 16px;margin:14px 0;background:var(--blue-t)}
+.editor h3{margin:0;font-size:18px}
+iframe{width:100%;height:calc(100vh - 170px);min-height:600px;border:1px solid var(--line);border-radius:12px;background:var(--bg)}
+.tools td:first-child{font-weight:700}
+@media(max-width:860px){.top{position:static}.when{flex-basis:100%;order:3}.shell{grid-template-columns:minmax(0,1fr);align-content:start}nav{flex-direction:row;overflow-x:auto;border-right:0;border-bottom:1px solid var(--line);padding:8px;position:sticky;top:0;z-index:4;scrollbar-width:thin}
+  nav a{white-space:nowrap;flex:0 0 auto}.part{grid-template-columns:minmax(0,1fr)}.part .pill{justify-self:start}}
+@media(max-width:600px){table{font-size:14px}.stack thead{display:none}.stack tr{display:grid;padding-block:10px;border-bottom:1px solid var(--line)}.stack td{display:flow-root;border:0;padding:3px 0;padding-inline-start:7.5em;text-align:start}.stack td::before{content:attr(data-l);float:inline-start;width:7em;margin-inline-start:-7.5em;color:var(--muted)}.stack td:empty{display:none}td.n{text-align:start}}
+@media(prefers-reduced-motion:reduce){*{transition:none!important}}
+</style>
+</head>
+<body>
+<header class="top">
+  <span class="brand">NoLag HQ</span>
+  <span class="pill" id="pill">Checking…</span>
+  <span class="when" id="when"></span>
+  <button type="button" id="runnow" class="small">Run checks now</button>
+</header>
+<div class="shell">
+<nav id="nav" aria-label="HQ sections">
+  <a href="#overview">Overview</a>
+  <a href="#health">Health <span class="n" id="n-health" hidden></span></a>
+  <a href="#engine">Engine</a>
+  <a href="#suppliers">Suppliers</a>
+  <a href="#ideas">Ideas <span class="n" id="n-ideas" hidden></span></a>
+  <a href="#needs">Needs you <span class="n" id="n-needs" hidden></span></a>
+  <a href="#rules">Shop rules</a>
+  <a href="#tools">Tools</a>
+  <a href="#settings">Settings</a>
+</nav>
+<main>
+
+<section class="view" id="v-overview" aria-labelledby="ov-head">
+  <h1 id="ov-head">Checking…</h1>
+  <p class="sub" id="ov-sub">Everything about NoLag in one place: how it’s running, what needs you, and what the background research found.</p>
+  <div id="keynote"></div>
+  <div class="figs" id="ov-figs"></div>
+  <div class="cols">
+    <div><h2>Needs you</h2><ul class="list" id="ov-needs"></ul><p><a href="#needs">See the full list</a></p></div>
+    <div><h2>Waiting for your decision</h2><ul class="list" id="ov-ideas"></ul><p><a href="#ideas">See all ideas</a></p></div>
+  </div>
+  <div class="cols">
+    <div><h2>Latest from the supplier research</h2><ul class="list" id="ov-chg"></ul><p><a href="#suppliers">Open suppliers</a></p></div>
+    <div><h2>Problems and fixes</h2><ul class="list" id="ov-inc"></ul><p><a href="#health">Open health</a></p></div>
+  </div>
+</section>
+
+<section class="view" id="v-health" aria-labelledby="h-health">
+  <h1 id="h-health">Health</h1>
+  <p class="sub">Every part is checked every 30 minutes, and the whole site is tested in a real browser every night. Each strip is the last 24 hours: green working, amber watch, red broken.</p>
+  <div class="list" id="parts"><p class="empty">Loading…</p></div>
+  <h2>Problems and fixes</h2>
+  <p class="sub">What broke, what the watchdog did about it, and whether it’s working again.</p>
+  <ul class="list" id="incidents"></ul>
+</section>
+
+<section class="view" id="v-engine" aria-labelledby="h-engine">
+  <h1 id="h-engine">Engine</h1>
+  <p class="sub">Send a search through the live engine and watch each part work, including the private overseas suppliers. <a href="engine.html" target="_blank" rel="noopener">Open on its own page</a>.</p>
+  <iframe id="engine-frame" title="NoLag engine view" loading="lazy"></iframe>
+</section>
+
+<section class="view" id="v-suppliers" aria-labelledby="h-sup">
+  <h1 id="h-sup">Overseas suppliers</h1>
+  <p class="note">Private: shoppers don’t see this until you say go live.</p>
+  <p class="sub" id="sup-sub">Loading…</p>
+  <div id="sup-cov"></div>
+  <h2>All suppliers</h2>
+  <div class="bar">
+    <label>Market<select id="f-market"><option value="">All</option><option value="CN">China</option><option value="JP">Japan</option><option value="TW">Taiwan</option><option value="HK">Hong Kong</option><option value="KR">South Korea</option></select></label>
+    <label>Status<select id="f-status"><option value="">All</option><option value="candidate">Not checked yet</option><option value="verified">Checked</option><option value="due">Due for re-check</option><option value="closed">Closed</option></select></label>
+    <label>Find<input id="f-text" type="search" placeholder="Name or website"></label>
+    <button type="button" id="sup-add">Add a supplier</button>
+  </div>
+  <div id="sup-editor"></div>
+  <p class="cap" id="sup-count"></p>
+  <div id="sup-list"></div>
+  <h2>Latest changes</h2>
+  <div id="sup-chg"></div>
+</section>
+
+<section class="view" id="v-ideas" aria-labelledby="h-ideas">
+  <h1 id="h-ideas">Ideas to improve NoLag</h1>
+  <p class="sub">Suggested by the daily care check or by you. Nothing is built until you approve it; approved ideas are built and tested at the next daily check.</p>
+  <div id="ideanote"></div>
+  <ul class="list" id="ideas"></ul>
+  <h2>Add your own idea</h2>
+  <form id="addidea" class="grid">
+    <label class="wide">What should change?<input id="ititle" maxlength="140" required></label>
+    <label class="wide">Why? (optional)<textarea id="iwhy" maxlength="600"></textarea></label>
+    <div><button type="submit">Add and approve</button><p class="msg" id="addmsg" aria-live="polite"></p></div>
+  </form>
+</section>
+
+<section class="view" id="v-needs" aria-labelledby="h-needs">
+  <h1 id="h-needs">Needs you</h1>
+  <p class="sub">Things only you can do, in order. They tick themselves where the engine can see them done. <a href="https://github.com/justincypang2-png/jpfsystems-site/edit/main/data/todo.json" target="_blank" rel="noopener">Edit this list on GitHub</a>.</p>
+  <ul class="list" id="needs"></ul>
+</section>
+
+<section class="view" id="v-rules" aria-labelledby="h-rules">
+  <h1 id="h-rules">Shop rules</h1>
+  <p class="sub" id="rules-sub">Cut-offs, hours and areas the site and the engine use, with where each fact comes from. <a href="https://github.com/justincypang2-png/jpfsystems-site/edit/main/data/registry.json" target="_blank" rel="noopener">Edit the rules on GitHub</a> (the watchdog checks the file within 30 minutes).</p>
+  <div class="bar"><label>Postcode area<input id="rules-pc" value="SE15" maxlength="4" style="width:110px;text-transform:uppercase"></label><button type="button" class="ghost" id="rules-go">Show for this area</button></div>
+  <div id="rules"><p class="empty">Loading…</p></div>
+</section>
+
+<section class="view" id="v-tools" aria-labelledby="h-tools">
+  <h1 id="h-tools">Tools</h1>
+  <p class="sub">Everything outside HQ, in one list.</p>
+  <table class="tools stack"><thead><tr><th>Tool</th><th>What you do there</th></tr></thead><tbody>
+    <tr><td data-l="Tool"><a href="./" target="_blank" rel="noopener">Live site</a></td><td data-l="Use">What shoppers see.</td></tr>
+    <tr><td data-l="Tool"><a href="https://github.com/justincypang2-png/jpfsystems-site" target="_blank" rel="noopener">GitHub: code and files</a></td><td data-l="Use">The website, the engine and the data files. A change goes live in about a minute.</td></tr>
+    <tr><td data-l="Tool"><a href="https://github.com/justincypang2-png/jpfsystems-site/actions" target="_blank" rel="noopener">GitHub: deploys and nightly test</a></td><td data-l="Use">See each deploy and the nightly test; run any of them by hand.</td></tr>
+    <tr><td data-l="Tool"><a href="https://github.com/justincypang2-png/jpfsystems-site/issues" target="_blank" rel="noopener">GitHub: problem alerts</a></td><td data-l="Use">Opened by the nightly test when the automatic fixes didn’t work; GitHub emails you.</td></tr>
+    <tr><td data-l="Tool"><a href="https://github.com/justincypang2-png/jpfsystems-site/settings/secrets/actions" target="_blank" rel="noopener">GitHub: keys (secrets)</a></td><td data-l="Use">Where you save REPORT_KEY, the eBay keys and the rest. Only you do this.</td></tr>
+    <tr><td data-l="Tool"><a href="https://dash.cloudflare.com/" target="_blank" rel="noopener">Cloudflare</a></td><td data-l="Use">The engine (Worker “nolag-api”) and the database (“nolag”): logs, and every table row.</td></tr>
+    <tr><td data-l="Tool">Claude scheduled tasks</td><td data-l="Use">Daily care check at 5:47am and supplier research at 2:37am. Pause or change them in your Claude scheduled tasks.</td></tr>
+    <tr><td data-l="Tool">Claude project “Project NoLag”</td><td data-l="Use">The Project Log and the Marketing &amp; SEO page. Start a chat there to change anything here.</td></tr>
+  </tbody></table>
+</section>
+
+<section class="view" id="v-settings" aria-labelledby="h-set">
+  <h1 id="h-set">Settings</h1>
+  <p class="sub">Your control key is the REPORT_KEY you saved in GitHub. It approves ideas, saves supplier edits and opens the private supplier list. It is kept only in this browser, so type it once per device.</p>
+  <p id="keystate" class="note"></p>
+  <form id="keyform" class="grid">
+    <label>Control key<input id="ckey" type="password" autocomplete="current-password"></label>
+    <div style="align-self:end"><button type="submit">Save on this device</button> <button type="button" class="ghost" id="keyclear">Remove from this device</button></div>
+    <p class="msg wide" id="keymsg" aria-live="polite"></p>
+  </form>
+</section>
+
+</main>
+</div>
+
+<script>
+{
+const API=(/^(localhost|127\.0\.0\.1)$/.test(location.hostname) && new URLSearchParams(location.search).get('api')) || 'https://nolag-api.justincypang2.workers.dev';
+const $=id=>document.getElementById(id);
+const esc=v=>String(v??'').replace(/[&<>"']/g,c=>({'&':'&amp;','<':'&lt;','>':'&gt;','"':'&quot;',"'":'&#39;'}[c]));
+const ago=iso=>{ if(!iso) return 'never'; const m=Math.round((Date.now()-Date.parse(iso))/6e4); return m<1?'just now':m<60?m+' min ago':m<1440?Math.round(m/60)+' h ago':Math.round(m/1440)+' days ago'; };
+const when=iso=>iso?new Date(iso).toLocaleString('en-GB',{day:'numeric',month:'short',hour:'2-digit',minute:'2-digit'}):'';
+const day=iso=>iso?new Date(iso).toLocaleDateString('en-GB',{day:'numeric',month:'short'}):'never';
+const STATE={ok:'Working',warn:'Watch',fail:'Broken',info:'Info'};
+const ROUTE={direct:'Ships to the UK',proxy:'Through a buying service',forwarder:'Through a forwarding address',none:'Doesn’t reach the UK',unknown:'Not checked yet'};
+const STATUS={candidate:'Not checked yet',verified:'Checked',closed:'Closed'};
+const FIELD={uk_route:'Gets to the UK',status:'Status',days:'Delivery days',sells:'Sells',via:'Through',uk_cards:'Takes UK cards',search_url:'Search link',website:'Website',kind:'Type',added:'Added to the list',uk_note:'Note',name:'Name',name_local:'Local name',market:'Market',lang:'Language',api:'API',notes:'Internal note',sources:'Source'};
+const val=(f,v)=>f==='uk_route'?(ROUTE[v]||v):f==='status'?(STATUS[v]||v):v;
+const MKT={CN:'China',JP:'Japan',TW:'Taiwan',HK:'Hong Kong',KR:'South Korea'};
+const SELLS=['everything','food','beauty','health','electronics','fashion','toys','home','books','baby'];
+const getKey=()=>{ try{ return localStorage.getItem('nolag-control-key')||''; }catch(e){ return ''; } };
+let H=null,S=null,TODO=null,SUP=null,EDITING=null;
+
+// ---------- sections ----------
+const VIEWS=['overview','health','engine','suppliers','ideas','needs','rules','tools','settings'];
+function show(){ const v=VIEWS.includes(location.hash.slice(1))?location.hash.slice(1):'overview';
+  VIEWS.forEach(x=>$('v-'+x).classList.toggle('on',x===v));
+  document.querySelectorAll('#nav a').forEach(a=>a.toggleAttribute('aria-current',a.getAttribute('href')==='#'+v)&&a.setAttribute('aria-current','page'));
+  const cur=document.querySelector('#nav a[aria-current]'); if(cur&&cur.scrollIntoView) cur.scrollIntoView({block:'nearest',inline:'nearest'});
+  if(v==='engine'&&!$('engine-frame').src) $('engine-frame').src='engine.html'+(API.startsWith('http://localhost')?'?api='+encodeURIComponent(API):'');
+  if(v==='rules'&&!$('rules').dataset.loaded) loadRules();
+  document.title=(v==='overview'?'':$('v-'+v).querySelector('h1').textContent+' · ')+'NoLag HQ'; }
+window.addEventListener('hashchange',()=>{ show(); window.scrollTo(0,0); });
+
+// ---------- data ----------
+async function load(run){
+  const k=getKey(), j=u=>fetch(u,{cache:'no-store'}).then(r=>r.json());
+  const [h,s,t]=await Promise.all([j(API+'/health'+(run?'?run=1':'')).catch(()=>null), j(API+'/status').catch(()=>null), j('data/todo.json?'+Date.now()).catch(()=>null)]);
+  H=h; S=s; TODO=t;
+  if(!H){ $('pill').className='pill fail'; $('pill').textContent='Engine not answering'; $('ov-head').textContent='The engine didn’t answer'; $('ov-head').className='fail'; $('when').textContent='Couldn’t reach '+API+'. If a deploy just ran, try again in a minute.'; return; }
+  drawTop(); drawOverview(); drawHealth(); drawIdeas(); drawNeeds(); drawSettings();
+}
+async function loadSuppliers(){
+  const k=getKey();
+  try{ SUP=await fetch(`${API}/suppliers?all=1${k?'&key='+encodeURIComponent(k):''}`,{cache:'no-store'}).then(r=>r.json()); }catch(e){ SUP={error:'Couldn’t reach the supplier database ('+e.message+').'}; }
+  drawSuppliers(); drawOverview();
+}
+
+// ---------- top and overview ----------
+function headline(){
+  const c=H.checks||[], bad=c.filter(x=>x.status==='fail'), watch=c.filter(x=>x.status==='warn');
+  if(!c.length) return ['No checks yet: the first runs within 30 minutes','warn'];
+  if(bad.length) return [`${bad.length} part${bad.length>1?'s':''} broken: ${bad.map(x=>x.label).join(', ')}`,'fail'];
+  if(watch.length) return [`Working, ${watch.length} thing${watch.length>1?'s':''} to watch`,'warn'];
+  return ['Everything is working','ok'];
+}
+function needsList(){
+  const ex=S?Object.fromEntries((S.extras||[]).map(x=>[x.id,x.on])):{}, out=[];
+  ((TODO&&TODO.items)||[]).forEach(t=>{ if(!(t.done||(t.auto&&ex[t.auto]))) out.push({title:t.title,why:t.why}); });
+  if(S) S.sources.filter(x=>!x.on).forEach(x=>out.push({title:x.name+': not on yet',why:x.needs}));
+  if(S&&S.registry&&S.registry.dueForCheck.length) out.push({title:'Shop rules due for re-checking',why:S.registry.dueForCheck.join(', ')+'. The daily care check re-checks them against the shops’ own pages.'});
+  return out;
+}
+function drawTop(){
+  const [t,c]=headline(); $('pill').className='pill '+c; $('pill').textContent=c==='ok'?'All working':c==='warn'?'Working, watch':'Something broken';
+  const next=H.lastRun?Math.max(0,30-Math.round((Date.now()-Date.parse(H.lastRun))/6e4)):null;
+  $('when').textContent=H.lastRun?`Checked ${ago(H.lastRun)}${next!=null?`, next in about ${next} min`:''}`:'Waiting for the first check';
+  const open=(H.incidents||[]).filter(i=>i.status==='open').length, prop=(H.ideas||[]).filter(i=>i.status==='proposed').length, needs=needsList().length;
+  [['n-health',open],['n-ideas',prop],['n-needs',needs]].forEach(([id,n])=>{ $(id).hidden=!n; $(id).textContent=n; });
+}
+function ideaItem(i,withActs){
+  const LBL={proposed:'Waiting for you',approved:'Approved, to build',building:'Being built',done:'Done',declined:'Not now'};
+  return `<li class="item"><h3><span class="st ${esc(i.status)}">${esc(LBL[i.status]||i.status)}</span>${esc(i.title)}</h3>${i.why?`<p>${esc(i.why)}</p>`:''}
+    <p class="cap">${i.source==='you'?'Your idea':'Suggested by the daily care check'}${i.effort?', effort: '+esc(i.effort):''}${i.created?', '+esc(when(i.created)):''}${i.note?'. Note: '+esc(i.note):''}</p>
+    ${withActs&&i.status==='proposed'?`<div class="acts"><button type="button" class="small" data-id="${Number(i.id)}" data-d="approved">Approve</button><button type="button" class="small ghost" data-id="${Number(i.id)}" data-d="declined">Not now</button></div>`
+      :withActs&&i.status==='declined'?`<div class="acts"><button type="button" class="small ghost" data-id="${Number(i.id)}" data-d="proposed">Reconsider</button></div>`:''}
+    <p class="msg" data-m="${Number(i.id)}" aria-live="polite"></p></li>`;
+}
+function incItem(i){ const lbl=(H.checks.find(c=>c.name===i.name)||{}).label||i.name;
+  return `<li class="item"><h3><span class="st ${esc(i.status)}">${esc(i.status==='auto-fixed'?'Fixed automatically':i.status==='resolved'?'Working again':'Open')}</span>${esc(lbl)}</h3><p>${esc(i.detail)}</p>${i.fixes?`<p>${esc(i.fixes)}</p>`:''}<p class="cap">${esc(when(i.opened))}${i.closed&&i.closed!==i.opened?' to '+esc(when(i.closed)):''}</p></li>`; }
+function chgItem(c){ return `<li class="item"><h3>${esc(c.name||c.supplier)}</h3><p>${esc(FIELD[c.field]||c.field)}: ${esc(val(c.field,c.old)||'–')} → ${esc(val(c.field,c.new)||'–')}</p><p class="cap">${esc(ago(c.ts))}${/^https:\/\//.test(c.source||'')?` · <a href="${esc(c.source)}" target="_blank" rel="noopener noreferrer">source</a>`:c.source?' · '+esc(c.source):''}</p></li>`; }
+function drawOverview(){
+  if(!H) return;
+  const [t,c]=headline(); $('ov-head').textContent=t; $('ov-head').className=c;
+  const sup=SUP&&!SUP.error&&!SUP.locked?SUP:null, ver=sup?sup.markets.reduce((a,m)=>a+m.verified,0):null;
+  const live=S?S.sources.filter(x=>x.on).length+' of '+S.sources.length:'?';
+  $('ov-figs').innerHTML=[[S?S.week.searches:'?','searches, 7 days','#engine'],[S?S.week.clicks:'?','clicks to shops, 7 days','#engine'],[live,'product sources on','#engine'],
+    [H.uptime24h!=null?H.uptime24h+'%':'–','working, last 24 hours','#health'],[sup?`${ver} of ${sup.total}`:'–','overseas suppliers checked','#suppliers'],[(H.ideas||[]).filter(i=>i.status==='proposed').length,'ideas waiting for you','#ideas']]
+    .map(([b,s,h])=>`<a class="fig" href="${h}"><b>${esc(b)}</b><span>${esc(s)}</span></a>`).join('');
+  const N=needsList(); $('ov-needs').innerHTML=N.slice(0,4).map(t=>`<li class="item"><h3>${esc(t.title)}</h3><p>${esc(t.why)}</p></li>`).join('')||'<li class="empty">Nothing waiting on you.</li>';
+  const P=(H.ideas||[]).filter(i=>i.status==='proposed'); $('ov-ideas').innerHTML=P.slice(0,3).map(i=>ideaItem(i,true)).join('')||'<li class="empty">No ideas waiting.</li>';
+  $('ov-chg').innerHTML=sup&&sup.changes.length?sup.changes.slice(0,5).map(chgItem).join(''):`<li class="empty">${SUP&&SUP.locked?'Locked: save your control key in Settings.':'No changes yet.'}</li>`;
+  $('ov-inc').innerHTML=(H.incidents||[]).slice(0,3).map(incItem).join('')||'<li class="empty">Nothing has gone wrong yet.</li>';
+  $('keynote').innerHTML=!H.controlKeySet?'<p class="note">Your control key isn’t saved in GitHub yet, so Approve and supplier edits are switched off. <a href="#settings">How to fix this</a>.</p>':!getKey()?'<p class="note">Type your control key once on this device to approve ideas and edit suppliers. <a href="#settings">Settings</a>.</p>':'';
+}
+
+// ---------- health ----------
+function drawHealth(){
+  const c=H.checks||[];
+  $('parts').innerHTML=c.length?c.map(x=>{ const h=x.history||[], cells=Array(Math.max(0,48-h.length)).fill('').concat(h);
+    return `<div class="part"><span class="pill ${esc(x.status)}">${esc(STATE[x.status]||x.status)}</span><div><h3>${esc(x.label)}</h3><p>${esc(x.detail)}${x.ms!=null?` <span class="cap">(${x.ms} ms)</span>`:''}</p>${x.fixed?`<p class="fx">Fixed automatically: ${esc(x.fixed)}</p>`:''}</div>
+      <div><div class="strip" role="img" aria-label="${esc(x.label)}: last 24 hours, ${h.filter(v=>v==='fail').length} broken checks">${cells.map(v=>`<i class="${esc(v)}"></i>`).join('')}</div><p class="cap">24 h ago → now, ${esc(ago(x.ts))}</p></div></div>`; }).join('')
+    :'<p class="empty">No checks recorded yet. Press “Run checks now” to start one.</p>';
+  $('incidents').innerHTML=(H.incidents||[]).slice(0,15).map(incItem).join('')||'<li class="empty">Nothing has gone wrong yet.</li>';
+}
+
+// ---------- ideas ----------
+function drawIdeas(){
+  $('ideanote').innerHTML=!H.controlKeySet?'<p class="note">Approve and Not now work once your control key (REPORT_KEY) is saved in GitHub. Until then, tell Claude in the chat which ideas to approve.</p>':!getKey()?'<p class="note">Type your control key in <a href="#settings">Settings</a> to use Approve and Not now on this device.</p>':'';
+  $('ideas').innerHTML=(H.ideas||[]).map(i=>ideaItem(i,true)).join('')||'<li class="empty">No ideas yet. The daily care check adds them here.</li>';
+}
+async function post(path,body,msgEl){
+  const key=getKey(); if(!key){ msgEl.textContent='Save your control key in Settings first.'; msgEl.className='msg bad'; return null; }
+  try{ const r=await fetch(API+path,{method:'POST',headers:{'Content-Type':'text/plain'},body:JSON.stringify({...body,key})}), j=await r.json().catch(()=>({}));
+    if(!r.ok||j.ok!==true){ msgEl.textContent=j.error||('Couldn’t save (the engine answered '+r.status+'). Try again in a moment.'); msgEl.className='msg bad'; return null; } return j;
+  }catch(e){ msgEl.textContent='Couldn’t save ('+e.message+'). Try again in a moment.'; msgEl.className='msg bad'; return null; }
+}
+document.addEventListener('click',async e=>{ const b=e.target.closest('[data-d]'); if(!b) return;
+  const id=b.dataset.id, m=b.closest('li').querySelector('[data-m]'); b.disabled=true;
+  if(await post('/ideas',{action:'decide',id:Number(id),decision:b.dataset.d},m)){ m.textContent=b.dataset.d==='approved'?'Approved. It will be built and tested at the next daily check.':b.dataset.d==='declined'?'Set aside.':'Back on the list.'; m.className='msg good'; setTimeout(()=>load(),900); }
+  b.disabled=false; });
+$('addidea').addEventListener('submit',async e=>{ e.preventDefault(); const t=$('ititle').value.trim(), m=$('addmsg'); if(!t){ m.textContent='Write the idea first.'; m.className='msg bad'; return; }
+  if(await post('/ideas',{action:'add',title:t,why:$('iwhy').value.trim()},m)){ m.textContent='Added and approved.'; m.className='msg good'; $('ititle').value=''; $('iwhy').value=''; load(); } });
+
+// ---------- needs you ----------
+function drawNeeds(){ $('needs').innerHTML=needsList().map(t=>`<li class="item"><h3>${esc(t.title)}</h3><p>${esc(t.why)}</p></li>`).join('')||'<li class="empty">Nothing waiting on you.</li>'; }
+
+// ---------- suppliers ----------
+function drawSuppliers(){
+  if(SUP&&SUP.locked){ $('sup-sub').innerHTML='Locked: type your control key in <a href="#settings">Settings</a> on this device.'; $('sup-cov').innerHTML=''; $('sup-list').innerHTML=''; $('sup-chg').innerHTML=''; return; }
+  if(!SUP||SUP.error){ $('sup-sub').textContent=SUP?SUP.error:'Loading…'; return; }
+  if(SUP.locked){ $('sup-sub').innerHTML='Locked: type your control key in <a href="#settings">Settings</a> on this device.'; $('sup-cov').innerHTML=''; $('sup-list').innerHTML=''; return; }
+  $('sup-sub').textContent=`${SUP.total} suppliers so far. Last research update: ${SUP.lastUpdate?ago(SUP.lastUpdate):'not started yet'}. The research runs every night at 2:37am; every fact keeps the page it came from.`;
+  $('sup-cov').innerHTML=`<table class="stack"><thead><tr><th>Market</th><th class="n">Suppliers</th><th class="n">Checked</th><th class="n">Still to check</th><th class="n">Ship to the UK</th><th class="n">Through a service</th><th class="n">Don’t reach the UK</th><th>Last checked</th></tr></thead><tbody>${SUP.markets.map(m=>`<tr>
+    <td data-l="Market"><b>${esc(m.name)}</b></td><td class="n" data-l="Suppliers">${m.suppliers}</td><td class="n" data-l="Checked">${m.verified}${m.needsRecheck?` <span class="est">(${m.needsRecheck} due again)</span>`:''}</td><td class="n" data-l="To check">${m.toCheck}</td>
+    <td class="n" data-l="To the UK">${m.directToUK}</td><td class="n" data-l="Via service">${m.viaService}</td><td class="n" data-l="Not to UK">${m.noUK}</td><td data-l="Last checked">${day(m.lastChecked)}</td></tr>`).join('')}</tbody></table>`;
+  drawSupList();
+  $('sup-chg').innerHTML=SUP.changes.length?`<ul class="list">${SUP.changes.map(chgItem).join('')}</ul>`:'<p class="empty">No changes yet.</p>';
+}
+function drawSupList(){
+  if(!SUP||!SUP.list) return;
+  const mk=$('f-market').value, st=$('f-status').value, tx=$('f-text').value.trim().toLowerCase();
+  const rows=SUP.list.filter(s=>(!mk||s.market===mk)&&(!st||(st==='due'?s.needsRecheck:s.status===st))&&(!tx||(s.name+' '+(s.name_local||'')+' '+(s.website||'')+' '+s.id).toLowerCase().includes(tx)));
+  $('sup-count').textContent=`Showing ${rows.length} of ${SUP.list.length}.`;
+  $('sup-list').innerHTML=rows.length?`<table class="stack"><thead><tr><th>Supplier</th><th>Gets to the UK</th><th>Sells</th><th>Status</th><th></th></tr></thead><tbody>${rows.map(s=>`<tr>
+    <td data-l="Supplier"><b>${esc(s.name)}</b>${s.name_local&&s.name_local!==s.name?` <span class="loc">${esc(s.name_local)}</span>`:''}<br><span class="cap">${esc(MKT[s.market]||s.market)}, ${esc(s.kind)}${/^https:\/\//.test(s.website||'')?` · <a href="${esc(s.website)}" target="_blank" rel="noopener noreferrer">website</a>`:''}</span></td>
+    <td data-l="To the UK"><span class="rt ${esc(s.uk_route)}">${esc(ROUTE[s.uk_route]||s.uk_route)}</span>${s.via?`<br><span class="cap">Via ${esc(s.via)}</span>`:''}${s.days?`<br><span class="cap">${esc(s.days)} days</span>`:''}${s.uk_note?`<br><span class="cap">${esc(s.uk_note)}</span>`:''}</td>
+    <td data-l="Sells">${esc(String(s.sells||'').split(',').join(', '))}</td>
+    <td data-l="Status"><span class="st ${esc(s.status)}">${esc(STATUS[s.status]||s.status)}</span>${s.status==='verified'?`<br><span class="cap">${esc(day(s.checked))}${s.needsRecheck?', due again':''}</span>`:''}${(s.sources||[]).length?'<br>'+s.sources.map((u,i)=>`<a class="cap" href="${esc(u)}" target="_blank" rel="noopener noreferrer">source ${i+1}</a>`).join(' '):''}</td>
+    <td data-l=""><button type="button" class="small ghost" data-edit="${esc(s.id)}">Edit</button></td></tr>`).join('')}</tbody></table>`:'<p class="empty">No supplier matches these filters.</p>';
+}
+['f-market','f-status'].forEach(id=>$(id).addEventListener('change',drawSupList)); $('f-text').addEventListener('input',drawSupList);
+const opt=(list,cur,labels)=>list.map(v=>`<option value="${esc(v)}"${v===cur?' selected':''}>${esc((labels&&labels[v])||v)}</option>`).join('');
+function editor(s){
+  const add=!s; s=s||{id:'',name:'',name_local:'',market:'JP',kind:'retailer',website:'',sells:'',uk_route:'unknown',uk_note:'',via:'',days:'',uk_cards:'unknown',lang:'en',search_url:'',api:'',status:'candidate',notes:''};
+  EDITING=add?'new':s.id; const sells=String(s.sells||'').split(',');
+  const locked=!H||!H.controlKeySet?'<p class="note">Saving is switched off until your control key (REPORT_KEY) is saved in GitHub.</p>':!getKey()?'<p class="note">Type your control key in <a href="#settings">Settings</a> to save.</p>':'';
+  $('sup-editor').innerHTML=`<div class="editor"><h3>${add?'Add a supplier':'Edit '+esc(s.name)}</h3>${locked}
+  <form class="grid" id="sup-form">
+    <label>Short id (letters, numbers, dashes)<input name="id" value="${esc(s.id)}" ${add?"required":"readonly"}></label>
+    <label>Name (English)<input name="name" value="${esc(s.name)}" required maxlength="80"></label>
+    <label>Local name<input name="name_local" value="${esc(s.name_local||'')}" maxlength="80"></label>
+    <label>Market<select name="market">${opt(Object.keys(MKT),s.market,MKT)}</select></label>
+    <label>Type<select name="kind">${opt(['marketplace','retailer','brand','proxy','forwarder'],s.kind,{proxy:'buying service',forwarder:'forwarding address'})}</select></label>
+    <label>Website<input name="website" value="${esc(s.website||'')}" placeholder="https://"></label>
+    <fieldset class="wide"><legend>Sells</legend>${SELLS.map(c=>`<label><input type="checkbox" name="sells" value="${c}"${sells.includes(c)?' checked':''}>${c}</label>`).join('')}</fieldset>
+    <label>Gets to the UK<select name="uk_route">${opt(['direct','proxy','forwarder','none','unknown'],s.uk_route,ROUTE)}</select></label>
+    <label>Through (service names)<input name="via" value="${esc(s.via||'')}" maxlength="120" placeholder="e.g. buyee, zenmarket"></label>
+    <label>Delivery days to the UK<input name="days" value="${esc(s.days||'')}" maxlength="20" placeholder="e.g. 7-14"></label>
+    <label>Takes UK cards<select name="uk_cards">${opt(['yes','no','unknown'],s.uk_cards||'unknown')}</select></label>
+    <label>Search language<select name="lang">${opt(['ja','zh-Hans','zh-Hant','ko','en'],s.lang,{ja:'Japanese','zh-Hans':'Chinese (mainland)','zh-Hant':'Chinese (Taiwan, Hong Kong)',ko:'Korean',en:'English'})}</select></label>
+    <label>Status<select name="status">${opt(['candidate','verified','closed'],s.status,STATUS)}</select></label>
+    <label class="wide">Search link, with {q} where the words go<input name="search_url" value="${esc(s.search_url||'')}" placeholder="https://…{q}…"></label>
+    <label class="wide">Note on getting to the UK<textarea name="uk_note" maxlength="400">${esc(s.uk_note||'')}</textarea></label>
+    <label>API or affiliate programme<input name="api" value="${esc(s.api||'')}" maxlength="120"></label>
+    <label>Internal note<input name="notes" value="${esc(s.notes||'')}" maxlength="300"></label>
+    <label class="wide">Link to the page that proves this (needed to mark it checked)<input name="source" placeholder="https://"></label>
+    <div class="wide"><button type="submit">${add?'Add supplier':'Save changes'}</button> <button type="button" class="ghost" id="sup-cancel">Cancel</button><p class="msg" id="sup-msg" aria-live="polite"></p></div>
+  </form></div>`;
+  $('sup-editor').scrollIntoView({block:'start',behavior:'smooth'}); $('sup-form').querySelector(add?'[name=id]':'[name=uk_route]').focus();
+  $('sup-cancel').onclick=()=>{ EDITING=null; $('sup-editor').innerHTML=''; };
+  $('sup-form').onsubmit=async ev=>{ ev.preventDefault(); const f=new FormData(ev.target), m=$('sup-msg'), sup={};
+    ['id','name','name_local','market','kind','website','uk_route','via','days','uk_cards','lang','status','search_url','uk_note','api','notes'].forEach(k=>sup[k]=String(f.get(k)||'').trim());
+    sup.sells=f.getAll('sells').join(','); if(!sup.sells){ m.textContent='Tick at least one thing it sells.'; m.className='msg bad'; return; }
+    const btn=ev.target.querySelector('[type=submit]'); btn.disabled=true;
+    const r=await post('/admin/suppliers',{action:add?'add':'save',supplier:sup,source:String(f.get('source')||'').trim()},m); btn.disabled=false;
+    if(r){ m.textContent=r.changed&&r.changed.length?(add?'Added.':'Saved: '+r.changed.map(x=>FIELD[x]||x).join(', ')+'.'):'Nothing changed.'; m.className='msg good'; EDITING=null; await loadSuppliers(); setTimeout(()=>{ if(!EDITING) $('sup-editor').innerHTML=''; },1600); } };
+}
+$('sup-add').addEventListener('click',()=>editor(null));
+$('sup-list').addEventListener('click',e=>{ const b=e.target.closest('[data-edit]'); if(b) editor(SUP.list.find(s=>s.id===b.dataset.edit)); });
+
+// ---------- shop rules ----------
+const RSTATE={open:'Open',maybe:'Maybe',not_open_yet:'Not open yet',closed:'Closed today',after_cutoff:'Closed for today',not_here:'Not this area'};
+async function loadRules(){
+  const pc=$('rules-pc').value.trim().toUpperCase(); $('rules').dataset.loaded='1';
+  let j=null; try{ const r=await fetch(`${API}/services?area=${encodeURIComponent(pc)}`,{cache:'no-store'}); if(r.ok) j=await r.json(); }catch(e){}
+  if(!j){ $('rules').innerHTML='<p class="note">The engine didn’t answer. Try again in a minute.</p>'; return; }
+  const today=new Date().toISOString().slice(0,10);
+  $('rules').innerHTML=`<p class="cap">Live for ${esc(pc||'no postcode')} at ${esc(j.time)}. Rules file updated ${esc(j.updated)}.</p><table class="stack"><thead><tr><th>Service</th><th>Right now</th><th>Cut-off</th><th>Hours</th><th>Checked</th><th>Next check</th><th>Sources</th></tr></thead><tbody>${j.services.map(s=>`<tr>
+    <td data-l="Service"><b>${esc(s.retailer)}</b><br><span class="cap">${esc(s.service)}</span></td>
+    <td data-l="Right now">${s.state?`<span class="st ${esc(s.state==='open'?'open-now':s.state)}">${esc(RSTATE[s.state]||s.state)}</span>${s.minutesLeft!=null?`<br><span class="cap">${Math.floor(s.minutesLeft/60)} h ${s.minutesLeft%60} min left</span>`:''}${s.why?`<br><span class="cap">${esc(s.why)}</span>`:''}`:'–'}</td>
+    <td data-l="Cut-off">${esc(s.cutoff||'–')}</td><td data-l="Hours">${s.hoursConfidence==='official'?'From the shop':'<span class="est">Estimate</span>'}</td>
+    <td data-l="Checked">${esc(s.checked||'never')}</td><td data-l="Next check"${s.nextCheck&&s.nextCheck<=today?' class="est"':''}>${esc(s.nextCheck||'–')}</td>
+    <td data-l="Sources">${(s.sources||[]).length?s.sources.map((x,i)=>`<a href="${esc(x.url)}" rel="noopener noreferrer" target="_blank">${i+1}</a>`).join(', '):'<span class="est">None yet</span>'}</td></tr>`).join('')}</tbody></table>`;
+}
+$('rules-go').addEventListener('click',loadRules);
+
+// ---------- settings ----------
+function drawSettings(){
+  $('keystate').textContent=!H.controlKeySet?'Not set up yet: save a REPORT_KEY secret in GitHub (Tools → GitHub: keys). Pick any long password you won’t use anywhere else, then type the same one here.'
+    :getKey()?'Your control key is saved on this device.':'Saved in GitHub, but not on this device yet: type it below.';
+  $('keystate').className=H.controlKeySet&&getKey()?'msg good':'note';
+}
+$('keyform').addEventListener('submit',e=>{ e.preventDefault(); const v=$('ckey').value.trim(), m=$('keymsg');
+  try{ if(!v) throw new Error('empty'); localStorage.setItem('nolag-control-key',v); m.textContent='Saved on this device.'; m.className='msg good'; $('ckey').value=''; }
+  catch(err){ m.textContent=err.message==='empty'?'Type the key first.':'This browser won’t store it; private browsing may be on.'; m.className='msg bad'; }
+  if(H){ drawSettings(); drawOverview(); drawIdeas(); } loadSuppliers(); });
+$('keyclear').addEventListener('click',()=>{ try{ localStorage.removeItem('nolag-control-key'); }catch(e){} $('keymsg').textContent='Removed from this device.'; $('keymsg').className='msg good'; if(H){ drawSettings(); drawOverview(); } loadSuppliers(); });
+
+$('runnow').addEventListener('click',async()=>{ const b=$('runnow'); b.disabled=true; b.textContent='Checking every part…'; await load(true); b.disabled=false; b.textContent='Run checks now'; });
+show(); load().then(loadSuppliers); setInterval(()=>load(),60000);
+}
+</script>
+</body>
+</html>

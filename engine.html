@@ -234,7 +234,7 @@ async function loadSuppliers(q){
   if(q) $('sup-match').innerHTML=`<p class="small">Looking up overseas suppliers for “${esc(q)}”…</p>`;
   let j; try{ const k=ctlKey(), r=await fetch(`${API}/suppliers?q=${encodeURIComponent(q||'')}${k?'&key='+encodeURIComponent(k):''}`,{cache:'no-store'}); j=await r.json(); }
   catch(e){ $('sup-cov').innerHTML=`<p class="err">Couldn’t reach the supplier database (${esc(e.message)}).</p>`; $('sup-match').innerHTML=''; return; }
-  if(j.locked){ $('sup-cov').innerHTML='<p class="err">Locked: type your control key once in the <a href="control.html">control room</a> on this device, then reload this page.</p>'; $('sup-match').innerHTML=''; return; }
+  if(j.locked){ $('sup-cov').innerHTML='<p class="err">Locked: type your control key once in <a href="hq.html#settings">HQ, Settings</a> on this device, then reload this page.</p>'; $('sup-match').innerHTML=''; return; }
   if(j.error){ $('sup-cov').innerHTML=`<p class="err">${esc(j.error)}</p>`; return; }
   $('sup-sub').textContent=`${j.total} suppliers so far. Last research update: ${j.lastUpdate?ago(j.lastUpdate):'not started yet'}. Researched in the background every day; every fact keeps the page it came from.`;
   $('sup-cov').innerHTML=`<table class="stack"><thead><tr><th>Market</th><th class="n">Suppliers</th><th class="n">Checked</th><th class="n">Still to check</th><th class="n">Ship to the UK</th><th class="n">Through a service</th><th class="n">Don’t reach the UK</th><th>Last checked</th></tr></thead><tbody>${j.markets.map(m=>`<tr>

@@ -203,11 +203,23 @@ const app = {
     }
 
     // ---------- overseas supplier database: private, shown only in the engine view until JP decides to put it live ----------
-    // Open while no control key exists; once REPORT_KEY is saved it needs ?key= (the engine view sends the key saved in the control room).
+    // Open while no control key exists; once REPORT_KEY is saved it needs ?key= (the engine view and HQ send the key saved on the device).
     if (url.pathname === '/suppliers' && req.method === 'GET') {
       const reply = (b, status = 200) => new Response(JSON.stringify(b), { status, headers: { 'Content-Type': 'application/json', 'Access-Control-Allow-Origin': '*', 'Cache-Control': 'no-store' } });
-      if (env.REPORT_KEY && url.searchParams.get('key') !== env.REPORT_KEY) return reply({ locked: true, error: 'Needs your control key (saved in the control room on this device).' }, 401);
-      return reply(await supplierReport(env, (url.searchParams.get('q') || '').replace(/[<>]/g, '').replace(/\s+/g, ' ').trim().slice(0, 80)));
+      if (env.REPORT_KEY && url.searchParams.get('key') !== env.REPORT_KEY) return reply({ locked: true, error: 'Needs your control key (type it once in HQ, Settings, on this device).' }, 401);
+      return reply(await supplierReport(env, (url.searchParams.get('q') || '').replace(/[<>]/g, '').replace(/\s+/g, ' ').trim().slice(0, 80), url.searchParams.get('all') === '1'));
+    }
+
+    // ---------- HQ: add or correct a supplier. Only with the control key; switched off until REPORT_KEY exists. Every change is logged. ----------
+    if (url.pathname === '/admin/suppliers' && req.method === 'POST') {
+      const reply = (b, status = 200) => new Response(JSON.stringify(b), { status, headers: { 'Content-Type': 'application/json', 'Access-Control-Allow-Origin': '*', 'Cache-Control': 'no-store' } });
+      const text = await req.text();
+      if (text.length > 6000) return reply({ ok: false, error: 'Too long.' }, 413);
+      let b; try { b = JSON.parse(text); } catch { return reply({ ok: false, error: 'Bad request.' }, 400); }
+      if (!env.REPORT_KEY) return reply({ ok: false, error: 'Edits are switched off until you save a control key (REPORT_KEY) in GitHub.' }, 403);
+      if (b.key !== env.REPORT_KEY) return reply({ ok: false, error: 'That control key doesn’t match the REPORT_KEY saved in GitHub.' }, 403);
+      const r = await saveSupplier(env, b);
+      return reply(r, r.ok ? 200 : 400);
     }
 
     // ---------- record an event ----------
@@ -340,7 +352,7 @@ export default {
 const SITE = 'https://www.jpfsystems.co';
 const LANGS = ['ar', 'de', 'es', 'fr', 'hi', 'it', 'ja', 'pl', 'pt', 'yue', 'zh'];
 const CHECK_LABELS = { database: 'Database', registry: 'Shop rules file', ebay: 'eBay UK (live products)', abroad: 'eBay sellers abroad',
-  search: 'Search, end to end', ai: 'Search assistant (AI)', website: 'Website', languages: 'Translations', pages: 'Engine view and control room',
+  search: 'Search, end to end', ai: 'Search assistant (AI)', website: 'Website', languages: 'Translations', pages: 'Engine view and NoLag HQ',
   feeds: 'Nightly shop feeds', activity: 'Visitors (last 24 hours)', suppliers: 'Overseas supplier research (private)', deep: 'Nightly deep test' };
 async function timed(name, fn) {
   const t = Date.now();
@@ -405,8 +417,8 @@ async function runChecks(env, ctx, app) {
       return x > 400 ? { status: 'ok', detail: `${lang}: ${x} phrases` } : { status: 'warn', detail: `${lang}: only ${x} phrases` };
     }),
     timed('pages', async () => {
-      const [a, b] = await Promise.all([fetch(SITE + '/engine.html'), fetch(SITE + '/control.html')]);
-      const bad = [[a, 'engine view'], [b, 'control room']].filter(([r]) => !r.ok).map(([r, n]) => `${n} (${r.status})`);
+      const [a, b] = await Promise.all([fetch(SITE + '/engine.html'), fetch(SITE + '/hq.html')]);
+      const bad = [[a, 'engine view'], [b, 'NoLag HQ']].filter(([r]) => !r.ok).map(([r, n]) => `${n} (${r.status})`);
       return bad.length ? { status: 'warn', detail: 'Not loading: ' + bad.join(', ') } : { status: 'ok', detail: 'Both load' };
     }),
     timed('feeds', async () => {
@@ -858,7 +870,7 @@ async function translateQuery(env, q, lang) {
   }
   return q;
 }
-async function supplierReport(env, q) {
+async function supplierReport(env, q, all = false) {
   let rows, changes = [];
   try { rows = (await env.DB.prepare('SELECT * FROM suppliers').all()).results || []; }
   catch { return { live: false, error: 'The supplier tables are not set up yet.', total: 0, markets: [], changes: [] }; }
@@ -874,6 +886,7 @@ async function supplierReport(env, q) {
   });
   const out = { live: false, note: 'Private: only the engine view shows this, until you decide to put it live.', total: open.length,
     lastUpdate: rows.map(s => s.updated).filter(Boolean).sort().pop() || null, markets, changes };
+  if (all) out.list = rows.map(s => ({ ...s, sources: httpsList(s.sources), needsRecheck: s.status === 'verified' && stale(s) })).sort((a, b) => String(a.market).localeCompare(String(b.market)) || String(a.name).localeCompare(String(b.name)));
   if (!q) return out;
   const cats = supplierCategories(q), byId = Object.fromEntries(rows.map(s => [s.id, s]));
   const shops = open.filter(s => s.kind !== 'proxy' && s.kind !== 'forwarder');
@@ -895,4 +908,55 @@ async function supplierReport(env, q) {
       searchedFor: t, searchLink: tpl ? tpl.replace('{q}', encodeURIComponent(t)) : (/^https:\/\//.test(s.website || '') ? s.website : ''), sources: httpsList(s.sources) };
   });
   return out;
+}
+
+// ---------- HQ supplier edits: checked, cleaned and logged (supplier_changes), so the research and JP's edits share one history ----------
+const SUP_FIELDS = { name: 80, name_local: 80, market: 2, kind: 12, website: 200, sells: 120, uk_route: 10, uk_note: 400, via: 120, days: 20, uk_cards: 8, lang: 8, search_url: 300, api: 120, status: 10, notes: 300 };
+const SUP_ENUM = { market: Object.keys(MARKETS), kind: ['marketplace', 'retailer', 'brand', 'proxy', 'forwarder'], uk_route: ['direct', 'proxy', 'forwarder', 'none', 'unknown'],
+  uk_cards: ['yes', 'no', 'unknown'], lang: ['ja', 'zh-Hans', 'zh-Hant', 'ko', 'en'], status: ['candidate', 'verified', 'closed'] };
+const SELLS = ['everything', 'food', 'beauty', 'health', 'electronics', 'fashion', 'toys', 'home', 'books', 'baby'];
+const HTTPS = /^https:\/\/[^\s"'<>]+$/;
+async function saveSupplier(env, b) {
+  const s = b.supplier || {}, id = String(s.id || '').trim().toLowerCase(), errors = [], clean = {};
+  if (!/^[a-z0-9][a-z0-9-]{1,40}$/.test(id)) return { ok: false, error: 'The id must be 2 to 41 lowercase letters, numbers or dashes, e.g. olive-young.' };
+  for (const [f, max] of Object.entries(SUP_FIELDS)) {
+    if (!(f in s)) continue;
+    let v = String(s[f] ?? '').replace(/[<>]/g, '').replace(/\s+/g, ' ').trim().slice(0, max);
+    if (SUP_ENUM[f] && v && !SUP_ENUM[f].includes(v)) errors.push(`${f} must be one of: ${SUP_ENUM[f].join(', ')}`);
+    if (f === 'sells') { const l = listOf(v.toLowerCase()); if (l.some(x => !SELLS.includes(x))) errors.push('sells can only use: ' + SELLS.join(', ')); v = SELLS.filter(x => l.includes(x)).join(','); }
+    if ((f === 'website' || f === 'search_url') && v && !HTTPS.test(v)) errors.push(`${f === 'website' ? 'The website' : 'The search link'} must start with https://`);
+    if (f === 'search_url' && v && !v.includes('{q}')) errors.push('The search link needs {q} where the search words go');
+    clean[f] = v;
+  }
+  const src = String(b.source || '').trim();
+  if (src && !HTTPS.test(src)) errors.push('The source must be a link starting with https://');
+  if (errors.length) return { ok: false, error: errors.join('. ') + '.' };
+  const now = new Date().toISOString(), by = src || 'Edited by JP in HQ';
+  const old = ((await env.DB.prepare('SELECT * FROM suppliers WHERE id = ?').bind(id).all()).results || [])[0];
+  const log = (field, o, n) => env.DB.prepare('INSERT INTO supplier_changes (ts, supplier, field, old, new, source) VALUES (?, ?, ?, ?, ?, ?)').bind(now, id, field, o, n, by);
+  if (b.action === 'add') {
+    if (old) return { ok: false, error: 'A supplier with that id already exists.' };
+    if (!clean.name || !clean.market) return { ok: false, error: 'A new supplier needs at least a name and a market.' };
+    const r = { name_local: '', kind: 'retailer', website: '', sells: 'everything', uk_route: 'unknown', uk_note: '', via: '', days: '', uk_cards: 'unknown', lang: 'en', search_url: '', api: '', status: 'candidate', notes: '', ...clean };
+    if (r.status === 'verified' && !src) return { ok: false, error: 'To add a supplier as checked, include the link to the page that proves it.' };
+    await env.DB.batch([
+      env.DB.prepare('INSERT INTO suppliers (id, name, name_local, market, kind, website, sells, uk_route, uk_note, via, days, uk_cards, lang, search_url, api, sources, status, checked, added, updated, notes) VALUES (?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?)')
+        .bind(id, r.name, r.name_local, r.market, r.kind, r.website, r.sells, r.uk_route, r.uk_note, r.via, r.days, r.uk_cards, r.lang, r.search_url, r.api, JSON.stringify(src ? [src] : []), r.status, r.status === 'verified' ? now : null, now, now, r.notes),
+      log('added', '', r.name),
+    ]);
+    return { ok: true, id, changed: ['added'] };
+  }
+  if (!old) return { ok: false, error: 'There is no supplier with that id.' };
+  const canon = (f, v) => f === 'sells' ? SELLS.filter(x => listOf(String(v || '').toLowerCase()).includes(x)).join(',') : String(v ?? '');
+  const changed = Object.keys(clean).filter(f => canon(f, old[f]) !== clean[f]);
+  const sources = httpsList(old.sources), addSrc = src && !sources.includes(src);
+  if (!changed.length && !addSrc) return { ok: true, id, changed: [] };
+  const status = clean.status ?? old.status;
+  if (status === 'verified' && old.status !== 'verified' && !src && !sources.length) return { ok: false, error: 'To mark a supplier checked, add the link to the page that proves it.' };
+  const sets = changed.map(f => `${f} = ?`), vals = changed.map(f => clean[f]);
+  sets.push('sources = ?', 'updated = ?'); vals.push(JSON.stringify(addSrc ? [...sources, src].slice(-6) : sources), now);
+  if (status === 'verified' && (old.status !== 'verified' || src)) { sets.push('checked = ?'); vals.push(now); }
+  await env.DB.batch([env.DB.prepare(`UPDATE suppliers SET ${sets.join(', ')} WHERE id = ?`).bind(...vals, id),
+    ...changed.map(f => log(f, String(old[f] ?? ''), clean[f])), ...(addSrc && !changed.length ? [log('sources', '', src)] : [])]);
+  return { ok: true, id, changed: addSrc ? [...changed, 'sources'] : changed };
 }

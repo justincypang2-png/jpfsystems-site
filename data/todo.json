@@ -1,5 +1,5 @@
 {
-  "about": "Things only the founder can do, shown under 'Needs you' in the control room. Items with 'auto' tick themselves when the engine sees them done.",
+  "about": "Things only the founder can do, shown under 'Needs you' in NoLag HQ. Items with 'auto' tick themselves when the engine sees them done.",
   "updated": "2026-12-05",
   "items": [
     {
@@ -19,7 +19,7 @@
     {
       "id": "report",
       "title": "Save a control key as REPORT_KEY in GitHub secrets",
-      "why": "Lets you approve ideas on this page and open your private report. Any long password you won't reuse.",
+      "why": "Your control key: it approves ideas, saves supplier edits and keeps the supplier list private in NoLag HQ (www.jpfsystems.co/hq.html). Any long password you won't reuse.",
       "auto": "report",
       "done": false
     },

@@ -44,10 +44,10 @@ try {
   const finding = await p.locator('#finding').innerText().catch(() => '');
   step('Engine view answers', !!finding && !/Checking|didn’t answer/.test(finding) && !p.errors.length, finding.slice(0, 90));
   p = await page();
-  await p.goto(SITE + '/control.html', { waitUntil: 'domcontentloaded' });
-  await p.waitForFunction(() => !/Checking/.test(document.querySelector('#overall')?.textContent || 'Checking'), null, { timeout: 15000 }).catch(() => {});
-  const overall = await p.locator('#overall').innerText().catch(() => '');
-  step('Control room answers', !!overall && !/Checking|didn’t answer/.test(overall) && !p.errors.length, overall.slice(0, 90));
+  await p.goto(SITE + '/hq.html', { waitUntil: 'domcontentloaded' });
+  await p.waitForFunction(() => !/Checking/.test(document.querySelector('#ov-head')?.textContent || 'Checking'), null, { timeout: 15000 }).catch(() => {});
+  const overall = await p.locator('#ov-head').innerText().catch(() => '');
+  step('NoLag HQ answers', !!overall && !/Checking|didn’t answer/.test(overall) && !p.errors.length, overall.slice(0, 90));
 } catch (e) { step('Smoke test ran', false, String(e).slice(0, 200)); }
 await browser.close();
 console.log(JSON.stringify(out, null, 2));
