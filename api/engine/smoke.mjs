@@ -15,6 +15,7 @@ const page = async () => {
     if (u.includes('/search')) return r.fulfill({ json: { products: [{ shop: 'eBay', name: 'Air fryer 4L', price: 39.99, fee: 'Free delivery', speed: 'tomorrow', live: true, url: 'https://www.ebay.co.uk/itm/1', img: '' }] }, headers: { 'Access-Control-Allow-Origin': '*' } });
     if (u.includes('/status')) return r.fulfill({ json: { sources: [], extras: [], catalogue: {}, week: {} }, headers: { 'Access-Control-Allow-Origin': '*' } });
     if (u.includes('/health')) return r.fulfill({ json: { overall: 'ok', checks: [], incidents: [], ideas: [] }, headers: { 'Access-Control-Allow-Origin': '*' } });
+    if (u.includes('/direct/stats')) return r.fulfill({ status: 404, json: { ok: false, error: 'This link isn’t right.' }, headers: { 'Access-Control-Allow-Origin': '*' } });
     return r.fulfill({ status: 204, headers: { 'Access-Control-Allow-Origin': '*' } });
   });
   return p;
@@ -48,6 +49,28 @@ try {
   await p.waitForFunction(() => !/Checking/.test(document.querySelector('#ov-head')?.textContent || 'Checking'), null, { timeout: 15000 }).catch(() => {});
   const overall = await p.locator('#ov-head').innerText().catch(() => '');
   step('NoLag HQ answers', !!overall && !/Checking|didn’t answer/.test(overall) && !p.errors.length, overall.slice(0, 90));
+  // 4) NoLag Direct: the Sell on NoLag page and its form work (an empty form is stopped in the browser, so nothing is sent)
+  p = await page();
+  await p.goto(SITE + '/#sell', { waitUntil: 'domcontentloaded' });
+  await p.waitForSelector('#df', { state: 'visible', timeout: 10000 }).catch(() => {});
+  await p.locator('#df button.go').click().catch(() => {});
+  await p.waitForTimeout(400);
+  const marked = await p.locator('#df .invalid').count(), sellW = await p.evaluate(() => document.documentElement.scrollWidth);
+  step('Sell on NoLag page and form', marked >= 5 && sellW <= 390 && !p.errors.length, `${marked} questions marked when sent empty, width ${sellW}px${p.errors.length ? ', errors: ' + p.errors.join(' | ') : ''}`);
+  // 5) NoLag's hidden test shop still shows with ?test=1, linked through /go (this proves the product run and Direct search work)
+  if (!process.env.MOCK_API) {
+    p = await page();
+    await p.goto(SITE + '/?q=air%20fryer&test=1', { waitUntil: 'domcontentloaded' });
+    await p.waitForSelector('#pgroups .pcard', { timeout: 20000 }).catch(() => {});
+    const t = await p.evaluate(() => { const li = [...document.querySelectorAll('#pgroups .pcard')].find(x => /NoLag test item/.test(x.textContent)); return li ? { text: li.textContent.replace(/\s+/g, ' ').slice(0, 120), href: li.querySelector('a.pbuy')?.href || '' } : null; });
+    step('NoLag Direct test shop shows in search', !!t && /\/go\/nolag-test\?/.test(t.href) && /Arrives/.test(t.text), t ? t.text : 'not found (the product run may have stopped reading shop files)');
+  }
+  // 6) A shop's private page answers (with a wrong link it must say so, not hang)
+  p = await page();
+  await p.goto(SITE + '/shop-stats.html?shop=nolag-test&t=wrong', { waitUntil: 'domcontentloaded' });
+  await p.waitForFunction(() => !/Loading/.test(document.querySelector('#body')?.textContent || 'Loading'), null, { timeout: 15000 }).catch(() => {});
+  const sh = await p.locator('#title').innerText().catch(() => '');
+  step('Shop’s private page answers', /isn’t right/.test(sh) && !p.errors.length, sh.slice(0, 90));
 } catch (e) { step('Smoke test ran', false, String(e).slice(0, 200)); }
 await browser.close();
 console.log(JSON.stringify(out, null, 2));

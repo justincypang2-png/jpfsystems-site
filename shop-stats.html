@@ -41,6 +41,18 @@ ul.p{margin:8px 0 0;padding-left:1.2em}ul.p li{margin:0 0 4px}
 .samples div{font-size:14px}.samples img{width:100%;aspect-ratio:1;object-fit:contain;background:var(--soft);border-radius:8px}
 .samples .nophoto{display:grid;place-items:center;width:100%;aspect-ratio:1;background:var(--soft);border-radius:8px;color:var(--muted,#5b6472);font-size:13px;text-align:center}
 .muted{color:var(--muted)}.sr{position:absolute;width:1px;height:1px;overflow:hidden;clip:rect(0 0 0 0)}
+button,.btn{font:inherit;font-weight:700;font-size:16px;border-radius:10px;padding:10px 18px;min-height:46px;cursor:pointer;border:2px solid var(--blue);background:var(--bg);color:var(--blue);text-decoration:none;display:inline-flex;align-items:center}
+button.main{background:var(--blue);color:light-dark(#fff,#0F141C)}button.danger{border-color:var(--bad);color:var(--bad)}button:disabled{opacity:.6;cursor:wait}
+.row{display:flex;flex-wrap:wrap;gap:10px;align-items:center;margin:10px 0}
+form.ed{border:1px solid var(--line);border-radius:12px;padding:16px;margin:10px 0}
+.f{margin:0 0 16px}.f>label,.f legend{display:block;font-weight:700;margin:0 0 4px}.f .hint{color:var(--muted);font-size:15px;margin:0 0 6px}
+.f input[type=text],.f input[type=url],.f input[type=time],.f input[type=tel],select{width:100%;font:inherit;color:var(--ink);background:var(--bg);border:2px solid #8A93A3;border-radius:10px;padding:10px 12px;min-height:48px}
+.f input[type=time]{max-width:180px}select{width:auto}
+fieldset.f{border:0;padding:0}.opts{display:flex;flex-wrap:wrap;gap:8px}.opts label{display:flex;align-items:center;gap:8px;border:2px solid var(--line);border-radius:10px;padding:8px 12px;font-weight:400;min-height:44px;cursor:pointer}
+.opts input{width:20px;height:20px;margin:0;accent-color:var(--blue)}
+.err{display:none;color:var(--bad);font-weight:700;font-size:15px;margin:6px 0 0}.bad .err{display:block}.bad input{border-color:var(--bad)!important}
+.msg{font-weight:700;margin:8px 0 0}.msg.ok{color:var(--ok)}.msg.no{color:var(--bad)}
+.confirm{border:2px solid var(--bad);border-radius:12px;padding:12px 16px;margin:10px 0}
 @media(prefers-reduced-motion:reduce){*{transition:none!important}}
 </style>
 </head>
@@ -70,7 +82,8 @@ async function load(){
   document.title=s.name+' on NoLag'; $('title').textContent=s.name+' on NoLag';
   const state={applied:['applied',`Application received ${day(s.applied)}. We’re checking it and will email you within 2 working days.`],
     live:['live',`Live on NoLag since ${day(s.approved)}. Your products show in searches for things you sell.`],
-    paused:['paused','Paused: your products aren’t showing right now. Email us if you didn’t expect this.'],
+    paused:['paused',s.pausedBy==='shop'?'Paused by you: your products aren’t showing right now. You can put them back below.':'Paused by NoLag: your products aren’t showing right now. Email enquiries@jpfsystems.co if you didn’t expect this.'],
+    left:['rejected',`You left NoLag on ${day(s.leftAt)}. Your products no longer show. You’re welcome to apply again at jpfsystems.co/#sell.`],
     rejected:['rejected','Not approved this time'+(s.reason?': '+s.reason:'.')+' Reply to our email if you’d like us to look again.'],
     test:['test','Test shop: only used to check NoLag works. Never shown to shoppers.']}[s.status]||['applied',''];
   // the last 30 days, oldest first
@@ -87,7 +100,9 @@ async function load(){
   <h2>Clicks NoLag sent you, last 30 days</h2>
   <div class="bars" role="img" aria-label="Clicks per day over the last 30 days: ${c.last30} in total">${days.map(([d,n])=>`<i class="${n?'':'zero'}" style="height:${Math.max(2,Math.round(100*n/max))}%" title="${esc(day(d))}: ${n} click${n===1?'':'s'}"></i>`).join('')}</div>
   <div class="axis"><span>${esc(day(days[0][0]))}</span><span>Today</span></div>
-  <p class="muted">Each click is a shopper going from NoLag to your product page. Visits are tagged utm_source=nolag in your own analytics. We count each person once per item every half hour and ignore bots.</p>
+  <p class="muted">Each click is a shopper going from NoLag to your product page. Visits are tagged utm_source=nolag in your own analytics. We count each person once per item every half hour and ignore bots, AI tools and link previews.</p>
+  <div class="row"><label for="csvm" class="sr">Which clicks</label><select id="csvm"><option value="">All clicks</option>${(c.byMonth||[]).map(m=>`<option value="${esc(m.month)}">${esc(new Date(m.month+'-01T12:00:00Z').toLocaleDateString('en-GB',{month:'long',year:'numeric'}))}</option>`).join('')}</select>
+    <a class="btn" id="csv" href="#" download>Download clicks (spreadsheet)</a></div>
   ${(c.byMonth||[]).length?`<h2>By month</h2><table><thead><tr><th>Month</th><th class="n">Clicks</th></tr></thead><tbody>${c.byMonth.map(m=>`<tr><td>${esc(new Date(m.month+'-01T12:00:00Z').toLocaleDateString('en-GB',{month:'long',year:'numeric'}))}</td><td class="n">${m.n}</td></tr>`).join('')}</tbody></table>`:''}
   ${(c.top||[]).length?`<h2>Most-clicked products, last 60 days</h2><table><thead><tr><th>Product</th><th class="n">Clicks</th></tr></thead><tbody>${c.top.map(t=>`<tr><td>${esc(t.name)}</td><td class="n">${t.clicks}</td></tr>`).join('')}</tbody></table>`:''}
   <h2>Your product file</h2>
@@ -101,9 +116,62 @@ async function load(){
   </div>
   <h2>Your delivery promise</h2>
   <p>${esc(DEL[s.delivery]||'')}${s.cutoff?`, order by ${esc(s.cutoff)}`:''}, on ${esc((s.days||[]).map(d=>WD[d]).join(', '))}${s.fee?`. Charge: ${esc(s.fee)}`:''}.${s.deliveryText?` “${esc(s.deliveryText)}”`:''}</p>
-  <p class="muted">NoLag uses this to show each shopper the day their order would arrive. To change it, or anything else, email <a href="mailto:enquiries@jpfsystems.co">enquiries@jpfsystems.co</a>.</p>
+  <p class="muted">NoLag uses this to show each shopper the day their order would arrive, so keep it true: a promise you can’t keep costs you customers.</p>
+  ${['left','rejected'].includes(s.status)?'':`<details id="edwrap"><summary class="btn" style="display:inline-flex;list-style:none">Update your details</summary>
+  <form class="ed" id="ed" novalidate>
+    <fieldset class="f" id="e-delivery"><legend>How fast do you deliver?</legend><div class="opts">${Object.entries(DEL).map(([k,l])=>`<label><input type="radio" name="edel" value="${k}"${s.delivery===k?' checked':''}>${esc(l)}</label>`).join('')}</div><p class="err" id="e-delivery-err"></p></fieldset>
+    <div class="f" id="e-cutoff"><label for="i-cutoff">Last order time for that delivery</label><p class="hint">UK time, for example 20:00.</p><input type="time" id="i-cutoff" value="${esc(s.cutoff||'')}"><p class="err" id="e-cutoff-err"></p></div>
+    <fieldset class="f" id="e-days"><legend>Days you deliver</legend><div class="opts">${[1,2,3,4,5,6,0].map(d=>`<label><input type="checkbox" name="eday" value="${d}"${(s.days||[]).includes(d)?' checked':''}>${WD[d]}</label>`).join('')}</div><p class="err" id="e-days-err"></p></fieldset>
+    <div class="f" id="e-fee"><label for="i-fee">Delivery charge <span class="muted">(optional)</span></label><p class="hint">For example “£3.99, free over £40”.</p><input type="text" id="i-fee" maxlength="60" value="${esc(s.fee||'')}"></div>
+    <div class="f" id="e-dtext"><label for="i-dtext">Your delivery promise in your words <span class="muted">(optional)</span></label><input type="text" id="i-dtext" maxlength="120" value="${esc(s.deliveryText||'')}"></div>
+    <div class="f" id="e-feed"><label for="i-feed">Link to your product file</label><p class="hint">We check a new link before using it. If we can’t read it, your current file stays in use.</p><input type="url" id="i-feed" value="${esc(s.feedUrl||'')}"><p class="err" id="e-feed-err"></p></div>
+    <div class="f" id="e-contact"><label for="i-contact">Your name</label><input type="text" id="i-contact" maxlength="80" value="${esc(s.contact||'')}"><p class="err" id="e-contact-err"></p></div>
+    <div class="f" id="e-phone"><label for="i-phone">Phone <span class="muted">(optional)</span></label><input type="tel" id="i-phone" maxlength="30" value="${esc(s.phone||'')}"></div>
+    <button type="submit" class="main">Save changes</button><p class="msg" id="ed-msg" role="status" aria-live="polite"></p>
+  </form></details>`}
+  <p class="muted">To change your email address or anything else, email <a href="mailto:enquiries@jpfsystems.co">enquiries@jpfsystems.co</a>.</p>
   <h2>Your plan</h2>
-  <p>${esc(PLAN[s.plan]||PLAN.free)}.${s.plan==='free'?' We’ll email you at least 30 days before any charge, and nothing is charged unless you agree.':''}</p>`;
+  <p>${esc(PLAN[s.plan]||PLAN.free)}.${s.plan==='free'?' We’ll email you at least 30 days before any charge, and nothing is charged unless you agree.':''}</p>
+  ${['live','paused','applied'].includes(s.status)?`<h2>Your listing</h2>
+  <div class="row">${s.status==='live'?'<button type="button" id="b-pause">Pause my listing</button>':''}${s.status==='paused'&&s.pausedBy==='shop'?'<button type="button" class="main" id="b-resume">Put my listing back on NoLag</button>':''}
+    <button type="button" class="danger" id="b-leave">${s.status==='applied'?'Withdraw my application':'Leave NoLag'}</button></div>
+  <p class="muted">${s.status==='live'?'Pausing hides your products from searches straight away; put them back whenever you like. ':''}Leaving takes your products off NoLag for good; you can apply again later.</p>
+  <div class="confirm" id="leaveask" hidden><p><b>${s.status==='applied'?'Withdraw your application?':'Leave NoLag?'}</b> ${s.status==='applied'?'We won’t look at it any more.':'Your products come off NoLag straight away and your listing ends. Your click history stays on this page.'}</p>
+    <div class="row"><button type="button" class="danger" id="b-leave-yes">${s.status==='applied'?'Yes, withdraw it':'Yes, leave NoLag'}</button><button type="button" id="b-leave-no">Keep my listing</button></div></div>
+  <p class="msg" id="lst-msg" role="status" aria-live="polite"></p>`:''}`;
+  wire(s, shop, t);
+}
+// The shop's own controls: each call carries the shop's private link, and the engine checks it.
+async function act(shop, t, body){
+  const r=await fetch(`${API}/direct/shop`,{method:'POST',headers:{'Content-Type':'text/plain'},body:JSON.stringify({shop,t,...body})});
+  return r.json().catch(()=>({ok:false,error:'Something went wrong. Please try again.'}));
+}
+function wire(s, shop, t){
+  const csv=$('csv'), sel=$('csvm');
+  const setCsv=()=>{ csv.href=`${API}/direct/clicks.csv?shop=${encodeURIComponent(shop)}&t=${encodeURIComponent(t)}${sel.value?'&month='+sel.value:''}`; };
+  if(csv){ setCsv(); sel.addEventListener('change',setCsv); }
+  const say=(id,text,good)=>{ const m=$(id); m.textContent=text; m.className='msg '+(good?'ok':'no'); };
+  const simple=async (btn,action,done)=>{ btn.disabled=true; const j=await act(shop,t,{action}); btn.disabled=false;
+    if(j.ok){ say('lst-msg',done,true); setTimeout(load,1200); } else say('lst-msg',j.error||'That didn’t work. Please try again.',false); };
+  if($('b-pause')) $('b-pause').onclick=e=>simple(e.currentTarget,'pause','Paused: your products are hidden from searches.');
+  if($('b-resume')) $('b-resume').onclick=e=>simple(e.currentTarget,'resume','Back on NoLag: your products show again in searches.');
+  if($('b-leave')){ $('b-leave').onclick=()=>{ $('leaveask').hidden=false; $('b-leave-yes').focus(); };
+    $('b-leave-no').onclick=()=>{ $('leaveask').hidden=true; $('b-leave').focus(); };
+    $('b-leave-yes').onclick=e=>simple(e.currentTarget,'leave',s.status==='applied'?'Your application is withdrawn.':'You’ve left NoLag. Your products are off NoLag now.'); }
+  const f=$('ed'); if(!f) return;
+  f.addEventListener('change',e=>{ if(e.target.name==='edel'){ const std=e.target.value==='standard'; $('e-cutoff').style.opacity=std?.6:1; } });
+  f.addEventListener('submit',async e=>{
+    e.preventDefault(); f.querySelectorAll('.bad').forEach(x=>x.classList.remove('bad')); $('ed-msg').textContent='';
+    const fields={ delivery:(f.querySelector('[name=edel]:checked')||{}).value||'', cutoff:$('i-cutoff').value, days:[...f.querySelectorAll('[name=eday]:checked')].map(i=>+i.value),
+      fee:$('i-fee').value, deliveryText:$('i-dtext').value, feed:$('i-feed').value.trim(), contact:$('i-contact').value, phone:$('i-phone').value };
+    const btn=f.querySelector('button[type=submit]'); btn.disabled=true; btn.textContent=fields.feed!==(s.feedUrl||'')?'Checking your product file…':'Saving…';
+    const j=await act(shop,t,{action:'update',fields}); btn.disabled=false; btn.textContent='Save changes';
+    if(j.ok){ say('ed-msg',j.changed&&j.changed.length?'Saved: '+j.changed.join(', ')+'. Searches use it within 2 minutes.':'Nothing to save: no changes.',true); if(j.changed&&j.changed.length) setTimeout(load,1800); return; }
+    const errs=j.errors||{}; let first=null;
+    for(const [k,v] of Object.entries(errs)){ const box=$('e-'+k); if(!box) continue; box.classList.add('bad'); const m=$('e-'+k+'-err'); if(m) m.textContent=v; first=first||box; }
+    say('ed-msg',j.error||'That didn’t work. Please try again.',false);
+    if(first){ (first.querySelector('input')||first).focus(); }
+  });
 }
 load();
 }

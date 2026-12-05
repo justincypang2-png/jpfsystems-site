@@ -134,6 +134,43 @@ r = await call('/direct/admin?key=k3y');
 const sm = r.j.shops.find(s => s.id === 'gadget-hub').statement;
 ok(sm.clicks === 2 && sm.amount === 0.2 && /Draft: not sent, nothing charged/.test(sm.draft), 'statement: 2 clicks at 10p = £0.20, a draft only');
 
+// ---------- 8b. the shop's own controls (from its private page) ----------
+const me = (body, t = token, shop = 'gadget-hub') => call('/direct/shop', { method: 'POST', body: JSON.stringify({ shop, t, ...body }) });
+ok((await me({ action: 'pause' }, 'wrong')).status === 404, 'a shop’s controls need its private link');
+r = await me({ action: 'update', fields: { cutoff: '7pm', days: [] } });
+ok(r.status === 400 && r.j.errors.cutoff && r.j.errors.days && db.prepare("SELECT cutoff FROM direct_shops WHERE id = 'gadget-hub'").get().cutoff === '20:00', 'wrong answers get plain messages and nothing is saved');
+r = await me({ action: 'update', fields: { cutoff: '21:30', fee: '£3.99', deliveryText: 'Order by 9.30pm', days: [5, 1, 2, 3, 4, 4] } });
+const upd = db.prepare("SELECT cutoff, days, fee FROM direct_shops WHERE id = 'gadget-hub'").get();
+ok(r.j.ok && r.j.changed.length === 4 && upd.cutoff === '21:30' && upd.days === '1,2,3,4,5' && upd.fee === '£3.99', 'the shop updates its own delivery promise');
+ok(db.prepare("SELECT COUNT(*) AS n FROM direct_changes WHERE shop = 'gadget-hub' AND who = 'shop'").get().n === 4, 'every change is kept for JP, with the old and new value');
+r = await me({ action: 'update', fields: { feed: 'https://feeds.gadgethub.test/missing.xml' } });
+ok(r.status === 400 && /current file stays in use/.test(r.j.errors.feed) && db.prepare("SELECT feed_url FROM direct_shops WHERE id = 'gadget-hub'").get().feed_url === 'https://feeds.gadgethub.test/google.xml', 'a new product file link that can’t be read is refused; the old one stays in use');
+ok((await me({ action: 'update', fields: { feed: 'https://127.0.0.1/feed.xml' } })).status === 400, 'only public https links are accepted');
+r = await call('/direct/admin?key=k3y');
+ok(r.j.shops.find(s => s.id === 'gadget-hub').changes.some(c => c.who === 'shop' && c.field === 'last order time' && c.old === '20:00' && c.new === '21:30'), 'JP sees the shop’s changes in HQ');
+r = await me({ action: 'pause' });
+w2 = await fresh();
+const hidden = !(await (await w2.fetch(new Request('https://nolag-api.test/search?q=air%20fryer&area=SE15'), env, { waitUntil() {} })).json()).products.some(x => x.direct);
+ok(r.j.ok && hidden && db.prepare("SELECT paused_by FROM direct_shops WHERE id = 'gadget-hub'").get().paused_by === 'shop', 'the shop pauses its listing: its products disappear from search');
+ok((await me({ action: 'resume' })).j.status === 'live', 'and puts it back itself');
+await post({ id: 'gadget-hub', action: 'pause' });
+ok((await me({ action: 'resume' })).status === 409, 'a listing NoLag paused can’t be put back by the shop');
+await post({ id: 'gadget-hub', action: 'approve' });
+db.prepare("INSERT INTO direct_clicks (ts, shop, product, area) VALUES (?, 'gadget-hub', '=cmd|x', 'SE15')").run(new Date().toISOString());
+const csv = async q => { const res = await worker.fetch(new Request('https://nolag-api.test/direct/clicks.csv?' + q), env, { waitUntil() {} }); return { status: res.status, type: res.headers.get('Content-Type'), text: new TextDecoder('utf-8', { ignoreBOM: true }).decode(await res.arrayBuffer()) }; };
+let c1 = await csv('shop=gadget-hub&t=' + token);
+const lines = c1.text.trim().split('\r\n');
+ok(c1.status === 200 && /text\/csv/.test(c1.type) && c1.text.startsWith('\ufeff') && /^Date \(UK\),Time \(UK\),Product ID,Product,Postcode area$/.test(lines[0]) && lines.length === 4 && lines.some(l => /,sku1,Gadget Hub air fryer 1L,SE15$/.test(l)), 'the shop downloads its clicks as a spreadsheet file');
+ok(lines.some(l => l.includes(",'=cmd|x,")), 'a product ID that a spreadsheet could run as a formula is made plain text');
+ok((await csv('shop=gadget-hub&t=wrong')).status === 404 && (await csv('shop=gadget-hub&key=k3y')).status === 200, 'the clicks file needs the shop’s link or JP’s key');
+db.prepare("DELETE FROM direct_clicks WHERE product = '=cmd|x'").run();
+const lampToken = db.prepare("SELECT token FROM direct_shops WHERE id = 'lamp-shop'").get().token;
+r = await me({ action: 'leave' }, lampToken, 'lamp-shop');
+ok(r.j.ok && db.prepare("SELECT status, left_at FROM direct_shops WHERE id = 'lamp-shop'").get().status === 'left', 'a shop can leave NoLag (or withdraw its application) whenever it likes');
+ok((await me({ action: 'update', fields: { fee: '£1' } }, lampToken, 'lamp-shop')).status === 409, 'a listing that has ended can’t be changed');
+r = await apply({ ...good, name: 'Lamp Shop', site: 'https://www.lampshop.test', feed: 'https://www.lampshop.test/', delivery: 'same_day', cutoff: '14:00', sells: ['home'] });
+ok(r.j.ok && r.j.id !== 'lamp-shop', 'a shop that left can apply again later');
+
 // ---------- 9. pausing, the test shop, broken files ----------
 await post({ id: 'gadget-hub', action: 'pause' });
 w2 = await fresh();
@@ -152,3 +189,8 @@ const bad = db.prepare("SELECT feed_fails, feed_error FROM direct_shops WHERE id
 ok(bad.feed_fails === 1 && /500/.test(bad.feed_error) && db.prepare("SELECT COUNT(*) AS n FROM products WHERE id LIKE 'direct:nolag-test:%'").get().n === 6, 'a file that fails once keeps its products (for up to 48 hours) and the failure is recorded');
 const h = await (await w2.fetch(new Request('https://nolag-api.test/health?run=1'), env, { waitUntil() {} })).json();
 ok(/NoLag Direct/.test(JSON.stringify(h.checks.find(c => c.name === 'direct'))), 'the watchdog reports on NoLag Direct');
+db.prepare("UPDATE direct_shops SET feed_ok = ? WHERE id = 'nolag-test'").run(new Date(Date.now() - 12 * 3600e3).toISOString());
+db.prepare('DELETE FROM checks').run(); // the watchdog runs at most once every 5 minutes on request
+const h2 = await (await w2.fetch(new Request('https://nolag-api.test/health?run=1'), env, { waitUntil() {} })).json();
+const dc = h2.checks.find(c => c.name === 'direct');
+ok(dc.status === 'warn' && /test shop for 12 hours/.test(dc.detail), 'the watchdog warns when the product run stops reading the test shop');

@@ -69,8 +69,11 @@ CREATE TABLE IF NOT EXISTS shop_routes (id TEXT PRIMARY KEY, name TEXT, site TEX
 -- status is applied, live, paused, rejected or test. delivery is same_day, next_day or standard. cutoff is HH:MM (UK time).
 -- days is the delivery days as numbers (0 Sunday to 6 Saturday). plan is free, cpc, subscription or commission (rate in pounds or percent).
 -- token opens the shop's own stats page. check_json is the latest retail-standard check of its file.
-CREATE TABLE IF NOT EXISTS direct_shops (id TEXT PRIMARY KEY, name TEXT, site TEXT, host TEXT, contact_name TEXT, email TEXT, phone TEXT, feed_url TEXT, feed_type TEXT, delivery TEXT, cutoff TEXT, days TEXT, fee TEXT, delivery_text TEXT, sells TEXT, notes TEXT, status TEXT, plan TEXT, rate REAL, token TEXT, reason TEXT, check_json TEXT, checked TEXT, feed_ok TEXT, feed_count INTEGER, feed_error TEXT, feed_fails INTEGER, applied TEXT, approved TEXT, updated TEXT, terms TEXT);
+CREATE TABLE IF NOT EXISTS direct_shops (id TEXT PRIMARY KEY, name TEXT, site TEXT, host TEXT, contact_name TEXT, email TEXT, phone TEXT, feed_url TEXT, feed_type TEXT, delivery TEXT, cutoff TEXT, days TEXT, fee TEXT, delivery_text TEXT, sells TEXT, notes TEXT, status TEXT, plan TEXT, rate REAL, token TEXT, reason TEXT, check_json TEXT, checked TEXT, feed_ok TEXT, feed_count INTEGER, feed_error TEXT, feed_fails INTEGER, applied TEXT, approved TEXT, updated TEXT, terms TEXT, paused_by TEXT, left_at TEXT);
 -- One row per click NoLag sends to a NoLag Direct shop. dkey is a code that changes every day, used only to avoid counting the same click twice,
 -- and it is wiped after 2 days. No IP address is stored.
 CREATE TABLE IF NOT EXISTS direct_clicks (id INTEGER PRIMARY KEY AUTOINCREMENT, ts TEXT, shop TEXT, product TEXT, area TEXT, dkey TEXT);
 CREATE INDEX IF NOT EXISTS idx_direct_clicks_shop ON direct_clicks (shop, ts);
+-- Every change a shop makes from its own page (or NoLag makes for it), shown to JP in HQ
+CREATE TABLE IF NOT EXISTS direct_changes (id INTEGER PRIMARY KEY AUTOINCREMENT, ts TEXT, shop TEXT, field TEXT, old TEXT, new TEXT, who TEXT);
+CREATE INDEX IF NOT EXISTS idx_direct_changes_shop ON direct_changes (shop, ts);

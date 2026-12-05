@@ -379,7 +379,7 @@ $('addidea').addEventListener('submit',async e=>{ e.preventDefault(); const t=$(
 
 // ---------- NoLag Direct: shops that signed up themselves ----------
 const DV={good:['ok','File good'],fix:['warn','File needs fixes'],bad:['fail','File unusable']};
-const DSTATE={applied:'Waiting for you',live:'Live',paused:'Paused',rejected:'Turned down',test:'Test shop'};
+const DSTATE={applied:'Waiting for you',live:'Live',paused:'Paused',rejected:'Turned down',test:'Test shop',left:'Left NoLag'};
 const DDEL={same_day:'Same-day',next_day:'Next-day',standard:'Standard'}, WDS=['Sun','Mon','Tue','Wed','Thu','Fri','Sat'];
 const DPLAN={free:'Free',cpc:'Per click (£)',subscription:'Monthly (£)',commission:'Commission (%)'};
 async function loadDirect(){
@@ -389,6 +389,12 @@ async function loadDirect(){
 }
 // Things to look at before approving: someone may apply for a shop that isn't theirs, or the same shop may apply twice.
 const dhost=u=>{ try{ return new URL(u).hostname.toLowerCase().replace(/^www\./,''); }catch{ return ''; } };
+// Recent changes the shop made itself from its own page (delivery promise, file link, pausing, leaving), newest first.
+function dchanges(x){
+  const L=(x.changes||[]).filter(c=>c.who==='shop'); if(!L.length) return '';
+  const v=(f,x)=>x==null||x===''?'(empty)':f==='delivery days'?String(x).split(',').map(d=>WDS[+d]).join(' '):f==='delivery speed'?(DDEL[x]||x):x;
+  return `<p class="cap">Changed by the shop: ${L.map(c=>`${esc(when(c.ts))} ${esc(c.field)}: ${esc(v(c.field,c.old))} → ${esc(v(c.field,c.new))}`).join('; ')}</p>`;
+}
 function dwarn(x){
   if(!['applied','test'].includes(x.status) && x.status!=='live') return '';
   const h=dhost(x.site), dom=String(x.email||'').split('@')[1]||'', w=[];
@@ -403,12 +409,13 @@ function dcard(x){
   const acts=x.status==='applied'?`<button type="button" data-da="approve" data-id="${esc(x.id)}">Approve</button><button type="button" class="ghost" data-da="reject" data-id="${esc(x.id)}">Turn down</button><button type="button" class="ghost" data-da="recheck" data-id="${esc(x.id)}">Check file again</button>
       <label class="wide" style="flex-basis:100%">Reason if you turn it down (the shop is told)<input data-reason="${esc(x.id)}" maxlength="300" placeholder="For example: most items have no price"></label>`
     :x.status==='live'?`<button type="button" class="ghost" data-da="pause" data-id="${esc(x.id)}">Pause</button><button type="button" class="ghost" data-da="recheck" data-id="${esc(x.id)}">Check file again</button>`
+    :x.status==='paused'&&x.pausedBy==='shop'?'<span class="cap">The shop paused its own listing; it can put it back from its page.</span>'
     :x.status==='paused'||x.status==='rejected'?`<button type="button" data-da="approve" data-id="${esc(x.id)}">${x.status==='paused'?'Put live again':'Approve after all'}</button>`:'';
   const plan=['live','paused'].includes(x.status)?`<div class="acts"><label>Plan<select data-plan="${esc(x.id)}">${Object.entries(DPLAN).map(([p,l])=>`<option value="${p}"${p===x.plan?' selected':''}>${l}</option>`).join('')}</select></label>
       <label>Rate<input data-rate="${esc(x.id)}" inputmode="decimal" value="${x.rate??''}" style="width:7em"></label><button type="button" class="small" style="align-self:flex-end" data-da="plan" data-id="${esc(x.id)}">Save plan</button></div>
       <p class="cap">Tell the shop at least 30 days before any charge starts, as its terms say.</p>`:'';
   return `<li class="item"><h3><span class="pill ${v[0]}">${esc(v[1])}</span>${esc(x.name)} <span class="cap">${x.site?`<a href="${esc(x.site)}" target="_blank" rel="noopener noreferrer">${esc(x.site.replace(/^https:\/\//,''))}</a>`:''}</span></h3>
-    <p>${esc(DSTATE[x.status]||x.status)}${x.status==='applied'?', applied '+esc(when(x.applied)):x.approved?(x.status==='live'?' since ':', approved ')+esc(day(x.approved)):''}. ${esc(x.contact||'')} <a href="mailto:${esc(x.email)}">${esc(x.email)}</a>${x.phone?' · '+esc(x.phone):''}</p>${dwarn(x)}
+    <p>${esc(DSTATE[x.status]||x.status)}${x.status==='applied'?', applied '+esc(when(x.applied)):x.approved?(x.status==='live'?' since ':', approved ')+esc(day(x.approved)):''}. ${esc(x.contact||'')} <a href="mailto:${esc(x.email)}">${esc(x.email)}</a>${x.phone?' · '+esc(x.phone):''}</p>${dwarn(x)}${dchanges(x)}
     <p>Delivery: ${promise}${x.deliveryText?` <span class="cap">“${esc(x.deliveryText)}”</span>`:''}. Sells: ${esc((x.sells||[]).join(', '))}.</p>
     <p>File: <a href="${esc(x.feedUrl)}" target="_blank" rel="noopener noreferrer">${esc(String(x.feedUrl).slice(0,70))}</a> <span class="cap">(${esc(x.feedType||'')})</span>. ${c.items!=null?`${c.partial?'First ':''}${c.items} items, ${c.usable} usable (${c.usablePct}%).`:''}
       ${x.products!=null?` <b>${x.products} showing on NoLag</b>, last read ${esc(when(x.feedOk))}.`:''}${x.feedError?` <span class="est">Couldn’t read it last time: ${esc(x.feedError)}</span>`:''}</p>
@@ -425,7 +432,7 @@ function drawDirect(){
   $('dnote').innerHTML='';
   $('n-direct').hidden=!D.waiting; $('n-direct').textContent=D.waiting;
   $('dfigs').innerHTML=[[D.waiting,'waiting for you'],[D.live,'live shops'],[D.products,'products showing'],[D.clicksMonth,'clicks this month']].map(([b,t])=>`<div class="fig"><b>${esc(b)}</b><span>${esc(t)}</span></div>`).join('');
-  const G=[['Waiting for your decision',['applied']],['Live',['live']],['Paused',['paused']],['Test shop (never shown to shoppers)',['test']],['Turned down',['rejected']]];
+  const G=[['Waiting for your decision',['applied']],['Live',['live']],['Paused',['paused']],['Test shop (never shown to shoppers)',['test']],['Turned down',['rejected']],['Left NoLag (their choice)',['left']]];
   $('dgroups').innerHTML=G.map(([h,st])=>{ const L=(D.shops||[]).filter(x=>st.includes(x.status)); if(!L.length) return ''; const body=`<ul class="list">${L.map(dcard).join('')}</ul>`;
     return st.includes('rejected')||st.includes('test')?`<details><summary><h2 style="display:inline">${esc(h)} (${L.length})</h2></summary>${body}</details>`:`<h2>${esc(h)}</h2>${body}`; }).join('')||'<p class="empty">No shops have applied yet. Invite some below.</p>';
   const S=(D.shops||[]).filter(x=>x.statement);
