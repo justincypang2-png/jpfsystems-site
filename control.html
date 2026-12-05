@@ -1,0 +1,207 @@
+<!DOCTYPE html>
+<html lang="en-GB">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width, initial-scale=1">
+<meta name="robots" content="noindex, nofollow">
+<title>NoLag control room</title>
+<style>
+/* VOICE: a calm control room for one founder: what's working, what broke, what was fixed, what needs you.
+   IDEA: a station departures board for the engine: every part has a row, a state and a 24-hour strip of how it behaved.
+   PICTURE: the health strips, one cell per 30-minute check, green, amber or red.
+   COLOUR and TYPE: NoLag blue for actions, green for working, amber for watch, red for broken; Atkinson Hyperlegible Next.
+   LAYOUT: the finding and figures, health of each part, problems and fixes, needs you, ideas, tools. */
+@font-face{font-family:'AHN';font-weight:400;font-display:swap;src:url(fonts/ahn-latin-400.woff2) format('woff2')}
+@font-face{font-family:'AHN';font-weight:700;font-display:swap;src:url(fonts/ahn-latin-700.woff2) format('woff2')}
+@font-face{font-family:'AHN';font-weight:800;font-display:swap;src:url(fonts/ahn-latin-800.woff2) format('woff2')}
+:root{color-scheme:light dark;--bg:light-dark(#fff,#0F141C);--soft:light-dark(#F2F5FA,#18202C);--ink:light-dark(#121826,#E9EDF3);--muted:light-dark(#4A5363,#B6BECA);
+  --line:light-dark(#D5DAE3,#3B4554);--blue:light-dark(#0B5CD5,#8AB4FF);--blue-t:light-dark(#E7EFFC,#1C2B45);--ok:light-dark(#0E7A47,#5DD39A);--ok-t:light-dark(#E5F4EC,#123326);
+  --warn:light-dark(#8A4B00,#FFB86B);--warn-t:light-dark(#FFF3E0,#33240F);--bad:light-dark(#B3261E,#FF8A80);--bad-t:light-dark(#FDECEA,#3A1A18);--off:light-dark(#8A93A3,#6B7585)}
+:root[data-theme=light]{color-scheme:light}:root[data-theme=dark]{color-scheme:dark}
+*{box-sizing:border-box;min-width:0}
+body{margin:0;background:var(--bg);color:var(--ink);font:16px/1.55 'AHN',system-ui,sans-serif;overflow-x:clip}
+.band{padding:clamp(22px,4vw,44px) max(5vw,16px)}.wrap{max-width:1180px;margin:0 auto}.alt{background:var(--soft)}
+h1{font-size:clamp(28px,4.2vw,44px);line-height:1.08;margin:6px 0 8px;text-wrap:balance;font-weight:800;max-width:26ch}
+h2{font-size:24px;line-height:1.2;margin:0 0 6px}.sub{color:var(--muted);margin:0 0 14px;max-width:70ch}
+.kick{color:var(--muted);margin:0;font-weight:700}
+#overall.ok{color:var(--ok)}#overall.warn{color:var(--warn)}#overall.fail{color:var(--bad)}
+.row{display:flex;flex-wrap:wrap;gap:10px;align-items:center;margin-top:14px}
+button,.btn{font:inherit;font-weight:700;min-height:44px;padding:8px 16px;border-radius:10px;border:2px solid var(--blue);background:var(--blue);color:light-dark(#fff,#0B1020);cursor:pointer;text-decoration:none;display:inline-flex;align-items:center}
+button.ghost,.btn.ghost{background:transparent;color:var(--blue)}button:disabled{opacity:.55;cursor:wait}
+:focus-visible{outline:3px solid #FFB000;outline-offset:2px}
+.figs{display:grid;grid-template-columns:repeat(auto-fit,minmax(140px,1fr));gap:12px;margin-top:20px}
+.fig{background:var(--soft);border-radius:12px;padding:12px 16px}.fig b{display:block;font-size:28px;line-height:1.1;font-variant-numeric:tabular-nums}.fig span{color:var(--muted);font-size:14px}
+.parts{display:grid;gap:8px}
+.part{display:grid;grid-template-columns:7.5em minmax(0,1fr) minmax(0,330px);gap:6px 16px;align-items:center;border:1px solid var(--line);border-radius:12px;padding:10px 14px;background:var(--bg)}
+.part h3{margin:0;font-size:16px}.part p{margin:2px 0 0;font-size:14px;color:var(--muted)}.part .fx{color:var(--ok);font-weight:700}
+.pill{font-size:13px;font-weight:700;border-radius:6px;padding:2px 9px;white-space:nowrap;justify-self:start}
+.ok{}.pill.ok{background:var(--ok-t);color:var(--ok)}.pill.warn{background:var(--warn-t);color:var(--warn)}.pill.fail{background:var(--bad-t);color:var(--bad)}.pill.info{background:var(--blue-t);color:var(--blue)}
+.pill.open{background:var(--bad-t);color:var(--bad)}.pill.resolved,.pill.auto-fixed,.pill.done{background:var(--ok-t);color:var(--ok)}
+.pill.proposed{background:var(--warn-t);color:var(--warn)}.pill.approved,.pill.building{background:var(--blue-t);color:var(--blue)}.pill.declined{background:var(--soft);color:var(--muted)}
+.strip{display:grid;grid-template-columns:repeat(48,minmax(0,1fr));gap:2px;height:22px}.strip i{border-radius:2px;background:var(--soft)}
+.strip i.ok{background:var(--ok)}.strip i.warn{background:#E8A33D}.strip i.fail{background:var(--bad)}.strip i.info{background:var(--blue);opacity:.45}
+.cap{font-size:13px;color:var(--muted);margin:4px 0 0}
+.list{display:grid;gap:8px;margin:0;padding:0;list-style:none}
+.item{border:1px solid var(--line);border-radius:12px;padding:10px 14px;background:var(--bg)}
+.item h3{margin:0 0 2px;font-size:16px;display:flex;gap:8px;align-items:baseline;flex-wrap:wrap}.item p{margin:2px 0 0;color:var(--muted);font-size:15px}
+.item .acts{display:flex;gap:8px;margin-top:8px;flex-wrap:wrap}
+.cols{display:grid;grid-template-columns:repeat(auto-fit,minmax(min(100%,420px),1fr));gap:22px}
+label{display:grid;gap:4px;font-weight:700;font-size:15px}
+input,textarea{font:inherit;font-size:16px;min-height:44px;padding:8px 12px;border:2px solid var(--line);border-radius:10px;background:var(--bg);color:var(--ink);width:100%}
+textarea{min-height:80px;resize:vertical}
+form{display:grid;gap:10px;margin-top:10px;max-width:560px}
+.note{background:var(--warn-t);color:var(--warn);border-radius:10px;padding:10px 14px;font-weight:700;font-size:15px}
+.msg{font-weight:700;min-height:1.4em}.msg.bad{color:var(--bad)}.msg.good{color:var(--ok)}
+.empty{color:var(--muted);font-size:15px}
+.tools{display:flex;flex-wrap:wrap;gap:10px}
+@media(max-width:760px){.part{grid-template-columns:minmax(0,1fr)}.part .pill{order:-1}}
+@media(prefers-reduced-motion:reduce){*{transition:none!important}}
+</style>
+</head>
+<body>
+<header class="band"><div class="wrap">
+  <p class="kick">NoLag control room</p>
+  <h1 id="overall">Checking…</h1>
+  <p class="sub" id="when">Asking the engine how every part is doing.</p>
+  <div class="row"><button id="runnow" type="button">Run checks now</button><a class="btn ghost" href="engine.html">Engine view</a><a class="btn ghost" href="./">Live site</a></div>
+  <div class="figs" id="figs" aria-live="polite"></div>
+</div></header>
+
+<section class="band alt" aria-labelledby="h-parts"><div class="wrap">
+  <h2 id="h-parts">Health of each part</h2>
+  <p class="sub">Checked every 30 minutes; the whole site is tested in a real browser every night. Each strip is the last 24 hours, one cell per check: green working, amber needs watching, red broken.</p>
+  <div class="parts" id="parts"><p class="empty">Loading…</p></div>
+</div></section>
+
+<section class="band" aria-labelledby="h-inc"><div class="wrap cols">
+  <div>
+    <h2 id="h-inc">Problems and fixes</h2>
+    <p class="sub">What broke, what the watchdog did about it, and whether it's working again.</p>
+    <ul class="list" id="incidents"><li class="empty">Loading…</li></ul>
+  </div>
+  <div>
+    <h2 id="h-you">Needs you</h2>
+    <p class="sub">Things only you can do, in order. They tick themselves where the engine can see them done.</p>
+    <ul class="list" id="needs"><li class="empty">Loading…</li></ul>
+  </div>
+</div></section>
+
+<section class="band alt" aria-labelledby="h-ideas"><div class="wrap">
+  <h2 id="h-ideas">Ideas to improve NoLag</h2>
+  <p class="sub">Suggested by the daily care check (Claude) or by you. Nothing is built until you approve it; approved ideas are built and tested at the next daily check.</p>
+  <div id="keynote"></div>
+  <ul class="list" id="ideas"><li class="empty">Loading…</li></ul>
+  <div class="cols" style="margin-top:22px">
+    <form id="addidea">
+      <h3 style="margin:0">Add your own idea</h3>
+      <label>What should change?<input id="ititle" maxlength="140" required></label>
+      <label>Why? (optional)<textarea id="iwhy" maxlength="600"></textarea></label>
+      <button type="submit">Add and approve</button>
+      <p class="msg" id="addmsg" aria-live="polite"></p>
+    </form>
+    <form id="keyform">
+      <h3 style="margin:0">Your control key</h3>
+      <p class="sub" style="margin:0">The REPORT_KEY you saved in GitHub. Kept only in this browser, so you type it once per device.</p>
+      <label>Control key<input id="ckey" type="password" autocomplete="current-password"></label>
+      <button type="submit" class="ghost">Save on this device</button>
+      <p class="msg" id="keymsg" aria-live="polite"></p>
+    </form>
+  </div>
+</div></section>
+
+<section class="band" aria-labelledby="h-tools"><div class="wrap">
+  <h2 id="h-tools">Tools</h2>
+  <div class="tools">
+    <a class="btn ghost" href="engine.html">Engine view: send a search through</a>
+    <a class="btn ghost" href="https://github.com/justincypang2-png/jpfsystems-site/actions" rel="noopener" target="_blank">GitHub: deploys and nightly test</a>
+    <a class="btn ghost" href="https://github.com/justincypang2-png/jpfsystems-site/issues" rel="noopener" target="_blank">GitHub: issues the watchdog opened</a>
+    <a class="btn ghost" href="https://dash.cloudflare.com/" rel="noopener" target="_blank">Cloudflare</a>
+  </div>
+</div></section>
+
+<script>
+{
+const API=(/^(localhost|127\.0\.0\.1)$/.test(location.hostname) && new URLSearchParams(location.search).get('api')) || 'https://nolag-api.justincypang2.workers.dev';
+const $=id=>document.getElementById(id);
+const esc=v=>String(v??'').replace(/[&<>"']/g,c=>({'&':'&amp;','<':'&lt;','>':'&gt;','"':'&quot;',"'":'&#39;'}[c]));
+const ago=iso=>{ if(!iso) return 'never'; const m=Math.round((Date.now()-Date.parse(iso))/6e4); return m<1?'just now':m<60?m+' min ago':m<1440?Math.round(m/60)+' h ago':Math.round(m/1440)+' days ago'; };
+const when=iso=>iso?new Date(iso).toLocaleString('en-GB',{day:'numeric',month:'short',hour:'2-digit',minute:'2-digit'}):'';
+const STATE={ok:'Working',warn:'Watch',fail:'Broken',info:'Info'};
+let H=null, S=null, TODO=null;
+const getKey=()=>{ try{ return localStorage.getItem('nolag-control-key')||''; }catch(e){ return ''; } };
+
+async function load(run){
+  try{
+    const [h,s,t]=await Promise.all([
+      fetch(API+'/health'+(run?'?run=1':''),{cache:'no-store'}).then(r=>r.json()),
+      fetch(API+'/status',{cache:'no-store'}).then(r=>r.json()).catch(()=>null),
+      fetch('data/todo.json?'+Date.now(),{cache:'no-store'}).then(r=>r.json()).catch(()=>null)]);
+    H=h; S=s; TODO=t; draw();
+  }catch(e){
+    $('overall').textContent='The engine didn’t answer'; $('overall').className='fail';
+    $('when').textContent='Couldn’t reach '+API+'/health. If a deploy just ran, try again in a minute.';
+  }
+}
+function draw(){
+  const checks=H.checks||[], bad=checks.filter(c=>c.status==='fail'), watch=checks.filter(c=>c.status==='warn');
+  const o=$('overall');
+  if(!checks.length){ o.textContent='No checks yet: the first runs within 30 minutes'; o.className='warn'; }
+  else if(bad.length){ o.textContent=`${bad.length} part${bad.length>1?'s':''} broken: ${bad.map(c=>c.label).join(', ')}`; o.className='fail'; }
+  else if(watch.length){ o.textContent=`Working, ${watch.length} thing${watch.length>1?'s':''} to watch`; o.className='warn'; }
+  else { o.textContent='Everything is working'; o.className='ok'; }
+  const next=H.lastRun?Math.max(0,30-Math.round((Date.now()-Date.parse(H.lastRun))/6e4)):null;
+  $('when').textContent=H.lastRun?`Last checked ${ago(H.lastRun)}${next!=null?`, next check in about ${next} min`:''}. This page refreshes itself every minute.`:'Waiting for the first check.';
+  const open=(H.incidents||[]).filter(i=>i.status==='open').length, fixes=(H.incidents||[]).filter(i=>i.status==='auto-fixed'||i.status==='resolved').length;
+  const live=S?S.sources.filter(x=>x.on).length+' of '+S.sources.length:'?';
+  $('figs').innerHTML=[[H.uptime24h!=null?H.uptime24h+'%':'–','working, last 24 hours'],[checks.filter(c=>c.status==='ok'||c.status==='info').length+' of '+checks.length,'parts working now'],
+    [open,'open problems'],[fixes,'fixed or recovered'],[live,'product sources on'],[S?S.week.searches:'?','searches, 7 days']]
+    .map(([b,s])=>`<div class="fig"><b>${esc(b)}</b><span>${esc(s)}</span></div>`).join('');
+  $('parts').innerHTML=checks.length?checks.map(c=>{ const h=c.history||[], cells=Array(Math.max(0,48-h.length)).fill('').concat(h);
+    return `<div class="part"><span class="pill ${esc(c.status)}">${esc(STATE[c.status]||c.status)}</span>
+      <div><h3>${esc(c.label)}</h3><p>${esc(c.detail)}${c.ms!=null?` <span class="cap">(${c.ms} ms)</span>`:''}</p>${c.fixed?`<p class="fx">Fixed automatically: ${esc(c.fixed)}</p>`:''}</div>
+      <div><div class="strip" role="img" aria-label="${esc(c.label)}: last 24 hours, ${h.filter(x=>x==='fail').length} broken checks">${cells.map(x=>`<i class="${esc(x)}"></i>`).join('')}</div><p class="cap">24 h ago → now, ${esc(ago(c.ts))}</p></div></div>`; }).join('')
+    :'<p class="empty">No checks recorded yet. The watchdog runs every 30 minutes; press "Run checks now" to start one.</p>';
+  const inc=H.incidents||[];
+  $('incidents').innerHTML=inc.length?inc.slice(0,12).map(i=>`<li class="item"><h3><span class="pill ${esc(i.status)}">${esc(i.status==='auto-fixed'?'Fixed automatically':i.status==='resolved'?'Working again':'Open')}</span>${esc((H.checks.find(c=>c.name===i.name)||{}).label||i.name)}</h3>
+      <p>${esc(i.detail)}</p><p>${esc(i.fixes||'')}</p><p class="cap">${esc(when(i.opened))}${i.closed&&i.closed!==i.opened?' to '+esc(when(i.closed)):''}</p></li>`).join('')
+    :'<li class="empty">Nothing has gone wrong yet.</li>';
+  const ex=S?Object.fromEntries((S.extras||[]).map(x=>[x.id,x.on])):{};
+  const needs=[];
+  ((TODO&&TODO.items)||[]).forEach(t=>{ const done=t.done||(t.auto&&ex[t.auto]); if(!done) needs.push(`<li class="item"><h3>${esc(t.title)}</h3><p>${esc(t.why)}</p></li>`); });
+  if(S) S.sources.filter(x=>!x.on).forEach(x=>needs.push(`<li class="item"><h3>${esc(x.name)}: not on yet</h3><p>${esc(x.needs)}</p></li>`));
+  if(S&&S.registry&&S.registry.dueForCheck.length) needs.push(`<li class="item"><h3>Shop rules due for re-checking</h3><p>${esc(S.registry.dueForCheck.join(', '))}. The daily care check re-checks them against the shops’ own pages.</p></li>`);
+  $('needs').innerHTML=needs.join('')||'<li class="empty">Nothing waiting on you.</li>';
+  const key=getKey();
+  $('keynote').innerHTML=!H.controlKeySet?'<p class="note">To approve ideas here, first save a control key as REPORT_KEY in GitHub secrets (it’s on your Needs you list). Until then, tell Claude in the chat which ideas to approve.</p>'
+    :!key?'<p class="note">Type your control key below once on this device to use Approve and Not now.</p>':'';
+  const ideas=H.ideas||[], LBL={proposed:'Waiting for you',approved:'Approved, to build',building:'Being built',done:'Done',declined:'Not now'};
+  $('ideas').innerHTML=ideas.length?ideas.map(i=>`<li class="item"><h3><span class="pill ${esc(i.status)}">${esc(LBL[i.status]||i.status)}</span>${esc(i.title)}</h3>
+      ${i.why?`<p>${esc(i.why)}</p>`:''}<p class="cap">${i.source==='you'?'Your idea':'Suggested by the daily care check'}${i.effort?', effort: '+esc(i.effort):''}${i.created?', '+esc(when(i.created)):''}${i.note?'. Note: '+esc(i.note):''}</p>
+      ${i.status==='proposed'?`<div class="acts"><button type="button" data-id="${Number(i.id)}" data-d="approved">Approve</button><button type="button" class="ghost" data-id="${Number(i.id)}" data-d="declined">Not now</button></div>`
+        :i.status==='declined'?`<div class="acts"><button type="button" class="ghost" data-id="${Number(i.id)}" data-d="proposed">Reconsider</button></div>`:''}
+      <p class="msg" id="m${Number(i.id)}" aria-live="polite"></p></li>`).join('')
+    :'<li class="empty">No ideas yet. The daily care check adds them here.</li>';
+}
+async function send(body, msgEl){
+  const key=getKey(); if(!key){ msgEl.textContent='Save your control key below first.'; msgEl.className='msg bad'; return false; }
+  try{ const r=await fetch(API+'/ideas',{method:'POST',headers:{'Content-Type':'text/plain'},body:JSON.stringify({...body,key})});
+    if(r.status===403){ msgEl.textContent='That control key doesn’t match the REPORT_KEY saved in GitHub.'; msgEl.className='msg bad'; return false; }
+    if(!r.ok) throw new Error(r.status); return true;
+  }catch(e){ msgEl.textContent='Couldn’t save that ('+e.message+'). Try again in a moment.'; msgEl.className='msg bad'; return false; }
+}
+$('ideas').addEventListener('click',async e=>{ const b=e.target.closest('[data-d]'); if(!b) return;
+  const id=b.dataset.id, m=$('m'+id); b.disabled=true;
+  if(await send({action:'decide',id:Number(id),decision:b.dataset.d},m)){ m.textContent=b.dataset.d==='approved'?'Approved. It will be built and tested at the next daily check.':b.dataset.d==='declined'?'Set aside.':'Back on the list.'; m.className='msg good'; setTimeout(()=>load(),900); }
+  b.disabled=false; });
+$('addidea').addEventListener('submit',async e=>{ e.preventDefault(); const t=$('ititle').value.trim(), m=$('addmsg'); if(!t){ m.textContent='Write the idea first.'; m.className='msg bad'; return; }
+  if(await send({action:'add',title:t,why:$('iwhy').value.trim()},m)){ m.textContent='Added and approved.'; m.className='msg good'; $('ititle').value=''; $('iwhy').value=''; load(); } });
+$('keyform').addEventListener('submit',e=>{ e.preventDefault(); const v=$('ckey').value.trim(), m=$('keymsg');
+  try{ v?localStorage.setItem('nolag-control-key',v):localStorage.removeItem('nolag-control-key'); m.textContent=v?'Saved on this device.':'Removed from this device.'; m.className='msg good'; $('ckey').value=''; }
+  catch(err){ m.textContent='This browser won’t store it; private browsing may be on.'; m.className='msg bad'; }
+  if(H) draw(); });
+$('runnow').addEventListener('click',async()=>{ const b=$('runnow'); b.disabled=true; b.textContent='Checking every part…'; await load(true); b.disabled=false; b.textContent='Run checks now'; });
+load(); setInterval(()=>load(),60000);
+}
+</script>
+</body>
+</html>

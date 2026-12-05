@@ -1,0 +1,74 @@
+# Nightly deep test of NoLag (and on demand from the Actions tab).
+# 1) Runs every engine test. 2) Opens the live site in a real browser (api/engine/smoke.mjs).
+# 3) If the live site fails: redeploys the engine and tests again (automatic fix).
+# 4) Writes the result to the control room (D1 table "checks", name "deep").
+# 5) If it is still failing: opens a GitHub issue, so GitHub emails you.
+name: Nightly deep test
+on:
+  schedule:
+    - cron: '23 4 * * *'
+  workflow_dispatch: {}
+permissions:
+  contents: read
+  issues: write
+  actions: write
+jobs:
+  deep:
+    runs-on: ubuntu-latest
+    env:
+      CLOUDFLARE_API_TOKEN: ${{ secrets.CLOUDFLARE_API_TOKEN }}
+      CLOUDFLARE_ACCOUNT_ID: ${{ secrets.CLOUDFLARE_ACCOUNT_ID }}
+      GH_TOKEN: ${{ github.token }}
+    steps:
+      - uses: actions/checkout@v4
+      - uses: actions/setup-node@v4
+        with:
+          node-version: '22'
+      - name: Engine tests
+        run: |
+          fail=0; total=0; : > unit.txt
+          for f in api/engine/test/*.test.mjs; do
+            if node "$f" > log.txt 2>&1; then :; else fail=$((fail+1)); echo "$(basename "$f") failed:" >> unit.txt; grep '^FAIL' log.txt >> unit.txt || tail -5 log.txt >> unit.txt; fi
+            total=$((total + $(grep -c '^ok' log.txt || true)))
+          done
+          echo "UNIT_FAILED=$fail" >> "$GITHUB_ENV"; echo "UNIT_OK=$total" >> "$GITHUB_ENV"
+          cat unit.txt
+      - name: Install a browser
+        run: |
+          mkdir -p /tmp/smoke && cp api/engine/smoke.mjs /tmp/smoke/
+          cd /tmp/smoke && npm init -y > /dev/null && npm i --no-audit --no-fund playwright@1 > /dev/null && npx playwright install --with-deps chromium > /dev/null
+      - name: Live site test
+        run: |
+          cd /tmp/smoke
+          if node smoke.mjs > smoke.json; then echo "SMOKE=ok" >> "$GITHUB_ENV"; else echo "SMOKE=fail" >> "$GITHUB_ENV"; fi
+          cat smoke.json
+      - name: Automatic fix - redeploy the engine and test again
+        if: env.SMOKE == 'fail'
+        run: |
+          gh workflow run deploy-api.yml --ref main --repo "$GITHUB_REPOSITORY" || true
+          sleep 150
+          cd /tmp/smoke
+          if node smoke.mjs > smoke.json; then echo "SMOKE=fixed" >> "$GITHUB_ENV"; else echo "SMOKE=fail" >> "$GITHUB_ENV"; fi
+          cat smoke.json
+      - name: Write the result to the control room
+        if: always() && env.CLOUDFLARE_API_TOKEN != ''
+        working-directory: api
+        run: |
+          passed=$(node -e "const j=require('/tmp/smoke/smoke.json');console.log(j.steps.filter(s=>s.pass).length+' of '+j.steps.length)" 2>/dev/null || echo "?")
+          failed=$(node -e "const j=require('/tmp/smoke/smoke.json');console.log(j.steps.filter(s=>!s.pass).map(s=>s.name).join(', '))" 2>/dev/null || echo "")
+          status=ok; fixed="NULL"
+          if [ "$UNIT_FAILED" != "0" ] || [ "$SMOKE" = "fail" ]; then status=fail; fi
+          if [ "$SMOKE" = "fixed" ]; then fixed="'Redeployed the engine, then the live site passed'"; fi
+          detail="$UNIT_OK engine checks passed, $UNIT_FAILED test files failing; live site steps passed: $passed${failed:+ (failing: $failed)}"
+          detail=$(printf %s "$detail" | tr -d "'\"")
+          ts=$(date -u +%Y-%m-%dT%H:%M:%S.000Z)
+          npx --yes wrangler@4 d1 execute nolag --remote --command "INSERT INTO checks (ts, run, name, status, ms, detail, fixed) VALUES ('$ts', 'deep-$ts', 'deep', '$status', NULL, '$detail', $fixed)"
+          echo "DEEP_STATUS=$status" >> "$GITHUB_ENV"; echo "DEEP_DETAIL=$detail" >> "$GITHUB_ENV"
+      - name: Still broken - open an issue (GitHub emails you)
+        if: env.UNIT_FAILED != '0' || env.SMOKE == 'fail'
+        run: |
+          { echo "The nightly deep test found a problem that the automatic fix did not solve."; echo; echo "**Summary:** $DEEP_DETAIL"; echo;
+            echo "Engine tests:"; echo '```'; cat unit.txt; echo '```'; echo "Live site:"; echo '```'; cat /tmp/smoke/smoke.json 2>/dev/null; echo '```';
+            echo; echo "The daily care check will look at this. Control room: https://www.jpfsystems.co/control.html"; } > issue.md
+          gh issue create --repo "$GITHUB_REPOSITORY" --title "NoLag watchdog: nightly test failed ($(date -u +%d\ %b))" --body-file issue.md
+          exit 1

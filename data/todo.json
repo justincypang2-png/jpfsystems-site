@@ -1,0 +1,69 @@
+{
+  "about": "Things only the founder can do, shown under 'Needs you' in the control room. Items with 'auto' tick themselves when the engine sees them done.",
+  "updated": "2026-12-05",
+  "items": [
+    {
+      "id": "epn",
+      "title": "Join the eBay Partner Network and save EPN_CAMPAIGN_ID in GitHub",
+      "why": "eBay results are live; without it, eBay purchases through NoLag earn you nothing.",
+      "auto": "epn",
+      "done": false
+    },
+    {
+      "id": "kelkoo",
+      "title": "Apply to Kelkoo Group's publisher programme (kelkoogroup.com/en/for-publishers)",
+      "why": "One search across thousands of UK shops, with their permission, and they pay for the traffic. NoLag works out next-day delivery from each shop's rules. The connector is in Ideas, waiting for your approval.",
+      "auto": "kelkoo",
+      "done": false
+    },
+    {
+      "id": "report",
+      "title": "Save a control key as REPORT_KEY in GitHub secrets",
+      "why": "Lets you approve ideas on this page and open your private report. Any long password you won't reuse.",
+      "auto": "report",
+      "done": false
+    },
+    {
+      "id": "amazon-pay",
+      "title": "Add bank and tax details in Amazon Associates Central",
+      "why": "Otherwise Amazon holds your earnings.",
+      "done": false
+    },
+    {
+      "id": "operator",
+      "title": "Tell Claude the name NoLag trades under",
+      "why": "Your own name, or the company name and number if registered. Puts the privacy page live.",
+      "done": false
+    },
+    {
+      "id": "formsubmit",
+      "title": "Send a test Do it for me request and click the link in the email",
+      "why": "Real requests don't reach your inbox until the form is confirmed.",
+      "done": false
+    },
+    {
+      "id": "strangers",
+      "title": "Post NoLag in 2 or 3 local groups",
+      "why": "Starts the concierge test with real strangers: the question that decides everything else.",
+      "done": false
+    },
+    {
+      "id": "awin",
+      "title": "Check your Awin ID verification",
+      "why": "Unlocks shop product feeds.",
+      "done": false
+    },
+    {
+      "id": "cj",
+      "title": "Join CJ and apply to Argos",
+      "why": "Adds Argos same-day products.",
+      "done": false
+    },
+    {
+      "id": "sovrn",
+      "title": "Optional: apply to Sovrn Commerce",
+      "why": "A second shopping-search network (millions of products from hundreds of shops), useful where Kelkoo has gaps.",
+      "done": false
+    }
+  ]
+}

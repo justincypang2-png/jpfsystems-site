@@ -1,0 +1,90 @@
+// Watchdog: checks every part, fixes what it safely can, logs problems and closes them when they recover; ideas need the control key.
+import { DatabaseSync } from 'node:sqlite'; import { readFileSync } from 'node:fs';
+const { default: worker } = await import('../../worker.js');
+const ok = (c, m) => { if (!c) { console.error('FAIL', m); process.exitCode = 1; } else console.log('ok  ', m); };
+const db = new DatabaseSync(':memory:');
+readFileSync(new URL('../../schema.sql', import.meta.url), 'utf8').split(';').map(s => s.trim()).filter(Boolean).forEach(s => db.exec(s));
+const D1 = {
+  prepare(sql) { const st = db.prepare(sql); let a = []; return { bind(...x) { a = x; return this; }, async all() { return { results: st.all(...a) }; }, async run() { return st.run(...a); }, _run() { return st.run(...a); } }; },
+  async batch(list) { return list.map(s => s._run()); },
+};
+const REG = JSON.parse(readFileSync(new URL('../../../data/registry.json', import.meta.url), 'utf8'));
+REG.services.forEach(s => (s.nextCheck = '2099-01-01'));
+const days = n => new Date(Date.now() + n * 864e5).toISOString();
+const S = { tokenBroken: false, siteDown: false, tokens: 0 };
+globalThis.fetch = async (u, o = {}) => {
+  u = String(u);
+  if (u.includes('oauth2/token')) { S.tokens++; return new Response(JSON.stringify({ access_token: 'T' + S.tokens, expires_in: 7200 })); }
+  if (u.includes('api.ebay.com/buy/browse')) {
+    if (S.tokenBroken && o.headers.Authorization === 'Bearer T1') return new Response('{"errors":[{"message":"Invalid access token"}]}', { status: 401 });
+    const abroad = new URL(u).searchParams.get('filter').includes('WORLDWIDE'), q = new URL(u).searchParams.get('q');
+    return new Response(JSON.stringify({ itemSummaries: abroad
+      ? [{ title: q + ' imported', price: { value: '3.00', currency: 'GBP' }, itemWebUrl: 'https://www.ebay.co.uk/itm/a', itemLocation: { country: 'JP' }, shippingOptions: [{ shippingCost: { value: '1.00' }, maxEstimatedDeliveryDate: days(9) }] }]
+      : [1, 2, 3].map(i => ({ title: q + ' model ' + i, price: { value: String(20 + i) }, itemWebUrl: 'https://www.ebay.co.uk/itm/' + i, itemLocation: { country: 'GB' }, shippingOptions: [{ shippingCost: { value: '0.00' }, maxEstimatedDeliveryDate: days(1) }] })) }));
+  }
+  if (u.includes('/data/registry.json')) return new Response(JSON.stringify(REG));
+  if (u.includes('jpfsystems.co/?watchdog')) return S.siteDown ? new Response('down', { status: 503 }) : new Response('<html>NoLag ... https://nolag-api.example ...</html>');
+  if (u.includes('/i18n/')) return new Response(JSON.stringify({ x: Object.fromEntries([...Array(520)].map((_, i) => ['k' + i, 'v' + i])), t: [] }));
+  if (u.endsWith('/engine.html') || u.endsWith('/control.html')) return new Response('<html></html>');
+  return new Response('not found', { status: 404 });
+};
+const env = { DB: D1, EBAY_CLIENT_ID: 'e', EBAY_CLIENT_SECRET: 's', REPORT_KEY: 'k3y',
+  AI: { run: async () => ({ response: { done: true, question: '', options: [], search: 'phone charger' } }) } };
+const tick = async () => { const jobs = []; await worker.scheduled({}, env, { waitUntil: p => jobs.push(p) }); await Promise.all(jobs); };
+const health = async (q = '') => (await worker.fetch(new Request('https://api.test/health' + q), env, { waitUntil() {} })).json();
+const byName = h => Object.fromEntries(h.checks.map(c => [c.name, c]));
+
+// 1) A healthy run
+db.prepare("INSERT INTO checks (ts, run, name, status) VALUES (?, 'old', 'database', 'ok')").run(new Date(Date.now() - 20 * 864e5).toISOString());
+await tick();
+let h = await health(), C = byName(h);
+console.log(h.checks.map(c => `${c.status.padEnd(4)} ${c.label}: ${c.detail}${c.fixed ? ' [fixed: ' + c.fixed + ']' : ''} (${c.ms} ms)`).join('\n'));
+ok(h.checks.length === 11, 'eleven checks recorded per run');
+ok(h.overall === 'ok', 'everything working: overall "ok"');
+ok(C.ebay.status === 'ok' && /3 live listings/.test(C.ebay.detail) && C.abroad.status === 'ok' && C.search.status === 'ok', 'eBay UK, eBay abroad and the full search all work');
+ok(C.ai.status === 'ok' && /phone charger/.test(C.ai.detail), 'the assistant turns Cantonese 充電器 into English shop words');
+ok(C.feeds.status === 'info' && C.activity.status === 'info', 'feeds (not connected yet) and visitors are information, not problems');
+ok(h.uptime24h === 100 && h.controlKeySet === true, 'uptime 100% and the control key is set');
+ok(db.prepare("SELECT COUNT(*) AS n FROM checks WHERE run = 'old'").get().n === 0, 'checks older than 14 days are tidied away');
+
+// 2) eBay sign-in goes bad: the watchdog gets a fresh one and logs an automatic fix
+S.tokenBroken = true; S.tokens = 0;
+const { default: w2 } = await import('../../worker.js?fresh=' + Date.now()); // fresh memory, so the first token is the broken one
+const jobs = []; await w2.scheduled({}, env, { waitUntil: p => jobs.push(p) }); await Promise.all(jobs);
+h = await health(); C = byName(h);
+ok(C.ebay.status === 'ok' && /fresh eBay sign-in/.test(C.ebay.fixed || ''), 'broken eBay sign-in: fixed automatically with a fresh one');
+ok(h.incidents.some(i => i.name === 'ebay' && i.status === 'auto-fixed'), 'the automatic fix is logged in problems and fixes');
+S.tokenBroken = false;
+
+// 3) Website down: a problem is opened, then closed when it works again
+S.siteDown = true; await tick(); h = await health(); C = byName(h);
+ok(C.website.status === 'fail' && h.overall === 'fail', 'website down: check fails and overall shows a problem');
+ok(h.incidents.some(i => i.name === 'website' && i.status === 'open'), 'an open problem is logged for the website');
+await tick();
+ok(db.prepare("SELECT COUNT(*) AS n FROM incidents WHERE name = 'website'").get().n === 1, 'a second failing run updates the same problem, no duplicates');
+S.siteDown = false; await tick(); h = await health();
+const web = h.incidents.find(i => i.name === 'website');
+ok(web.status === 'resolved' && web.closed && /Working again/.test(web.fixes), 'website back: the problem is closed as resolved');
+ok(byName(h).website.history.slice(-3).join(',') === 'fail,fail,ok', '24-hour history shows fail, fail, ok for the website');
+
+// 4) "Run checks now" is limited to once every 5 minutes
+const before = db.prepare('SELECT COUNT(*) AS n FROM checks').get().n;
+await health('?run=1');
+ok(db.prepare('SELECT COUNT(*) AS n FROM checks').get().n === before, 'run now within 5 minutes of the last run does nothing extra');
+
+// 5) Ideas: proposals wait; decisions and new ideas need the control key
+db.prepare("INSERT INTO ideas (created, title, why, effort, source, status) VALUES (?, 'Fix the From abroad row', 'Shows nothing today', 'small', 'claude', 'proposed')").run(new Date().toISOString());
+const post = async b => (await worker.fetch(new Request('https://api.test/ideas', { method: 'POST', body: JSON.stringify(b) }), env, {})).status;
+ok(await post({ action: 'decide', id: 1, decision: 'approved', key: 'wrong' }) === 403, 'approving without the right control key is refused');
+ok(db.prepare('SELECT status FROM ideas WHERE id = 1').get().status === 'proposed', 'and the idea stays proposed');
+ok(await post({ action: 'decide', id: 1, decision: 'approved', key: 'k3y' }) === 200 && db.prepare('SELECT status FROM ideas WHERE id = 1').get().status === 'approved', 'with the control key, the idea is approved');
+ok(await post({ action: 'add', title: 'Add a Christmas cut-off page', why: 'People ask', key: 'k3y' }) === 200, 'the founder can add an idea');
+h = await health();
+ok(h.ideas.find(i => i.title.startsWith('Add a Christmas')).status === 'approved' && h.ideas.find(i => i.source === 'you'), 'the founder’s own idea counts as approved');
+ok(await post({ action: 'add', title: '<script>x</script>', key: 'k3y' }) === 200 && !JSON.stringify((await health()).ideas).includes('<script>'), 'angle brackets are stripped from ideas');
+
+// 6) The nightly deep test's row shows alongside the 30-minute checks, not instead of them
+db.prepare("INSERT INTO checks (ts, run, name, status, detail) VALUES (?, 'deep-x', 'deep', 'ok', '163 engine checks passed')").run(new Date(Date.now() + 1000).toISOString());
+h = await health();
+ok(h.checks.length === 12 && h.checks.find(c => c.name === 'deep').label === 'Nightly deep test', 'nightly deep test appears as a twelfth check');
+ok(h.lastRun && h.lastRun < new Date(Date.now() + 1000).toISOString(), 'last run time is the 30-minute watchdog, not the nightly test');

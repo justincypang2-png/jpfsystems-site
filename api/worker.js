@@ -20,7 +20,7 @@ const outward = pc => {
   return m ? m[1] : null;
 };
 
-export default {
+const app = {
   async fetch(req, env, ctx) {
     const url = new URL(req.url);
     const origin = req.headers.get('Origin') || '';
@@ -172,12 +172,16 @@ export default {
           g.push({ src: r.local ? 'local' : 'feeds', shop: r.shop, name: r.name, brand: r.brand, price: r.price, was: r.was, img: r.img, url: r.url, stock: r.stock, speed: r.speed in groups ? r.speed : 'unknown', cutoff: r.cutoff, arrive: r.arrive, fee: r.dfee, accessory: !!r.acc, updated: r.updated,
             ...(r.local ? { local: true, collect: r.collect, shopId: r.shopId, phone: r.phone, arriveDate: r.arriveDate || undefined } : {}) });
         });
+      // Next day first: a live source can fill the today and tomorrow groups (up to 8 each), but adds only 3 slower items
+      // once something faster exists, so the page leads with what arrives soonest. With nothing fast, it shows up to 6 slower ones.
+      const liveFast = live.some(p => (p.speed === 'today' || p.speed === 'tomorrow') && !isAcc(p.name.toLowerCase()));
+      const liveCap = speed => speed === 'today' || speed === 'tomorrow' ? 8 : liveFast ? 3 : 6;
       live.map((p, i) => ({ ...p, acc: isAcc(p.name.toLowerCase()) ? 1 : 0, i }))
         .sort((a, b) => a.acc - b.acc || a.i - b.i)
         .forEach(p => {
           const g = groups[p.speed] || groups.unknown;
           const key = p.shop.toLowerCase() + '|' + p.name.toLowerCase(), n = p.shop + '|' + p.speed;
-          if (seen.has(key) || g.length >= 8 || (liveCount[n] || 0) >= 4) return; // at most 4 per live source in each arrival group
+          if (seen.has(key) || g.length >= 8 || (liveCount[n] || 0) >= liveCap(p.speed)) return;
           seen.add(key); liveCount[n] = (liveCount[n] || 0) + 1;
           const { acc, i, ...rest } = p; g.push({ ...rest, accessory: !!acc });
         });
@@ -283,9 +287,172 @@ export default {
       return new Response(JSON.stringify(report, null, 2), { headers: { 'Content-Type': 'application/json; charset=utf-8' } });
     }
 
+    // ---------- watchdog: health of every part, problems and fixes, ideas waiting for the founder ----------
+    if (url.pathname === '/health' && req.method === 'GET') {
+      const reply = (b, status = 200) => new Response(JSON.stringify(b, null, 2), { status, headers: { 'Content-Type': 'application/json', 'Access-Control-Allow-Origin': '*', 'Cache-Control': 'no-store' } });
+      if (url.searchParams.get('run') === '1') { // "Run checks now" button: at most once every 5 minutes
+        const last = await lastRunTime(env);
+        if (!last || Date.now() - Date.parse(last) > 5 * 60 * 1000) await watchdog(env, ctx, app);
+      }
+      return reply(await healthReport(env));
+    }
+    if (url.pathname === '/ideas' && req.method === 'POST') {
+      const reply = (b, status = 200) => new Response(JSON.stringify(b), { status, headers: { 'Content-Type': 'application/json', 'Access-Control-Allow-Origin': '*' } });
+      let b; try { b = JSON.parse(await req.text()); } catch { return reply({ ok: false, error: 'bad request' }, 400); }
+      if (!env.REPORT_KEY || b.key !== env.REPORT_KEY) return reply({ ok: false, error: 'wrong or missing control key' }, 403);
+      const now = new Date().toISOString(), txt = (v, n) => String(v || '').replace(/[<>]/g, '').trim().slice(0, n);
+      if (b.action === 'decide' && ['approved', 'declined', 'proposed'].includes(b.decision)) {
+        await env.DB.prepare('UPDATE ideas SET status = ?, decided = ?, note = COALESCE(?, note) WHERE id = ?').bind(b.decision, now, txt(b.note, 300) || null, Number(b.id)).run();
+        return reply({ ok: true });
+      }
+      if (b.action === 'add' && txt(b.title, 140)) { // the founder's own idea counts as approved
+        await env.DB.prepare("INSERT INTO ideas (created, title, why, effort, source, status, decided) VALUES (?, ?, ?, ?, 'you', 'approved', ?)")
+          .bind(now, txt(b.title, 140), txt(b.why, 600), txt(b.effort, 40) || 'to estimate', now).run();
+        return reply({ ok: true });
+      }
+      return reply({ ok: false, error: 'unknown action' }, 400);
+    }
+
     return new Response('NoLag API is running.', { headers: { ...cors, 'Content-Type': 'text/plain' } });
   },
 };
+export default {
+  fetch: (req, env, ctx) => app.fetch(req, env, ctx),
+  // Every 30 minutes (wrangler.toml): check every part, fix what can be fixed safely, log the rest.
+  scheduled: (event, env, ctx) => ctx.waitUntil(watchdog(env, ctx, app)),
+};
+
+// ---------- watchdog ----------
+// Each check answers: is this part working right now? ok / warn (working but needs attention) / fail (broken) / info (just a number).
+// Safe automatic fixes: get a fresh eBay sign-in, clear saved results, fetch the shop rules again, retry. Anything else is logged as a
+// problem; the daily care check (Claude) investigates, fixes code with tests, and asks before building anything new.
+const SITE = 'https://www.jpfsystems.co';
+const LANGS = ['ar', 'de', 'es', 'fr', 'hi', 'it', 'ja', 'pl', 'pt', 'yue', 'zh'];
+const CHECK_LABELS = { database: 'Database', registry: 'Shop rules file', ebay: 'eBay UK (live products)', abroad: 'eBay sellers abroad',
+  search: 'Search, end to end', ai: 'Search assistant (AI)', website: 'Website', languages: 'Translations', pages: 'Engine view and control room',
+  feeds: 'Nightly shop feeds', activity: 'Visitors (last 24 hours)', deep: 'Nightly deep test' };
+async function timed(name, fn) {
+  const t = Date.now();
+  try { const r = await fn(); return { name, label: CHECK_LABELS[name] || name, ms: Date.now() - t, ...r }; }
+  catch (e) { return { name, label: CHECK_LABELS[name] || name, ms: Date.now() - t, status: 'fail', detail: 'Error: ' + String((e && e.message) || e).slice(0, 160) }; }
+}
+async function runChecks(env, ctx, app) {
+  const n = new Date(), slot = Math.floor(n.getTime() / (30 * 60 * 1000));
+  const ebayOn = !!(env.EBAY_CLIENT_ID && env.EBAY_CLIENT_SECRET);
+  const canary = ['air fryer', 'hdmi cable', 'kettle', 'phone case'][slot % 4];
+  const checks = await Promise.all([
+    timed('database', async () => {
+      const r = await env.DB.prepare('SELECT COUNT(*) AS n FROM events').all();
+      return { status: 'ok', detail: `Reachable; ${r.results[0].n} events stored` };
+    }),
+    timed('registry', async () => {
+      REG_T = 0; let reg = await registry(env), fixed;
+      if (!reg) { REG = null; reg = await registry(env); fixed = reg ? 'Fetched the shop rules again' : undefined; }
+      if (!reg || !(reg.services || []).length) return { status: 'fail', detail: 'The shop rules file could not be loaded from the website', fixed };
+      const today = londonNow().date, due = reg.services.filter(x => x.nextCheck && x.nextCheck <= today).map(x => x.retailer + ' ' + x.service);
+      return due.length ? { status: 'warn', detail: `${due.length} shop rule(s) due for re-checking: ${due.join(', ')}`, fixed } : { status: 'ok', detail: `${reg.services.length} services, updated ${reg.updated}`, fixed };
+    }),
+    timed('ebay', async () => {
+      if (!ebayOn) return { status: 'warn', detail: 'Not connected: eBay keys missing' };
+      const once = async () => { LIVE_CACHE.delete(canary + '|SE1'); return ebayLive(env, canary, 'SE1').catch(() => []); };
+      let list = await once(), fixed;
+      if (!list.length) { EBAY_TOKEN = null; EBAY_EXP = 0; LIVE_CACHE.clear(); list = await once(); if (list.length) fixed = 'Got a fresh eBay sign-in and cleared saved results'; }
+      return list.length ? { status: 'ok', detail: `"${canary}": ${list.length} live listings`, fixed } : { status: 'fail', detail: `"${canary}": eBay returned nothing, even after a fresh sign-in` };
+    }),
+    timed('abroad', async () => {
+      if (!ebayOn) return { status: 'warn', detail: 'Not connected: eBay keys missing' };
+      LIVE_CACHE.delete('abroad|' + canary + '|SE1');
+      const list = await ebayAbroad(env, canary, 'SE1').catch(() => []);
+      return list.length ? { status: 'ok', detail: `"${canary}": ${list.length} overseas listings that post to the UK` } : { status: 'warn', detail: `"${canary}": no overseas sellers found (the "From abroad" row stays empty)` };
+    }),
+    timed('search', async () => {
+      const go = async () => (await app.fetch(new Request(`https://watchdog.internal/search?trace=1&area=SE1&q=${encodeURIComponent(canary)}`), env, ctx)).json();
+      let j = await go(), fixed;
+      if (ebayOn && !(j.products || []).length) { LIVE_CACHE.clear(); j = await go(); if ((j.products || []).length) fixed = 'Cleared saved results and searched again'; }
+      const n = (j.products || []).length, ms = j.trace ? j.trace.ms : null;
+      if (!n) return { status: ebayOn ? 'fail' : 'warn', detail: `"${canary}": no products came back` + (ebayOn ? '' : ' (no product source switched on)'), fixed };
+      return { status: ms > 4000 ? 'warn' : 'ok', detail: `"${canary}": ${n} products in ${ms} ms` + (ms > 4000 ? ' (slow)' : ''), fixed };
+    }),
+    timed('ai', async () => {
+      if (!env.AI) return { status: 'warn', detail: 'AI not connected' };
+      const ask = async () => (await app.fetch(new Request('https://watchdog.internal/ask', { method: 'POST', headers: { Origin: SITE }, body: JSON.stringify({ q: '充電器', lang: 'yue', history: [] }) }), env, ctx)).json();
+      let j = await ask(), fixed;
+      if (!j.ai) { j = await ask(); if (j.ai) fixed = 'Asked again'; }
+      if (!j.ai) return { status: 'fail', detail: 'The assistant did not answer' };
+      return /[a-z]/i.test(j.search || '') ? { status: 'ok', detail: `Cantonese "充電器" became "${j.search}"`, fixed } : { status: 'warn', detail: `Answered, but gave no English shop words ("${j.search || ''}")`, fixed };
+    }),
+    timed('website', async () => {
+      const r = await fetch(SITE + '/?watchdog=1', { cf: { cacheTtl: 0 } }), t = r.ok ? await r.text() : '';
+      if (!r.ok) return { status: 'fail', detail: `Home page answered ${r.status}` };
+      const fine = t.includes('NoLag') && t.includes('nolag-api');
+      return fine ? { status: 'ok', detail: `Home page loads (${Math.round(t.length / 1024)} KB)` } : { status: 'fail', detail: 'Home page loads but looks wrong (NoLag or the engine address missing)' };
+    }),
+    timed('languages', async () => {
+      const lang = LANGS[slot % LANGS.length], r = await fetch(`${SITE}/i18n/${lang}.json`);
+      if (!r.ok) return { status: 'fail', detail: `${lang} translations answered ${r.status}` };
+      const j = await r.json(), x = Object.keys(j.x || {}).length;
+      return x > 400 ? { status: 'ok', detail: `${lang}: ${x} phrases` } : { status: 'warn', detail: `${lang}: only ${x} phrases` };
+    }),
+    timed('pages', async () => {
+      const [a, b] = await Promise.all([fetch(SITE + '/engine.html'), fetch(SITE + '/control.html')]);
+      const bad = [[a, 'engine view'], [b, 'control room']].filter(([r]) => !r.ok).map(([r, n]) => `${n} (${r.status})`);
+      return bad.length ? { status: 'warn', detail: 'Not loading: ' + bad.join(', ') } : { status: 'ok', detail: 'Both load' };
+    }),
+    timed('feeds', async () => {
+      const r = (await env.DB.prepare('SELECT COUNT(*) AS n, MAX(updated) AS last FROM shops').all()).results[0];
+      if (!r.n) return { status: 'info', detail: 'Not connected yet (waiting for Awin)' };
+      const age = (Date.now() - Date.parse(r.last)) / 36e5;
+      return age > 36 ? { status: 'warn', detail: `Last loaded ${Math.round(age)} hours ago` } : { status: 'ok', detail: `${r.n} shops, loaded ${Math.round(age)} h ago` };
+    }),
+    timed('activity', async () => {
+      const day = new Date(Date.now() - 864e5).toISOString();
+      const r = (await env.DB.prepare("SELECT SUM(type = 'search') AS s, SUM(type = 'click') AS c, SUM(type = 'doit') AS d FROM events WHERE ts >= ?").bind(day).all()).results[0];
+      return { status: 'info', detail: `${Number(r.s) || 0} searches, ${Number(r.c) || 0} clicks to shops, ${Number(r.d) || 0} Do it for me` };
+    }),
+  ]);
+  return checks;
+}
+async function lastRunTime(env) {
+  try { return ((await env.DB.prepare("SELECT MAX(ts) AS t FROM checks WHERE name != 'deep'").all()).results[0] || {}).t || null; } catch { return null; }
+}
+async function watchdog(env, ctx, app) {
+  const checks = await runChecks(env, ctx, app), ts = new Date().toISOString(), run = ts.slice(0, 16);
+  const db = env.DB, stmts = checks.map(c => db.prepare('INSERT INTO checks (ts, run, name, status, ms, detail, fixed) VALUES (?, ?, ?, ?, ?, ?, ?)')
+    .bind(ts, run, c.name, c.status, c.ms, c.detail || '', c.fixed || null));
+  const open = Object.fromEntries(((await db.prepare("SELECT id, name FROM incidents WHERE status = 'open'").all()).results || []).map(r => [r.name, r.id]));
+  for (const c of checks) {
+    if (c.status === 'fail') {
+      if (open[c.name]) stmts.push(db.prepare('UPDATE incidents SET detail = ? WHERE id = ?').bind(c.detail, open[c.name]));
+      else stmts.push(db.prepare("INSERT INTO incidents (name, opened, detail, fixes, status) VALUES (?, ?, ?, ?, 'open')").bind(c.name, ts, c.detail, 'Tried the automatic fixes; still failing'));
+    } else if (open[c.name]) {
+      stmts.push(db.prepare("UPDATE incidents SET status = 'resolved', closed = ?, fixes = COALESCE(fixes, '') || ? WHERE id = ?").bind(ts, ' | Working again: ' + (c.fixed || c.detail), open[c.name]));
+    } else if (c.fixed) {
+      stmts.push(db.prepare("INSERT INTO incidents (name, opened, closed, detail, fixes, status) VALUES (?, ?, ?, ?, ?, 'auto-fixed')").bind(c.name, ts, ts, c.detail, c.fixed));
+    }
+  }
+  stmts.push(db.prepare('DELETE FROM checks WHERE ts < ?').bind(new Date(Date.now() - 14 * 864e5).toISOString())); // keep 14 days
+  await db.batch(stmts);
+  return checks;
+}
+async function healthReport(env) {
+  const all = async (sql, ...a) => { try { const st = env.DB.prepare(sql); return ((await (a.length ? st.bind(...a) : st).all()).results) || []; } catch { return []; } };
+  const day = new Date(Date.now() - 864e5).toISOString();
+  const [latest, hist, incidents, ideas] = await Promise.all([
+    all('SELECT c.* FROM checks c JOIN (SELECT name, MAX(ts) AS t FROM checks GROUP BY name) m ON c.name = m.name AND c.ts = m.t'),
+    all('SELECT name, status, ts FROM checks WHERE ts >= ? ORDER BY ts', day),
+    all('SELECT * FROM incidents ORDER BY opened DESC LIMIT 25'),
+    all("SELECT * FROM ideas ORDER BY CASE status WHEN 'proposed' THEN 0 WHEN 'approved' THEN 1 WHEN 'building' THEN 2 WHEN 'done' THEN 3 ELSE 4 END, id DESC LIMIT 60"),
+  ]);
+  const byName = {}; hist.forEach(h => (byName[h.name] = byName[h.name] || []).push(h.status));
+  const real = hist.filter(h => h.status !== 'info'), good = real.filter(h => h.status !== 'fail').length;
+  const order = Object.keys(CHECK_LABELS);
+  const checks = latest.sort((a, b) => order.indexOf(a.name) - order.indexOf(b.name))
+    .map(c => ({ name: c.name, label: CHECK_LABELS[c.name] || c.name, status: c.status, detail: c.detail, ms: c.ms, fixed: c.fixed, ts: c.ts, history: (byName[c.name] || []).slice(-48) }));
+  const overall = checks.some(c => c.status === 'fail') ? 'fail' : checks.some(c => c.status === 'warn') ? 'warn' : checks.length ? 'ok' : 'unknown';
+  const lastRun = latest.filter(c => c.name !== 'deep').map(c => c.ts).sort().pop() || null;
+  return { time: new Date().toISOString(), overall, lastRun, everyMinutes: 30,
+    uptime24h: real.length ? Math.round((1000 * good) / real.length) / 10 : null, controlKeySet: !!env.REPORT_KEY, checks, incidents, ideas };
+}
 
 // ---------- shop registry (data/registry.json on the website): cut-offs, hours, fees, coverage, with sources and checked dates ----------
 let REG = null, REG_T = 0;
@@ -371,7 +538,8 @@ async function ebayLive(env, q, area) {
   const token = await ebayToken(env);
   const filter = 'buyingOptions:{FIXED_PRICE},conditions:{NEW},deliveryCountry:GB,itemLocationCountry:GB,priceCurrency:GBP';
   const ctx = 'contextualLocation=' + encodeURIComponent('country=GB,zip=' + (area || 'SE1')) + (env.EPN_CAMPAIGN_ID ? ',affiliateCampaignId=' + env.EPN_CAMPAIGN_ID : '');
-  const r = await fetch('https://api.ebay.com/buy/browse/v1/item_summary/search?limit=50&q=' + encodeURIComponent(q) + '&filter=' + encodeURIComponent(filter), {
+  // 200 results (eBay's maximum), not 50: most eBay sellers post in 2 to 4 days, so a wider net finds more that arrive tomorrow.
+  const r = await fetch('https://api.ebay.com/buy/browse/v1/item_summary/search?limit=200&q=' + encodeURIComponent(q) + '&filter=' + encodeURIComponent(filter), {
     headers: { Authorization: 'Bearer ' + token, 'X-EBAY-C-MARKETPLACE-ID': 'EBAY_GB', 'X-EBAY-C-ENDUSERCTX': ctx },
   });
   if (!r.ok) return [];

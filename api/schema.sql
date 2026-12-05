@@ -27,3 +27,12 @@ CREATE TABLE IF NOT EXISTS local_shops (id TEXT PRIMARY KEY, name TEXT, areas TE
 -- (item + postage + any import VAT and fees) and where it came from. Search words only, nothing about the person.
 CREATE TABLE IF NOT EXISTS gaps (id INTEGER PRIMARY KEY AUTOINCREMENT, ts TEXT NOT NULL, q TEXT, uk_min REAL, uk_fast_min REAL, abroad_min REAL, origin TEXT, same_item_save REAL, n_abroad INTEGER);
 CREATE INDEX IF NOT EXISTS idx_gaps_ts ON gaps (ts);
+
+-- Watchdog (every 30 minutes): one row per check per run, kept 14 days. status: ok, warn, fail or info.
+CREATE TABLE IF NOT EXISTS checks (id INTEGER PRIMARY KEY AUTOINCREMENT, ts TEXT NOT NULL, run TEXT, name TEXT, status TEXT, ms INTEGER, detail TEXT, fixed TEXT);
+CREATE INDEX IF NOT EXISTS idx_checks_ts ON checks (ts);
+CREATE INDEX IF NOT EXISTS idx_checks_run ON checks (run);
+-- Problems: opened when a check fails after the automatic fixes, closed when it works again, or marked auto-fixed when a fix worked straight away.
+CREATE TABLE IF NOT EXISTS incidents (id INTEGER PRIMARY KEY AUTOINCREMENT, name TEXT, opened TEXT, closed TEXT, detail TEXT, fixes TEXT, status TEXT);
+-- Ideas to improve NoLag. status: proposed (waiting for the founder), approved, declined, building, done. Nothing is built until approved.
+CREATE TABLE IF NOT EXISTS ideas (id INTEGER PRIMARY KEY AUTOINCREMENT, created TEXT, title TEXT, why TEXT, effort TEXT, source TEXT, status TEXT, decided TEXT, note TEXT);
