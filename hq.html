@@ -387,6 +387,16 @@ async function loadDirect(){
   try{ DIR=await fetch(`${API}/direct/admin?month=${m}${k?'&key='+encodeURIComponent(k):''}`,{cache:'no-store'}).then(r=>r.json()); }catch(e){ DIR={error:'The engine didn’t answer ('+e.message+').'}; }
   drawDirect(); if(H) drawOverview();
 }
+// Things to look at before approving: someone may apply for a shop that isn't theirs, or the same shop may apply twice.
+const dhost=u=>{ try{ return new URL(u).hostname.toLowerCase().replace(/^www\./,''); }catch{ return ''; } };
+function dwarn(x){
+  if(!['applied','test'].includes(x.status) && x.status!=='live') return '';
+  const h=dhost(x.site), dom=String(x.email||'').split('@')[1]||'', w=[];
+  if(x.status==='applied' && h && !(dom===h || dom.endsWith('.'+h))) w.push(`The email isn’t at ${esc(h)}. Before approving, check they run the shop: for example, ask them to reply from an address at ${esc(h)}.`);
+  const twins=((DIR||{}).shops||[]).filter(o=>o.id!==x.id && dhost(o.site)===h && o.status!=='rejected');
+  if(h && twins.length) w.push(`Same website as ${twins.map(o=>esc(o.name)+' ('+esc(DSTATE[o.status]||o.status)+')').join(', ')}.`);
+  return w.length?`<p class="note">Check: ${w.join(' ')}</p>`:'';
+}
 function dcard(x){
   const c=x.check||{}, v=DV[c.verdict]||['','Not checked'];
   const promise=`${esc(DDEL[x.delivery]||x.delivery)}${x.cutoff?', order by '+esc(x.cutoff):''}, ${esc((x.days||[]).map(d=>WDS[d]).join(' '))}${x.fee?', '+esc(x.fee):''}`;
@@ -398,7 +408,7 @@ function dcard(x){
       <label>Rate<input data-rate="${esc(x.id)}" inputmode="decimal" value="${x.rate??''}" style="width:7em"></label><button type="button" class="small" style="align-self:flex-end" data-da="plan" data-id="${esc(x.id)}">Save plan</button></div>
       <p class="cap">Tell the shop at least 30 days before any charge starts, as its terms say.</p>`:'';
   return `<li class="item"><h3><span class="pill ${v[0]}">${esc(v[1])}</span>${esc(x.name)} <span class="cap">${x.site?`<a href="${esc(x.site)}" target="_blank" rel="noopener noreferrer">${esc(x.site.replace(/^https:\/\//,''))}</a>`:''}</span></h3>
-    <p>${esc(DSTATE[x.status]||x.status)}${x.status==='applied'?', applied '+esc(when(x.applied)):x.approved?(x.status==='live'?' since ':', approved ')+esc(day(x.approved)):''}. ${esc(x.contact||'')} <a href="mailto:${esc(x.email)}">${esc(x.email)}</a>${x.phone?' · '+esc(x.phone):''}</p>
+    <p>${esc(DSTATE[x.status]||x.status)}${x.status==='applied'?', applied '+esc(when(x.applied)):x.approved?(x.status==='live'?' since ':', approved ')+esc(day(x.approved)):''}. ${esc(x.contact||'')} <a href="mailto:${esc(x.email)}">${esc(x.email)}</a>${x.phone?' · '+esc(x.phone):''}</p>${dwarn(x)}
     <p>Delivery: ${promise}${x.deliveryText?` <span class="cap">“${esc(x.deliveryText)}”</span>`:''}. Sells: ${esc((x.sells||[]).join(', '))}.</p>
     <p>File: <a href="${esc(x.feedUrl)}" target="_blank" rel="noopener noreferrer">${esc(String(x.feedUrl).slice(0,70))}</a> <span class="cap">(${esc(x.feedType||'')})</span>. ${c.items!=null?`${c.partial?'First ':''}${c.items} items, ${c.usable} usable (${c.usablePct}%).`:''}
       ${x.products!=null?` <b>${x.products} showing on NoLag</b>, last read ${esc(when(x.feedOk))}.`:''}${x.feedError?` <span class="est">Couldn’t read it last time: ${esc(x.feedError)}</span>`:''}</p>
