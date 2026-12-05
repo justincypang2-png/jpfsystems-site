@@ -103,7 +103,7 @@ export function publicLink(u) {
   const h = x.hostname.toLowerCase();
   if (x.protocol !== 'https:' || x.username || x.password || (x.port && x.port !== '443')) return false;
   if (!h.includes('.') || h.startsWith('[') || /^\d+(\.\d+){3}$/.test(h)) return false;
-  return !/(^|\.)(localhost|local|internal|intranet|lan|home|corp|workers\.dev|jpfsystems\.co)$/.test(h);
+  return !/(^|\.)(localhost|local|internal|intranet|lan|home|corp|justincypang2\.workers\.dev)$/.test(h); // never NoLag's own engine (it would read itself)
 }
 
 // What delivery costs for an item, from the shop's own words: "Free delivery" = 0; "£3.99, free over £40" = £3.99 on a £19 item and

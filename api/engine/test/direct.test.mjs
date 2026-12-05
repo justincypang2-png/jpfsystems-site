@@ -28,7 +28,7 @@ const chk = D.checkFeed([it, { ...it, id: 'a1' }, { ...it, id: 'a2', price: null
 ok(chk.items === 5 && chk.usable === 3 && chk.dupes === 1 && chk.noPrice === 1 && chk.offSite === 1 && chk.verdict === 'fix' && chk.problems.length >= 3, 'the file check counts usable items and explains problems plainly');
 ok(D.checkFeed([], shopRow, { error: 'the link answered 404' }).verdict === 'bad', 'an unreadable file is "bad" with the reason');
 ok(D.publicLink('https://www.shop.co.uk/feed.xml') && !D.publicLink('http://www.shop.co.uk/feed.xml') && !D.publicLink('https://127.0.0.1/f') && !D.publicLink('https://localhost/f')
-  && !D.publicLink('https://router.local/f') && !D.publicLink('https://[::1]/f') && !D.publicLink('https://nolag-api.justincypang2.workers.dev/x') && !D.publicLink('https://u:p@shop.co.uk/f'), 'only public https links are read');
+  && !D.publicLink('https://router.local/f') && !D.publicLink('https://[::1]/f') && !D.publicLink('https://nolag-api.justincypang2.workers.dev/x') && !D.publicLink('https://u:p@shop.co.uk/f') && D.publicLink('https://www.jpfsystems.co/data/direct-test-feed.xml'), 'only public https links are read');
 ok(D.feeOf('£3.99, free over £40', 19) === 3.99 && D.feeOf('£3.99, free over £40', 45) === 0 && D.feeOf('Free delivery', 5) === 0 && D.feeOf('£5.99 next-day', 5) === 5.99
   && D.feeOf('Free on orders over £50', 20) === null && D.feeOf('Delivery charge shown at checkout', 9) === null, 'delivery charge read from the shop’s words: "free over £40" isn’t free on a £19 item');
 
