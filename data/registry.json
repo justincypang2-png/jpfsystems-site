@@ -1,114 +1,432 @@
 {
   "about": "NoLag shop registry: the one place for every delivery fact the site and the engine use. Each service says where its facts come from and when they were last checked. Times are UK time. Edit this file to change a cut-off; the site and the engine pick it up within minutes.",
-  "updated": "2026-12-02",
+  "updated": "2026-12-05",
   "bankHolidays": {
-    "england-wales": ["2026-12-25", "2026-12-28", "2027-01-01", "2027-03-26", "2027-03-29", "2027-05-03", "2027-05-31", "2027-08-30", "2027-12-27", "2027-12-28"],
+    "england-wales": [
+      "2026-12-25",
+      "2026-12-28",
+      "2027-01-01",
+      "2027-03-26",
+      "2027-03-29",
+      "2027-05-03",
+      "2027-05-31",
+      "2027-08-30",
+      "2027-12-27",
+      "2027-12-28"
+    ],
     "source": "https://privycouncil.independent.gov.uk/wp-content/uploads/2026/07/2026-07-08-Proclamation-England-Wales-and-Northern-Ireland-Bank-Holiday.pdf",
     "checked": "2026-12-02"
   },
   "services": [
     {
-      "id": "argos", "retailer": "Argos", "service": "Fast Track same-day delivery", "kind": "same_day",
-      "arrives": { "by": "22:00" },
-      "hours": { "all": { "opens": null, "cutoff": "17:00" } }, "hoursConfidence": "official",
-      "closedOn": ["12-25"],
-      "fee": { "min": 5.95, "max": 7.95, "currency": "GBP" },
-      "coverage": { "type": "national", "except": ["remote", "NI"], "note": "About 90% of UK postcodes" },
-      "productData": { "route": "cj", "status": "waiting for CJ and Argos approval" },
+      "id": "argos",
+      "retailer": "Argos",
+      "service": "Fast Track same-day delivery",
+      "kind": "same_day",
+      "arrives": {
+        "by": "22:00"
+      },
+      "hours": {
+        "all": {
+          "opens": null,
+          "cutoff": "17:00"
+        }
+      },
+      "hoursConfidence": "official",
+      "closedOn": [
+        "12-25"
+      ],
+      "fee": {
+        "min": 5.95,
+        "max": 7.95,
+        "currency": "GBP"
+      },
+      "coverage": {
+        "type": "national",
+        "except": [
+          "remote",
+          "NI"
+        ],
+        "note": "About 90% of UK postcodes"
+      },
+      "productData": {
+        "route": "cj",
+        "status": "waiting for CJ and Argos approval"
+      },
       "sources": [
-        { "url": "https://help.argos.co.uk/help/delivery-&-collection-guide", "summary": "Order online by 5pm for delivery by 10pm, from £5.95; the cut-off can be earlier in some areas or when busy.", "checked": "2026-12-02" },
-        { "url": "https://help.argos.co.uk/help/terms-and-conditions", "summary": "Terms list same-day from £7.95 with some items needing ordering by 1pm.", "checked": "2026-12-02" }
+        {
+          "url": "https://help.argos.co.uk/help/delivery-&-collection-guide",
+          "summary": "Order online by 5pm for delivery by 10pm, from £5.95; the cut-off can be earlier in some areas or when busy.",
+          "checked": "2026-12-02"
+        },
+        {
+          "url": "https://help.argos.co.uk/help/terms-and-conditions",
+          "summary": "Terms list same-day from £7.95 with some items needing ordering by 1pm.",
+          "checked": "2026-12-02"
+        }
       ],
       "nextCheck": "2027-01-02"
     },
     {
-      "id": "amazon", "retailer": "Amazon", "service": "Same-Day Delivery", "kind": "same_day",
-      "arrives": { "by": "22:00" },
-      "hours": { "all": { "opens": null, "cutoff": "12:00", "laterInSomeAreas": "17:00" } }, "hoursConfidence": "official",
-      "closedOn": ["12-25"],
-      "fee": { "min": 0, "max": 5.99, "currency": "GBP", "note": "Prime: free over £20, £1.99 under. Without Prime: £5.99" },
-      "coverage": { "type": "national", "except": ["remote"], "note": "In more than 80 UK towns and cities; Amazon shows it for eligible addresses" },
-      "productData": { "route": "amazon", "status": "needs 10 sales in 30 days for the Creators API" },
+      "id": "amazon",
+      "retailer": "Amazon",
+      "service": "Same-Day Delivery",
+      "kind": "same_day",
+      "arrives": {
+        "by": "22:00"
+      },
+      "hours": {
+        "all": {
+          "opens": null,
+          "cutoff": "12:00",
+          "laterInSomeAreas": "17:00"
+        }
+      },
+      "hoursConfidence": "official",
+      "closedOn": [
+        "12-25"
+      ],
+      "fee": {
+        "min": 0,
+        "max": 5.99,
+        "currency": "GBP",
+        "note": "Prime: free over £20, £1.99 under. Without Prime: £5.99"
+      },
+      "coverage": {
+        "type": "national",
+        "except": [
+          "remote"
+        ],
+        "note": "In more than 80 UK towns and cities; Amazon shows it for eligible addresses"
+      },
+      "productData": {
+        "route": "amazon",
+        "status": "needs 10 sales in 30 days for the Creators API"
+      },
       "sources": [
-        { "url": "https://www.aboutamazon.co.uk/news/retail/amazon-expands-same-day-delivery-uk", "summary": "Same-Day on over a million items in more than 80 UK towns and cities; items show Today by 7pm or 10pm depending on order time.", "checked": "2026-12-02" },
-        { "url": "https://www.aboutamazon.co.uk/news/retail/amazon-record-delivery-speeds-2025", "summary": "Sites near customers allow orders until 5pm for delivery by 10pm.", "checked": "2026-12-02" }
+        {
+          "url": "https://www.aboutamazon.co.uk/news/retail/amazon-expands-same-day-delivery-uk",
+          "summary": "Same-Day on over a million items in more than 80 UK towns and cities; items show Today by 7pm or 10pm depending on order time.",
+          "checked": "2026-12-02"
+        },
+        {
+          "url": "https://www.aboutamazon.co.uk/news/retail/amazon-record-delivery-speeds-2025",
+          "summary": "Sites near customers allow orders until 5pm for delivery by 10pm.",
+          "checked": "2026-12-02"
+        }
       ],
       "nextCheck": "2027-01-02"
     },
     {
-      "id": "amznow", "retailer": "Amazon", "service": "Amazon Now (about 30 minutes)", "kind": "rapid",
-      "arrives": { "minutes": [20, 30] },
-      "hours": { "all": { "opens": "08:00", "cutoff": "22:00" } }, "hoursConfidence": "estimate",
+      "id": "amznow",
+      "retailer": "Amazon",
+      "service": "Amazon Now (about 30 minutes)",
+      "kind": "rapid",
+      "arrives": {
+        "minutes": [
+          20,
+          30
+        ]
+      },
+      "hours": {
+        "all": {
+          "opens": "08:00",
+          "cutoff": "22:00"
+        }
+      },
+      "hoursConfidence": "estimate",
       "closedOn": [],
-      "fee": { "min": 1.99, "max": 3.99, "currency": "GBP", "note": "Prime from £1.99, without Prime £3.99, free over £20; £2 extra on orders under £15" },
-      "coverage": { "type": "districts", "list": ["SE1", "SE4", "SE5", "SE6", "SE8", "SE13", "SE14", "SE15", "SE16", "SE17", "SE22", "SE23", "SW8", "SW11", "E1", "E2", "E3", "E14", "E17", "EC1", "EC2", "WC1", "N1", "N4", "N8", "N15", "N17", "N22", "NW3", "NW6", "W10", "W11", "HA0", "HA9", "M1", "M2", "M3", "M4", "M11", "M12", "M13", "M40"],
-        "note": "Postcode districts around Amazon Now's sites (Southwark, Lewisham, Battersea, Bethnal Green and East-Central London, Hampstead, Notting Hill, Haringey, Walthamstow, Wembley, Central and East Manchester). Approximate: Amazon shows the real answer for each address." },
-      "productData": { "route": "amazon", "status": "same as Amazon" },
+      "fee": {
+        "min": 1.99,
+        "max": 3.99,
+        "currency": "GBP",
+        "note": "Prime from £1.99, without Prime £3.99, free over £20; £2 extra on orders under £15"
+      },
+      "coverage": {
+        "type": "districts",
+        "list": [
+          "SE1",
+          "SE4",
+          "SE5",
+          "SE6",
+          "SE8",
+          "SE13",
+          "SE14",
+          "SE15",
+          "SE16",
+          "SE17",
+          "SE22",
+          "SE23",
+          "SW8",
+          "SW11",
+          "E1",
+          "E2",
+          "E3",
+          "E14",
+          "E17",
+          "EC1",
+          "EC2",
+          "WC1",
+          "N1",
+          "N4",
+          "N8",
+          "N15",
+          "N17",
+          "N22",
+          "NW3",
+          "NW6",
+          "W10",
+          "W11",
+          "HA0",
+          "HA9",
+          "M1",
+          "M2",
+          "M3",
+          "M4",
+          "M11",
+          "M12",
+          "M13",
+          "M40"
+        ],
+        "note": "Postcode districts around Amazon Now's sites (Southwark, Lewisham, Battersea, Bethnal Green and East-Central London, Hampstead, Notting Hill, Haringey, Walthamstow, Wembley, Central and East Manchester). Approximate: Amazon shows the real answer for each address."
+      },
+      "productData": {
+        "route": "amazon",
+        "status": "same as Amazon"
+      },
       "sources": [
-        { "url": "https://www.aboutamazon.co.uk/news/retail/amazon-now", "summary": "Sites across London and Central and East Manchester, seven days a week; Prime from £1.99, others £3.99; £2 fee under £15. Opening hours not published.", "checked": "2026-12-02" }
+        {
+          "url": "https://www.aboutamazon.co.uk/news/retail/amazon-now",
+          "summary": "Sites across London and Central and East Manchester, seven days a week; Prime from £1.99, others £3.99; £2 fee under £15. Opening hours not published.",
+          "checked": "2026-12-02"
+        }
       ],
       "nextCheck": "2026-12-16"
     },
     {
-      "id": "johnlewis", "retailer": "John Lewis", "service": "Rapid delivery on Deliveroo and Uber Eats", "kind": "rapid",
-      "arrives": { "minutes": [30, 60] },
-      "hours": { "all": { "opens": "09:00", "cutoff": "19:30" } }, "hoursConfidence": "estimate",
-      "closedOn": ["12-25"],
-      "fee": { "note": "Delivery app's fee, shown at checkout" },
-      "coverage": { "type": "areas", "list": ["E", "EC", "N", "NW", "SE", "SW", "W", "WC", "BR", "CR", "DA", "EN", "HA", "IG", "KT", "RM", "SM", "TW", "UB", "AL", "WD", "ME", "CB", "L"],
-        "note": "Near about 8 shops in London, Hertfordshire and Kent, plus Cambridge and Liverpool on Uber Eats. The app shows if an address is covered." },
-      "productData": { "route": "none", "status": "the apps have no public product API" },
+      "id": "johnlewis",
+      "retailer": "John Lewis",
+      "service": "Rapid delivery on Deliveroo and Uber Eats",
+      "kind": "rapid",
+      "arrives": {
+        "minutes": [
+          30,
+          60
+        ]
+      },
+      "hours": {
+        "all": {
+          "opens": "09:00",
+          "cutoff": "19:30"
+        }
+      },
+      "hoursConfidence": "estimate",
+      "closedOn": [
+        "12-25"
+      ],
+      "fee": {
+        "note": "Delivery app's fee, shown at checkout"
+      },
+      "coverage": {
+        "type": "areas",
+        "list": [
+          "E",
+          "EC",
+          "N",
+          "NW",
+          "SE",
+          "SW",
+          "W",
+          "WC",
+          "BR",
+          "CR",
+          "DA",
+          "EN",
+          "HA",
+          "IG",
+          "KT",
+          "RM",
+          "SM",
+          "TW",
+          "UB",
+          "AL",
+          "WD",
+          "ME",
+          "CB",
+          "L"
+        ],
+        "note": "Near about 8 shops in London, Hertfordshire and Kent, plus Cambridge and Liverpool on Uber Eats. The app shows if an address is covered."
+      },
+      "productData": {
+        "route": "none",
+        "status": "the apps have no public product API"
+      },
       "sources": [
-        { "url": "https://fashionunited.uk/news/business/john-lewis-expands-rapid-delivery-through-deliveroo-and-uber-eats/2026102190959", "summary": "About 10,000 products from eight shops in London and parts of Hertfordshire and Kent (October 2026).", "checked": "2026-12-02" },
-        { "url": "https://www.johnlewis.com/our-services/uber", "summary": "Uber Eats within 8km of Stratford City, Kingston, Cambridge and Liverpool.", "checked": "2026-12-02" }
+        {
+          "url": "https://fashionunited.uk/news/business/john-lewis-expands-rapid-delivery-through-deliveroo-and-uber-eats/2026102190959",
+          "summary": "About 10,000 products from eight shops in London and parts of Hertfordshire and Kent (October 2026).",
+          "checked": "2026-12-02"
+        },
+        {
+          "url": "https://www.johnlewis.com/our-services/uber",
+          "summary": "Uber Eats within 8km of Stratford City, Kingston, Cambridge and Liverpool.",
+          "checked": "2026-12-02"
+        }
       ],
       "nextCheck": "2026-12-16"
     },
     {
-      "id": "boots", "retailer": "Boots", "service": "On-demand delivery on Deliveroo, Uber Eats and Just Eat", "kind": "rapid",
-      "arrives": { "minutes": [20, 45] },
-      "hours": { "all": { "opens": "08:00", "cutoff": "21:30" } }, "hoursConfidence": "estimate",
-      "closedOn": ["12-25"],
-      "fee": { "note": "Delivery app's fee, shown at checkout" },
-      "coverage": { "type": "app", "note": "About 500 shops across the UK; some London shops deliver until midnight. The app shows if an address is covered." },
-      "productData": { "route": "none", "status": "the apps have no public product API" },
+      "id": "boots",
+      "retailer": "Boots",
+      "service": "On-demand delivery on Deliveroo, Uber Eats and Just Eat",
+      "kind": "rapid",
+      "arrives": {
+        "minutes": [
+          20,
+          45
+        ]
+      },
+      "hours": {
+        "all": {
+          "opens": "08:00",
+          "cutoff": "21:30"
+        }
+      },
+      "hoursConfidence": "estimate",
+      "closedOn": [
+        "12-25"
+      ],
+      "fee": {
+        "note": "Delivery app's fee, shown at checkout"
+      },
+      "coverage": {
+        "type": "app",
+        "note": "About 500 shops across the UK; some London shops deliver until midnight. The app shows if an address is covered."
+      },
+      "productData": {
+        "route": "none",
+        "status": "the apps have no public product API"
+      },
       "sources": [
-        { "url": "https://www.boots-uk.com/newsroom/news/boots-doubles-on-demand-delivery-to-500-stores", "summary": "On-demand delivery from almost 500 shops via Deliveroo and Uber Eats; Just Eat in selected shops.", "checked": "2026-12-02" }
+        {
+          "url": "https://www.boots-uk.com/newsroom/news/boots-doubles-on-demand-delivery-to-500-stores",
+          "summary": "On-demand delivery from almost 500 shops via Deliveroo and Uber Eats; Just Eat in selected shops.",
+          "checked": "2026-12-02"
+        }
       ],
       "nextCheck": "2027-01-02"
     },
     {
-      "id": "ubereats", "retailer": "Shops on Uber Eats", "service": "Local shops on Uber Eats", "kind": "rapid",
-      "arrives": { "minutes": [20, 45] },
-      "hours": { "all": { "opens": "08:00", "cutoff": "22:00" } }, "hoursConfidence": "estimate",
+      "id": "ubereats",
+      "retailer": "Shops on Uber Eats",
+      "service": "Local shops on Uber Eats",
+      "kind": "rapid",
+      "arrives": {
+        "minutes": [
+          20,
+          45
+        ]
+      },
+      "hours": {
+        "all": {
+          "opens": "08:00",
+          "cutoff": "22:00"
+        }
+      },
+      "hoursConfidence": "estimate",
       "closedOn": [],
-      "fee": { "note": "Delivery app's fee, shown at checkout" },
-      "coverage": { "type": "app", "note": "Each shop sets its own hours and area; the app shows what reaches an address." },
-      "productData": { "route": "none", "status": "no public product API" },
+      "fee": {
+        "note": "Delivery app's fee, shown at checkout"
+      },
+      "coverage": {
+        "type": "app",
+        "note": "Each shop sets its own hours and area; the app shows what reaches an address."
+      },
+      "productData": {
+        "route": "none",
+        "status": "no public product API"
+      },
       "sources": [],
-      "nextCheck": "2027-01-02"
+      "nextCheck": "2027-01-02",
+      "parked": true,
+      "parkedNote": "Parked on 5 Dec 2026 (founder): food-delivery apps are left out for now to avoid confusion; to be built later. Facts kept for then."
     },
     {
-      "id": "deliveroo", "retailer": "Shops on Deliveroo", "service": "Local shops on Deliveroo", "kind": "rapid",
-      "arrives": { "minutes": [20, 45] },
-      "hours": { "all": { "opens": "08:00", "cutoff": "21:30" } }, "hoursConfidence": "estimate",
+      "id": "deliveroo",
+      "retailer": "Shops on Deliveroo",
+      "service": "Local shops on Deliveroo",
+      "kind": "rapid",
+      "arrives": {
+        "minutes": [
+          20,
+          45
+        ]
+      },
+      "hours": {
+        "all": {
+          "opens": "08:00",
+          "cutoff": "21:30"
+        }
+      },
+      "hoursConfidence": "estimate",
       "closedOn": [],
-      "fee": { "note": "Delivery app's fee, shown at checkout" },
-      "coverage": { "type": "app", "note": "Each shop sets its own hours and area; the app shows what reaches an address." },
-      "productData": { "route": "none", "status": "no public product API" },
+      "fee": {
+        "note": "Delivery app's fee, shown at checkout"
+      },
+      "coverage": {
+        "type": "app",
+        "note": "Each shop sets its own hours and area; the app shows what reaches an address."
+      },
+      "productData": {
+        "route": "none",
+        "status": "no public product API"
+      },
       "sources": [],
-      "nextCheck": "2027-01-02"
+      "nextCheck": "2027-01-02",
+      "parked": true,
+      "parkedNote": "Parked on 5 Dec 2026 (founder): food-delivery apps are left out for now to avoid confusion; to be built later. Facts kept for then."
     },
     {
-      "id": "currys", "retailer": "Currys", "service": "Next-day delivery", "kind": "next_day",
-      "arrives": { "nextDay": true },
-      "hours": { "all": { "opens": null, "cutoff": "21:00" } }, "hoursConfidence": "official",
-      "closedOn": ["12-25"], "noDeliveryOnBankHolidays": true,
-      "fee": { "min": 5.99, "max": 6.99, "currency": "GBP", "note": "£5.99 weekdays, £6.99 weekends, time slots more" },
-      "coverage": { "type": "national", "except": ["remote"] },
-      "productData": { "route": "cj", "status": "waiting for CJ approval" },
+      "id": "currys",
+      "retailer": "Currys",
+      "service": "Next-day delivery",
+      "kind": "next_day",
+      "arrives": {
+        "nextDay": true
+      },
+      "hours": {
+        "all": {
+          "opens": null,
+          "cutoff": "21:00"
+        }
+      },
+      "hoursConfidence": "official",
+      "closedOn": [
+        "12-25"
+      ],
+      "noDeliveryOnBankHolidays": true,
+      "fee": {
+        "min": 5.99,
+        "max": 6.99,
+        "currency": "GBP",
+        "note": "£5.99 weekdays, £6.99 weekends, time slots more"
+      },
+      "coverage": {
+        "type": "national",
+        "except": [
+          "remote"
+        ]
+      },
+      "productData": {
+        "route": "cj",
+        "status": "waiting for CJ approval"
+      },
       "sources": [
-        { "url": "https://www.currys.co.uk/services/delivery-installation/delivery-collection.html", "summary": "Next-day all-day delivery: order by 9pm, £5.99 (weekend £6.99); no deliveries on bank holidays.", "checked": "2026-12-02" }
+        {
+          "url": "https://www.currys.co.uk/services/delivery-installation/delivery-collection.html",
+          "summary": "Next-day all-day delivery: order by 9pm, £5.99 (weekend £6.99); no deliveries on bank holidays.",
+          "checked": "2026-12-02"
+        }
       ],
       "nextCheck": "2027-01-02"
     }

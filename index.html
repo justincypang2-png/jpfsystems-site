@@ -1618,6 +1618,8 @@
       {l:'Sport',items:['Yoga mat','Dumbbells','Football','Bike lock','Bike light']}]}
   ];
   const svg = d => `<svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.8" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true">${d}</svg>`;
+  // The Food group is hidden while food delivery is parked (it relied on the app shops).
+  for(let i=BROWSE.length-1;i>=0;i--) if(BROWSE[i].id==='food') BROWSE.splice(i,1);
   $('cats').innerHTML=BROWSE.map((g,i)=>`<button type="button" class="cat" data-c="${g.id}" aria-pressed="${i===0}">${svg(ICON[g.id])}${esc(g.l)}</button>`).join('');
   let curGroup='popular';
   function showGroup(id, subIndex=0){
@@ -1746,6 +1748,10 @@
     late:{l:'Order latest',f:(a,b)=>todayFirst(a,b)||b.cutoff-a.cutoff||a.speed-b.speed},
     best:{l:'Best overall',f:(a,b)=>{ const n=londonHours(); return todayFirst(a,b)||(arrivalH(a,n)*60+risk(a))-(arrivalH(b,n)*60+risk(b)); }}
   };
+  // Parked for now (founder, 5 Dec 2026): food-delivery app shops are left out to avoid confusion at this stage; they come back when food
+  // delivery is built. Boots and John Lewis stay (they deliver through the apps but are named shops). To switch back on, empty this list.
+  const PARKED=new Set(['ubereats','deliveroo']);
+  for(let i=SOURCES.length-1;i>=0;i--) if(PARKED.has(SOURCES[i].id)) SOURCES.splice(i,1);
   const GENERAL=['argos','amazon','johnlewis','deliveroo','ubereats']; // shops that sell a bit of everything
   let current=null, sortMode='best';
   function renderResults(spec,pc,ambig){ current={spec,pc,ambig}; saveRecent(spec.l); draw(true); }

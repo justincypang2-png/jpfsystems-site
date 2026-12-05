@@ -91,7 +91,7 @@ const app = {
         ['epn', 'eBay commission (Partner Network)', !!env.EPN_CAMPAIGN_ID, 'An eBay Partner Network campaign ID saved as EPN_CAMPAIGN_ID.'],
         ['report', 'Private report', !!env.REPORT_KEY, 'A REPORT_KEY secret, so /report can show your numbers.']].map(([id, name, on, needs]) => ({ id, name, on, needs }));
       const reg = await registry(env), today = londonNow().date;
-      const registryInfo = reg ? { updated: reg.updated, services: (reg.services || []).length,
+      const registryInfo = reg ? { updated: reg.updated, services: (reg.services || []).length, parked: reg.parked || [],
         estimates: (reg.services || []).filter(x => x.hoursConfidence !== 'official').map(x => x.id),
         dueForCheck: (reg.services || []).filter(x => x.nextCheck && x.nextCheck <= today).map(x => x.id) } : null;
       return new Response(JSON.stringify({ time: new Date().toISOString(), sources, extras, registry: registryInfo,
@@ -489,7 +489,10 @@ async function healthReport(env) {
 let REG = null, REG_T = 0;
 async function registry(env) {
   if (REG && Date.now() - REG_T < 10 * 60 * 1000) return REG;
-  try { const r = await fetch(env.REGISTRY_URL || 'https://www.jpfsystems.co/data/registry.json'); if (r.ok) { REG = await r.json(); REG_T = Date.now(); } } catch { /* keep the last copy */ }
+  try { const r = await fetch(env.REGISTRY_URL || 'https://www.jpfsystems.co/data/registry.json');
+    if (r.ok) { const j = await r.json(), all = j.services || [];
+      // Services marked "parked" (Uber Eats and Deliveroo shops, since 5 Dec 2026) stay in the file for later but are left out everywhere.
+      REG = { ...j, services: all.filter(x => !x.parked), parked: all.filter(x => x.parked).map(x => x.id) }; REG_T = Date.now(); } } catch { /* keep the last copy */ }
   return REG;
 }
 // UK time as date, month-day, weekday and decimal hour.

@@ -46,4 +46,5 @@ S = await svc('SE15', '2026-07-01T16:30:00Z'); // summer time: 5:30pm in the UK
 ok(S.argos.state === 'after_cutoff', 'summer time is handled: 16:30 UTC in July is 5:30pm UK, after Argos’s 5pm cut-off');
 
 const st = await (await worker.fetch(new Request('https://api.test/status'), { DB: { prepare() { return { bind() { return this; }, async all() { return { results: [] }; } }; } } }, {})).json();
-ok(st.registry && st.registry.services === REG.services.length && st.registry.estimates.includes('boots'), 'status lists the registry and which services still rely on estimated hours');
+ok(st.registry && st.registry.services === REG.services.filter(x => !x.parked).length && st.registry.estimates.includes('boots'), 'status lists the registry and which services still rely on estimated hours');
+ok(JSON.stringify(st.registry.parked) === JSON.stringify(REG.services.filter(x => x.parked).map(x => x.id)) && st.registry.parked.includes('deliveroo'), 'parked services (Uber Eats, Deliveroo) are listed as parked, not as live');
