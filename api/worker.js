@@ -845,15 +845,18 @@ async function translateQuery(env, q, lang) {
   const messages = [
     { role: 'system', content: 'You translate shopping searches into the requested language, the way a shopper there would type them into a shopping site. Translate every word that describes the item, using the everyday local word for it. For a brand, use its official local name if you are sure of it, otherwise keep the brand in Latin letters. Reply with the search words only: one line, no brackets, no quotes, no notes.' },
     { role: 'user', content: `Language: ${LANG_FOR[lang]}\nSearch: ${q}` }];
-  try {
-    let out;
-    try { out = await env.AI.run('@cf/meta/llama-3.3-70b-instruct-fp8-fast', { messages, max_tokens: 40, temperature: 0 }); }
-    catch { out = await env.AI.run('@cf/meta/llama-3.1-8b-instruct-fast', { messages, max_tokens: 40, temperature: 0 }); }
-    const t = String((out && out.response) || '').split('\n')[0].replace(/["'<>「」“”()（）\[\]]/g, '').trim().slice(0, 60) || q;
-    if (TRANSLATED.size > 500) TRANSLATED.clear();
-    TRANSLATED.set(k, t);
-    return t;
-  } catch { return q; }
+  // Try the larger model, then the small one; an answer with no letters in it (e.g. just ",") doesn't count.
+  for (const model of ['@cf/meta/llama-3.3-70b-instruct-fp8-fast', '@cf/meta/llama-3.1-8b-instruct-fast']) {
+    try {
+      const out = await env.AI.run(model, { messages, max_tokens: 40, temperature: 0 });
+      const t = String((out && out.response) || '').split('\n')[0].replace(/["'<>「」“”()（）\[\]]/g, '').trim().slice(0, 60);
+      if (!/\p{L}/u.test(t)) continue;
+      if (TRANSLATED.size > 500) TRANSLATED.clear();
+      TRANSLATED.set(k, t);
+      return t;
+    } catch {}
+  }
+  return q;
 }
 async function supplierReport(env, q) {
   let rows, changes = [];

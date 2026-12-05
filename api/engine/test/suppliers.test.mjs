@@ -6,7 +6,7 @@ const db = new DatabaseSync(':memory:');
 readFileSync(new URL('../../schema.sql', import.meta.url), 'utf8').split(';').map(s => s.trim()).filter(Boolean).forEach(s => db.exec(s));
 const D1 = { prepare(sql) { const st = db.prepare(sql); let a = []; return { bind(...x) { a = x; return this; }, async all() { return { results: st.all(...a) }; }, async run() { return st.run(...a); }, _run() { return st.run(...a); } }; }, async batch(l) { return l.map(s => s._run()); } };
 let aiCalls = 0, models = [];
-const AI = { run: async (m, o) => { aiCalls++; models.push(m); if (m.includes('70b') && o.messages[1].content.includes('Simplified')) throw new Error('model busy'); const u = o.messages[1].content; return { response: u.includes('Japanese') ? '一蘭 ラーメン' : u.includes('Korean') ? '라면' : u.includes('Simplified') ? '拉面' : '拉麵' }; } };
+const AI = { run: async (m, o) => { aiCalls++; models.push(m); if (m.includes('70b') && o.messages[1].content.includes('Simplified')) throw new Error('model busy'); if (o.messages[1].content.includes('Korean') && o.messages[1].content.includes('blank')) return { response: ',' }; const u = o.messages[1].content; return { response: u.includes('Japanese') ? '一蘭 ラーメン' : u.includes('Korean') ? '라면' : u.includes('Simplified') ? '拉面' : '拉麵' }; } };
 const env = { DB: D1, AI };
 const get = async (path, e = env) => { const r = await worker.fetch(new Request('https://api.test' + path), e, { waitUntil() {} }); return { status: r.status, j: await r.json() }; };
 const now = new Date().toISOString(), old = new Date(Date.now() - 40 * 864e5).toISOString();
@@ -56,6 +56,9 @@ r = await get('/suppliers?q=sunscreen%20spf50');
 const oy = r.j.matches.find(m => m.id === 'oliveyoung');
 ok(oy && oy.searchLink === 'https://example.com', 'a non-https search template falls back to the website');
 ok(r.j.query.categories.includes('beauty') && r.j.matches.find(m => m.id === 'donki'), 'sunscreen is beauty, so Donki (which sells beauty) matches');
+
+r = await get('/suppliers?q=blank%20sunscreen');
+ok(r.j.query.translations.ko === 'blank sunscreen', 'a translation with no letters in it (just a comma) falls back to the original words');
 
 // 4) Private once a control key exists
 let rr = await get('/suppliers', { ...env, REPORT_KEY: 'k3y' });
