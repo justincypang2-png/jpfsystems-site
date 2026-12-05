@@ -40,3 +40,37 @@ r = await get('/sources?key=k3y', { ...env, REPORT_KEY: 'k3y' });
 ok(r.status === 200 && r.j.total === 6, 'opens with the key');
 r = await get('/sources', { DB: D1 });
 ok(r.j.shops.find(s => s.id === 'ebay').stage !== 'live', 'eBay counts as live only while its keys are saved');
+
+// More shops for a shopper's search: only checked shops with same-day or next-day delivery that sell that kind of thing,
+// linking to the shop's own search; shops the site already lists, hidden shops and unchecked facts never appear.
+const add2 = (id, name, o) => db.prepare('INSERT INTO shop_routes (id, name, site, market, sells, delivery, routes, status, checked, search_url, cutoff, fee, delivery_url, hidden, added, updated) VALUES (?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?)')
+  .run(id, name, 'https://' + id + '.example', 'GB', o.sells, o.delivery, '[]', o.status || 'checked', now, o.search_url || null, o.cutoff || null, o.fee || null, o.delivery_url || null, o.hidden || 0, now, now);
+add2('screwfix', 'Screwfix', { sells: 'diy,home', delivery: 'next_day', search_url: 'https://screwfix.example/search?search={q}', cutoff: '20:00', fee: 'Free over £50', delivery_url: 'https://screwfix.example/help/delivery' });
+add2('lakeland', 'Lakeland', { sells: 'home', delivery: 'next_day', search_url: 'javascript:{q}' });
+add2('slowshop', 'Slow Shop', { sells: 'home,diy', delivery: 'standard', search_url: 'https://slow.example/s?q={q}' });
+add2('unchecked', 'Unchecked Shop', { sells: 'diy', delivery: 'next_day', status: 'candidate', search_url: 'https://u.example/s?q={q}' });
+add2('hiddenshop', 'Hidden Shop', { sells: 'diy', delivery: 'same_day', hidden: 1 });
+add2('bigstore', 'Big Store', { sells: 'everything', delivery: 'same_day', search_url: 'https://big.example/find?text={q}' });
+add2('currys', 'Currys', { sells: 'electronics,home', delivery: 'next_day', search_url: 'https://www.currys.co.uk/search?q={q}' });
+const shopsFor = async q => (await get('/shops?q=' + encodeURIComponent(q), { DB: D1 })).j;
+let m = await shopsFor('cordless drill');
+ok(m.categories.includes('diy') && m.shops[0].id === 'bigstore' && m.shops[1].id === 'screwfix', 'a DIY search: same-day first, then next-day specialists');
+ok(m.shops[1].url === 'https://screwfix.example/search?search=cordless%20drill' && m.shops[1].cutoff === '20:00' && m.shops[1].source === 'https://screwfix.example/help/delivery', 'each links to the shop’s own search, with its cut-off and the page that says so');
+ok(!m.shops.some(s => ['slowshop', 'unchecked', 'hiddenshop'].includes(s.id)), 'slow, unchecked and hidden shops never appear');
+m = await shopsFor('air fryer kitchen');
+const lk = m.shops.find(s => s.id === 'lakeland');
+ok(lk && lk.url === 'https://lakeland.example' && lk.searchLink === false, 'an unsafe search link falls back to the shop’s home page');
+ok(!m.shops.some(s => s.id === 'currys'), 'shops the site already lists are left out (no doubles)');
+ok((await shopsFor('vodka')).shops.length === 0 && (await shopsFor('')).shops.length === 0, 'blocked and empty searches get nothing');
+ok((await shopsFor('zzzz qqq')).shops.length === 0, 'a search with no known kind of thing gets nothing, not every shop');
+r = await get('/sources', { DB: D1 });
+ok(r.j.shops.find(s => s.id === 'screwfix').shown === true && r.j.shops.find(s => s.id === 'hiddenshop').shown === false, 'HQ sees which shops shoppers are shown');
+const post = async (body, e) => { const res = await worker.fetch(new Request('https://api.test/admin/sources', { method: 'POST', body: JSON.stringify(body) }), e, { waitUntil() {} }); return { status: res.status, j: await res.json() }; };
+let p = await post({ id: 'screwfix', hidden: true }, { DB: D1 });
+ok(p.status === 403, 'hiding a shop is switched off without a control key');
+p = await post({ id: 'screwfix', hidden: true, key: 'k3y' }, { DB: D1, REPORT_KEY: 'k3y' });
+ok(p.j.ok && !(await shopsFor('cordless drill')).shops.some(s => s.id === 'screwfix'), 'JP can hide a shop from shoppers in HQ');
+p = await post({ id: 'nope', hidden: true, key: 'k3y' }, { DB: D1, REPORT_KEY: 'k3y' });
+ok(p.status === 404, 'unknown shop: 404');
+m = await shopsFor('air fryer');
+ok(m.categories.includes('home') && m.shops.some(s => s.id === 'lakeland'), 'everyday appliances (air fryer) count as home');

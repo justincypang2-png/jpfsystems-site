@@ -371,11 +371,14 @@ async function loadSources(){
   $('src-note').innerHTML=D.lastUpdate?`<p class="cap">Last research update ${esc(ago(D.lastUpdate))}.</p>`:'<p class="cap">The research task hasn’t added shops yet.</p>';
   const P=D.pipeline; $('src-pipe').innerHTML=[[P.found,'shops found'],[P.route,'with a permitted route'],[P.ready,'code already built'],[P.live,'live on NoLag']].map(([b,t])=>`<div class="fig"><b>${esc(b)}</b><span>${esc(t)}</span></div>`).join('');
   $('src-nets').innerHTML=(D.networks||[]).filter(n=>!n.live).slice(0,8).map(n=>`<li class="item"><h3><span class="st ${n.built?'building':'proposed'}">${n.built?'Code built':'Code to build'}</span>${esc(n.name)}: ${n.shops.length} shop${n.shops.length===1?'':'s'}${n.nextDay?`, ${n.nextDay} with next-day or faster`:''}</h3><p>${esc(n.needs)}</p><p class="cap">${esc(n.shops.slice(0,12).join(', '))}${n.shops.length>12?' and more':''}</p></li>`).join('')||'<li class="empty">Nothing to unlock yet.</li>';
-  $('src-list').innerHTML=(D.shops||[]).length?`<table class="stack"><thead><tr><th>Shop</th><th>Stage</th><th>How it could connect</th><th>What it needs</th></tr></thead><tbody>${D.shops.map(s=>`<tr>
+  $('src-list').innerHTML=(D.shops||[]).length?`<table class="stack"><thead><tr><th>Shop</th><th>Stage</th><th>How it could connect</th><th>What it needs</th><th>Shoppers</th></tr></thead><tbody>${D.shops.map(s=>`<tr>
     <td data-l="Shop"><b>${s.site?`<a href="${esc(s.site)}" target="_blank" rel="noopener noreferrer">${esc(s.name)}</a>`:esc(s.name)}</b><br><span class="cap">${esc(DELIV[s.delivery]||s.delivery)}${s.sells.length?', '+esc(s.sells.join(', ')):''}</span></td>
     <td data-l="Stage"><span class="pill ${STAGE[s.stage][0]}">${STAGE[s.stage][1]}</span></td>
     <td data-l="Routes">${s.routes.map(x=>`${x.url?`<a href="${esc(x.url)}" target="_blank" rel="noopener noreferrer">${esc(x.name)}</a>`:esc(x.name)} <span class="cap">(${esc(RST[x.status]||x.status)}${x.detail?', '+esc(x.detail):''})</span>`).join('<br>')||'<span class="est">Not checked yet</span>'}</td>
-    <td data-l="Needs">${esc(s.needs||'–')}</td></tr>`).join('')}</tbody></table>`:'<p class="empty">No shops yet.</p>';
+    <td data-l="Needs">${esc(s.needs||'–')}</td>
+    <td data-l="Shoppers">${s.shown?`<span class="pill ok">Shown under results</span><br><span class="cap">${esc([s.cutoff?'order by '+s.cutoff:'',s.fee].filter(Boolean).join(', '))}</span><br><button type="button" class="small ghost" data-hide="${esc(s.id)}" data-h="1">Hide</button>`
+      :s.hidden?`<span class="pill">Hidden by you</span><br><button type="button" class="small ghost" data-hide="${esc(s.id)}" data-h="0">Show again</button>`
+      :`<span class="cap">${s.status!=='checked'?'Not checked yet':s.delivery==='same_day'||s.delivery==='next_day'?'Already in the site’s own list':'Not fast enough to show'}</span>`}<p class="msg" data-hm aria-live="polite"></p></td></tr>`).join('')}</tbody></table>`:'<p class="empty">No shops yet.</p>';
 }
 
 // ---------- sandbox (the lab: experiments away from the live site) ----------
@@ -449,6 +452,10 @@ function drawTry(id,j){
   } else if(j.summary) h+=`<p class="cap">${esc(Object.entries(j.summary).map(([k,v])=>k+': '+v).join(', '))}</p>`;
   return h; }
 const OPENALL={};
+document.addEventListener('click',async e=>{ const b=e.target.closest('[data-hide]'); if(!b) return;
+  const m=b.closest('td').querySelector('[data-hm]'); b.disabled=true;
+  if(await post('/admin/sources',{id:b.dataset.hide,hidden:b.dataset.h==='1'},m)){ m.textContent=b.dataset.h==='1'?'Hidden from shoppers.':'Shown again.'; m.className='msg good'; setTimeout(loadSources,800); }
+  b.disabled=false; });
 document.addEventListener('submit',async e=>{ const f=e.target.closest('[data-try]'); if(!f) return; e.preventDefault();
   const id=f.dataset.try, out=document.querySelector(`[data-out="${CSS.escape(id)}"]`), b=f.querySelector('button'), k=getKey();
   b.disabled=true; b.textContent='Trying…'; out.hidden=false; out.innerHTML='<p class="cap">Running the experiment…</p>';

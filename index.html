@@ -599,6 +599,10 @@
   .pbuy:hover{background:var(--blue-tint)} .pcard.first .pbuy:hover{background:var(--blue-dark)}
   .pnote{color:var(--muted);font-size:calc((15px) * var(--fs,1));margin:0}
   .shopshead{font-size:calc((20px) * var(--fs,1));margin:0 0 12px}
+  .moreshops{margin:22px 0 6px}.morenote{color:var(--muted);margin:-6px 0 10px;font-size:calc((15px) * var(--fs,1))}
+  .morelist{list-style:none;margin:0;padding:0;display:grid;gap:8px}
+  .morelist li{border:1px solid var(--line);border-radius:12px;padding:10px 14px;display:flex;flex-wrap:wrap;gap:4px 12px;align-items:baseline}
+  .morelist a{font-weight:700}.morelist .mfacts{color:var(--muted);font-size:calc((15px) * var(--fs,1))}
   @media(max-width:520px){ .pgrid{grid-template-columns:1fr 1fr;gap:10px} .pbody{padding:10px 12px 12px} .pname{font-size:calc((15px) * var(--fs,1))} .pprice{font-size:calc((21px) * var(--fs,1))} .parr{font-size:calc((14px) * var(--fs,1))} .pbuy{min-height:44px;font-size:calc((15px) * var(--fs,1))} }
   /* Phones: actions in thumb reach at the bottom of the screen while reading results */
   .mbar{display:none}
@@ -746,6 +750,11 @@
   <h3 class="shopshead" id="shopshead" hidden>Or search these shops yourself</h3>
   <div class="sorts" id="sorts" role="group" aria-label="Sort results" hidden></div>
   <ol class="rlist" id="rlist"></ol>
+  <section class="moreshops" id="moreshops" aria-labelledby="morehead" hidden>
+    <h3 class="shopshead" id="morehead">More shops that deliver soon</h3>
+    <p class="morenote">Found and checked by NoLag’s research. Each link opens the shop’s own search, so check delivery to your address there.</p>
+    <ul class="morelist" id="morelist"></ul>
+  </section>
   <div class="helpcard">
     <div>
       <h3>Can't find it, or no time to check?</h3>
@@ -1908,7 +1917,8 @@
   async function loadProducts(spec){
     const seq=++pSeq, label=spec.l, area=(((current&&current.pc)||'').toUpperCase().replace(/\s/g,'').match(/^[A-Z]{1,2}\d[A-Z\d]?/)||[''])[0], key=norm(label)+'|'+area;
     prodList=null; calSel=null; $('prods').hidden=true; $('shopshead').hidden=true; $('pgroups').innerHTML=''; $('pcalwrap').hidden=true;
-    if(BANNED.test(spec.q)) return;
+    if(BANNED.test(spec.q)){ $('moreshops').hidden=true; return; }
+    loadMoreShops(label,area,seq);
     let list=PCACHE[key];
     if(!list){
       if(DEMO) list=spec.w ? sampleProducts(label) : [];
@@ -1923,6 +1933,22 @@
     if(!list.length){ $('prods').hidden=true; return; }
     prodList=list; drawProducts();
     if($('results').classList.contains('unknown')){ $('results').classList.remove('unknown'); $('r-title').textContent=`Products for “${label}”`; }
+  }
+  // ---------- more shops: shops NoLag's background research found and checked (same-day or next-day), linking to their own search ----------
+  const MCACHE={};
+  async function loadMoreShops(label,area,seq){
+    const box=$('moreshops'); box.hidden=true;
+    if(DEMO || !CONFIG.API_URL) return;
+    let j=MCACHE[norm(label)];
+    if(!j){ try{ const ac=new AbortController(), t=setTimeout(()=>ac.abort(),3000);
+        const r=await fetch(CONFIG.API_URL.replace(/\/$/,'')+'/shops?q='+encodeURIComponent(label),{signal:ac.signal}); clearTimeout(t);
+        j=r.ok?await r.json():null; }catch(e){ j=null; }
+      if(j) MCACHE[norm(label)]=j; }
+    if(seq!==pSeq || !j || !(j.shops||[]).length) return;
+    $('morelist').innerHTML=j.shops.map((s,i)=>{ const when=s.delivery==='same_day'?'Same-day delivery':'Next-day delivery';
+      const facts=[when, s.cutoff?'order by '+s.cutoff:'', s.fee||''].filter(Boolean).join(', ');
+      return `<li><a class="moreshop" href="${esc(s.url)}" target="_blank" rel="noopener" data-shop="${esc(s.id)}" data-pos="${i+1}">${esc(s.name)}</a><span class="mfacts">${esc(facts)}${s.checked?' (checked '+esc(new Date(s.checked).toLocaleDateString('en-GB',{day:'numeric',month:'short'}))+')':''}</span></li>`; }).join('');
+    box.hidden=false; if(typeof trTree==='function' && I18N.lang!=='en') trTree(box);
   }
   // ---------- search assistant: asks one short question when a search is vague ----------
   // With the live API it uses AI (Cloudflare Workers AI) to understand any wording and ask up to 2 questions;
@@ -2291,6 +2317,8 @@
   document.addEventListener('click',e=>{
     const pb=e.target.closest('a.pbuy');
     if(pb){ if(pb.classList.contains('sample')){ e.preventDefault(); toast('This is a sample product. Real products open the shop so you can pay.'); return; } track('click',{shop:pb.dataset.shop, understood:lastSearch&&lastSearch.q, area:lastSearch&&lastSearch.pc||null, position:+pb.dataset.pos, sort:'product'}); }
+    const ms=e.target.closest('a.moreshop');
+    if(ms && lastSearch) track('click',{shop:'more:'+ms.dataset.shop, understood:lastSearch.q, area:lastSearch.pc||null, position:+ms.dataset.pos, sort:'more'});
     const a=e.target.closest('a.shop');
     if(a && lastSearch){ const li=a.closest('li'), pos=[...$('rlist').children].indexOf(li)+1; track('click',{shop:a.dataset.shop, understood:lastSearch.q, area:lastSearch.pc||null, position:pos, sort:lastSearch.sort}); }
     if(e.target.closest('#toask')){ e.preventDefault(); openAsk(); }

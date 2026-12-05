@@ -217,6 +217,27 @@ const app = {
       return reply(await sourceReport(env));
     }
 
+    // ---------- more shops for a search, from the source finder's research (public; only checked shops with fast delivery) ----------
+    if (url.pathname === '/shops' && req.method === 'GET') {
+      const reply = b => new Response(JSON.stringify(b), { headers: { 'Content-Type': 'application/json', 'Access-Control-Allow-Origin': '*', 'Cache-Control': 'no-store' } });
+      return reply(await moreShops(env, (url.searchParams.get('q') || '').replace(/[<>]/g, '').replace(/\s+/g, ' ').trim().slice(0, 100)));
+    }
+
+    // ---------- HQ: hide or show a researched shop to shoppers. Control key only. ----------
+    if (url.pathname === '/admin/sources' && req.method === 'POST') {
+      const reply = (b, status = 200) => new Response(JSON.stringify(b), { status, headers: { 'Content-Type': 'application/json', 'Access-Control-Allow-Origin': '*', 'Cache-Control': 'no-store' } });
+      const text = await req.text();
+      if (text.length > 2000) return reply({ ok: false, error: 'Too long.' }, 413);
+      let b; try { b = JSON.parse(text); } catch { return reply({ ok: false, error: 'Bad request.' }, 400); }
+      if (!env.REPORT_KEY) return reply({ ok: false, error: 'Switched off until you save a control key (REPORT_KEY) in GitHub.' }, 403);
+      if (b.key !== env.REPORT_KEY) return reply({ ok: false, error: 'That control key doesn’t match the REPORT_KEY saved in GitHub.' }, 403);
+      const id = String(b.id || ''), hidden = b.hidden ? 1 : 0;
+      const r = await env.DB.prepare('UPDATE shop_routes SET hidden = ?, updated = ? WHERE id = ?').bind(hidden, new Date().toISOString(), id).run();
+      if (!(r.meta ? r.meta.changes : r.changes)) return reply({ ok: false, error: 'No such shop.' }, 404);
+      try { await env.DB.prepare('INSERT INTO lab_log (ts, experiment, who, text) VALUES (?, NULL, ?, ?)').bind(new Date().toISOString(), 'JP', (hidden ? 'Hid ' : 'Showed ') + id + (hidden ? ' from shoppers' : ' to shoppers again')).run(); } catch {}
+      return reply({ ok: true, id, hidden: !!hidden });
+    }
+
     // ---------- HQ: add or correct a supplier. Only with the control key; switched off until REPORT_KEY exists. Every change is logged. ----------
     if (url.pathname === '/admin/suppliers' && req.method === 'POST') {
       const reply = (b, status = 200) => new Response(JSON.stringify(b), { status, headers: { 'Content-Type': 'application/json', 'Access-Control-Allow-Origin': '*', 'Cache-Control': 'no-store' } });
@@ -1007,7 +1028,9 @@ async function sourceReport(env) {
     const real = routes.filter(x => x.kind !== 'link');
     const stage = routes.some(x => x.live && x.kind !== 'link') ? 'live' : real.some(x => x.built) ? 'ready' : real.length ? 'route' : 'found';
     return { id: r.id, name: r.name, site: /^https:\/\//.test(r.site || '') ? r.site : '', market: r.market || 'GB', sells: listOf(r.sells), delivery: r.delivery || 'unknown',
-      routes, stage, needs: r.needs || '', notes: r.notes || '', status: r.status || 'candidate', checked: r.checked || null, updated: r.updated || null, sources: httpsList(r.sources) };
+      routes, stage, needs: r.needs || '', notes: r.notes || '', status: r.status || 'candidate', checked: r.checked || null, updated: r.updated || null, sources: httpsList(r.sources),
+      searchUrl: searchTemplate(r.search_url), cutoff: r.cutoff || '', fee: r.fee || '', deliveryUrl: /^https:\/\/[^\s"'<>]+$/.test(r.delivery_url || '') ? r.delivery_url : '',
+      hidden: !!r.hidden, shown: shownToShoppers(r) };
   }).sort((a, b) => ['live', 'ready', 'route', 'found'].indexOf(a.stage) - ['live', 'ready', 'route', 'found'].indexOf(b.stage) || a.name.localeCompare(b.name));
   // Per network or API: how many shops one approval would unlock, fastest delivery first.
   const by = {};
@@ -1020,4 +1043,38 @@ async function sourceReport(env) {
   return { ready: true, note: 'Private: the shops NoLag could connect and how. Filled by the source finder research task.', total: shops.length,
     pipeline: { found: shops.length, route: shops.length - count('found'), ready: count('ready') + count('live'), live: count('live') },
     lastUpdate: rows.map(r => r.updated).filter(Boolean).sort().pop() || null, networks, shops };
+}
+
+// ---------- more shops for a shopper's search, from the source finder's research ----------
+// Shown under the results: shops the background research found and checked that sell this kind of thing and deliver same-day or
+// next-day, each linking to the shop's own search for the item. Only facts with a source page; nothing is read from the shops' pages.
+// The shops the site already lists by hand (and the parked food apps) are left out; JP can hide any shop in HQ.
+const SITE_SHOPS = new Set(['argos', 'amazon', 'amznow', 'currys', 'johnlewis', 'boots', 'ebay', 'ubereats', 'deliveroo']);
+const UK_EXTRA_CATS = { // added to the supplier categories above; a key that exists there too simply adds more words
+  home: /\b(air ?fryers?|fryers?|kettles?|toasters?|heaters?|fans?|irons?|hoovers?|vacuums?|blenders?|microwaves?|cookers?|slow ?cookers?|coffee ?machines?|duvets?|pillows?|bins?|mattress(es)?|curtains?|rugs?|cushions?|dehumidifiers?)\b/,
+  electronics: /\b(tvs?|televisions?|monitors?|printers?|ink|routers?|hdmi|usb|bluetooth|kindle|xbox|playstation|nintendo|headsets?|webcams?|sd ?cards?|hard ?drives?)\b/,
+  beauty: /\b(hair ?dryers?|straighteners?|toothbrush(es)?|razors?|shavers?|deodorants?)\b/,
+  toys: /\b(board ?games?|puzzles?|jigsaws?|dolls?|teddy|teddies)\b/,
+  diy: /\b(drills?|screws?|screwdrivers?|hammers?|tools?|paint|brushes|glue|tape|fuses?|plugs?|extension ?leads?|light ?bulbs?|bulbs?|batter(y|ies)|ladders?|sealant|nails)\b/,
+  gifts: /\b(gifts?|presents?|birthday|anniversary|flowers?|bouquets?|hampers?|candles?|cards?|balloons?|wrapping)\b/,
+  sports: /\b(yoga|gym|weights?|dumbbells?|running|football|tennis|bikes?|cycling|fitness|trainers|swim(ming)?)\b/,
+  pets: /\b(dogs?|cats?|pets?|puppy|kitten|litter|leads?|collars?|pet ?food)\b/,
+};
+const ukCategories = q => { const s = String(q || '').toLowerCase(); return [...new Set([...supplierCategories(q), ...Object.keys(UK_EXTRA_CATS).filter(c => UK_EXTRA_CATS[c].test(s))])]; };
+const searchTemplate = u => (/^https:\/\/[^\s"'<>]+$/.test(u || '') && String(u).includes('{q}') ? u : '');
+const shownToShoppers = r => r.status === 'checked' && !r.hidden && (r.delivery === 'same_day' || r.delivery === 'next_day') && !SITE_SHOPS.has(r.id) && /^https:\/\//.test(r.site || '');
+async function moreShops(env, q) {
+  if (!q || BLOCKED.test(q)) return { q, shops: [] };
+  let rows = [];
+  try { rows = (await env.DB.prepare("SELECT * FROM shop_routes WHERE status = 'checked' AND delivery IN ('same_day', 'next_day')").all()).results || []; } catch { return { q, shops: [] }; }
+  const cats = ukCategories(q);
+  const shops = rows.filter(shownToShoppers).filter(r => { const s = listOf(r.sells); return s.includes('everything') ? cats.length > 0 : s.some(c => cats.includes(c)); })
+    .map(r => { const t = searchTemplate(r.search_url);
+      return { id: r.id, name: String(r.name || '').replace(/[<>]/g, '').slice(0, 60), url: t ? t.replace('{q}', encodeURIComponent(q)) : r.site, searchLink: !!t,
+        delivery: r.delivery, cutoff: String(r.cutoff || '').replace(/[<>]/g, '').slice(0, 30), fee: String(r.fee || '').replace(/[<>]/g, '').slice(0, 40),
+        checked: r.checked ? String(r.checked).slice(0, 10) : null, source: /^https:\/\/[^\s"'<>]+$/.test(r.delivery_url || '') ? r.delivery_url : '',
+        specialist: !listOf(r.sells).includes('everything') }; })
+    .sort((a, b) => (a.delivery === 'same_day' ? 0 : 1) - (b.delivery === 'same_day' ? 0 : 1) || Number(b.specialist) - Number(a.specialist) || Number(b.searchLink) - Number(a.searchLink) || a.name.localeCompare(b.name))
+    .slice(0, 6).map(({ specialist, ...x }) => x);
+  return { q, categories: cats, shops };
 }
