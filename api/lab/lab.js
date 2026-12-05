@@ -69,6 +69,7 @@ export async function trials(env) {
     const exp = EXPERIMENTS[row.id];
     if (!exp) continue;
     if (exp.paid && !env.ANTHROPIC_API_KEY) { await logLine(env, row.id, 'Lab', 'Morning trial skipped: waiting for the Claude API key.'); continue; }
+    if (exp.needs && !env[exp.needs]) { await logLine(env, row.id, 'Lab', 'Morning trial skipped: waiting for ' + exp.needs + '.'); continue; }
     const per = [];
     for (const q of TRIAL_QUERIES) { const r = await runExperiment(env, row.id, q, 'SE1', 'auto'); per.push({ q, ok: !!r.ok, found: r.summary?.found ?? null, ms: r.ms, verdict: r.verdict || r.error || '', summary: r.summary || null }); }
     const worked = per.filter(p => p.ok), avg = k => worked.length ? Math.round(10 * worked.reduce((s, p) => s + (Number(p.summary?.[k]) || 0), 0) / worked.length) / 10 : null;
@@ -86,7 +87,7 @@ export async function hourlyTry(env, at = new Date()) {
   const hour = Math.floor(at.getTime() / 3600e3), q = HOURLY_QUERIES[hour % HOURLY_QUERIES.length];
   for (const row of rows) {
     const exp = EXPERIMENTS[row.id];
-    if (!exp || exp.paid) continue;
+    if (!exp || exp.paid || (exp.needs && !env[exp.needs])) continue; // connectors waiting for their key don't fill the log with failed runs
     await runExperiment(env, row.id, q, 'SE1', 'auto-hourly');
   }
 }

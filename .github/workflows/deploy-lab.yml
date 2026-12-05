@@ -30,7 +30,7 @@ jobs:
           if [ -z "$CLOUDFLARE_API_TOKEN" ]; then echo "::notice::No CLOUDFLARE_API_TOKEN secret yet, so nothing was deployed."; echo "SKIP=1" >> "$GITHUB_ENV"; fi
       - name: Run the lab tests first
         if: env.SKIP != '1'
-        run: node api/engine/test/lab.test.mjs && node api/engine/test/lab-no-match-rescue.test.mjs
+        run: node api/engine/test/lab.test.mjs && node api/engine/test/lab-no-match-rescue.test.mjs && node api/engine/test/lab-webgains-box-feed.test.mjs
       - name: Deploy
         if: env.SKIP != '1'
         working-directory: api/lab

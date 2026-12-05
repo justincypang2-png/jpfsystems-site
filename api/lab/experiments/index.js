@@ -5,5 +5,6 @@ import openEveryShop from './open-every-shop.js';
 import claudeWebSearch from './claude-web-search.js';
 import shopPermissions from './shop-permissions.js';
 import noMatchRescue from './no-match-rescue.js';
+import webgainsBoxFeed from './webgains-box-feed.js';
 
-export const EXPERIMENTS = Object.fromEntries([ebayAsia, openEveryShop, claudeWebSearch, shopPermissions, noMatchRescue].map(e => [e.id, e]));
+export const EXPERIMENTS = Object.fromEntries([ebayAsia, openEveryShop, claudeWebSearch, shopPermissions, noMatchRescue, webgainsBoxFeed].map(e => [e.id, e]));

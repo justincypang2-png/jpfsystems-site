@@ -154,6 +154,11 @@ ok(hb === 0 && hr.length === 2 && hr.every(x => x.q === hr[0].q && HOURLY_QUERIE
 ok(!hr.some(x => x.experiment === 'claude-web-search') && claudeCalls.length === 2, 'hourly: the paid experiment never runs on its own, even with its key');
 await hourlyTry(base, new Date('2026-12-05T22:17:00Z'));
 ok(db.prepare("SELECT COUNT(DISTINCT q) AS n FROM lab_runs WHERE source = 'auto-hourly'").get().n === 2, 'hourly: a different item each hour');
+db.prepare("INSERT INTO experiments (id, title, status) VALUES ('webgains-box-feed', 'Box feed', 'building')").run();
+await hourlyTry(base, new Date('2026-12-05T23:17:00Z'));
+await trials(base);
+ok(db.prepare("SELECT COUNT(*) AS n FROM lab_runs WHERE experiment = 'webgains-box-feed'").get().n === 0, 'a connector waiting for its key is skipped by the hourly search and the morning trial');
+db.prepare("DELETE FROM experiments WHERE id = 'webgains-box-feed'").run();
 
 // 5c) Which shops allow automated price reading: robots.txt read live (and only robots.txt), combined with the shop's terms
 const { rulesFor, allowed } = await import('../../lab/experiments/shop-permissions.js');
