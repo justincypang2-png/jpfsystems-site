@@ -161,6 +161,7 @@ const app = {
       const live = [...[...tag('amazon', await amazonPromise), ...tag('cj', await cjPromise)].filter(p => words.filter(w => has(p.name.toLowerCase(), w)).length >= half),
         ...tag('ebay', await livePromise).filter(p => words.every(w => has(p.name.toLowerCase(), w)))];
       live.forEach(p => { TR[p.src].matched = (TR[p.src].matched || 0) + 1; });
+      if (trace) live.forEach(p => { const t = TR[p.src], d = p.arriveDate || 'no estimate'; t.byDay = t.byDay || {}; t.byDay[d] = (t.byDay[d] || 0) + 1; }); // when matching items would arrive
       const liveCount = {};
       rows.map(r => ({ ...r, acc: isAcc(r.name.toLowerCase()) ? 1 : 0 }))
         .sort((a, b) => a.acc - b.acc || a.score - b.score || a.price - b.price)
@@ -176,8 +177,9 @@ const app = {
       // once something faster exists, so the page leads with what arrives soonest. With nothing fast, it shows up to 6 slower ones.
       const liveFast = live.some(p => (p.speed === 'today' || p.speed === 'tomorrow') && !isAcc(p.name.toLowerCase()));
       const liveCap = speed => speed === 'today' || speed === 'tomorrow' ? 8 : liveFast ? 3 : 6;
+      // Soonest arrival first within each group (so Monday beats Wednesday when nothing comes tomorrow), then the source's own order.
       live.map((p, i) => ({ ...p, acc: isAcc(p.name.toLowerCase()) ? 1 : 0, i }))
-        .sort((a, b) => a.acc - b.acc || a.i - b.i)
+        .sort((a, b) => a.acc - b.acc || (a.arriveDate || '9').localeCompare(b.arriveDate || '9') || a.i - b.i)
         .forEach(p => {
           const g = groups[p.speed] || groups.unknown;
           const key = p.shop.toLowerCase() + '|' + p.name.toLowerCase(), n = p.shop + '|' + p.speed;

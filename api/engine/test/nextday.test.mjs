@@ -21,3 +21,16 @@ ok(later===3, 'only 3 slower items once next-day ones exist (got '+later+')');
 ok(r.findIndex(p=>p.speed==='later') > r.findLastIndex(p=>p.speed==='tomorrow'), 'next-day items come before slower ones');
 mode='slow'; r=await s('kettle model');
 ok(r.filter(p=>p.speed==='later').length===6, 'with nothing next-day, up to 6 slower items still show (got '+r.filter(p=>p.speed==='later').length+')');
+
+// Soonest first among slower items, and the trace counts arrivals by day
+mode='spread';
+const realFetch=globalThis.fetch;
+globalThis.fetch = async (u) => { u=String(u); if (u.includes('oauth2/token')||u.includes('itemLocationRegion')) return realFetch(u);
+  const item=(i,days)=>({ title:'Toaster '+i, price:{value:String(20+i)}, itemWebUrl:'https://www.ebay.co.uk/itm/t'+i, shippingOptions:[{shippingCost:{value:'0.00'}, maxEstimatedDeliveryDate: iso(days)}] });
+  return new Response(JSON.stringify({ itemSummaries: [item(1,5), item(2,4), item(3,3), item(4,5), item(5,2), item(6,6), item(7,3), item(8,4)] })); };
+const tr=await (await worker.fetch(new Request('https://api.test/search?q=toaster&area=SE1&trace=1'),env)).json();
+const dates=tr.products.filter(p=>p.speed==='later').map(p=>p.arriveDate);
+ok(dates.length===6 && dates.every((d,i)=>!i||dates[i-1]<=d), 'slower items are listed soonest first: '+dates.join(', '));
+ok(!dates.includes(new Date(Date.now()+6*864e5).toISOString().slice(0,10)), 'the slowest (6 days) is the one left out');
+const bd=tr.trace.sources.find(x=>x.id==='ebay').byDay;
+ok(bd && Object.values(bd).reduce((a,b)=>a+b,0)===8, 'trace counts eBay arrivals by day: '+JSON.stringify(bd));
