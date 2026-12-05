@@ -841,10 +841,14 @@ async function translateQuery(env, q, lang) {
   if (!q || !LANG_FOR[lang] || !env.AI) return q;
   const k = lang + '|' + q.toLowerCase();
   if (TRANSLATED.has(k)) return TRANSLATED.get(k);
+  // The larger model knows local brand names far better (Ichiran is 一蘭, not 一番); the small one is the fallback. Engine view only, so cost stays tiny.
+  const messages = [
+    { role: 'system', content: 'You translate shopping searches. Reply with only the search words in the requested language, the way a shopper in that country would type them into a shopping site. Use a brand\'s official local name only if you are sure of it; if not, keep the brand exactly as written. No quotes, no notes, one line.' },
+    { role: 'user', content: `Language: ${LANG_FOR[lang]}\nSearch: ${q}` }];
   try {
-    const out = await env.AI.run('@cf/meta/llama-3.1-8b-instruct-fast', { messages: [
-      { role: 'system', content: 'You translate shopping searches. Reply with only the search words in the requested language, the way a shopper in that country would type them into a shopping site. Keep brand names the way they are sold there. No quotes, no notes, one line.' },
-      { role: 'user', content: `Language: ${LANG_FOR[lang]}\nSearch: ${q}` }], max_tokens: 40, temperature: 0 });
+    let out;
+    try { out = await env.AI.run('@cf/meta/llama-3.3-70b-instruct-fp8-fast', { messages, max_tokens: 40, temperature: 0 }); }
+    catch { out = await env.AI.run('@cf/meta/llama-3.1-8b-instruct-fast', { messages, max_tokens: 40, temperature: 0 }); }
     const t = String((out && out.response) || '').split('\n')[0].replace(/["'<>「」“”]/g, '').trim().slice(0, 60) || q;
     if (TRANSLATED.size > 500) TRANSLATED.clear();
     TRANSLATED.set(k, t);
