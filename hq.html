@@ -92,6 +92,7 @@ iframe{width:100%;height:calc(100vh - 170px);min-height:600px;border:1px solid v
   <a href="#health">Health <span class="n" id="n-health" hidden></span></a>
   <a href="#engine">Engine</a>
   <a href="#sources">Source finder</a>
+  <a href="#direct">NoLag Direct <span class="n" id="n-direct" hidden></span></a>
   <a href="#suppliers">Suppliers</a>
   <a href="#ideas">Ideas <span class="n" id="n-ideas" hidden></span></a>
   <a href="#sandbox">Sandbox <span class="n" id="n-sandbox" hidden></span></a>
@@ -142,6 +143,20 @@ iframe{width:100%;height:calc(100vh - 170px);min-height:600px;border:1px solid v
   <ul class="list" id="src-nets"></ul>
   <h2>Every shop found</h2>
   <div id="src-list"></div>
+</section>
+
+<section class="view" id="v-direct" aria-labelledby="h-direct">
+  <h1 id="h-direct">NoLag Direct</h1>
+  <p class="sub">Online shops that sign up with NoLag themselves at <a href="./#sell" target="_blank" rel="noopener">jpfsystems.co/#sell</a> and share their product file. Each application is checked straight away; you approve it here; the products then load every 2 hours in the day and every night, and each shop gets a private page with its clicks. Statements are drafts: nothing is ever charged from here.</p>
+  <div id="dnote"></div>
+  <div class="figs" id="dfigs"></div>
+  <div id="dgroups"></div>
+  <h2>Statements</h2>
+  <div class="bar"><label>Month<input type="month" id="dmonth"></label></div>
+  <div id="dstate"></div>
+  <h2>Invite shops</h2>
+  <p class="cap">Shops the source finder found with fast delivery that haven’t applied yet. Copy the email, check it, and send it yourself from your NoLag address.</p>
+  <ul class="list" id="dinvite"></ul>
 </section>
 
 <section class="view" id="v-suppliers" aria-labelledby="h-sup">
@@ -252,10 +267,10 @@ const val=(f,v)=>f==='uk_route'?(ROUTE[v]||v):f==='status'?(STATUS[v]||v):v;
 const MKT={CN:'China',JP:'Japan',TW:'Taiwan',HK:'Hong Kong',KR:'South Korea'};
 const SELLS=['everything','food','beauty','health','electronics','fashion','toys','home','books','baby'];
 const getKey=()=>{ try{ return localStorage.getItem('nolag-control-key')||''; }catch(e){ return ''; } };
-let H=null,S=null,TODO=null,SUP=null,EDITING=null,LABD=null;
+let H=null,S=null,TODO=null,SUP=null,EDITING=null,LABD=null,DIR=null;
 
 // ---------- sections ----------
-const VIEWS=['overview','health','engine','sources','suppliers','ideas','sandbox','needs','rules','tools','settings'];
+const VIEWS=['overview','health','engine','sources','direct','suppliers','ideas','sandbox','needs','rules','tools','settings'];
 function show(){ const v=VIEWS.includes(location.hash.slice(1))?location.hash.slice(1):'overview';
   VIEWS.forEach(x=>$('v-'+x).classList.toggle('on',x===v));
   document.querySelectorAll('#nav a').forEach(a=>a.toggleAttribute('aria-current',a.getAttribute('href')==='#'+v)&&a.setAttribute('aria-current','page'));
@@ -264,6 +279,7 @@ function show(){ const v=VIEWS.includes(location.hash.slice(1))?location.hash.sl
   if(v==='rules'&&!$('rules').dataset.loaded) loadRules();
   if(v==='sandbox') loadLab();
   if(v==='sources') loadSources();
+  if(v==='direct') loadDirect();
   document.title=(v==='overview'?'':$('v-'+v).querySelector('h1').textContent+' · ')+'NoLag HQ'; }
 window.addEventListener('hashchange',()=>{ show(); window.scrollTo(0,0); });
 
@@ -324,7 +340,9 @@ function drawOverview(){
     .map(([b,s,h])=>`<a class="fig" href="${h}"><b>${esc(b)}</b><span>${esc(s)}</span></a>`).join('');
   const N=needsList(); $('ov-needs').innerHTML=N.slice(0,4).map(t=>`<li class="item"><h3>${esc(t.title)}</h3><p>${esc(t.why)}</p></li>`).join('')||'<li class="empty">Nothing waiting on you.</li>';
   const P=(H.ideas||[]).filter(i=>i.status==='proposed'), XR=LABD&&LABD.experiments?LABD.experiments.filter(x=>x.status==='ready'):[];
-  $('ov-ideas').innerHTML=[...XR.slice(0,3).map(x=>`<li class="item"><h3><span class="st ready">Sandbox</span><a href="#sandbox">${esc(x.title)}</a></h3>${x.findings?`<p>${esc(x.findings)}</p>`:''}</li>`),
+  const DW=DIR&&DIR.shops?DIR.shops.filter(x=>x.status==='applied'):[];
+  $('ov-ideas').innerHTML=[...DW.slice(0,3).map(x=>`<li class="item"><h3><span class="st ready">NoLag Direct</span><a href="#direct">${esc(x.name)} wants to sell on NoLag</a></h3><p>${esc(x.check&&x.check.verdict==='good'?'Product file looks good.':'Product file needs a look.')}</p></li>`),
+    ...XR.slice(0,3).map(x=>`<li class="item"><h3><span class="st ready">Sandbox</span><a href="#sandbox">${esc(x.title)}</a></h3>${x.findings?`<p>${esc(x.findings)}</p>`:''}</li>`),
     ...P.slice(0,3).map(i=>ideaItem(i,true))].join('')||'<li class="empty">Nothing waiting.</li>';
   $('ov-chg').innerHTML=sup&&sup.changes.length?sup.changes.slice(0,5).map(chgItem).join(''):`<li class="empty">${SUP&&SUP.locked?'Locked: save your control key in Settings.':'No changes yet.'}</li>`;
   $('ov-inc').innerHTML=(H.incidents||[]).slice(0,3).map(incItem).join('')||'<li class="empty">Nothing has gone wrong yet.</li>';
@@ -358,6 +376,87 @@ document.addEventListener('click',async e=>{ const b=e.target.closest('[data-d]'
   b.disabled=false; });
 $('addidea').addEventListener('submit',async e=>{ e.preventDefault(); const t=$('ititle').value.trim(), m=$('addmsg'); if(!t){ m.textContent='Write the idea first.'; m.className='msg bad'; return; }
   if(await post('/ideas',{action:'add',title:t,why:$('iwhy').value.trim()},m)){ m.textContent='Added and approved.'; m.className='msg good'; $('ititle').value=''; $('iwhy').value=''; load(); } });
+
+// ---------- NoLag Direct: shops that signed up themselves ----------
+const DV={good:['ok','File good'],fix:['warn','File needs fixes'],bad:['fail','File unusable']};
+const DSTATE={applied:'Waiting for you',live:'Live',paused:'Paused',rejected:'Turned down',test:'Test shop'};
+const DDEL={same_day:'Same-day',next_day:'Next-day',standard:'Standard'}, WDS=['Sun','Mon','Tue','Wed','Thu','Fri','Sat'];
+const DPLAN={free:'Free',cpc:'Per click (£)',subscription:'Monthly (£)',commission:'Commission (%)'};
+async function loadDirect(){
+  const k=getKey(), m=$('dmonth').value||new Date().toISOString().slice(0,7); $('dmonth').value=m;
+  try{ DIR=await fetch(`${API}/direct/admin?month=${m}${k?'&key='+encodeURIComponent(k):''}`,{cache:'no-store'}).then(r=>r.json()); }catch(e){ DIR={error:'The engine didn’t answer ('+e.message+').'}; }
+  drawDirect(); if(H) drawOverview();
+}
+function dcard(x){
+  const c=x.check||{}, v=DV[c.verdict]||['','Not checked'];
+  const promise=`${esc(DDEL[x.delivery]||x.delivery)}${x.cutoff?', order by '+esc(x.cutoff):''}, ${esc((x.days||[]).map(d=>WDS[d]).join(' '))}${x.fee?', '+esc(x.fee):''}`;
+  const acts=x.status==='applied'?`<button type="button" data-da="approve" data-id="${esc(x.id)}">Approve</button><button type="button" class="ghost" data-da="reject" data-id="${esc(x.id)}">Turn down</button><button type="button" class="ghost" data-da="recheck" data-id="${esc(x.id)}">Check file again</button>
+      <label class="wide" style="flex-basis:100%">Reason if you turn it down (the shop is told)<input data-reason="${esc(x.id)}" maxlength="300" placeholder="For example: most items have no price"></label>`
+    :x.status==='live'?`<button type="button" class="ghost" data-da="pause" data-id="${esc(x.id)}">Pause</button><button type="button" class="ghost" data-da="recheck" data-id="${esc(x.id)}">Check file again</button>`
+    :x.status==='paused'||x.status==='rejected'?`<button type="button" data-da="approve" data-id="${esc(x.id)}">${x.status==='paused'?'Put live again':'Approve after all'}</button>`:'';
+  const plan=['live','paused'].includes(x.status)?`<div class="acts"><label>Plan<select data-plan="${esc(x.id)}">${Object.entries(DPLAN).map(([p,l])=>`<option value="${p}"${p===x.plan?' selected':''}>${l}</option>`).join('')}</select></label>
+      <label>Rate<input data-rate="${esc(x.id)}" inputmode="decimal" value="${x.rate??''}" style="width:7em"></label><button type="button" class="small" style="align-self:flex-end" data-da="plan" data-id="${esc(x.id)}">Save plan</button></div>
+      <p class="cap">Tell the shop at least 30 days before any charge starts, as its terms say.</p>`:'';
+  return `<li class="item"><h3><span class="pill ${v[0]}">${esc(v[1])}</span>${esc(x.name)} <span class="cap">${x.site?`<a href="${esc(x.site)}" target="_blank" rel="noopener noreferrer">${esc(x.site.replace(/^https:\/\//,''))}</a>`:''}</span></h3>
+    <p>${esc(DSTATE[x.status]||x.status)}${x.status==='applied'?', applied '+esc(when(x.applied)):x.approved?(x.status==='live'?' since ':', approved ')+esc(day(x.approved)):''}. ${esc(x.contact||'')} <a href="mailto:${esc(x.email)}">${esc(x.email)}</a>${x.phone?' · '+esc(x.phone):''}</p>
+    <p>Delivery: ${promise}${x.deliveryText?` <span class="cap">“${esc(x.deliveryText)}”</span>`:''}. Sells: ${esc((x.sells||[]).join(', '))}.</p>
+    <p>File: <a href="${esc(x.feedUrl)}" target="_blank" rel="noopener noreferrer">${esc(String(x.feedUrl).slice(0,70))}</a> <span class="cap">(${esc(x.feedType||'')})</span>. ${c.items!=null?`${c.partial?'First ':''}${c.items} items, ${c.usable} usable (${c.usablePct}%).`:''}
+      ${x.products!=null?` <b>${x.products} showing on NoLag</b>, last read ${esc(when(x.feedOk))}.`:''}${x.feedError?` <span class="est">Couldn’t read it last time: ${esc(x.feedError)}</span>`:''}</p>
+    ${(c.problems||[]).length?`<ul class="cap">${c.problems.map(p=>`<li>${esc(p)}</li>`).join('')}</ul>`:''}
+    ${(c.sample||[]).length?`<p class="cap">${c.sample.slice(0,4).map(sm=>`${esc(sm.name)} £${Number(sm.price).toFixed(2)}`).join(' · ')}</p>`:''}
+    ${['live','paused','test'].includes(x.status)?`<p>Clicks in the last 30 days: <b>${x.clicks30}</b>. <a href="${esc(x.statsLink)}" target="_blank" rel="noopener">Shop’s page</a> <button type="button" class="small ghost" data-copy="${esc(x.statsLink)}">Copy its link</button></p>`:''}
+    ${x.status==='rejected'&&x.reason?`<p class="cap">Reason given: ${esc(x.reason)}</p>`:''}
+    ${plan}<div class="acts">${acts}</div><p class="msg" data-dm aria-live="polite"></p></li>`;
+}
+function drawDirect(){
+  const D=DIR||{};
+  if(D.locked){ $('dnote').innerHTML='<p class="note">Locked: type your control key in <a href="#settings">Settings</a> on this device.</p>'; $('dfigs').innerHTML=$('dgroups').innerHTML=$('dstate').innerHTML=''; return; }
+  if(D.error||!D.ready){ $('dnote').innerHTML=`<p class="note">${esc(D.error||'Not ready yet.')}</p>`; return; }
+  $('dnote').innerHTML='';
+  $('n-direct').hidden=!D.waiting; $('n-direct').textContent=D.waiting;
+  $('dfigs').innerHTML=[[D.waiting,'waiting for you'],[D.live,'live shops'],[D.products,'products showing'],[D.clicksMonth,'clicks this month']].map(([b,t])=>`<div class="fig"><b>${esc(b)}</b><span>${esc(t)}</span></div>`).join('');
+  const G=[['Waiting for your decision',['applied']],['Live',['live']],['Paused',['paused']],['Test shop (never shown to shoppers)',['test']],['Turned down',['rejected']]];
+  $('dgroups').innerHTML=G.map(([h,st])=>{ const L=(D.shops||[]).filter(x=>st.includes(x.status)); if(!L.length) return ''; const body=`<ul class="list">${L.map(dcard).join('')}</ul>`;
+    return st.includes('rejected')||st.includes('test')?`<details><summary><h2 style="display:inline">${esc(h)} (${L.length})</h2></summary>${body}</details>`:`<h2>${esc(h)}</h2>${body}`; }).join('')||'<p class="empty">No shops have applied yet. Invite some below.</p>';
+  const S=(D.shops||[]).filter(x=>x.statement);
+  $('dstate').innerHTML=S.length?`<table class="stack"><thead><tr><th>Shop</th><th>Plan</th><th class="n">Clicks</th><th class="n">Amount</th><th>Draft</th></tr></thead><tbody>${S.map(x=>{ const st=x.statement;
+    return `<tr><td data-l="Shop"><b>${esc(x.name)}</b></td><td data-l="Plan">${esc(DPLAN[st.plan]||st.plan)}${st.rate?' '+esc(st.rate):''}</td><td class="n" data-l="Clicks">${st.clicks}</td><td class="n" data-l="Amount">£${Number(st.amount).toFixed(2)}</td>
+      <td data-l="Draft"><span class="cap">${esc(st.draft)}</span> <button type="button" class="small ghost" data-copy="${esc(st.draft)}">Copy</button></td></tr>`; }).join('')}</tbody></table>
+    <p class="cap">Drafts only. NoLag never charges anyone from here; invoicing comes later, with your agreement and Stripe.</p>`:'<p class="empty">No live shops yet.</p>';
+  drawInvites();
+}
+async function drawInvites(){
+  const k=getKey(); let src; try{ src=await fetch(`${API}/sources${k?'?key='+encodeURIComponent(k):''}`,{cache:'no-store'}).then(r=>r.json()); }catch(e){ src=null; }
+  const have=new Set(((DIR&&DIR.shops)||[]).map(x=>String(x.site||'').replace(/^https:\/\/(www\.)?/,'').replace(/\/.*$/,'')));
+  const L=((src&&src.shops)||[]).filter(x=>(x.delivery==='same_day'||x.delivery==='next_day') && x.status==='checked' && x.site && !have.has(x.site.replace(/^https:\/\/(www\.)?/,'').replace(/\/.*$/,''))).slice(0,12);
+  $('dinvite').innerHTML=L.map(x=>{ const mail=`Subject: Your products on NoLag, free while we launch
+
+Hi ${x.name} team,
+
+I run NoLag (www.jpfsystems.co), a UK shopping search for people who need something soon. One search shows which shops can get the item to them today or tomorrow, with the price including delivery, and sends them straight to the shop’s own website to buy.
+
+Your ${x.delivery==='same_day'?'same-day':'next-day'} delivery is exactly what our shoppers look for, so I’d like to show your products on NoLag. It’s free while we launch, there’s no contract, and you keep the sale and the customer. If you already have a Google Shopping product file, or a Shopify or WooCommerce shop, applying takes about three minutes:
+https://www.jpfsystems.co/#sell
+
+You’d get a private page showing every click NoLag sends you.
+
+Best wishes,
+[Your name]
+NoLag, www.jpfsystems.co`;
+    return `<li class="item"><h3>${esc(x.name)} <span class="cap">${esc(x.delivery==='same_day'?'Same-day':'Next-day')}${x.cutoff?', order by '+esc(x.cutoff):''}</span></h3><div class="acts"><button type="button" class="small ghost" data-copy="${esc(mail)}">Copy invite email</button>${x.site?`<a class="btn ghost small" href="${esc(x.site)}" target="_blank" rel="noopener noreferrer" style="min-height:36px;padding:4px 12px;font-size:14px">Their site</a>`:''}</div></li>`; }).join('')||'<li class="empty">None yet: the source finder adds checked shops every hour.</li>';
+}
+document.addEventListener('click',async e=>{
+  const cp=e.target.closest('[data-copy]'); if(cp){ const was=cp.dataset.label||(cp.dataset.label=cp.textContent); try{ await navigator.clipboard.writeText(cp.dataset.copy); cp.textContent='Copied'; setTimeout(()=>{ cp.textContent=was; },1500); }catch(err){ alertMsg(cp,'Copy didn’t work in this browser: select the text and copy it by hand.'); } return; }
+  const b=e.target.closest('[data-da]'); if(!b) return;
+  const id=b.dataset.id, a=b.dataset.da, li=b.closest('li'), m=li.querySelector('[data-dm]'); const body={action:a,id};
+  if(a==='reject'){ body.reason=(li.querySelector(`[data-reason="${CSS.escape(id)}"]`)||{}).value||''; }
+  if(a==='plan'){ body.plan=li.querySelector(`[data-plan="${CSS.escape(id)}"]`).value; body.rate=Number(li.querySelector(`[data-rate="${CSS.escape(id)}"]`).value); }
+  b.disabled=true;
+  const j=await post('/direct/admin',body,m);
+  if(j){ m.textContent=a==='approve'?'Approved. Its products appear from the next update, usually within 2 hours (in the day).':a==='reject'?'Turned down. Email the shop the reason.':a==='pause'?'Paused: its products are hidden now.':a==='plan'?'Plan saved.':'Checked again.'; m.className='msg good'; setTimeout(loadDirect,900); }
+  b.disabled=false; });
+function alertMsg(el,t){ const m=el.closest('li,td')?.querySelector('[data-dm]'); if(m){ m.textContent=t; m.className='msg bad'; } }
+$('dmonth').addEventListener('change',loadDirect);
 
 // ---------- source finder: shops NoLag could connect, and how ----------
 const STAGE={live:['ok','Live on NoLag'],ready:['info','Code ready, needs approval'],route:['warn','Route found, code to build'],found:['','Route not found yet']};
@@ -565,11 +664,11 @@ function drawSettings(){
 $('keyform').addEventListener('submit',e=>{ e.preventDefault(); const v=$('ckey').value.trim(), m=$('keymsg');
   try{ if(!v) throw new Error('empty'); localStorage.setItem('nolag-control-key',v); m.textContent='Saved on this device.'; m.className='msg good'; $('ckey').value=''; }
   catch(err){ m.textContent=err.message==='empty'?'Type the key first.':'This browser won’t store it; private browsing may be on.'; m.className='msg bad'; }
-  if(H){ drawSettings(); drawOverview(); drawIdeas(); } loadSuppliers(); loadLab(); if(location.hash==='#sources') loadSources(); });
+  if(H){ drawSettings(); drawOverview(); drawIdeas(); } loadSuppliers(); loadLab(); loadDirect(); if(location.hash==='#sources') loadSources(); });
 $('keyclear').addEventListener('click',()=>{ try{ localStorage.removeItem('nolag-control-key'); }catch(e){} $('keymsg').textContent='Removed from this device.'; $('keymsg').className='msg good'; if(H){ drawSettings(); drawOverview(); } loadSuppliers(); });
 
 $('runnow').addEventListener('click',async()=>{ const b=$('runnow'); b.disabled=true; b.textContent='Checking every part…'; await load(true); b.disabled=false; b.textContent='Run checks now'; });
-show(); load().then(loadSuppliers).then(loadLab); setInterval(()=>load(),60000);
+show(); load().then(loadSuppliers).then(loadLab).then(loadDirect); setInterval(()=>load(),60000);
 }
 </script>
 </body>

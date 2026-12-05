@@ -1,0 +1,12 @@
+<?xml version="1.0" encoding="UTF-8"?>
+<!-- NoLag's own test product file. Used only to check NoLag Direct end to end. These are not real products and are never shown to shoppers
+     (the test shop is hidden from search unless ?test=1 is added). Every link goes to NoLag's test page. -->
+<rss xmlns:g="http://base.google.com/ns/1.0" version="2.0"><channel>
+<title>NoLag Test Shop</title><link>https://www.jpfsystems.co/direct-test.html</link><description>Test file for NoLag Direct</description>
+<item><g:id>t1</g:id><g:title>NoLag test item: air fryer 4L</g:title><g:link>https://www.jpfsystems.co/direct-test.html?item=t1</g:link><g:price>49.99 GBP</g:price><g:availability>in_stock</g:availability><g:brand>NoLag Test</g:brand><g:gtin>0000000000017</g:gtin><g:product_type>Home &gt; Kitchen</g:product_type></item>
+<item><g:id>t2</g:id><g:title>NoLag test item: phone charger 20W USB-C</g:title><g:link>https://www.jpfsystems.co/direct-test.html?item=t2</g:link><g:price>12.50 GBP</g:price><g:sale_price>9.99 GBP</g:sale_price><g:availability>in_stock</g:availability><g:brand>NoLag Test</g:brand><g:gtin>0000000000024</g:gtin></item>
+<item><g:id>t3</g:id><g:title>NoLag test item: HDMI cable 2m</g:title><g:link>https://www.jpfsystems.co/direct-test.html?item=t3</g:link><g:price>6.00 GBP</g:price><g:availability>in_stock</g:availability><g:brand>NoLag Test</g:brand><g:gtin>0000000000031</g:gtin></item>
+<item><g:id>t4</g:id><g:title>NoLag test item: kettle 1.7L</g:title><g:link>https://www.jpfsystems.co/direct-test.html?item=t4</g:link><g:price>24.00 GBP</g:price><g:availability>in_stock</g:availability><g:brand>NoLag Test</g:brand><g:gtin>0000000000048</g:gtin></item>
+<item><g:id>t5</g:id><g:title>NoLag test item: sold-out desk lamp</g:title><g:link>https://www.jpfsystems.co/direct-test.html?item=t5</g:link><g:price>30.00 GBP</g:price><g:availability>out_of_stock</g:availability><g:brand>NoLag Test</g:brand></item>
+<item><g:id>t6</g:id><g:title>NoLag test item: red wine gift box</g:title><g:link>https://www.jpfsystems.co/direct-test.html?item=t6</g:link><g:price>20.00 GBP</g:price><g:availability>in_stock</g:availability></item>
+</channel></rss>

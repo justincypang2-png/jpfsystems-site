@@ -147,6 +147,22 @@ const app = {
           return [{ ...r, ...extra, speed: wait === 1 ? 'tomorrow' : 'later', cutoff: null, arriveDate: wait > 1 ? londonDate(day) : null, arrive: 'Next day the shop is open' }];
         });
       }
+      // NoLag Direct shops' products: only while the shop is live and its prices are under 48 hours old. Arrival is worked out from the
+      // shop's own promise (cut-off and delivery days), and the link goes through /go so NoLag can count the click for the shop.
+      const isDirect = r => String(r.id).startsWith('direct:');
+      TR.direct = { ms: TR.feeds.ms, found: rows.filter(isDirect).length };
+      if (rows.some(isDirect)) {
+        const ds = await directShops(env), nowL = londonNow(), withTest = url.searchParams.get('test') === '1';
+        rows = rows.flatMap(r => {
+          if (!isDirect(r)) return [r];
+          const s = ds.get(String(r.id).split(':')[1]);
+          if (!s || !(s.status === 'live' || (s.status === 'test' && withTest)) || !s.feed_ok || Date.now() - Date.parse(s.feed_ok) > 48 * 3600e3) return [];
+          const a = arrival(s.delivery, s.cutoff, s.days, nowL), speed = !a ? 'later' : a.days === 0 ? 'today' : a.days === 1 ? 'tomorrow' : 'later';
+          const go = `${url.origin}/go/${s.id}?u=${encodeURIComponent(r.url)}&p=${encodeURIComponent(String(r.id).split(':').slice(2).join(':'))}${area ? '&a=' + area : ''}`;
+          return [{ ...r, direct: true, shopId: s.id, speed, cutoff: speed === 'today' ? cutoffHour(s.cutoff) : null, arriveDate: a ? a.date : null,
+            arrive: s.delivery_text || '', url: go }];
+        });
+      }
       // Someone searching "ps5" wants the console, not a controller or a case: accessories go below the real thing.
       // An item is an accessory when it has an accessory word the person didn't type: for "phone charger" a "charger cable" goes down,
       // for "hdmi cable" the cables stay up.
@@ -170,8 +186,9 @@ const app = {
           const g = groups[r.speed] || groups.unknown;
           if (seen.has(key) || g.length >= (r.local ? 12 : 8)) return; // local shops keep a place even when big shops fill the group
           seen.add(key);
-          g.push({ src: r.local ? 'local' : 'feeds', shop: r.shop, name: r.name, brand: r.brand, price: r.price, was: r.was, img: r.img, url: r.url, stock: r.stock, speed: r.speed in groups ? r.speed : 'unknown', cutoff: r.cutoff, arrive: r.arrive, fee: r.dfee, accessory: !!r.acc, updated: r.updated,
-            ...(r.local ? { local: true, collect: r.collect, shopId: r.shopId, phone: r.phone, arriveDate: r.arriveDate || undefined } : {}) });
+          g.push({ src: r.local ? 'local' : r.direct ? 'direct' : 'feeds', shop: r.shop, name: r.name, brand: r.brand, price: r.price, was: r.was, img: r.img, url: r.url, stock: r.stock, speed: r.speed in groups ? r.speed : 'unknown', cutoff: r.cutoff, arrive: r.arrive, fee: r.dfee, accessory: !!r.acc, updated: r.updated,
+            ...(r.local ? { local: true, collect: r.collect, shopId: r.shopId, phone: r.phone, arriveDate: r.arriveDate || undefined } : {}),
+            ...(r.direct ? { direct: true, shopId: r.shopId, arriveDate: r.arriveDate || undefined } : {}) });
         });
       // Next day first: a live source can fill the today and tomorrow groups (up to 8 each), but adds only 3 slower items
       // once something faster exists, so the page leads with what arrives soonest. With nothing fast, it shows up to 6 slower ones.
@@ -209,6 +226,14 @@ const app = {
       if (env.REPORT_KEY && url.searchParams.get('key') !== env.REPORT_KEY) return reply({ locked: true, error: 'Needs your control key (type it once in HQ, Settings, on this device).' }, 401);
       return reply(await supplierReport(env, (url.searchParams.get('q') || '').replace(/[<>]/g, '').replace(/\s+/g, ' ').trim().slice(0, 80), url.searchParams.get('all') === '1'));
     }
+
+    // ---------- NoLag Direct: online shops that sign up with NoLag themselves ----------
+    if (url.pathname === '/direct/apply' && req.method === 'POST') return directApply(req, env, cors, origin);
+    if (url.pathname === '/direct/stats' && req.method === 'GET') return directStats(env, url);
+    if (url.pathname === '/direct/admin' && req.method === 'GET') return directAdminGet(env, url);
+    if (url.pathname === '/direct/admin' && req.method === 'POST') return directAdminPost(req, env);
+    const goMatch = url.pathname.match(/^\/go\/([a-z0-9-]{2,50})$/);
+    if (goMatch && req.method === 'GET') return directGo(req, env, ctx, url, goMatch[1]);
 
     // ---------- source finder: which shops NoLag could connect, and the permitted route for each (private, like /suppliers) ----------
     if (url.pathname === '/sources' && req.method === 'GET') {
@@ -367,6 +392,8 @@ const app = {
     return new Response('NoLag API is running.', { headers: { ...cors, 'Content-Type': 'text/plain' } });
   },
 };
+import { checkFeed, googleRows, fromRow, parseCSV, sheetLink, fileType, hostOf, onSite, arrival, cutoffHour, dayList, feeOf, publicLink } from './engine/direct.mjs';
+
 export default {
   fetch: (req, env, ctx) => app.fetch(req, env, ctx),
   // Every 30 minutes (wrangler.toml): check every part, fix what can be fixed safely, log the rest.
@@ -381,7 +408,7 @@ const SITE = 'https://www.jpfsystems.co';
 const LANGS = ['ar', 'de', 'es', 'fr', 'hi', 'it', 'ja', 'pl', 'pt', 'yue', 'zh'];
 const CHECK_LABELS = { database: 'Database', registry: 'Shop rules file', ebay: 'eBay UK (live products)', abroad: 'eBay sellers abroad',
   search: 'Search, end to end', ai: 'Search assistant (AI)', website: 'Website', languages: 'Translations', pages: 'Engine view and NoLag HQ',
-  feeds: 'Nightly shop feeds', activity: 'Visitors (last 24 hours)', suppliers: 'Overseas supplier research (private)', deep: 'Nightly deep test' };
+  feeds: 'Nightly shop feeds', direct: 'NoLag Direct shops', activity: 'Visitors (last 24 hours)', suppliers: 'Overseas supplier research (private)', deep: 'Nightly deep test' };
 async function timed(name, fn) {
   const t = Date.now();
   try { const r = await fn(); return { name, label: CHECK_LABELS[name] || name, ms: Date.now() - t, ...r }; }
@@ -459,6 +486,14 @@ async function runChecks(env, ctx, app) {
       const day = new Date(Date.now() - 864e5).toISOString();
       const r = (await env.DB.prepare("SELECT SUM(type = 'search') AS s, SUM(type = 'click') AS c, SUM(type = 'doit') AS d FROM events WHERE ts >= ?").bind(day).all()).results[0];
       return { status: 'info', detail: `${Number(r.s) || 0} searches, ${Number(r.c) || 0} clicks to shops, ${Number(r.d) || 0} Do it for me` };
+    }),
+    timed('direct', async () => {
+      let r; try { r = (await env.DB.prepare("SELECT SUM(status = 'applied') AS waiting, SUM(status = 'live') AS live, SUM(status = 'live' AND (feed_fails >= 2 OR feed_ok IS NULL OR feed_ok < ?)) AS failing, SUM(CASE WHEN status = 'live' THEN feed_count ELSE 0 END) AS products FROM direct_shops").bind(new Date(Date.now() - 26 * 3600e3).toISOString()).all()).results[0]; }
+      catch { return { status: 'info', detail: 'NoLag Direct tables not set up yet' }; }
+      try { await env.DB.prepare('UPDATE direct_clicks SET dkey = NULL WHERE dkey IS NOT NULL AND ts < ?').bind(new Date(Date.now() - 2 * 864e5).toISOString()).run(); } catch {}
+      const n = k => Number(r[k]) || 0;
+      const detail = `${n('live')} live shop${n('live') === 1 ? '' : 's'} with ${n('products')} products; ${n('waiting')} application${n('waiting') === 1 ? '' : 's'} waiting for you`;
+      return n('failing') ? { status: 'warn', detail: detail + `; ${n('failing')} shop file${n('failing') === 1 ? '' : 's'} not read for over a day` } : { status: 'info', detail };
     }),
     timed('suppliers', async () => {
       let r; try { r = (await env.DB.prepare("SELECT COUNT(*) AS n, SUM(status = 'verified') AS v, MAX(updated) AS u FROM suppliers").all()).results[0]; }
@@ -681,9 +716,8 @@ async function ebayAbroad(env, q, area) {
 // What a UK result costs with delivery. When a shop doesn't say, count a typical £3.99, so a missing charge never makes the UK look cheaper.
 function ukTotal(p) {
   if (p.prime) return p.price;
-  const f = String(p.fee || ''); if (/free/i.test(f)) return p.price;
-  const m = f.match(/£\s*(\d+(?:\.\d+)?)/);
-  return p.price + (m ? parseFloat(m[1]) : 3.99);
+  const d = feeOf(p.fee, p.price);
+  return p.price + (d != null ? d : 3.99);
 }
 // Keep overseas items that cost less all-in than the cheapest UK option (or everything, cheapest first, when no UK shop has it).
 // When eBay's catalogue says it's the very same product as a UK listing (same epid), say exactly how much less it is.
@@ -1077,4 +1111,204 @@ async function moreShops(env, q) {
     .sort((a, b) => (a.delivery === 'same_day' ? 0 : 1) - (b.delivery === 'same_day' ? 0 : 1) || Number(b.specialist) - Number(a.specialist) || Number(b.searchLink) - Number(a.searchLink) || a.name.localeCompare(b.name))
     .slice(0, 6).map(({ specialist, ...x }) => x);
   return { q, categories: cats, shops };
+}
+
+// ---------- NoLag Direct ----------
+// Online shops sign up on the site (#sell) with their own product file. The engine checks the file straight away (first 100 items),
+// JP approves in HQ, the importer then reads the whole file every 2 hours in the day and every night, and /search shows the products
+// with links through /go, which counts each click for the shop's stats page and its monthly statement. Nothing is ever charged here.
+const DIRECT_DELIVERY = ['same_day', 'next_day', 'standard'];
+const DIRECT_SELLS = ['electronics', 'home', 'beauty', 'health', 'baby', 'toys', 'fashion', 'books', 'food', 'diy', 'gifts', 'sports', 'pets', 'everything'];
+const DIRECT_PLANS = ['free', 'cpc', 'subscription', 'commission'];
+let DIRECT = null, DIRECT_T = 0;
+async function directShops(env) {
+  if (DIRECT && Date.now() - DIRECT_T < 2 * 60 * 1000) return DIRECT;
+  try { DIRECT = new Map(((await env.DB.prepare('SELECT id, name, site, host, status, delivery, cutoff, days, fee, delivery_text, feed_ok FROM direct_shops').all()).results || []).map(s => [s.id, s])); }
+  catch { DIRECT = new Map(); }
+  DIRECT_T = Date.now(); return DIRECT;
+}
+const djson = (b, status = 200, extra = {}) => new Response(JSON.stringify(b), { status, headers: { 'Content-Type': 'application/json', 'Access-Control-Allow-Origin': '*', 'Cache-Control': 'no-store', ...extra } });
+const clean = (v, max) => String(v ?? '').replace(/[<>\u0000-\u001f]/g, ' ').replace(/\s+/g, ' ').trim().slice(0, max);
+const slugOf = t => String(t || '').toLowerCase().normalize('NFKD').replace(/[^a-z0-9]+/g, '-').replace(/^-+|-+$/g, '').slice(0, 30) || 'shop';
+const APPLY_HITS = new Map();
+
+// Reads the start of a shop's file (about 300 KB, the first 100 items) for an instant check. The full file is read by the importer.
+async function sampleFeed(feedUrl) {
+  if (!publicLink(feedUrl)) throw new Error('the link isn’t a public web address');
+  const type = fileType(feedUrl), limit = 300000;
+  const read = async u => {
+    const r = await fetch(u, { headers: { 'User-Agent': 'NoLag product file check (the shop sent us this link)', Accept: '*/*' }, signal: AbortSignal.timeout(8000), redirect: 'follow' });
+    if (!r.ok) throw new Error('the link answered ' + r.status);
+    const reader = r.body.getReader(), parts = []; let size = 0;
+    while (size < limit) { const { done, value } = await reader.read(); if (done) break; parts.push(value); size += value.length; }
+    try { reader.cancel(); } catch {}
+    let bytes = new Uint8Array(size), o = 0; for (const p of parts) { bytes.set(p, o); o += p.length; }
+    if (bytes[0] === 0x1f && bytes[1] === 0x8b) { // gzip: unpack what arrived
+      const ds = new DecompressionStream('gzip'), w = ds.writable.getWriter(); w.write(bytes).catch(() => {}); w.close().catch(() => {});
+      const rd = ds.readable.getReader(), out = []; let n = 0;
+      try { while (n < limit * 4) { const { done, value } = await rd.read(); if (done) break; out.push(value); n += value.length; } } catch {}
+      bytes = new Uint8Array(n); o = 0; for (const p of out) { bytes.set(p, o); o += p.length; }
+    }
+    return { text: new TextDecoder().decode(bytes), cut: size >= limit };
+  };
+  if (type === 'sheet') { const { text, cut } = await read(sheetLink(feedUrl)); const rows = parseCSV(text); if (cut) rows.pop(); return { items: rows.slice(0, 100).map(fromRow), type, partial: cut || rows.length > 100 }; }
+  if (type === 'google') { const { text, cut } = await read(feedUrl); const rows = googleRows(text, 101); return { items: rows.slice(0, 100).map(fromRow), type, partial: cut || rows.length > 100 }; }
+  const base = new URL(feedUrl).origin;
+  try {
+    const j = JSON.parse((await read(base + '/products.json?limit=100')).text);
+    if (!Array.isArray(j.products)) throw new Error('not Shopify');
+    return { type: 'shopify', partial: j.products.length >= 100, items: j.products.map(p => { const vs = p.variants || [], av = vs.filter(v => v.available !== false), v = [...(av.length ? av : vs)].sort((a, b) => Number(a.price) - Number(b.price))[0] || {};
+      return { id: String(p.id), name: p.title, price: Number(v.price) || null, was: Number(v.compare_at_price) > Number(v.price) ? Number(v.compare_at_price) : null, url: `${base}/products/${p.handle}`, img: p.images?.[0]?.src || '',
+        stock: vs.some(x => 'available' in x) ? (av.length ? 'in' : 'out') : null, brand: p.vendor || '', cat: p.product_type || '', barcode: v.barcode || '' }; }) };
+  } catch {
+    const ps = JSON.parse((await read(base + '/wp-json/wc/store/v1/products?per_page=100')).text);
+    if (!Array.isArray(ps)) throw new Error('NoLag couldn’t find products at that link');
+    return { type: 'woocommerce', partial: ps.length >= 100, items: ps.map(p => { const d = 10 ** (p.prices?.currency_minor_unit ?? 2), price = Number(p.prices?.price) / d, reg = Number(p.prices?.regular_price) / d;
+      return { id: String(p.id), name: String(p.name || ''), price: Math.round(price * 100) / 100, was: reg > price ? reg : null, url: p.permalink, img: p.images?.[0]?.src || '',
+        stock: p.is_in_stock === false ? 'out' : p.is_in_stock ? 'in' : null, brand: '', cat: p.categories?.[0]?.name || '', barcode: '', currency: p.prices?.currency_code || 'GBP' }; }) };
+  }
+}
+async function quickCheck(shop) {
+  try { const s = await sampleFeed(shop.feed_url); return { type: s.type, check: checkFeed(s.items, shop, { partial: s.partial }) }; }
+  catch (e) { return { type: fileType(shop.feed_url), check: checkFeed([], shop, { error: clean(e.message, 160) }) }; }
+}
+
+async function directApply(req, env, cors, origin) {
+  const reply = (b, status = 200) => new Response(JSON.stringify(b), { status, headers: { ...cors, 'Content-Type': 'application/json' } });
+  if (!ALLOWED_ORIGINS.includes(origin)) return reply({ ok: false, error: 'Please apply from www.jpfsystems.co.' }, 403);
+  const text = await req.text();
+  if (text.length > 6000) return reply({ ok: false, error: 'That’s too long.' }, 413);
+  let b; try { b = JSON.parse(text); } catch { return reply({ ok: false, error: 'Something went wrong. Please try again.' }, 400); }
+  if (b.website2) return reply({ ok: true, id: 'received' }); // the hidden spam-trap field was filled in: pretend all is well
+  const ip = req.headers.get('CF-Connecting-IP') || '', now = Date.now(), hits = (APPLY_HITS.get(ip) || []).filter(t => now - t < 3600e3);
+  if (hits.length >= 3) return reply({ ok: false, error: 'You’ve sent a few applications already. Please try again in an hour.' }, 429);
+  hits.push(now); APPLY_HITS.set(ip, hits); if (APPLY_HITS.size > 2000) APPLY_HITS.clear();
+  const f = { name: clean(b.name, 80), site: clean(b.site, 200), contact: clean(b.contact, 80), email: clean(b.email, 120).toLowerCase(), phone: clean(b.phone, 30),
+    feed: clean(b.feed, 500), delivery: String(b.delivery || ''), cutoff: clean(b.cutoff, 5), fee: clean(b.fee, 60), deliveryText: clean(b.deliveryText, 120), notes: clean(b.notes, 500) };
+  const errors = {};
+  if (f.name.length < 2) errors.name = 'Enter your shop’s name.';
+  if (!/^https:\/\/[^\s"'<>]+\.[^\s"'<>]+$/.test(f.site) || !hostOf(f.site)) errors.site = 'Enter your shop’s web address, starting https://';
+  if (f.contact.length < 2) errors.contact = 'Enter your name.';
+  if (!/^[^\s@]+@[^\s@]+\.[^\s@]{2,}$/.test(f.email)) errors.email = 'Enter an email address, like name@yourshop.co.uk.';
+  if (!/^https:\/\/[^\s"'<>]+$/.test(f.feed)) errors.feed = 'Enter the link to your product file, starting https://';
+  else if (!publicLink(f.feed)) errors.feed = 'This link must be a public web address, like https://www.yourshop.co.uk/feed.xml';
+  if (!DIRECT_DELIVERY.includes(f.delivery)) errors.delivery = 'Choose how fast you deliver.';
+  if (f.cutoff && cutoffHour(f.cutoff) == null) errors.cutoff = 'Write the time like 20:00.';
+  if ((f.delivery === 'same_day' || f.delivery === 'next_day') && !f.cutoff) errors.cutoff = 'Enter your last order time for that delivery, like 20:00.';
+  const days = (Array.isArray(b.days) ? b.days : []).map(Number).filter(d => d >= 0 && d <= 6);
+  if (!days.length) errors.days = 'Choose the days you deliver.';
+  const sells = (Array.isArray(b.sells) ? b.sells : []).filter(x => DIRECT_SELLS.includes(x));
+  if (!sells.length) errors.sells = 'Choose at least one.';
+  if (b.terms !== true) errors.terms = 'Please agree to the terms to apply.';
+  if (Object.keys(errors).length) return reply({ ok: false, errors, error: 'Please check the questions marked in red.' }, 400);
+  try { const recent = (await env.DB.prepare('SELECT COUNT(*) AS n FROM direct_shops WHERE applied > ?').bind(new Date(now - 3600e3).toISOString()).all()).results[0].n; if (recent >= 30) return reply({ ok: false, error: 'We’re getting a lot of applications right now. Please try again later today.' }, 429); }
+  catch { return reply({ ok: false, error: 'Applications aren’t open yet. Please email us instead.' }, 503); }
+  const host = hostOf(f.site);
+  const dup = (await env.DB.prepare("SELECT id FROM direct_shops WHERE host = ? AND status IN ('applied', 'live', 'paused')").bind(host).all()).results[0];
+  if (dup) return reply({ ok: false, error: 'This shop has already applied. Use the link from your first application to see where it is, or email us.' }, 409);
+  let id = slugOf(f.name);
+  if ((await env.DB.prepare('SELECT 1 FROM direct_shops WHERE id = ?').bind(id).all()).results.length) id = (id.slice(0, 24) + '-' + Math.random().toString(36).slice(2, 6));
+  const shop = { id, name: f.name, host, feed_url: f.feed, delivery: f.delivery };
+  const q = await quickCheck(shop), token = crypto.randomUUID().replace(/-/g, ''), ts = new Date().toISOString();
+  await env.DB.prepare(`INSERT INTO direct_shops (id, name, site, host, contact_name, email, phone, feed_url, feed_type, delivery, cutoff, days, fee, delivery_text, sells, notes, status, plan, rate, token, check_json, checked, applied, updated, terms)
+    VALUES (?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, 'applied', 'free', NULL, ?, ?, ?, ?, ?, ?)`)
+    .bind(id, f.name, f.site, host, f.contact, f.email, f.phone || null, f.feed, q.type, f.delivery, f.cutoff || null, days.join(','), f.fee || null, f.deliveryText || null, sells.join(','), f.notes || null,
+      token, JSON.stringify(q.check), ts, ts, ts, 'NoLag Direct terms, 5 Dec 2026').run();
+  try { await env.DB.prepare('INSERT INTO lab_log (ts, experiment, who, text) VALUES (?, NULL, ?, ?)').bind(ts, 'NoLag Direct', `New application: ${f.name} (${host}), file check: ${q.check.verdict}, ${q.check.usable} of ${q.check.items} items usable`).run(); } catch {}
+  const c = q.check;
+  return reply({ ok: true, id, statsLink: `${SITE}/shop-stats.html?shop=${id}&t=${token}`,
+    check: { verdict: c.verdict, items: c.items, usable: c.usable, partial: c.partial, problems: c.problems.slice(0, 4), sample: c.sample.slice(0, 3) } });
+}
+
+// Counts clicks NoLag sends to a shop, by day and month, and the most-clicked products, for the shop's own stats page (with its token).
+async function clickStats(env, id) {
+  const since = new Date(Date.now() - 60 * 864e5).toISOString();
+  const byDay = (await env.DB.prepare("SELECT substr(ts, 1, 10) AS day, COUNT(*) AS n FROM direct_clicks WHERE shop = ? AND ts >= ? GROUP BY day ORDER BY day").bind(id, since).all()).results || [];
+  const byMonth = (await env.DB.prepare("SELECT substr(ts, 1, 7) AS month, COUNT(*) AS n FROM direct_clicks WHERE shop = ? GROUP BY month ORDER BY month DESC LIMIT 12").bind(id).all()).results || [];
+  const top = (await env.DB.prepare("SELECT c.product, COUNT(*) AS n, MAX(p.name) AS name FROM direct_clicks c LEFT JOIN products p ON p.id = 'direct:' || c.shop || ':' || c.product WHERE c.shop = ? AND c.ts >= ? GROUP BY c.product ORDER BY n DESC LIMIT 10").bind(id, since).all()).results || [];
+  const sum = d => byDay.filter(x => x.day >= new Date(Date.now() - d * 864e5).toISOString().slice(0, 10)).reduce((a, x) => a + x.n, 0);
+  return { today: sum(0), last7: sum(6), last30: sum(29), byDay, byMonth, top: top.map(t => ({ product: t.product, name: t.name || 'An item no longer listed', clicks: t.n })) };
+}
+const shopView = s => { let check = null; try { check = JSON.parse(s.check_json || 'null'); } catch {}
+  return { id: s.id, name: s.name, site: s.site, status: s.status, delivery: s.delivery, cutoff: s.cutoff, days: dayList(s.days), fee: s.fee, deliveryText: s.delivery_text,
+    sells: String(s.sells || '').split(',').filter(Boolean), plan: s.plan || 'free', rate: s.rate, products: s.feed_count, feedOk: s.feed_ok, feedError: s.feed_error, feedFails: s.feed_fails || 0,
+    check, applied: s.applied, approved: s.approved, reason: s.reason }; };
+async function directStats(env, url) {
+  const id = String(url.searchParams.get('shop') || ''), t = String(url.searchParams.get('t') || '');
+  let s; try { s = (await env.DB.prepare('SELECT * FROM direct_shops WHERE id = ?').bind(id).all()).results[0]; } catch {}
+  if (!s || !t || s.token !== t) return djson({ ok: false, error: 'This link isn’t right. Use the link from your application email, or ask us for a new one.' }, 404);
+  return djson({ ok: true, shop: shopView(s), clicks: await clickStats(env, id), help: 'Questions: email enquiries@jpfsystems.co' });
+}
+
+// The link behind every NoLag Direct product: counts the click (once per person per item per half hour; bots not counted), then sends
+// the shopper straight to the shop's own page, tagged so the shop sees NoLag in its own analytics. Only links on the shop's own site.
+async function directGo(req, env, ctx, url, id) {
+  const s = (await directShops(env)).get(id), u = url.searchParams.get('u') || '';
+  if (!s) return Response.redirect(SITE + '/', 302);
+  if (!/^https:\/\//.test(u) || !onSite(u, s.host)) return Response.redirect(s.site || SITE + '/', 302);
+  const dest = new URL(u);
+  if (!dest.searchParams.has('utm_source')) { dest.searchParams.set('utm_source', 'nolag'); dest.searchParams.set('utm_medium', 'referral'); dest.searchParams.set('utm_campaign', 'nolag-direct'); }
+  const ua = req.headers.get('User-Agent') || '';
+  if ((s.status === 'live' || s.status === 'test') && ua && !/bot|crawl|spider|slurp|preview|facebookexternalhit|curl|wget|python|headless|monitor/i.test(ua)) {
+    const job = (async () => {
+      try {
+        const day = new Date().toISOString().slice(0, 10), ip = req.headers.get('CF-Connecting-IP') || '';
+        const dig = await crypto.subtle.digest('SHA-256', new TextEncoder().encode(`${env.REPORT_KEY || 'nolag'}|${day}|${ip}|${ua}|${u}`));
+        const dkey = [...new Uint8Array(dig)].slice(0, 8).map(x => x.toString(16).padStart(2, '0')).join('');
+        const dup = (await env.DB.prepare('SELECT 1 FROM direct_clicks WHERE dkey = ? AND ts > ?').bind(dkey, new Date(Date.now() - 30 * 60e3).toISOString()).all()).results.length;
+        if (!dup) await env.DB.prepare('INSERT INTO direct_clicks (ts, shop, product, area, dkey) VALUES (?, ?, ?, ?, ?)')
+          .bind(new Date().toISOString(), s.id, clean(url.searchParams.get('p'), 80) || null, outward(url.searchParams.get('a')) || null, dkey).run();
+      } catch { /* never block the shopper */ }
+    })();
+    if (ctx && ctx.waitUntil) ctx.waitUntil(job); else await job;
+  }
+  return new Response(null, { status: 302, headers: { Location: dest.toString(), 'Cache-Control': 'no-store', 'Referrer-Policy': 'no-referrer-when-downgrade' } });
+}
+
+// Monthly statement per shop: clicks in the month and what the agreed plan would come to. Drafts only: NoLag never charges anyone here.
+async function statementFor(env, s, month) {
+  const n = (await env.DB.prepare('SELECT COUNT(*) AS n FROM direct_clicks WHERE shop = ? AND substr(ts, 1, 7) = ?').bind(s.id, month).all()).results[0].n;
+  const rate = Number(s.rate) || 0, plan = s.plan || 'free';
+  const amount = plan === 'cpc' ? Math.round(n * rate * 100) / 100 : plan === 'subscription' ? rate : 0;
+  const cl = n === 1 ? '1 click' : `${n} clicks`;
+  const line = plan === 'free' ? `${cl} from NoLag. Free while NoLag launches: nothing to pay.`
+    : plan === 'cpc' ? `${cl} from NoLag at £${rate.toFixed(2)} a click: £${amount.toFixed(2)}.`
+    : plan === 'subscription' ? `Monthly listing: £${rate.toFixed(2)}. ${cl} from NoLag this month.`
+    : `${cl} from NoLag. Commission of ${rate}% on sales, from your own sales report.`;
+  return { shop: s.id, name: s.name, month, plan, rate, clicks: n, amount, draft: `Statement for ${s.name}, ${month}: ${line} (Draft: not sent, nothing charged.)` };
+}
+async function directAdminGet(env, url) {
+  if (!env.REPORT_KEY || url.searchParams.get('key') !== env.REPORT_KEY) return djson({ locked: true, error: 'Needs your control key (type it once in HQ, Settings, on this device).' }, 401);
+  let rows; try { rows = (await env.DB.prepare('SELECT * FROM direct_shops ORDER BY applied DESC').all()).results || []; } catch { return djson({ ready: false, error: 'The NoLag Direct tables are not set up yet.' }); }
+  const month = /^\d{4}-\d{2}$/.test(url.searchParams.get('month') || '') ? url.searchParams.get('month') : new Date().toISOString().slice(0, 7);
+  const shops = await Promise.all(rows.map(async s => ({ ...shopView(s), contact: s.contact_name, email: s.email, phone: s.phone, feedUrl: s.feed_url, feedType: s.feed_type, notes: s.notes,
+    statsLink: `${SITE}/shop-stats.html?shop=${s.id}&t=${s.token}`, clicks30: (await env.DB.prepare('SELECT COUNT(*) AS n FROM direct_clicks WHERE shop = ? AND ts >= ?').bind(s.id, new Date(Date.now() - 30 * 864e5).toISOString()).all()).results[0].n,
+    statement: ['live', 'paused', 'test'].includes(s.status) ? await statementFor(env, s, month) : null })));
+  const count = st => shops.filter(s => s.status === st).length;
+  return djson({ ready: true, month, waiting: count('applied'), live: count('live'), paused: count('paused'), products: shops.filter(s => s.status === 'live').reduce((a, s) => a + (s.products || 0), 0),
+    clicksMonth: shops.filter(s => s.statement).reduce((a, s) => a + s.statement.clicks, 0), shops });
+}
+async function directAdminPost(req, env) {
+  const text = await req.text();
+  if (text.length > 4000) return djson({ ok: false, error: 'Too long.' }, 413);
+  let b; try { b = JSON.parse(text); } catch { return djson({ ok: false, error: 'Bad request.' }, 400); }
+  if (!env.REPORT_KEY) return djson({ ok: false, error: 'Switched off until you save a control key (REPORT_KEY) in GitHub.' }, 403);
+  if (b.key !== env.REPORT_KEY) return djson({ ok: false, error: 'That control key doesn’t match the REPORT_KEY saved in GitHub.' }, 403);
+  const s = (await env.DB.prepare('SELECT * FROM direct_shops WHERE id = ?').bind(String(b.id || '')).all()).results[0];
+  if (!s) return djson({ ok: false, error: 'No such shop.' }, 404);
+  const ts = new Date().toISOString(), set = async (sql, ...v) => env.DB.prepare(`UPDATE direct_shops SET ${sql}, updated = ? WHERE id = ?`).bind(...v, ts, s.id).run();
+  const note = async t => { try { await env.DB.prepare('INSERT INTO lab_log (ts, experiment, who, text) VALUES (?, NULL, ?, ?)').bind(ts, 'JP', 'NoLag Direct: ' + t).run(); } catch {} };
+  const a = String(b.action || '');
+  if (a === 'approve') { if (!['applied', 'paused', 'rejected'].includes(s.status)) return djson({ ok: false, error: 'Only an application or a paused shop can be approved.' }, 409);
+    await set("status = 'live', approved = COALESCE(approved, ?), reason = NULL", ts); DIRECT = null; await note(`approved ${s.name}. Its products load at the next product update (within 2 hours in the day).`); return djson({ ok: true, status: 'live' }); }
+  if (a === 'pause') { if (s.status !== 'live') return djson({ ok: false, error: 'Only a live shop can be paused.' }, 409); await set("status = 'paused'"); DIRECT = null; await note(`paused ${s.name}.`); return djson({ ok: true, status: 'paused' }); }
+  if (a === 'reject') { const reason = clean(b.reason, 300); if (!reason) return djson({ ok: false, error: 'Write the reason; the shop will be told it.' }, 400);
+    await set("status = 'rejected', reason = ?", reason); DIRECT = null; await note(`turned down ${s.name}: ${reason}`); return djson({ ok: true, status: 'rejected' }); }
+  if (a === 'plan') { const plan = String(b.plan || ''), rate = Number(b.rate);
+    if (!DIRECT_PLANS.includes(plan)) return djson({ ok: false, error: 'Choose a plan.' }, 400);
+    if (plan !== 'free' && !(rate > 0 && rate <= (plan === 'commission' ? 50 : plan === 'cpc' ? 5 : 2000))) return djson({ ok: false, error: plan === 'cpc' ? 'Enter a price per click between £0.01 and £5.' : plan === 'commission' ? 'Enter a commission between 0.1% and 50%.' : 'Enter a monthly price.' }, 400);
+    await set('plan = ?, rate = ?', plan, plan === 'free' ? null : rate); await note(`${s.name}: plan set to ${plan}${plan === 'free' ? '' : ' (' + rate + ')'}. Tell the shop at least 30 days before any charge starts.`); return djson({ ok: true, plan }); }
+  if (a === 'recheck') { const q = await quickCheck(s); await set('check_json = ?, checked = ?, feed_type = ?', JSON.stringify(q.check), ts, q.type); return djson({ ok: true, check: q.check }); }
+  if (a === 'note') { await set('notes = ?', clean(b.notes, 500) || null); return djson({ ok: true }); }
+  return djson({ ok: false, error: 'Unknown action.' }, 400);
 }

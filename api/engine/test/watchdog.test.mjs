@@ -39,7 +39,7 @@ db.prepare("INSERT INTO checks (ts, run, name, status) VALUES (?, 'old', 'databa
 await tick();
 let h = await health(), C = byName(h);
 console.log(h.checks.map(c => `${c.status.padEnd(4)} ${c.label}: ${c.detail}${c.fixed ? ' [fixed: ' + c.fixed + ']' : ''} (${c.ms} ms)`).join('\n'));
-ok(h.checks.length === 12 && h.checks.find(c => c.name === 'suppliers').detail === 'No suppliers yet', 'twelve checks recorded per run, including the supplier research');
+ok(h.checks.length === 13 && h.checks.find(c => c.name === 'suppliers').detail === 'No suppliers yet' && /0 live shops/.test(h.checks.find(c => c.name === 'direct').detail), 'thirteen checks recorded per run, including the supplier research and NoLag Direct');
 ok(h.overall === 'ok', 'everything working: overall "ok"');
 ok(C.ebay.status === 'ok' && /3 live listings/.test(C.ebay.detail) && C.abroad.status === 'ok' && C.search.status === 'ok', 'eBay UK, eBay abroad and the full search all work');
 ok(C.ai.status === 'ok' && /phone charger/.test(C.ai.detail), 'the assistant turns Cantonese 充電器 into English shop words');
@@ -86,5 +86,5 @@ ok(await post({ action: 'add', title: '<script>x</script>', key: 'k3y' }) === 20
 // 6) The nightly deep test's row shows alongside the 30-minute checks, not instead of them
 db.prepare("INSERT INTO checks (ts, run, name, status, detail) VALUES (?, 'deep-x', 'deep', 'ok', '163 engine checks passed')").run(new Date(Date.now() + 1000).toISOString());
 h = await health();
-ok(h.checks.length === 13 && h.checks.find(c => c.name === 'deep').label === 'Nightly deep test', 'nightly deep test appears alongside the 12 regular checks');
+ok(h.checks.length === 14 && h.checks.find(c => c.name === 'deep').label === 'Nightly deep test', 'nightly deep test appears alongside the 13 regular checks');
 ok(h.lastRun && h.lastRun < new Date(Date.now() + 1000).toISOString(), 'last run time is the 30-minute watchdog, not the nightly test');

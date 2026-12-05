@@ -1,0 +1,112 @@
+<!DOCTYPE html>
+<html lang="en-GB">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width, initial-scale=1">
+<meta name="robots" content="noindex, nofollow">
+<meta name="referrer" content="no-referrer">
+<title>Your shop on NoLag</title>
+<link rel="icon" href="favicon.svg" type="image/svg+xml">
+<style>
+/* A shop's private page on NoLag Direct: where its application is, the clicks NoLag sends it, and the health of its product file.
+   Opened from the private link each shop gets when it applies. Same type and colours as the site. */
+@font-face{font-family:'AHN';font-weight:400;font-display:swap;src:url(fonts/ahn-latin-400.woff2) format('woff2')}
+@font-face{font-family:'AHN';font-weight:700;font-display:swap;src:url(fonts/ahn-latin-700.woff2) format('woff2')}
+@font-face{font-family:'AHN';font-weight:800;font-display:swap;src:url(fonts/ahn-latin-800.woff2) format('woff2')}
+:root{color-scheme:light dark;--bg:light-dark(#fff,#0F141C);--soft:light-dark(#F2F5FA,#18202C);--ink:light-dark(#121826,#E9EDF3);--muted:light-dark(#4A5363,#B6BECA);
+  --line:light-dark(#D5DAE3,#3B4554);--blue:light-dark(#0B5CD5,#8AB4FF);--ok:light-dark(#0E7A47,#5DD39A);--ok-t:light-dark(#E5F4EC,#123326);
+  --warn:light-dark(#8A4B00,#FFB86B);--warn-t:light-dark(#FFF3E0,#33240F);--bad:light-dark(#B3261E,#FF8A80);--bad-t:light-dark(#FDECEA,#3A1A18)}
+*{box-sizing:border-box;min-width:0}
+body{margin:0;background:var(--bg);color:var(--ink);font:17px/1.55 'AHN',system-ui,sans-serif}
+a{color:var(--blue)}:focus-visible{outline:3px solid #FFB000;outline-offset:2px}
+header{display:flex;align-items:center;gap:10px;padding:14px max(4vw,16px);border-bottom:1px solid var(--line)}
+header b{font-size:20px;font-weight:800}header span{color:var(--muted)}
+main{max-width:920px;margin:0 auto;padding:clamp(18px,4vw,40px) max(4vw,16px) 60px}
+h1{font-size:clamp(26px,4vw,38px);line-height:1.1;margin:0 0 8px;font-weight:800}
+h2{font-size:21px;margin:32px 0 10px}
+.state{display:inline-block;font-weight:700;border-radius:8px;padding:6px 12px;margin:4px 0 8px}
+.state.live,.v.good{background:var(--ok-t);color:var(--ok)}.state.applied,.state.test,.v.fix{background:var(--warn-t);color:var(--warn)}.state.paused,.state.rejected,.v.bad{background:var(--bad-t);color:var(--bad)}
+.figs{display:grid;grid-template-columns:repeat(auto-fit,minmax(150px,1fr));gap:12px;margin:16px 0 4px}
+.fig{background:var(--soft);border-radius:12px;padding:12px 16px}.fig b{display:block;font-size:30px;line-height:1.1;font-variant-numeric:tabular-nums}.fig span{color:var(--muted);font-size:15px}
+.bars{display:grid;grid-template-columns:repeat(30,minmax(0,1fr));gap:3px;align-items:end;height:130px;border-bottom:1px solid var(--line);padding-top:6px}
+.bars i{display:block;background:var(--blue);border-radius:3px 3px 0 0;min-height:2px}
+.bars i.zero{background:var(--line)}
+.axis{display:flex;justify-content:space-between;color:var(--muted);font-size:13px;margin-top:4px}
+table{width:100%;border-collapse:collapse;font-size:16px}th,td{text-align:left;padding:8px 10px;border-bottom:1px solid var(--line);vertical-align:top}
+th{font-size:14px;color:var(--muted)}td.n{text-align:right;font-variant-numeric:tabular-nums;white-space:nowrap}
+.box{border:1px solid var(--line);border-radius:12px;padding:12px 16px;margin:10px 0}
+.v{display:inline-block;font-weight:700;border-radius:6px;padding:2px 9px;font-size:14px}
+ul.p{margin:8px 0 0;padding-left:1.2em}ul.p li{margin:0 0 4px}
+.samples{display:grid;grid-template-columns:repeat(auto-fill,minmax(130px,1fr));gap:10px;margin-top:10px}
+.samples div{font-size:14px}.samples img{width:100%;aspect-ratio:1;object-fit:contain;background:var(--soft);border-radius:8px}
+.samples .nophoto{display:grid;place-items:center;width:100%;aspect-ratio:1;background:var(--soft);border-radius:8px;color:var(--muted,#5b6472);font-size:13px;text-align:center}
+.muted{color:var(--muted)}.sr{position:absolute;width:1px;height:1px;overflow:hidden;clip:rect(0 0 0 0)}
+@media(prefers-reduced-motion:reduce){*{transition:none!important}}
+</style>
+</head>
+<body>
+<header><b>NoLag</b><span>Your shop’s page</span></header>
+<main id="main">
+  <h1 id="title">Your shop on NoLag</h1>
+  <div id="body"><p class="muted">Loading…</p></div>
+</main>
+<script>
+{
+const API=(/^(localhost|127\.0\.0\.1)$/.test(location.hostname) && new URLSearchParams(location.search).get('api')) || 'https://nolag-api.justincypang2.workers.dev';
+const $=id=>document.getElementById(id);
+const esc=v=>String(v??'').replace(/[&<>"']/g,c=>({'&':'&amp;','<':'&lt;','>':'&gt;','"':'&quot;',"'":'&#39;'}[c]));
+const day=iso=>iso?new Date(iso).toLocaleDateString('en-GB',{day:'numeric',month:'short',year:'numeric'}):'';
+const when=iso=>iso?new Date(iso).toLocaleString('en-GB',{day:'numeric',month:'short',hour:'2-digit',minute:'2-digit'}):'never';
+const DEL={same_day:'Same-day delivery',next_day:'Next-day delivery',standard:'Standard delivery'};
+const WD=['Sun','Mon','Tue','Wed','Thu','Fri','Sat'];
+const PLAN={free:'Free while NoLag launches',cpc:'Price per click',subscription:'Monthly listing',commission:'Commission on sales'};
+const VERD={good:'Good: ready for NoLag',fix:'Usable, with things to fix',bad:'Can’t be used yet'};
+async function load(){
+  const q=new URLSearchParams(location.search), shop=q.get('shop')||'', t=q.get('t')||'';
+  let j; try{ j=await fetch(`${API}/direct/stats?shop=${encodeURIComponent(shop)}&t=${encodeURIComponent(t)}`,{cache:'no-store'}).then(r=>r.json()); }
+  catch(e){ $('body').innerHTML='<p>We couldn’t load your page just now. Check your connection and try again in a minute.</p>'; return; }
+  if(!j.ok){ $('title').textContent='This link isn’t right'; $('body').innerHTML=`<p>${esc(j.error||'Use the link from your application, or email enquiries@jpfsystems.co for a new one.')}</p>`; return; }
+  const s=j.shop, c=j.clicks, ch=s.check||{};
+  document.title=s.name+' on NoLag'; $('title').textContent=s.name+' on NoLag';
+  const state={applied:['applied',`Application received ${day(s.applied)}. We’re checking it and will email you within 2 working days.`],
+    live:['live',`Live on NoLag since ${day(s.approved)}. Your products show in searches for things you sell.`],
+    paused:['paused','Paused: your products aren’t showing right now. Email us if you didn’t expect this.'],
+    rejected:['rejected','Not approved this time'+(s.reason?': '+s.reason:'.')+' Reply to our email if you’d like us to look again.'],
+    test:['test','Test shop: only used to check NoLag works. Never shown to shoppers.']}[s.status]||['applied',''];
+  // the last 30 days, oldest first
+  const map=Object.fromEntries((c.byDay||[]).map(x=>[x.day,x.n])), days=[...Array(30)].map((_,i)=>{ const d=new Date(Date.now()-(29-i)*864e5).toISOString().slice(0,10); return [d,map[d]||0]; });
+  const max=Math.max(1,...days.map(d=>d[1]));
+  $('body').innerHTML=`
+  <p class="state ${esc(state[0])}">${esc(state[1])}</p>
+  <div class="figs">
+    <div class="fig"><b>${c.today}</b><span>clicks today</span></div>
+    <div class="fig"><b>${c.last7}</b><span>clicks, last 7 days</span></div>
+    <div class="fig"><b>${c.last30}</b><span>clicks, last 30 days</span></div>
+    <div class="fig"><b>${s.products??'–'}</b><span>products showing</span></div>
+  </div>
+  <h2>Clicks NoLag sent you, last 30 days</h2>
+  <div class="bars" role="img" aria-label="Clicks per day over the last 30 days: ${c.last30} in total">${days.map(([d,n])=>`<i class="${n?'':'zero'}" style="height:${Math.max(2,Math.round(100*n/max))}%" title="${esc(day(d))}: ${n} click${n===1?'':'s'}"></i>`).join('')}</div>
+  <div class="axis"><span>${esc(day(days[0][0]))}</span><span>Today</span></div>
+  <p class="muted">Each click is a shopper going from NoLag to your product page. Visits are tagged utm_source=nolag in your own analytics. We count each person once per item every half hour and ignore bots.</p>
+  ${(c.byMonth||[]).length?`<h2>By month</h2><table><thead><tr><th>Month</th><th class="n">Clicks</th></tr></thead><tbody>${c.byMonth.map(m=>`<tr><td>${esc(new Date(m.month+'-01T12:00:00Z').toLocaleDateString('en-GB',{month:'long',year:'numeric'}))}</td><td class="n">${m.n}</td></tr>`).join('')}</tbody></table>`:''}
+  ${(c.top||[]).length?`<h2>Most-clicked products, last 60 days</h2><table><thead><tr><th>Product</th><th class="n">Clicks</th></tr></thead><tbody>${c.top.map(t=>`<tr><td>${esc(t.name)}</td><td class="n">${t.clicks}</td></tr>`).join('')}</tbody></table>`:''}
+  <h2>Your product file</h2>
+  <div class="box">
+    <p><span class="v ${esc(ch.verdict||'fix')}">${esc(VERD[ch.verdict]||'Not checked yet')}</span>
+    ${s.feedOk?` Last read ${esc(when(s.feedOk))}.`:' Not read in full yet: that happens within 2 hours of going live.'}</p>
+    ${ch.items!=null?`<p>${ch.partial?'In the first part we read, ':''}${ch.items} item${ch.items===1?'':'s'} in the file, ${ch.usable} can be shown${ch.usablePct!=null?` (${ch.usablePct}%)`:''}.</p>`:''}
+    ${s.feedError?`<p><b>Last time we tried, we couldn’t read it:</b> ${esc(s.feedError)}. If this lasts 48 hours your products come off NoLag until it works again.</p>`:''}
+    ${(ch.problems||[]).length?`<p><b>To fix:</b></p><ul class="p">${ch.problems.map(p=>`<li>${esc(p)}</li>`).join('')}</ul>`:''}
+    ${(ch.sample||[]).length?`<div class="samples">${ch.sample.slice(0,6).map(x=>`<div>${x.img?`<img src="${esc(x.img)}" alt="" loading="lazy" onerror="this.replaceWith(Object.assign(document.createElement('span'),{className:'nophoto',textContent:'Photo didn’t load'}))">`:'<span class="nophoto">No photo</span>'}<div>${esc(x.name)}</div><b>£${Number(x.price).toFixed(2)}</b></div>`).join('')}</div>`:''}
+  </div>
+  <h2>Your delivery promise</h2>
+  <p>${esc(DEL[s.delivery]||'')}${s.cutoff?`, order by ${esc(s.cutoff)}`:''}, on ${esc((s.days||[]).map(d=>WD[d]).join(', '))}${s.fee?`. Charge: ${esc(s.fee)}`:''}.${s.deliveryText?` “${esc(s.deliveryText)}”`:''}</p>
+  <p class="muted">NoLag uses this to show each shopper the day their order would arrive. To change it, or anything else, email <a href="mailto:enquiries@jpfsystems.co">enquiries@jpfsystems.co</a>.</p>
+  <h2>Your plan</h2>
+  <p>${esc(PLAN[s.plan]||PLAN.free)}.${s.plan==='free'?' We’ll email you at least 30 days before any charge, and nothing is charged unless you agree.':''}</p>`;
+}
+load();
+}
+</script>
+</body>
+</html>

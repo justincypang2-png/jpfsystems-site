@@ -64,3 +64,13 @@ CREATE TABLE IF NOT EXISTS lab_cache (k TEXT PRIMARY KEY, ts TEXT, v TEXT);
 CREATE TABLE IF NOT EXISTS shop_routes (id TEXT PRIMARY KEY, name TEXT, site TEXT, market TEXT, sells TEXT, delivery TEXT, routes TEXT, needs TEXT, notes TEXT, sources TEXT, status TEXT, checked TEXT, added TEXT, updated TEXT, search_url TEXT, cutoff TEXT, fee TEXT, delivery_url TEXT, hidden INTEGER DEFAULT 0);
 -- search_url is the shop's own search page with {q}, cutoff and fee are its fast-delivery cut-off and charge, delivery_url is the page that says so,
 -- hidden means JP hid it from shoppers in HQ. Checked shops with same-day or next-day delivery are shown to shoppers under the results, through /shops.
+
+-- NoLag Direct: online shops that sign up with NoLag themselves and share their own product file.
+-- status is applied, live, paused, rejected or test. delivery is same_day, next_day or standard. cutoff is HH:MM (UK time).
+-- days is the delivery days as numbers (0 Sunday to 6 Saturday). plan is free, cpc, subscription or commission (rate in pounds or percent).
+-- token opens the shop's own stats page. check_json is the latest retail-standard check of its file.
+CREATE TABLE IF NOT EXISTS direct_shops (id TEXT PRIMARY KEY, name TEXT, site TEXT, host TEXT, contact_name TEXT, email TEXT, phone TEXT, feed_url TEXT, feed_type TEXT, delivery TEXT, cutoff TEXT, days TEXT, fee TEXT, delivery_text TEXT, sells TEXT, notes TEXT, status TEXT, plan TEXT, rate REAL, token TEXT, reason TEXT, check_json TEXT, checked TEXT, feed_ok TEXT, feed_count INTEGER, feed_error TEXT, feed_fails INTEGER, applied TEXT, approved TEXT, updated TEXT, terms TEXT);
+-- One row per click NoLag sends to a NoLag Direct shop. dkey is a code that changes every day, used only to avoid counting the same click twice,
+-- and it is wiped after 2 days. No IP address is stored.
+CREATE TABLE IF NOT EXISTS direct_clicks (id INTEGER PRIMARY KEY AUTOINCREMENT, ts TEXT, shop TEXT, product TEXT, area TEXT, dkey TEXT);
+CREATE INDEX IF NOT EXISTS idx_direct_clicks_shop ON direct_clicks (shop, ts);

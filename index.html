@@ -70,7 +70,7 @@
   .field>label,legend{display:block;font-weight:700;font-size:calc((18px) * var(--fs,1));margin:0 0 4px;padding:0}
   .help{display:block;color:var(--muted);font-size:calc((16px) * var(--fs,1));margin:0 0 8px;font-weight:400}
   fieldset{border:0;margin:22px 0 0;padding:0;min-width:0}
-  input[type=text],input[type=email],input[type=tel],input[type=url],textarea{width:100%;font:inherit;font-size:calc((18px) * var(--fs,1));color:var(--ink);background:var(--paper);border:2px solid #8A93A3;border-radius:12px;padding:12px 14px;min-height:52px}
+  input[type=text],input[type=email],input[type=tel],input[type=url],input[type=time],textarea{width:100%;font:inherit;font-size:calc((18px) * var(--fs,1));color:var(--ink);background:var(--paper);border:2px solid #8A93A3;border-radius:12px;padding:12px 14px;min-height:52px}
   textarea{min-height:96px;resize:vertical}
   input::placeholder,textarea::placeholder{color:#6B7483}
   input:hover,textarea:hover{border-color:var(--ink)}
@@ -100,7 +100,7 @@
 
   .error-msg{display:none;color:var(--err);font-weight:600;font-size:calc((16px) * var(--fs,1));margin:6px 0 0}
   .invalid .error-msg{display:block}
-  .invalid input[type=text],.invalid input[type=email],.invalid input[type=tel],.invalid textarea{border-color:var(--err)}
+  .invalid input[type=text],.invalid input[type=email],.invalid input[type=tel],.invalid input[type=url],.invalid input[type=time],.invalid textarea{border-color:var(--err)}
   .invalid .choice>span{border-color:var(--err)}
   .summary{display:none;margin-top:18px;padding:14px 16px;border-left:5px solid var(--err);background:var(--err-tint);border-radius:8px}
   .summary h3{margin:0 0 6px;font-size:calc((18px) * var(--fs,1))}
@@ -108,7 +108,7 @@
   .summary a{color:var(--err);font-weight:600}
 
   .done{display:none}
-  #ldone:not([hidden]){display:block}
+  #ldone:not([hidden]),#ddone:not([hidden]){display:block}
   .done .tick{width:52px;height:52px;border-radius:50%;background:var(--ok);display:grid;place-items:center;margin-bottom:12px}
   .done h2{margin-bottom:8px}
   .done ol{padding-left:22px;margin:12px 0 0}
@@ -156,7 +156,7 @@
   html.a11y-dark .holinote{background:#33290F;border-color:#8A6D1E}
   html.a11y-dark .pskel i{background:linear-gradient(90deg,#1A2230 25%,#232D3D 50%,#1A2230 75%);background-size:200% 100%}
   html.a11y-dark input::placeholder,html.a11y-dark textarea::placeholder{color:#9AA3B2}
-  html.a11y-dark input[type=text],html.a11y-dark input[type=email],html.a11y-dark input[type=tel],html.a11y-dark input[type=url],html.a11y-dark textarea,html.a11y-dark .aform input{border-color:#6B7483}
+  html.a11y-dark input[type=text],html.a11y-dark input[type=email],html.a11y-dark input[type=tel],html.a11y-dark input[type=url],html.a11y-dark input[type=time],html.a11y-dark textarea,html.a11y-dark .aform input{border-color:#6B7483}
   html.a11y-dark .pimg{background:#FFFFFF}
   html.a11y-dark header{background:rgba(15,20,28,.96)}
   html.a11y-dark .demobar{background:#1A2230;color:#E9EDF3;border-bottom:1px solid #3B4554}
@@ -223,7 +223,10 @@
   .pagebar{padding:18px 0 0}
   body[data-page=board] #board, body[data-page=doit] #doit, body[data-page=help] #how, body[data-page=about] #about{padding-top:20px}
   .aboutwrap p{max-width:64ch;margin:0 0 16px}
-  body[data-page=shops] .pg-shops,body[data-page=apply] .pg-apply,body[data-page=privacy] .pg-privacy{display:block} body[data-page=shops] #shops,body[data-page=apply] #apply,body[data-page=privacy] #privacy{padding-top:20px}
+  body[data-page=shops] .pg-shops,body[data-page=apply] .pg-apply,body[data-page=privacy] .pg-privacy,body[data-page=sell] .pg-sell{display:block} body[data-page=shops] #shops,body[data-page=apply] #apply,body[data-page=privacy] #privacy,body[data-page=sell] #sell{padding-top:20px}
+  .dayticks{grid-template-columns:repeat(auto-fill,minmax(88px,1fr))} .selltick{grid-template-columns:repeat(auto-fill,minmax(min(100%,250px),1fr))}
+  .dcheck{border-radius:12px;padding:12px 16px;margin:10px 0 14px;background:var(--paper);border:2px solid var(--line)} .dcheck.good{border-color:#0E7A47} .dcheck.fix{border-color:#B26A00} .dcheck.bad{border-color:var(--err)} .dcheck ul{margin:6px 0 0;padding-left:1.2em}
+  .dstats{display:flex;flex-wrap:wrap;gap:10px 16px;align-items:center} .dstats a{font-weight:700} .ghostbtn{font:inherit;font-weight:700;min-height:44px;padding:8px 14px;border-radius:10px;border:2px solid var(--blue);background:transparent;color:var(--blue);cursor:pointer}
   .applywrap{max-width:760px}
   .applycta{display:flex;flex-wrap:wrap;align-items:center;gap:10px 16px;margin:26px 0 8px} .applycta span{color:var(--muted)}
   .applyback{margin:0 0 6px} .applyback a{font-weight:700}
@@ -594,7 +597,7 @@
   .pimp{margin:0;font-size:calc((14px) * var(--fs,1));color:var(--muted)}
   .psave{margin:2px 0 0;font-size:calc((15px) * var(--fs,1));font-weight:700;color:var(--ok)}
   .pgroup summary .pabwhere{margin-left:6px}
-  .pbuy{margin-top:auto;display:flex;align-items:center;justify-content:center;min-height:48px;border-radius:12px;font-weight:700;text-decoration:none;background:var(--paper);color:var(--blue);border:2px solid var(--blue)}
+  .pbuy{margin-top:auto;display:flex;align-items:center;justify-content:center;text-align:center;padding:6px 10px;line-height:1.25;min-height:48px;border-radius:12px;font-weight:700;text-decoration:none;background:var(--paper);color:var(--blue);border:2px solid var(--blue)}
   .pcard.first .pbuy{background:var(--blue);color:var(--on-fill)}
   .pbuy:hover{background:var(--blue-tint)} .pcard.first .pbuy:hover{background:var(--blue-dark)}
   .pnote{color:var(--muted);font-size:calc((15px) * var(--fs,1));margin:0}
@@ -954,6 +957,7 @@
       <li><svg viewBox="0 0 24 24" fill="none" stroke="#0E7A47" stroke-width="2.6" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><path d="M5 12.5l4.5 4.5L19 7.5"/></svg><span><b>Checked before it goes live</b> We review every listing and only show it to postcodes you deliver to.</span></li>
     </ul>
     <p class="applycta"><a class="btn" href="#apply">Apply here</a> <span>Free, and takes about two minutes.</span></p>
+    <p class="lterms"><b>Sell online across the UK?</b> <a href="#sell">Sell on NoLag</a> shows your products to people who need them by tomorrow, wherever they are.</p>
     <h2 class="lsub">Show your products, not just your shop</h2>
     <p class="lterms">Once you're listed, you can also share your product list, so people searching for something you sell see your item and price right next to the big shops. It only shows in the postcodes you deliver to, and updates every two hours from 7am to 9pm. Choose whichever is easiest:</p>
     <ul class="lterms">
@@ -978,6 +982,114 @@
   </div>
 </div></section>
 
+<section id="sell" class="pg pg-sell"><div class="wrap applywrap">
+  <p class="enonly-note">This page is only in English for now.</p>
+  <div translate="no" lang="en">
+  <h1 class="s" tabindex="-1">Sell on NoLag</h1>
+  <p class="lead" style="font-size:calc((19px) * var(--fs,1))">For UK online shops that deliver fast. People who need something by tomorrow see your products, prices and delivery date next to the big shops, and go straight to your site to buy.</p>
+  <ul class="promises">
+    <li><svg viewBox="0 0 24 24" fill="none" stroke="#0E7A47" stroke-width="2.6" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><path d="M5 12.5l4.5 4.5L19 7.5"/></svg><span><b>Free while NoLag launches.</b> No fees, no contract. You can leave at any time.</span></li>
+    <li><svg viewBox="0 0 24 24" fill="none" stroke="#0E7A47" stroke-width="2.6" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><path d="M5 12.5l4.5 4.5L19 7.5"/></svg><span><b>Your prices stay up to date.</b> We read your product file every 2 hours in the day and every night. New items appear, sold-out ones drop off.</span></li>
+    <li><svg viewBox="0 0 24 24" fill="none" stroke="#0E7A47" stroke-width="2.6" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><path d="M5 12.5l4.5 4.5L19 7.5"/></svg><span><b>You keep the sale and the customer.</b> Shoppers buy on your own website. We never take payments or change your prices.</span></li>
+    <li><svg viewBox="0 0 24 24" fill="none" stroke="#0E7A47" stroke-width="2.6" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><path d="M5 12.5l4.5 4.5L19 7.5"/></svg><span><b>See what NoLag sends you.</b> A private page shows your clicks each day and your most-clicked products.</span></li>
+  </ul>
+  <p class="applycta"><a class="btn" href="#sellform">Apply here</a> <span>Takes about three minutes. We check your product file straight away.</span></p>
+  <h2 class="lsub">What we need from you</h2>
+  <ul class="lterms">
+    <li><b>Your product file.</b> The link to the file you already make for Google Shopping (in Google Merchant Center it often ends in .xml or .txt). Or just your web address if you sell on Shopify or WooCommerce. Or a Google Sheet with name, price, link and in stock: <a href="local-shop-template.csv" download>download the template</a>.</li>
+    <li><b>Your delivery promise.</b> How fast you deliver, your last order time, the days you deliver and the charge. NoLag uses it to show each shopper the day their order would arrive.</li>
+  </ul>
+  <h2 class="lsub">How your products are shown</h2>
+  <p class="lterms">Your products appear when someone searches for something you sell. Results are ordered by when the item would arrive, then by price including delivery, then by how well it matches the search. While NoLag launches, no shop can pay for a higher place. Each product links to your own product page, tagged with utm_source=nolag so you can see the visits in your own analytics.</p>
+  <h2 class="lsub" id="sellterms">Terms for selling on NoLag</h2>
+  <ul class="lterms">
+    <li>You must own the shop or be allowed to list it, and keep your product file accurate: prices in pounds, links to your own website, and items you can deliver as promised.</li>
+    <li>No alcohol, tobacco, vapes, medicines, weapons or adult products. Items like these in your file are left out automatically.</li>
+    <li>It’s free while NoLag launches. If we ever introduce a charge (per click, a monthly listing, or a commission on sales), we’ll email you at least 30 days before, with the price, and nothing is charged unless you agree to it.</li>
+    <li>If we can’t read your file for 48 hours, your products are taken off NoLag until it works again, so shoppers never see old prices. We’ll tell you what went wrong.</li>
+    <li>We may pause or remove a listing that breaks these terms or gets repeated complaints. We’ll email you the reason, and you can reply to ask us to look again.</li>
+    <li>We’ll email you at least 15 days before we change these terms, and 30 days before we end a listing, unless the law or a serious breach means we must act sooner. You can leave at any time: email us and we take your products off within a working day.</li>
+    <li>We only use your details to run your listing and to contact you about it. We count the clicks NoLag sends you without storing shoppers’ IP addresses.</li>
+    <li>Questions or complaints: email <span class="contactline"></span>. We aim to reply within 2 working days.</li>
+  </ul>
+  <h2 class="lsub" id="sellform" tabindex="-1">Apply to sell on NoLag</h2>
+  <div class="card applycard" id="sellcard">
+    <form id="df" novalidate>
+      <p class="hint">Questions marked optional can be left blank.</p>
+      <p class="error-msg lsum" id="df-sum" role="alert" tabindex="-1">Please check the questions marked in red.</p>
+      <div class="field" id="dff-name"><label for="d-name">Shop name</label>
+        <input type="text" id="d-name" autocomplete="organization" maxlength="80" aria-describedby="d-name-err"><p class="error-msg" id="d-name-err">Enter your shop’s name.</p></div>
+      <div class="field" id="dff-site"><label for="d-site">Shop website</label>
+        <input type="url" id="d-site" inputmode="url" placeholder="https://www.yourshop.co.uk" aria-describedby="d-site-err"><p class="error-msg" id="d-site-err">Enter your shop’s web address, starting https://</p></div>
+      <div class="field" id="dff-contact"><label for="d-contact">Your name</label>
+        <input type="text" id="d-contact" autocomplete="name" maxlength="80" aria-describedby="d-contact-err"><p class="error-msg" id="d-contact-err">Enter your name.</p></div>
+      <div class="field" id="dff-email"><label for="d-email">Email</label>
+        <span class="help" id="d-email-help">Ideally an address at your shop’s website. We send your listing details and any updates here.</span>
+        <input type="email" id="d-email" autocomplete="email" aria-describedby="d-email-help d-email-err"><p class="error-msg" id="d-email-err">Enter an email address, like name@yourshop.co.uk.</p></div>
+      <div class="field" id="dff-phone"><label for="d-phone">Phone <span class="opt-tag">(optional)</span></label>
+        <input type="tel" id="d-phone" autocomplete="tel" style="max-width:260px"></div>
+      <div class="field" id="dff-feed"><label for="d-feed">Link to your product file</label>
+        <span class="help" id="d-feed-help">Your Google Shopping file link, your Shopify or WooCommerce web address, or a shared Google Sheet.</span>
+        <input type="url" id="d-feed" inputmode="url" placeholder="https://" aria-describedby="d-feed-help d-feed-err"><p class="error-msg" id="d-feed-err">Enter the link to your product file, starting https://</p></div>
+      <fieldset id="dff-delivery" aria-describedby="d-delivery-err"><legend>How fast do you deliver?</legend>
+        <div class="ticks">
+          <label><input type="radio" name="ddel" value="same_day"> Same-day delivery to much of the UK</label>
+          <label><input type="radio" name="ddel" value="next_day"> Next-day delivery to most of the UK</label>
+          <label><input type="radio" name="ddel" value="standard"> Standard delivery (2 days or more)</label>
+        </div><p class="error-msg" id="d-delivery-err">Choose how fast you deliver.</p></fieldset>
+      <div class="field" id="dff-cutoff"><label for="d-cutoff">Last order time for that delivery <span class="opt-tag" id="d-cutoff-opt" hidden>(optional)</span></label>
+        <span class="help" id="d-cutoff-help">UK time. For example, 20:00 if orders by 8pm arrive the next day.</span>
+        <input type="time" id="d-cutoff" style="max-width:180px" aria-describedby="d-cutoff-help d-cutoff-err"><p class="error-msg" id="d-cutoff-err">Enter your last order time, like 20:00.</p></div>
+      <fieldset id="dff-days" aria-describedby="d-days-err"><legend>Days you deliver</legend>
+        <div class="ticks dayticks">
+          <label><input type="checkbox" name="dday" value="1" checked> Mon</label><label><input type="checkbox" name="dday" value="2" checked> Tue</label>
+          <label><input type="checkbox" name="dday" value="3" checked> Wed</label><label><input type="checkbox" name="dday" value="4" checked> Thu</label>
+          <label><input type="checkbox" name="dday" value="5" checked> Fri</label><label><input type="checkbox" name="dday" value="6"> Sat</label>
+          <label><input type="checkbox" name="dday" value="0"> Sun</label>
+        </div><p class="error-msg" id="d-days-err">Choose the days you deliver.</p></fieldset>
+      <div class="field" id="dff-fee"><label for="d-fee">Delivery charge <span class="opt-tag">(optional)</span></label>
+        <input type="text" id="d-fee" maxlength="60" placeholder="For example: £4.99, free over £50"></div>
+      <div class="field" id="dff-dtext"><label for="d-dtext">Your delivery promise in your words <span class="opt-tag">(optional)</span></label>
+        <input type="text" id="d-dtext" maxlength="120" placeholder="For example: Order by 8pm Monday to Friday for next-day delivery"></div>
+      <fieldset id="dff-sells" aria-describedby="d-sells-err"><legend>What do you sell?</legend>
+        <div class="ticks selltick">
+          <label><input type="checkbox" name="dsell" value="electronics"> Phones, tech and electricals</label>
+          <label><input type="checkbox" name="dsell" value="home"> Home and kitchen</label>
+          <label><input type="checkbox" name="dsell" value="diy"> DIY and garden</label>
+          <label><input type="checkbox" name="dsell" value="gifts"> Gifts and flowers</label>
+          <label><input type="checkbox" name="dsell" value="toys"> Toys and games</label>
+          <label><input type="checkbox" name="dsell" value="beauty"> Beauty and personal care</label>
+          <label><input type="checkbox" name="dsell" value="health"> Health (not medicines)</label>
+          <label><input type="checkbox" name="dsell" value="baby"> Baby</label>
+          <label><input type="checkbox" name="dsell" value="fashion"> Clothes and shoes</label>
+          <label><input type="checkbox" name="dsell" value="sports"> Sports and fitness</label>
+          <label><input type="checkbox" name="dsell" value="pets"> Pets</label>
+          <label><input type="checkbox" name="dsell" value="books"> Books and stationery</label>
+          <label><input type="checkbox" name="dsell" value="food"> Food and drink (no alcohol)</label>
+        </div><p class="error-msg" id="d-sells-err">Choose at least one.</p></fieldset>
+      <div class="field" id="dff-notes"><label for="d-notes">Anything else we should know? <span class="opt-tag">(optional)</span></label>
+        <textarea id="d-notes" maxlength="500" rows="3"></textarea></div>
+      <fieldset id="dff-agree" aria-describedby="d-agree-err"><legend class="sr">Confirm</legend>
+        <div class="ticks">
+          <label><input type="checkbox" id="d-owner"> I own this shop or I’m allowed to list it</label>
+          <label><input type="checkbox" id="d-terms"> I agree to the <a href="#sellterms">terms for selling on NoLag</a></label>
+        </div>
+        <p class="error-msg" id="d-agree-err">Tick both boxes to continue.</p></fieldset>
+      <div class="hp" aria-hidden="true"><label>Leave this empty<input type="text" name="website2" tabindex="-1" autocomplete="off"></label></div>
+      <button class="go" type="submit">Send my application</button>
+      <p class="error-msg" id="d-senderr" role="alert">Your application didn’t send. Check your connection and press Send my application again, or email <span class="contactline"></span>.</p>
+    </form>
+    <div class="done" id="ddone" tabindex="-1" hidden>
+      <h2>Thanks, we’ve got your application</h2>
+      <div id="dcheck" aria-live="polite"></div>
+      <p>We’ll look at it and email you within 2 working days. Once you’re live, your products appear in searches from the next update, usually within 2 hours.</p>
+      <p><b>Keep this link.</b> It’s your private page: it shows where your application is and, once you’re live, the clicks NoLag sends you.</p>
+      <p class="dstats"><a id="dstatslink" href="#">Open your NoLag page</a> <button type="button" class="ghostbtn" id="dcopy">Copy the link</button></p>
+    </div>
+  </div>
+  </div>
+</div></section>
+
 <section id="privacy" class="pg pg-privacy"><div class="wrap applywrap">
   <p class="enonly-note">This page is only in English for now.</p>
   <div translate="no" lang="en">
@@ -990,6 +1102,8 @@
     <li><b>Searches.</b> What you searched for, your postcode area (like SE15, never your full postcode), which shop you tapped and when. No names, no IP addresses, no cookies. We use this to make results better and to see which shops help people.</li>
     <li><b>Do it for me requests.</b> The item, the delivery postcode, when you need it, your first name and your mobile or email. We use these to find and order the item for you and to keep you updated.</li>
     <li><b>Shop listings.</b> The shop's details and a contact name, email and phone, to check and run the listing. If a shop shares its product list, we read it every two hours in the day to show its products.</li>
+    <li><b>Shops that sell on NoLag.</b> The shop’s details, a contact name, email and phone, its delivery promise and the link to its product file, to check and run its listing. We read that file every 2 hours in the day and every night.</li>
+    <li><b>Clicks to those shops.</b> When you tap a product from a shop that sells on NoLag, we count the click for that shop, with the item and your postcode area. To avoid counting the same click twice we use a code made from your connection that changes every day and is deleted after 2 days. We never store your IP address.</li>
     <li><b>Use my location.</b> Only when you tap the button. Your browser sends your location to postcodes.io, a free UK postcode service, to find the nearest postcode. NoLag never receives or keeps your location.</li>
     <li><b>On your device only.</b> Your language, accessibility settings, last postcode, recent searches and whether you have Amazon Prime are saved in your browser and never sent to us. Clearing this site's data removes them.</li>
   </ul>
@@ -1132,7 +1246,7 @@
 <footer><div class="wrap">
   <div><b style="color:var(--ink)">NoLag</b>. Your 25th hour. Part of <a href="/jpf/">J.P. Freglien Systems</a>, London. <span class="contactline"></span></div>
   <p class="amzfoot" translate="no" lang="en" hidden>As an Amazon Associate, NoLag earns from qualifying purchases.</p>
-  <ul class="flinks"><li><a href="#board">Open now</a></li><li><a href="#doit">Do it for me</a></li><li><a href="#help">How it works</a></li><li><a href="#faq">Questions</a></li><li><a href="#about">About</a></li><li><a href="#shops">List your shop</a></li><li id="privlink" hidden><a href="#privacy">Privacy</a></li><li><button type="button" id="a11yfoot" aria-haspopup="dialog" aria-controls="a11y">Accessibility</button></li><li><button type="button" id="langfoot" aria-haspopup="dialog" aria-controls="langdlg">Language</button></li></ul>
+  <ul class="flinks"><li><a href="#board">Open now</a></li><li><a href="#doit">Do it for me</a></li><li><a href="#help">How it works</a></li><li><a href="#faq">Questions</a></li><li><a href="#about">About</a></li><li><a href="#shops">List your shop</a></li><li><a href="#sell">Sell on NoLag</a></li><li id="privlink" hidden><a href="#privacy">Privacy</a></li><li><button type="button" id="a11yfoot" aria-haspopup="dialog" aria-controls="a11y">Accessibility</button></li><li><button type="button" id="langfoot" aria-haspopup="dialog" aria-controls="langdlg">Language</button></li></ul>
 </div></footer>
 
 <dialog class="a11y" id="langdlg" aria-labelledby="lang-t"><div class="a11yin">
@@ -2038,12 +2152,21 @@
     return null;
   }
   let hasPrime=false; try{ hasPrime=localStorage.getItem('nolag-prime')==='1'; }catch(e){}
+  document.addEventListener('error',e=>{ const i=e.target; if(i && i.tagName==='IMG' && i.dataset.ph==='1'){ i.dataset.ph='0'; i.src=phImg('No photo'); } },true);
   function totalOf(p){ // item + delivery when the shop says what delivery costs (+ import VAT and fees paid on delivery, for some items from abroad)
     if(p.prime) return {v:p.price, known:hasPrime}; // free with Prime; without it Amazon shows its charge at checkout
-    const f=String(p.fee||''), imp=p.importEst||0;
-    if(/free/i.test(f)) return {v:p.price+imp, known:true};
-    const m=f.match(/£\s*(\d+(?:\.\d+)?)/);
-    return m ? {v:p.price+parseFloat(m[1])+imp, known:true} : {v:p.price+imp, known:false};
+    const imp=p.importEst||0, d=feeOf(p.fee,p.price);
+    return d!=null ? {v:p.price+d+imp, known:true} : {v:p.price+imp, known:false};
+  }
+  // What delivery costs for this item, from the shop's own words: "Free delivery" = 0; "£3.99, free over £40" = £3.99 for a £19 item
+  // and free for a £45 one; "£5.99 next-day" = £5.99. Unknown wording gives null, so the total says "plus delivery" instead of guessing.
+  function feeOf(fee,price){
+    const f=String(fee||''); if(!f) return null;
+    const over=f.match(/free[^£]*?(?:over|above|from|when you spend|on orders (?:of|over)|orders over)\s*£\s*(\d+(?:\.\d+)?)/i);
+    const amounts=[...f.matchAll(/£\s*(\d+(?:\.\d+)?)/g)].map(x=>parseFloat(x[1]));
+    if(over){ const t=parseFloat(over[1]); if(price>=t) return 0; const other=amounts.filter(a=>a!==t); return other.length?other[0]:null; }
+    if(/free/i.test(f)) return 0;
+    return amounts.length?amounts[0]:null;
   }
   // Items from abroad: the price at your door. Up to £135 eBay adds the UK VAT at checkout; above that the buyer pays it, a courier fee and any duty on delivery.
   function abroadLines(p){
@@ -2141,7 +2264,7 @@
       const badge=pk ? `<span class="pbadge ${pk}">${pk==='best'?'Best pick':pk==='fast'?'Fastest':'Cheapest'}</span>` : '';
       const stock = p.stock==='in' ? '<p class="pstock in">In stock</p>' : p.stock==='low' ? '<p class="pstock low">Only a few left</p>' : '<p class="pstock">Stock not listed</p>';
       return `<li class="pcard ${g}${first?' first':''}"${pk?` data-pick="${pk}"`:''}>
-        <div class="pimg">${p.sample?'<span class="ptag">Sample</span>':''}${badge}<img src="${esc(p.img||phImg('No photo'))}" alt="" loading="lazy" referrerpolicy="no-referrer"></div>
+        <div class="pimg">${p.sample?'<span class="ptag">Sample</span>':''}${badge}<img src="${esc(p.img||phImg('No photo'))}" alt="" loading="lazy" referrerpolicy="no-referrer" data-ph="1"></div>
         <div class="pbody">
           <p class="pshop">${p.local?`<span class="notr">${shop}</span><span class="lbadge">Local shop</span>`:shop}${p.seller?`<span class="pseller">, sold by ${esc(p.seller)}</span>`:''}${p.abroad?`<span class="abadge">Ships from ${esc(p.fromName||p.from)}</span>`:''}</p>
           <h4 class="pname">${esc(p.name)}</h4>
@@ -2149,7 +2272,7 @@
           ${p.deal?`<p class="pdeal">${esc(p.deal)}</p>`:''}
           ${stock}
           <p class="parr">${arrival(p,g)}</p>
-          ${p.fee?`<p class="pfee">${esc(p.fee)}${p.prime&&!hasPrime?' (without Prime, Amazon shows the charge)':''}</p>`:''}
+          ${p.fee?`<p class="pfee">${esc(feeOf(p.fee,p.price)===0&&!/^\s*free/i.test(p.fee)?'Free delivery on this item':p.fee)}${p.prime&&!hasPrime?' (without Prime, Amazon shows the charge)':''}</p>`:''}
           ${p.abroad?abroadLines(p):flat?(()=>{ const t=totalOf(p); return t.known?`<p class="ptotal">${GBP(Math.round(t.v*100)/100)} with delivery</p>`:'<p class="ptotal">plus delivery</p>'; })():''}
           ${(()=>{ const tel=/^tel:/.test(p.url||''), loc=p.local?` data-local="${esc(p.shopId||'')}" data-act="${tel?'call':'web'}"`:'';
             return `<a class="pbuy${p.sample?' sample':''}" href="${esc(p.url)}"${tel?'':` target="_blank" rel="noopener${p.local?'':' sponsored'}"`} data-shop="${esc(p.shop.toLowerCase().slice(0,20))}" data-pos="${pos}"${loc}>${tel?'Call':p.live?'Buy on':'Buy at'} ${shop}<span class="sr">: ${esc(p.name)}, ${GBP(p.price)}${tel?'':' (opens in a new tab)'}</span></a>`; })()}
@@ -2225,7 +2348,7 @@
   // Shareable searches: jpfsystems.co/?q=ps5 opens the results; Back returns to the previous search.
   let fromHistory=false;
   // Separate pages (#board, #doit, #help) so the home page stays short. Old links like #how, #faq and #ask still work.
-  const PAGES={board:'Open now',doit:'Do it for me',help:'How it works',about:'About',shops:'List your shop',apply:'Apply to list your shop',privacy:'Privacy and how we make money'}, ALIAS={how:'help',faq:'help',fees:'doit',cover:'doit',ask:'doit',lterms:'shops',listcard:'apply'};
+  const PAGES={board:'Open now',doit:'Do it for me',help:'How it works',about:'About',shops:'List your shop',apply:'Apply to list your shop',privacy:'Privacy and how we make money',sell:'Sell on NoLag'}, ALIAS={sellform:'sell',sellterms:'sell',direct:'sell',how:'help',faq:'help',fees:'doit',cover:'doit',ask:'doit',lterms:'shops',listcard:'apply'};
   function showPage(p,anchor){
     const was=document.body.dataset.page;
     if(p) document.body.dataset.page=p; else delete document.body.dataset.page;
@@ -2561,6 +2684,52 @@
       if(!looksLikeBot(lf)) track('listing',{area:data.postcode});
     }catch(e){ $('l-senderr').classList.add('show'); btn.disabled=false; btn.textContent='Send my listing'; }
   });
+
+
+  // ---------- "Sell on NoLag" form (NoLag Direct) ----------
+  const df=$('df');
+  const ddel=()=>(df.querySelector('[name=ddel]:checked')||{}).value||'';
+  const drules={ 'dff-name':()=>$('d-name').value.trim().length>1, 'dff-site':()=>/^https:\/\/[^\s.]+\.\S+/.test($('d-site').value.trim()),
+    'dff-contact':()=>$('d-contact').value.trim().length>1, 'dff-email':()=>/^[^\s@]+@[^\s@]+\.[^\s@]{2,}$/.test($('d-email').value.trim()),
+    'dff-feed':()=>/^https:\/\/[^\s.]+\.\S+/.test($('d-feed').value.trim()), 'dff-delivery':()=>!!ddel(),
+    'dff-cutoff':()=>ddel()==='standard' || /^\d{2}:\d{2}$/.test($('d-cutoff').value), 'dff-days':()=>!!df.querySelector('[name=dday]:checked'),
+    'dff-sells':()=>!!df.querySelector('[name=dsell]:checked'), 'dff-agree':()=>$('d-owner').checked && $('d-terms').checked };
+  const DMAP={name:'dff-name',site:'dff-site',contact:'dff-contact',email:'dff-email',feed:'dff-feed',delivery:'dff-delivery',cutoff:'dff-cutoff',days:'dff-days',sells:'dff-sells',terms:'dff-agree'};
+  const dcheck=id=>{ const ok=drules[id](); $(id).classList.toggle('invalid',!ok); if(!df.querySelector('.invalid')) $('df-sum').classList.remove('show'); return ok; };
+  df.addEventListener('input',e=>{ const f=e.target.closest('.field,fieldset'); if(f && f.classList.contains('invalid') && drules[f.id]) dcheck(f.id); });
+  df.addEventListener('change',e=>{ const f=e.target.closest('fieldset'); if(f && f.classList.contains('invalid') && drules[f.id]) dcheck(f.id);
+    if(e.target.name==='ddel'){ const std=ddel()==='standard'; $('d-cutoff-opt').hidden=!std; if(std) $('dff-cutoff').classList.remove('invalid'); } });
+  ['d-site','d-feed'].forEach(id=>$(id).addEventListener('blur',()=>{ const i=$(id), v=i.value.trim(); if(v && !/^https?:\/\//i.test(v)) i.value='https://'+v;
+    else if(/^http:\/\//i.test(v)) i.value=v.replace(/^http:/i,'https:'); const f=i.closest('.field'); if(f && f.classList.contains('invalid')) dcheck(f.id); }));
+  const VERDICT={good:'Your product file looks good.',fix:'We can read your product file, but there are a few things to fix.',bad:'We couldn’t use your product file yet.'};
+  df.addEventListener('submit', async ev=>{
+    ev.preventDefault(); $('d-senderr').classList.remove('show');
+    const bad=Object.keys(drules).filter(id=>!dcheck(id));
+    if(bad.length){ $('df-sum').classList.add('show'); const f=$(bad[0]); (f.querySelector('input,textarea')||f).focus(); return; }
+    $('df-sum').classList.remove('show');
+    const vals=n=>[...df.querySelectorAll(`[name=${n}]:checked`)].map(i=>i.value);
+    const body={name:$('d-name').value.trim(), site:$('d-site').value.trim(), contact:$('d-contact').value.trim(), email:$('d-email').value.trim(), phone:$('d-phone').value.trim(),
+      feed:$('d-feed').value.trim(), delivery:ddel(), cutoff:ddel()==='standard'?'':$('d-cutoff').value, days:vals('dday').map(Number), fee:$('d-fee').value.trim(),
+      deliveryText:$('d-dtext').value.trim(), sells:vals('dsell'), notes:$('d-notes').value.trim(), terms:true, website2:df.querySelector('[name=website2]').value};
+    const btn=df.querySelector('button.go'); btn.disabled=true; btn.textContent='Checking your product file…';
+    try{
+      if(DEMO){ await new Promise(r=>setTimeout(r,600)); showDone({ok:true,statsLink:'#',check:{verdict:'good',items:120,usable:118,partial:false,problems:[],sample:[]}}); return; }
+      const r=await fetch(CONFIG.API_URL.replace(/\/$/,'')+'/direct/apply',{method:'POST',headers:{'Content-Type':'text/plain'},body:JSON.stringify(body)});
+      const j=await r.json().catch(()=>({}));
+      if(j.errors){ Object.keys(j.errors).forEach(k=>{ const id=DMAP[k]; if(id){ $(id).classList.add('invalid'); const m=$(id).querySelector('.error-msg'); if(m) m.textContent=j.errors[k]; } });
+        $('df-sum').classList.add('show'); const first=DMAP[Object.keys(j.errors)[0]]; if(first) ($(first).querySelector('input,textarea')||$(first)).focus(); throw new Error('fields'); }
+      if(!r.ok || !j.ok){ const m=$('d-senderr'); if(j.error){ m.textContent=j.error; } m.classList.add('show'); throw new Error('send'); }
+      showDone(j);
+    }catch(e){ btn.disabled=false; btn.textContent='Send my application'; if(e.message!=='fields' && e.message!=='send') $('d-senderr').classList.add('show'); }
+  });
+  function showDone(j){
+    const c=j.check||{}, v=c.verdict||'fix';
+    $('dcheck').innerHTML=`<div class="dcheck ${esc(v)}"><p><b>${esc(VERDICT[v]||VERDICT.fix)}</b> ${c.items?`We read ${c.partial?'the first ':''}${esc(c.items)} item${c.items===1?'':'s'}: ${esc(c.usable)} can be shown on NoLag.`:''}</p>${(c.problems||[]).length?`<ul>${c.problems.map(p=>`<li>${esc(p)}</li>`).join('')}</ul>`:''}</div>`;
+    const a=$('dstatslink'); a.href=j.statsLink||'#';
+    $('dcopy').onclick=async()=>{ try{ await navigator.clipboard.writeText(new URL(a.href,location.href).href); toast('Link copied.'); }catch(e){ toast('Copy didn’t work: press and hold the link to copy it.'); } };
+    df.hidden=true; const d=$('ddone'); d.hidden=false; d.focus();
+    track('listing',{area:'online'});
+  }
 
   // ---------- Languages ----------
   // English is written into the page. Other languages load from i18n/xx.json only when chosen.

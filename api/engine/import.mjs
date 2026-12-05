@@ -14,6 +14,8 @@
 // Optional: MAX_CHANGES (default 25000 a night, keeps inside D1's free daily write allowance)
 //           LOCAL_ONLY=1 reads only the local shops (the daytime runs)
 // For local testing: LOCAL_DB=/path/file.sqlite writes to a local SQLite file instead of Cloudflare.
+// 6. Reads the product file of every live NoLag Direct shop (table direct_shops: online shops that signed up with NoLag themselves),
+//    checks it to retail standard, and keeps its products fresh. A file that can't be read for 48 hours takes its products off NoLag.
 
 import { gunzipSync } from 'node:zlib';
 import { createHash } from 'node:crypto';
@@ -22,6 +24,7 @@ import { readFileSync, writeFileSync, mkdtempSync } from 'node:fs';
 import { tmpdir } from 'node:os';
 import { join, dirname } from 'node:path';
 import { fileURLToPath } from 'node:url';
+import * as DIRECT from './direct.mjs';
 
 const HERE = dirname(fileURLToPath(import.meta.url));
 const env = process.env;
@@ -172,7 +175,8 @@ export async function main() {
   await run(SCHEMA.split(';').map(s => s.trim()).filter(Boolean));
   const a = env.LOCAL_ONLY ? { changes: 0, removed: 0 } : await importAwin();
   const l = await importLocal();
-  return { changes: a.changes + l.changes, removed: a.removed + l.removed, stoppedEarly: a.stoppedEarly, local: l };
+  const dr = await importDirect();
+  return { changes: a.changes + l.changes + dr.changes, removed: a.removed + l.removed + dr.removed, stoppedEarly: a.stoppedEarly, local: l, direct: dr };
 }
 
 async function importAwin() {
@@ -234,11 +238,14 @@ async function importAwin() {
 // Each approved shop in local-shops.json can have  "list": { "url": "...", "type": "auto" }.
 // type: auto (default, worked out from the link), sheet (Google Sheet or CSV), shopify, woocommerce, google (Google Shopping file).
 const LOCAL_FILE = env.LOCAL_SHOPS_FILE || join(HERE, '..', '..', 'local-shops.json');
+const MAX_FILE = 300e6; // a product file bigger than this (unpacked) is refused rather than read into memory
 async function getText(url, ms = 20000) { // one quick try: a shop's list that fails is kept from last time and tried again in 2 hours
   const res = await fetch(url, { headers: { 'User-Agent': 'NoLag product list reader (with the shop\'s permission)', Accept: '*/*' }, signal: AbortSignal.timeout(ms) });
   if (!res.ok) throw new Error('HTTP ' + res.status);
+  if (Number(res.headers.get('content-length') || 0) > MAX_FILE) throw new Error('file too big to read');
   let buf = Buffer.from(await res.arrayBuffer());
-  if (buf[0] === 0x1f && buf[1] === 0x8b) buf = gunzipSync(buf);
+  if (buf.length > MAX_FILE) throw new Error('file too big to read');
+  if (buf[0] === 0x1f && buf[1] === 0x8b) buf = gunzipSync(buf, { maxOutputLength: MAX_FILE });
   return buf.toString('utf8');
 }
 const getJSON = async url => JSON.parse(await getText(url));
@@ -364,6 +371,64 @@ export async function importLocal() {
   await run(['DELETE FROM local_shops', ...info]);
   if (shops.length) log(`Local shops: ${changes} products added or updated, ${gone.length} removed`);
   return { changes, removed: gone.length };
+}
+
+// ---------- NoLag Direct: online shops that signed up with NoLag and shared their own product file ----------
+export async function readDirect(shop) {
+  const url = String(shop.feed_url || '').trim();
+  if (!DIRECT.publicLink(url)) throw new Error('not a public, secure web link');
+  const type = shop.feed_type && shop.feed_type !== 'auto' ? shop.feed_type : DIRECT.fileType(url);
+  if (type === 'sheet') return DIRECT.parseCSV(await getText(DIRECT.sheetLink(url), 60000)).map(DIRECT.fromRow);
+  if (type === 'google') return DIRECT.googleRows(await getText(url, 120000)).map(DIRECT.fromRow);
+  const base = new URL(url).origin;
+  if (type === 'shopify') return shopifyItems(base);
+  if (type === 'woocommerce') return wooItems(base);
+  try { return await shopifyItems(base); } catch { return wooItems(base); }
+}
+const STALE_MS = 48 * 3600e3; // prices older than this are taken off NoLag
+export async function importDirect() {
+  let shops;
+  try { shops = await d1("SELECT * FROM direct_shops WHERE status IN ('live', 'test')"); } catch (e) { log('NoLag Direct: table not ready (' + e.message + ')'); return { changes: 0, removed: 0, shops: 0 }; }
+  const existing = new Map((await d1("SELECT rid, id, h FROM products WHERE id LIKE 'direct:%'")).map(r => [r.id, r]));
+  let nextRid = (await d1('SELECT COALESCE(MAX(rid), 0) AS m FROM products'))[0].m + 1;
+  const seen = new Set(), readOk = new Set(), stmts = [], updates = []; let changes = 0;
+  for (const s of shops) {
+    const now = new Date().toISOString();
+    try {
+      const items = (await readDirect(s)).slice(0, 20000);
+      const check = DIRECT.checkFeed(items, s);
+      let count = 0;
+      for (const it of items) {
+        const p = DIRECT.directProduct(it, s);
+        if (!p || seen.has(p.id)) continue;
+        p.h = createHash('sha1').update(JSON.stringify(p)).digest('hex').slice(0, 12);
+        seen.add(p.id); count++;
+        const old = existing.get(p.id);
+        if (old && old.h === p.h) continue;
+        if (changes >= MAX_CHANGES) continue;
+        const rid = old ? old.rid : nextRid++;
+        if (old) stmts.push(`UPDATE products SET ${COLS.map(c => `${c}=${lit(p[c])}`).join(',')}, updated=${lit(now)} WHERE rid=${rid}`, `DELETE FROM pfts WHERE rowid=${rid}`);
+        else stmts.push(`INSERT INTO products (rid,id,${COLS.join(',')},updated) VALUES (${rid},${lit(p.id)},${COLS.map(c => lit(p[c])).join(',')},${lit(now)})`);
+        stmts.push(`INSERT INTO pfts (rowid,name,brand,cat) VALUES (${rid},${lit(p.name)},${lit(p.brand)},${lit(p.cat)})`);
+        changes++;
+      }
+      readOk.add(s.id);
+      updates.push(`UPDATE direct_shops SET feed_ok=${lit(now)}, feed_count=${count}, feed_error=NULL, feed_fails=0, check_json=${lit(JSON.stringify(check))}, checked=${lit(now)} WHERE id=${lit(s.id)}`);
+      log(`NoLag Direct, ${s.name}: ${count} products live from ${items.length} in its file (${check.verdict})`);
+    } catch (e) {
+      updates.push(`UPDATE direct_shops SET feed_error=${lit(String(e.message).slice(0, 200))}, feed_fails=COALESCE(feed_fails, 0) + 1 WHERE id=${lit(s.id)}`);
+      log(`NoLag Direct, ${s.name}: couldn't read its product file (${e.message}); keeping what we had for up to 48 hours`);
+    }
+  }
+  // Take off: items a shop no longer lists, every item of a shop that isn't live any more, and items whose prices are over 48 hours old.
+  const liveIds = new Set(shops.map(s => s.id));
+  const stale = new Set(shops.filter(s => !readOk.has(s.id) && (!s.feed_ok || Date.now() - Date.parse(s.feed_ok) > STALE_MS)).map(s => s.id));
+  const gone = [...existing.values()].filter(r => { const sid = r.id.split(':')[1]; return (readOk.has(sid) && !seen.has(r.id)) || !liveIds.has(sid) || stale.has(sid); });
+  gone.forEach(r => stmts.push(`DELETE FROM products WHERE rid=${r.rid}`, `DELETE FROM pfts WHERE rowid=${r.rid}`));
+  await run(stmts);
+  await run(updates);
+  if (shops.length) log(`NoLag Direct: ${changes} products added or updated, ${gone.length} removed, ${shops.length} shops`);
+  return { changes, removed: gone.length, shops: shops.length, read: readOk.size };
 }
 
 if (process.argv[1] === fileURLToPath(import.meta.url)) main().catch(e => { console.error(e); process.exit(1); });
