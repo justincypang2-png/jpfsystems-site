@@ -187,6 +187,23 @@ ok(r.j.summary.green === 0 && r.j.summary.red === 3 && r.j.summary.amber === 3 &
 const rc = robotsCalls; await call('/try/shop-permissions?q=other');
 ok(rc === 6 && robotsCalls === rc, 'robots.txt files are kept for 12 hours, not fetched every time');
 ok(r.j.shops.length === 6, 'only robots.txt is fetched from the shops (any other shop address would fail this test)');
+ok(r.j.scan === null && r.j.summary.scanChecked === 0 && /hasn’t run/.test(r.j.verdict), 'without a recent weekly scan it says so and counts nothing extra');
+const { mergeScan } = await import('../../lab/experiments/shop-permissions.js');
+const scanSum = { ts: '2026-12-06T19:08:00Z', shops: [
+  { id: 'amazon', name: 'Amazon UK', overall: 'amber' }, { id: 'lakeland', name: 'Lakeland', overall: 'green' },
+  { id: 'toolstation', name: 'Toolstation', overall: 'green' }, { id: 'ao', name: 'AO.com', overall: 'red' }, { id: 'dunelm', name: 'Dunelm', overall: 'amber' }] };
+const ms = mergeScan(scanSum, r.j.shops);
+ok(ms.checked === 5 && ms.green.join() === 'Lakeland,Toolstation' && ms.red === 2 && ms.amber === 1 && ms.corrected.join() === 'Amazon UK' && ms.date === '2026-12-06',
+  'the weekly scan is combined with the checks here: Amazon’s researched terms make it red even though the scan found no terms page');
+ok(mergeScan(null, r.j.shops) === null && mergeScan({ shops: [] }) === null, 'no scan, or an empty one, gives nothing');
+db.prepare("INSERT OR REPLACE INTO lab_cache (k, ts, v) VALUES ('permscan|summary', ?, ?)").run(new Date().toISOString(), JSON.stringify(scanSum));
+r = await call('/try/shop-permissions?q=again');
+ok(r.j.summary.scanChecked === 5 && r.j.summary.scanGreen === 2 && r.j.summary.found === 2 && r.j.summary.greenShops === 'Lakeland, Toolstation'
+  && /weekly scan of 5 shops/.test(r.j.verdict) && /not the same as permission/.test(r.j.verdict), 'a recent weekly scan is read from the lab’s store and reported in plain words');
+db.prepare("INSERT OR REPLACE INTO lab_cache (k, ts, v) VALUES ('permscan|summary', ?, ?)").run('2026-11-01T00:00:00Z', JSON.stringify(scanSum));
+r = await call('/try/shop-permissions?q=old');
+ok(r.j.summary.scanChecked === 0, 'a scan older than 8 days is ignored');
+db.prepare("DELETE FROM lab_cache WHERE k = 'permscan|summary'").run();
 
 // 6) Unknown experiment, empty search, the live engine untouched
 r = await call('/try/nope?q=x'); ok(r.status === 404, 'unknown experiment: 404');

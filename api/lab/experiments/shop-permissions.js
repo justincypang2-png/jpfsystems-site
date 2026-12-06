@@ -55,6 +55,23 @@ export function allowed(rules, path) {
 const notesIn = txt => String(txt || '').split(/\r?\n/).filter(l => /^\s*#/.test(l) && /scrap|automated|robot|crawl|agent|AI\b|LLM/i.test(l))
   .map(l => cleanText(l.replace(/^\s*#+\s*/, ''), 160)).filter(Boolean).slice(0, 2);
 
+export const SCAN_MAX_AGE = 8 * 24 * 3600e3;
+// Combine the weekly scan with this file's checks: where the terms researched here forbid it, or the live robots.txt check above
+// blocks the search pages, that wins over the scan (which only looks for a terms page from the home page and only at product pages).
+export function mergeScan(summary, checked = []) {
+  if (!summary || !Array.isArray(summary.shops) || !summary.shops.length) return null;
+  const mine = Object.fromEntries(checked.map(s => [s.id, s]));
+  const corrected = [];
+  const out = summary.shops.map(x => {
+    const m = mine[x.id];
+    if (m && m.overall === 'red' && x.overall !== 'red') { corrected.push(x.name); return { ...x, overall: 'red' }; }
+    return x;
+  });
+  const by = c => out.filter(x => x.overall === c);
+  return { checked: out.length, green: by('green').map(x => x.name), amber: by('amber').length, red: by('red').length, corrected,
+    date: String(summary.ts || '').slice(0, 10) };
+}
+
 export default {
   id: 'shop-permissions',
   async run({ cacheGet, cachePut }) {
@@ -78,12 +95,19 @@ export default {
         terms: s.terms, route: s.route, overall };
     }));
     const n = c => shops.filter(s => s.overall === c).length;
+    // The weekly permission scan (api/engine/permscan.mjs) covers every shop the source finder knows; combine it with the checks above.
+    const scan = mergeScan(await cacheGet('permscan|summary', SCAN_MAX_AGE), shops);
     return {
-      ok: shops.some(s => s.robots !== 'unreachable'), shops,
-      summary: { found: n('green'), green: n('green'), amber: n('amber'), red: n('red'), checked: shops.length,
-        shops: shops.map(s => `${s.id}:${s.overall}(robots ${s.robots}, terms ${s.terms.verdict})`).join('; ') },
+      ok: shops.some(s => s.robots !== 'unreachable'), shops, scan,
+      summary: { found: scan ? scan.green.length : n('green'), green: n('green'), amber: n('amber'), red: n('red'), checked: shops.length,
+        shops: shops.map(s => `${s.id}:${s.overall}(robots ${s.robots}, terms ${s.terms.verdict})`).join('; '),
+        ...(scan ? { scanChecked: scan.checked, scanGreen: scan.green.length, scanAmber: scan.amber, scanRed: scan.red, scanCorrected: scan.corrected.length,
+          scanDate: scan.date, greenShops: scan.green.join(', ').slice(0, 400) } : { scanChecked: 0 }) },
       verdict: `Of ${shops.length} UK shops checked, ${n('green')} allow automated price reading, ${n('red')} forbid it and ${n('amber')} are not clear yet.` +
-        (shops.some(s => s.robots === 'unreachable') ? ` ${shops.filter(s => s.robots === 'unreachable').map(s => s.name).join(', ')} didn’t let the Sandbox read their robots.txt.` : ''),
+        (shops.some(s => s.robots === 'unreachable') ? ` ${shops.filter(s => s.robots === 'unreachable').map(s => s.name).join(', ')} didn’t let the Sandbox read their robots.txt.` : '') +
+        (scan ? ` The weekly scan of ${scan.checked} shops (${scan.date}) found ${scan.green.length} whose robots.txt allows it and whose terms don’t mention it, ${scan.red} that forbid it and ${scan.amber} not clear` +
+          (scan.corrected.length ? `, after correcting ${scan.corrected.join(', ')} with what the checks above found` : '') + '. “Terms don’t mention it” is not the same as permission.'
+          : ' The weekly scan of all known shops hasn’t run in the last 8 days.'),
     };
   },
 };
