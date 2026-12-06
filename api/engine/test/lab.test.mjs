@@ -93,6 +93,11 @@ ok(r.j.uk.find(s => s.id === 'amazon').url.includes('tag=jpfsystems-21'), 'Amazo
 ok(!r.j.uk.some(s => /ubereats|deliveroo/.test(s.url)), 'parked food-delivery apps are not included');
 ok(r.j.abroad.length === 1 && r.j.abroad[0].url.includes(encodeURIComponent('エアフライヤー')), 'overseas shops from the private list, searched in their language; shops that can’t reach the UK left out');
 ok(ebayCalls.length === before, 'no shop data is fetched: it only builds links');
+ok(!r.j.uk.some(s => s.id === 'boots'), 'a shop that doesn’t sell the item (Boots for an air fryer) is left out');
+r = await call('/try/open-every-shop?q=scented%20candle&area=SE15');
+ok(!r.j.uk.some(s => s.id === 'currys' || s.id === 'boots') && r.j.uk.some(s => s.id === 'amazon') && r.j.uk.some(s => s.id === 'ebay') && /Left out/.test(r.j.verdict), 'a candle skips the appliance shop and the chemist, keeps the everything shops and says so');
+r = await call('/try/open-every-shop?q=zxqv%20thing&area=SE15');
+ok(r.j.uk.length === 6 && r.j.summary.ukLeftOut === 0, 'when the kind of item isn’t clear, all 6 UK shops still open');
 r = await call('/try/open-every-shop?q=air%20fryer&area=BT1');
 ok(!r.j.uk.some(s => s.id === 'argos'), 'shops that don’t deliver to the postcode (Argos in Northern Ireland) are left out');
 

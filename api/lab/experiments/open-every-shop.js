@@ -4,6 +4,7 @@
 // the postcode today, from the shop rules file); overseas shops come from the private supplier list, already translated.
 // Publishing plan: UK shops on the live site first; overseas links only once JP puts the supplier database live.
 import { httpsUrl } from './lib.js';
+import { kindsOf } from './no-match-rescue.js';
 
 const AMAZON_TAG = 'jpfsystems-21';
 // Each shop's own search page, the same links the live site uses (food-delivery apps are parked for now).
@@ -26,6 +27,17 @@ export function rankAbroad(list) {
   return list.map((m, i) => ({ m, i, r: (ROUTE_RANK[m.route] ?? 2) * 2 + (isHomePage(m.url) ? 1 : 0) })).sort((a, b) => a.r - b.r || a.i - b.i).map(x => x.m);
 }
 
+// Added 6 Dec (20:35): what each UK shop sells, so a search only opens the shops that sell that kind of thing. Wider than the
+// no-match list on purpose (Argos also sells baby, sports, beauty, gift and DIY items), because dropping a shop that does sell the
+// item is worse than opening one extra tab. Currys only counts for home searches that are also electronics (kettles, heaters).
+const SELLS = { argos: 'electronics,home,toys,baby,sports,beauty,gifts,diy', amazon: 'everything', currys: 'electronics', ebay: 'everything',
+  johnlewis: 'home,electronics,toys,beauty,baby,gifts', boots: 'health,beauty,baby,gifts' };
+export function shopFits(id, kinds) {
+  if (!kinds.length) return true;
+  const sells = (SELLS[id] || 'everything').split(',');
+  return sells.includes('everything') || sells.some(x => kinds.includes(x));
+}
+
 const STATE = { open: 'Can still deliver today', maybe: 'Maybe today in some areas', after_cutoff: 'Today’s orders have closed', not_open_yet: 'Not open yet',
   closed: 'Closed today', not_here: 'Doesn’t deliver here' };
 
@@ -37,7 +49,13 @@ export default {
       live('/suppliers?q=' + encodeURIComponent(q) + (env.REPORT_KEY ? '&key=' + encodeURIComponent(env.REPORT_KEY) : '')).catch(() => null),
     ]);
     const states = new Map(((svc && svc.services) || []).map(s => [s.id, s]));
-    const uk = UK_SHOPS.map(s => {
+    // Added 6 Dec (20:35): every trial so far opened the same 6 UK shops whatever was searched, so "printer ink" opened Boots and
+    // "scented candle" opened Currys. When the kind of item is clear, shops that don't sell it are left out (Amazon and eBay always stay).
+    // If the kind isn’t clear, all 6 still open.
+    const kinds = kindsOf(q);
+    const fitting = UK_SHOPS.filter(s => shopFits(s.id, kinds));
+    const ukShops = fitting.length ? fitting : UK_SHOPS, leftOut = UK_SHOPS.filter(s => !ukShops.includes(s)).map(s => s.name);
+    const uk = ukShops.map(s => {
       const st = states.get(s.id);
       const note = !st ? '' : st.kind === 'next_day' && st.state === 'open' ? 'Order now for tomorrow' : STATE[st.state] || st.why || '';
       return { id: s.id, name: s.name, url: s.url(q), note: s.note || note, here: !st || st.state !== 'not_here' };
@@ -49,9 +67,10 @@ export default {
     const home = shown.filter(m => m.homeOnly).length, checked = shown.filter(m => m.route in ROUTE_RANK).length;
     return {
       ok: true, uk, abroad: shown,
-      summary: { found: uk.length + shown.length, uk: uk.length, abroad: shown.length, abroadHomeOnly: home, abroadRouteChecked: checked, abroadAvailable: abroad.length },
+      summary: { found: uk.length + shown.length, uk: uk.length, ukLeftOut: leftOut.length, guessedKind: kinds.length ? 1 : 0, abroad: shown.length, abroadHomeOnly: home, abroadRouteChecked: checked, abroadAvailable: abroad.length },
       verdict: `${uk.length} UK shop${uk.length === 1 ? '' : 's'} would open on ${uk.length === 1 ? 'its' : 'their'} own search page` +
         (shown.length ? `, plus ${shown.length} overseas shop${shown.length === 1 ? '' : 's'}: ${shown.length - home} on a search page and ${home} only on a home page; ${checked} of ${shown.length} ha${checked === 1 ? 's' : 've'} a checked way to reach the UK.` : '; no overseas shop fits.') +
+        (leftOut.length ? ` Left out ${leftOut.join(', ')}, which ${leftOut.length === 1 ? 'doesn’t' : 'don’t'} sell ${kinds.join(' or ')} items.` : '') +
         (sup && sup.locked ? ' Overseas shops are hidden: the lab couldn’t unlock the private supplier list.' : ''),
     };
   },
