@@ -46,7 +46,7 @@ export function termsLinks(html, base) {
   while ((m = re.exec(String(html || '')))) {
     const href = m[1], label = textOf(m[2]).toLowerCase();
     if (!/terms|conditions|t-?and-?c|t&amp;c|t&c|website-?use|legal|policies\/terms/i.test(href + ' ' + label)) continue;
-    if (/cookie|privacy|delivery|returns|shipping|sale|promotion|competition|gift ?card|voucher/i.test(href + ' ' + label) && !/terms of (use|service|website)|website terms|terms-of-(use|service)/i.test(href + ' ' + label)) continue;
+    if (/cookie|privacy|delivery|returns|shipping|sale|promotion|competition|giveaway|prize|gift ?card|voucher|credit|finance|trade-?club|loyalty|reward|subscription|warranty|offer/i.test(href + ' ' + label) && !/terms of (use|service|website)|website terms|terms-of-(use|service)/i.test(href + ' ' + label)) continue;
     let u; try { u = new URL(href, base); } catch { continue; }
     if (!/^https?:$/.test(u.protocol) || u.hostname.replace(/^www\./, '') !== host) continue;
     u.hash = ''; const k = u.toString(); if (seen.has(k)) continue; seen.add(k);

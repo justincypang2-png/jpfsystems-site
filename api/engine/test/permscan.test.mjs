@@ -16,6 +16,7 @@ const home = `<footer><a href="/pages/delivery">Delivery</a><a href="/policies/t
   <a href="/terms-and-conditions">Terms &amp; Conditions</a><a href="/privacy">Privacy</a><a href="/gift-card-terms">Gift card terms</a></footer><script src="https://cdn.shopify.com/x.js"></script>`;
 const L = termsLinks(home, 'https://www.example.co.uk/');
 ok(L[0] === 'https://www.example.co.uk/policies/terms-of-service' && L.includes('https://www.example.co.uk/terms-and-conditions') && !L.some(u => /other\.example|gift-card|privacy|delivery/.test(u)), 'terms links: same site only, terms of service first, not gift cards, privacy or delivery');
+ok(termsLinks('<a href="/info/help/giveaway-terms-and-conditions">Giveaway T&Cs</a><a href="/club/trade-club-credit-terms-and-conditions">Credit terms</a>', 'https://www.shop.test/').length === 0, 'giveaway and credit-account terms aren’t the website’s terms of use');
 ok(blocked(403, '') && blocked(200, '<title>Just a moment...</title><div id="challenge-platform">') && !blocked(200, '<html>Shop</html>'), 'a 403 or a bot-check page counts as turned away');
 ok(overall({ robots: 'allows', block: false, terms: 'silent' }) === 'green' && overall({ robots: 'allows', block: false, terms: 'forbids' }) === 'red'
   && overall({ robots: 'blocks', block: false, terms: 'silent' }) === 'red' && overall({ robots: 'allows', block: true, terms: 'silent' }) === 'red'
