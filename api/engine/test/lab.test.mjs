@@ -181,3 +181,20 @@ ok(r.j.shops.length === 6, 'only robots.txt is fetched from the shops (any other
 r = await call('/try/nope?q=x'); ok(r.status === 404, 'unknown experiment: 404');
 r = await call('/try/ebay-asia?q='); ok(r.status === 400, 'empty search: asks for words');
 ok(db.prepare('SELECT COUNT(*) AS n FROM gaps').get().n === 0 && db.prepare('SELECT COUNT(*) AS n FROM events').get().n === 0, 'the lab writes nothing to the live engine’s tables');
+
+// 7) Searches nobody clicked: reads only NoLag's own anonymous search log for the last 7 days (no outside calls)
+const ev = (ts, type, understood, results = null, area = null) => db.prepare('INSERT INTO events (ts, type, typed, understood, results, area) VALUES (?, ?, ?, ?, ?, ?)').run(ts, type, understood, understood, results, area);
+const fc = ebayCalls.length;
+r = await call('/try/no-click-list?q=x');
+ok(r.j.ok && r.j.summary.searches === 0 && /No searches/.test(r.j.verdict), 'no-click list: an empty week says so');
+for (let i = 0; i < 4; i++) ev(days(-1), 'search', 'PS5 DualSense controller', 3, 'DH1');
+ev(days(-2), 'search', 'ps5 dualsense  controller', 2, 'SE15');
+ev(days(-1), 'search', 'Laptop', 0); ev(days(-1), 'search', 'air fryer', 5); ev(days(-1), 'click', 'Air Fryer');
+ev(days(-9), 'search', 'old search', 4);
+r = await call('/try/no-click-list?q=PS5%20DualSense%20controller');
+ok(r.j.ok && r.j.summary.searches === 7 && r.j.summary.clicks === 1, 'counts only the last 7 days of searches and clicks');
+ok(r.j.noClick.length === 1 && r.j.noClick[0].times === 5 && r.j.noClick[0].areas.length === 2, 'the same search typed differently is counted together, with its areas');
+ok(r.j.nothingFound.length === 1 && r.j.nothingFound[0].search === 'Laptop', 'searches that found nothing are listed separately');
+ok(!r.j.noClick.some(x => /air fryer/i.test(x.search)), 'a search someone clicked on is not on the list');
+ok(/is on the list/.test(r.j.verdict) && r.j.summary.found === 1, 'the Try search says whether it is on the list');
+ok(ebayCalls.length === fc, 'the no-click list makes no eBay calls');
