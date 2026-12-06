@@ -86,7 +86,11 @@ export const firstSentence = notes => String(notes || '').split(/\.\s/)[0];
 // Words too common in notes to show what a shop specialises in.
 const COMMON = new Set(['set', 'pack', 'gift', 'gifts', 'the', 'and', 'for', 'with', 'next', 'day', 'delivery', 'uk', 'shop', 'new', 'mini', 'large', 'small', 'store', 'independent', 'brand', 'direct', 'online', 'london', 'searches', 'gap', 'fits',
   // Place names in notes (My Small World is in Bath, so "bath towel" must not pick a toy shop).
-  'bath']);
+  'bath',
+  // Added 6 Dec (21:35): words for WHO the item is for, not WHAT it is. The 21:17 "kids headphones" trial offered Scandiborn (a baby
+  // and kids shop) ahead of Amazon because its notes say "kids". A kids or baby shop still counts when the item itself is a toy or a
+  // baby item, through the kind of thing searched for.
+  'kid', 'kids', 'child', 'children', 'childrens', 'toddler', 'men', 'mens', 'women', 'womens', 'ladies', 'boys', 'girls', 'adult', 'adults']);
 
 export function pickShops(q, kinds, routes) {
   const byId = new Map((routes || []).filter(r => !r.hidden).map(r => [r.id, r]));

@@ -149,3 +149,12 @@ links = pickShops('yoga mat', kindsOf('yoga mat'), sporty);
 ok(!links.some(l => l.id === 'biketart' || l.id === 'justhorseriders'), 'a yoga mat gets neither the bike shop nor the riding shop');
 links = pickShops('living room rug', kindsOf('living room rug'), sporty);
 ok(!links.some(l => l.id === 'justhorseriders'), 'a living-room rug does not get the riding shop because its notes mention horse rugs');
+
+// Added 6 Dec (21:35): "kids" says who an item is for, not what it is, so it doesn't make a kids shop a headphone specialist.
+const audience = [...sporty,
+  { id: 'scandiborn', name: 'Scandiborn', market: 'GB', sells: 'baby,toys', search_url: '', hidden: 0, status: 'checked', delivery: 'next_day', site: 'https://www.scandiborn.co.uk/', notes: 'Scandinavian-style baby and kids shop (The Kid Collective Ltd). DPD' },
+  { id: 'hifigear', name: 'Hifi Gear', market: 'GB', sells: 'electronics', search_url: '', hidden: 0, status: 'checked', delivery: 'next_day', site: 'https://hifigear.co.uk/', notes: 'Hereford hi-fi shop for headphones and speaker searches. Delivery' }];
+links = pickShops('kids headphones', kindsOf('kids headphones'), audience);
+ok(!links.some(l => l.id === 'scandiborn') && links.some(l => l.id === 'hifigear'), 'kids headphones get the headphone shop, not the kids shop');
+links = pickShops('kids toy', kindsOf('kids toy'), audience.slice(-2));
+ok(links.some(l => l.id === 'scandiborn'), 'a kids toy search still offers the kids shop');
