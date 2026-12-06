@@ -39,8 +39,13 @@ const kindText = kinds => kinds.map(k => KIND_NAMES[k] || k).join(' and ');
 const hasWord = (q, w) => String(q || '').toLowerCase().split(/[^\p{L}\p{N}]+/u).filter(Boolean)
   // "gtx1050" and "rtx4060" count as graphics cards.
   .some(x => x === w || x === w + 's' || x + 's' === w || ((w === 'gtx' || w === 'rtx') && x.startsWith(w)));
+// Added 6 Dec: the 17:17 "nintendo switch game" trial offered Leisure Games, a board-game shop, because "game" matched its name.
+// When the search names a games console, "game" means a video game: it no longer makes the search a toy or points to a board-game shop.
+const VIDEO_GAME = ['nintendo', 'switch', 'ps5', 'ps4', 'playstation', 'xbox', 'console', 'steam'];
+export const isVideoGame = q => VIDEO_GAME.some(w => hasWord(q, w));
+const skipWord = (q, w) => isVideoGame(q) && (w === 'game' || w === 'games');
 export function kindsOf(q) {
-  return Object.keys(KINDS).filter(k => KINDS[k].some(w => hasWord(q, w)));
+  return Object.keys(KINDS).filter(k => KINDS[k].some(w => !skipWord(q, w) && hasWord(q, w)));
 }
 // Added 6 Dec: "home" in the source finder's list covers both cookware shops and heater shops. The 14:17 "scented candle" trial
 // offered ProCook (pans and knives), and a radiator search would have offered it too. These specialist shops now only count for
@@ -63,7 +68,7 @@ const BROAD_KINDS = new Set(['home', 'gifts', 'food']);
 // Returns how many different searched words it mentions (0 = none), so "phone charger" prefers a shop selling chargers.
 export const namesSearchWord = (text, q) => {
   const t = String(text || '').toLowerCase().split(/[^\p{L}\p{N}]+/u).filter(Boolean);
-  return [...new Set(wordsOf(q))].filter(w => !COMMON.has(w)).filter(w => t.some(x => x === w || x === w + 's' || x + 's' === w || x === w + 'es')).length;
+  return [...new Set(wordsOf(q))].filter(w => !COMMON.has(w) && !skipWord(q, w)).filter(w => t.some(x => x === w || x === w + 's' || x + 's' === w || x === w + 'es')).length;
 };
 // Only the first sentence of the source finder's notes describes what the shop sells; later sentences are about delivery, phone
 // numbers and pages ("phone 01423..."), which would make a phone charger search pick a hair-tool shop.

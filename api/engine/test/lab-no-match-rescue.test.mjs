@@ -127,3 +127,11 @@ links = pickShops('bath towel', kindsOf('bath towel'), specialists);
 ok(!links.some(l => l.id === 'toyshop' || l.id === 'heatershop'), 'a town name (Bath) or a heater shop\'s towel rails do not make a shop a specialist for a bath towel');
 links = pickShops('qwerty umbrella zorb', [], specialists);
 ok(!links.some(l => l.homeOnly), 'with no kind guessed, still no home pages');
+
+// Added 6 Dec (17:35): a console game is a video game, not a board game or a toy.
+const games = [...specialists, { id: 'leisuregames', name: 'Leisure Games', market: 'GB', sells: 'toys,gifts', search_url: '', hidden: 0, status: 'checked', delivery: 'next_day', site: 'https://www.leisuregames.com/', notes: 'Board games and card games shop in London. Next day' }];
+ok(JSON.stringify(kindsOf('nintendo switch game')) === '["electronics"]', 'a Nintendo Switch game is electronics, not toys');
+links = pickShops('nintendo switch game', kindsOf('nintendo switch game'), games);
+ok(!links.some(l => l.id === 'leisuregames') && links.length > 0, 'a Switch game search does not offer the board-game shop');
+links = pickShops('board game', kindsOf('board game'), games);
+ok(links.some(l => l.id === 'leisuregames'), 'a board game search still offers the board-game shop');
