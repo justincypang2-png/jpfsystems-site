@@ -11,6 +11,8 @@ ok(kindsOf('qwerty zorb').length === 0, 'something it can’t place gets no kind
 ok(kindsOf('matcha').includes('food') && kindsOf('beef regular hamburger').includes('food'), 'matcha and hamburgers are food');
 ok(kindsOf('dog lead').includes('pets') && kindsOf('cordless drill').includes('diy') && kindsOf('christmas gift').includes('gifts'), 'pet, DIY and gift searches are recognised');
 ok(!kindsOf('graphics card').includes('gifts'), 'a graphics card is not a gift card');
+ok(!kindsOf('water bottle').includes('baby') && kindsOf('water bottle').includes('home') && !kindsOf('hot water bottle').includes('baby'), 'a water bottle is homeware, not a baby item');
+ok(kindsOf('baby bottle').includes('baby') && kindsOf('tommee tippee bottle').includes('baby') && kindsOf('bottle steriliser').includes('baby'), 'baby bottles are still baby items');
 
 const routes = [
   { id: 'boots', name: 'Boots', market: 'GB', sells: 'health,beauty,baby', search_url: null, hidden: 0 },

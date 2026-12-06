@@ -16,9 +16,12 @@ export const KINDS = {
   health: ['paracetamol', 'ibuprofen', 'vitamin', 'plaster', 'cold', 'flu', 'allergy', 'hayfever', 'medicine', 'thermometer', 'toothpaste', 'toothbrush'],
   beauty: ['perfume', 'aftershave', 'sunscreen', 'spf', 'moisturiser', 'moisturizer', 'serum', 'shampoo', 'conditioner', 'makeup', 'mascara',
     'lipstick', 'foundation', 'skincare', 'cream', 'lotion', 'deodorant', 'nail', 'hair'],
-  baby: ['baby', 'nappy', 'nappies', 'wipes', 'formula', 'dummy', 'pram', 'buggy', 'bottle'],
+  // Changed 6 Dec: "bottle" on its own no longer means baby. The 12:17 "water bottle" trial offered BABYGO and Little Mouse;
+  // a baby bottle still counts through "baby", "teat", "steriliser" or the brand Tommee Tippee.
+  baby: ['baby', 'nappy', 'nappies', 'wipes', 'formula', 'dummy', 'pram', 'buggy', 'teat', 'steriliser', 'sterilizer', 'tommee'],
   toys: ['lego', 'toy', 'toys', 'game', 'puzzle', 'doll', 'pokemon', 'barbie', 'nerf', 'jigsaw'],
-  home: ['candle', 'towel', 'duvet', 'pillow', 'mug', 'pan', 'knife', 'umbrella', 'mat', 'blanket', 'radiator', 'heater', 'lamp'],
+  home: ['candle', 'towel', 'duvet', 'pillow', 'mug', 'pan', 'knife', 'umbrella', 'mat', 'blanket', 'radiator', 'heater', 'lamp',
+    'bottle', 'flask', 'tumbler'],
   // Added 6 Dec: the source finder now lists DIY, pet, gift and food shops, and "matcha" (5 Dec) couldn't be placed.
   food: ['matcha', 'tea', 'coffee', 'chocolate', 'biscuit', 'cake', 'beef', 'hamburger', 'burger', 'snack', 'sweets', 'protein', 'pasta',
     'rice', 'honey', 'wine', 'gin', 'beer', 'whisky', 'hamper'],
