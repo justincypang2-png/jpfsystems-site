@@ -19,12 +19,35 @@ export function sizeKey(name) {
   for (const m of n.matchAll(/\b(\d+)\s?x\b(?!\s?\d)/g)) out.add(Number(m[1]) + 'pack');
   return [...out].sort().join(' ');
 }
+// Same model (added 6 Dec): electronics titles rarely carry a size ("bluetooth speaker" paired 1 of 157 overseas offers), but they
+// often carry a model number (WH-1000XM5, SRS-XB13, T110). An overseas offer with no same-size UK offer is paired with the cheapest UK
+// offer sharing a model number, as long as their sizes don't disagree. Spec words (BT5.3, IPX7, 4K, 1080p, USB3, 2024) aren't models.
+const SPEC = [/^(bt|v|ipx?|usb|wifi|type|gen|ddr|pcie|hdmi|qi|cat|rgb|ver)\d/, /^\d+(k|p|g|hz|th|nd|rd|st|x|in1|mp|hrs?|h|mins?|ft|v|a|w|db|mm|cm|m|kg|ml|l|gb|tb|mah|pcs|pack)$/, /^(19|20)\d\d$/];
+export function modelKeys(name) {
+  const out = new Set();
+  for (const t of String(name || '').toLowerCase().split(/[^a-z0-9-]+/)) {
+    const c = t.replace(/^-+|-+$/g, '');
+    if (c.replace(/-/g, '').length < 4 || !/[a-z]/.test(c) || !/\d/.test(c) || SPEC.some(r => r.test(c.replace(/-/g, '')))) continue;
+    out.add(c.replace(/-/g, ''));
+  }
+  return [...out];
+}
 export function sameSizePairs(abroad, uk) {
-  const ukBySize = new Map();
-  for (const o of uk) { const k = sizeKey(o.name); if (k && (!ukBySize.has(k) || o.total < ukBySize.get(k).total)) ukBySize.set(k, o); }
-  return abroad.map(o => ({ o, k: sizeKey(o.name) })).filter(x => x.k && ukBySize.has(x.k))
-    .map(({ o, k }) => { const u = ukBySize.get(k); return { size: k, abroad: o, uk: u, save: Math.round((u.total - o.total) * 100) / 100 }; })
-    .sort((a, b) => b.save - a.save);
+  const ukBySize = new Map(), ukByModel = new Map();
+  for (const o of uk) {
+    const k = sizeKey(o.name); if (k && (!ukBySize.has(k) || o.total < ukBySize.get(k).total)) ukBySize.set(k, o);
+    for (const m of modelKeys(o.name)) if (!ukByModel.has(m) || o.total < ukByModel.get(m).total) ukByModel.set(m, o);
+  }
+  const pair = (o, u, label, by) => ({ size: label, by, abroad: o, uk: u, save: Math.round((u.total - o.total) * 100) / 100 });
+  return abroad.map(o => {
+    const k = sizeKey(o.name);
+    if (k && ukBySize.has(k)) return pair(o, ukBySize.get(k), k, 'size');
+    for (const m of modelKeys(o.name)) {
+      const u = ukByModel.get(m), uk = u && sizeKey(u.name);
+      if (u && (!k || !uk || uk === k)) return pair(o, u, 'model ' + m.toUpperCase(), 'model');
+    }
+    return null;
+  }).filter(Boolean).sort((a, b) => b.save - a.save);
 }
 
 // Worth the wait (added 6 Dec after hourly trials): savings of 38p (desk lamp) and 61p (USB-C cable) were counted as "cheaper",
@@ -76,16 +99,16 @@ export default {
         today: { label: 'Today: one worldwide search', calls: 1, found: today.length, shown: todayShown.length, sample: todayShown.slice(0, 3), warning: world.warning || undefined },
         perCountry: { label: 'New: one search per country', calls: codes.length, found: all.length, shown: allShown.length, sample: allShown.slice(0, 4), byCountry },
       },
-      sameSize: { label: 'Same size or pack as a UK offer', paired: pairs.length, cheaper: cheaperPairs.length, worthIt: worthPairs.length, sample: pairs.slice(0, 4) },
-      summary: { found: worthLook.size, cheaperThanCheapestUK: allShown.length, todayShown: todayShown.length, newFound: all.length, todayFound: today.length, tooCheapToBeTheProduct: all.filter(o => !comparable(o)).length, ebayCalls: 2 + codes.length, sameSizePaired: pairs.length, sameSizeCheaper: cheaperPairs.length,
+      sameSize: { label: 'Same size, pack or model as a UK offer', paired: pairs.length, byModel: pairs.filter(p => p.by === 'model').length, cheaper: cheaperPairs.length, worthIt: worthPairs.length, sample: pairs.slice(0, 4) },
+      summary: { found: worthLook.size, cheaperThanCheapestUK: allShown.length, todayShown: todayShown.length, newFound: all.length, todayFound: today.length, tooCheapToBeTheProduct: all.filter(o => !comparable(o)).length, ebayCalls: 2 + codes.length, sameSizePaired: pairs.length, sameModelPaired: pairs.filter(p => p.by === 'model').length, sameSizeCheaper: cheaperPairs.length,
         bestSameSizeSave: cheaperPairs.length ? cheaperPairs[0].save : 0, sameSizeWorthIt: worthPairs.length },
       verdict: `One search per country found ${allShown.length} overseas offer${allShown.length === 1 ? '' : 's'} cheaper than the cheapest UK eBay offer` +
         (from.length ? ` (from ${from.join(', ')})` : '') + `; today's worldwide search found ${todayShown.length}.` +
         (ukCheapest == null ? ' No UK eBay offer matched, so every overseas offer counts.' : '') +
         (all.some(o => !comparable(o)) ? ` ${all.filter(o => !comparable(o)).length} left out as far too cheap to be the product (under a third of the typical UK price).` : '') +
-        (pairs.length ? ` Like for like, ${pairs.length} overseas offer${pairs.length === 1 ? '' : 's'} had a UK offer of the same size or pack, and ${cheaperPairs.length} ${cheaperPairs.length === 1 ? 'was' : 'were'} cheaper` +
+        (pairs.length ? ` Like for like, ${pairs.length} overseas offer${pairs.length === 1 ? '' : 's'} had a UK offer of the same size, pack or model number, and ${cheaperPairs.length} ${cheaperPairs.length === 1 ? 'was' : 'were'} cheaper` +
           (cheaperPairs.length ? ` (best: £${cheaperPairs[0].save.toFixed(2)} less for ${cheaperPairs[0].size}).` : '.') +
-          (cheaperPairs.length ? ` ${worthPairs.length} of those saved enough to be worth the overseas wait (at least £3 and 10%).` : '') : ' No overseas offer had a UK offer of the same size or pack to compare with.') +
+          (cheaperPairs.length ? ` ${worthPairs.length} of those saved enough to be worth the overseas wait (at least £3 and 10%).` : '') : ' No overseas offer had a UK offer of the same size, pack or model number to compare with.') +
         (failed.length ? ` eBay didn't answer for ${failed.join(', ')}.` : ''),
     };
   },
