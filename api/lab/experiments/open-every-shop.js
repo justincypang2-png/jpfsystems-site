@@ -31,7 +31,8 @@ export function rankAbroad(list) {
 // no-match list on purpose (Argos also sells baby, sports, beauty, gift and DIY items), because dropping a shop that does sell the
 // item is worse than opening one extra tab. Currys only counts for home searches that are also electronics (kettles, heaters).
 const SELLS = { argos: 'electronics,home,toys,baby,sports,beauty,gifts,diy', amazon: 'everything', currys: 'electronics', ebay: 'everything',
-  johnlewis: 'home,electronics,toys,beauty,baby,gifts', boots: 'health,beauty,baby,gifts' };
+  // Changed 6 Dec (22:35): John Lewis also sells sportswear, trainers and fitness kit; the 22:17 "running shoes" trial left it out.
+  johnlewis: 'home,electronics,toys,beauty,baby,gifts,sports', boots: 'health,beauty,baby,gifts' };
 export function shopFits(id, kinds) {
   if (!kinds.length) return true;
   const sells = (SELLS[id] || 'everything').split(',');
