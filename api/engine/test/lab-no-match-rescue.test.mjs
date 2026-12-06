@@ -43,4 +43,8 @@ links = pickShops('cordless drill', kindsOf('cordless drill'), routes);
 ok(links.length >= 2 && links.every(l => l.url.startsWith('https://')), 'a DIY search still gets shop links');
 r = await exp.run({ env: { DB }, q: 'cordless drill', area: 'SE1', live: async () => ({ products: [] }) });
 ok(/DIY/.test(r.verdict) && !/diy/.test(r.verdict), 'the verdict says DIY in plain words');
+links = pickShops('umbrella', kindsOf('umbrella'), [...routes, { id: 'currys', name: 'Currys', market: 'GB', sells: 'electronics,home', search_url: null, hidden: 0 }]);
+ok(!links.some(l => l.id === 'currys') && links.some(l => l.id === 'johnlewis'), 'an umbrella goes to homeware shops, not Currys');
+links = pickShops('kettle', kindsOf('kettle'), [...routes, { id: 'currys', name: 'Currys', market: 'GB', sells: 'electronics,home', search_url: null, hidden: 0 }]);
+ok(links.some(l => l.id === 'currys'), 'a kettle still goes to Currys');
 ok(fetched === 0, 'nothing is fetched from any shop');

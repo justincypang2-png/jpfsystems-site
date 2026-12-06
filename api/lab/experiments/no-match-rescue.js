@@ -41,6 +41,9 @@ export function kindsOf(q) {
 const BUILT_IN_SELLS = { argos: 'electronics,home,toys', amazon: 'everything', currys: 'electronics,home', johnlewis: 'home,electronics,toys,beauty',
   boots: 'health,beauty,baby', ebay: 'everything' };
 const MAX_LINKS = 5;
+// Added 6 Dec: Currys and AO sell home APPLIANCES (kettles, heaters), not homeware. The 03:17 trial offered Currys for "umbrella",
+// so for these shops "home" only counts when the search is also an electronics item.
+const APPLIANCE_ONLY = new Set(['currys', 'ao']);
 
 export function pickShops(q, kinds, routes) {
   const byId = new Map((routes || []).filter(r => !r.hidden).map(r => [r.id, r]));
@@ -51,7 +54,10 @@ export function pickShops(q, kinds, routes) {
     const url = httpsUrl(String(r.search_url).replace('{q}', encodeURIComponent(q)));
     if (url) shops.push({ id: r.id, name: String(r.name || r.id).slice(0, 40), url, sells: String(r.sells || '').split(',') });
   }
-  const score = s => (s.sells.some(x => kinds.includes(x.trim())) ? 2 : 0) + (s.sells.includes('everything') ? 1 : 0);
+  const fits = s => s.sells.map(x => x.trim())
+    .filter(x => !(x === 'home' && APPLIANCE_ONLY.has(s.id) && !kinds.includes('electronics')))
+    .some(x => kinds.includes(x));
+  const score = s => (fits(s) ? 2 : 0) + (s.sells.includes('everything') ? 1 : 0);
   const ranked = shops.map((s, i) => ({ ...s, i, score: score(s) })).sort((a, b) => b.score - a.score || a.i - b.i);
   // With no idea what it is, only the everything shops make sense; otherwise shops that sell that kind of thing, then everything shops.
   return ranked.filter(s => kinds.length ? s.score > 0 : s.sells.includes('everything')).slice(0, MAX_LINKS)
