@@ -25,13 +25,24 @@ const ABROAD = {
   'camera lens': [item('Sony 50mm camera lens F1.8 FE', 250, { from: 'JP', ship: 15, days: 8 })],
   'matcha whisk': [item('Bamboo matcha whisk chasen 100 prong', 7.2, { from: 'JP', ship: 2.5, days: 11 }), item('Matcha whisk 80 prong with tea bowl', 11, { from: 'CN', ship: 0, days: 15 })],
 };
+// Overseas listings that only a one-country search finds (the worldwide search fills up with UK sellers).
+const ONLY = { 'phone stand': [item('Aluminium phone stand foldable', 3, { from: 'CN', ship: 1, days: 12 }), item('Phone stand wooden handmade', 5, { from: 'JP', ship: 2, days: 9 })] };
+UK['phone stand'] = [item('Phone stand adjustable desk', 9.99, { from: 'GB', days: 1 })];
+ABROAD['phone stand'] = [item('Phone stand UK seller', 6, { from: 'GB', days: 2 })];
+const FAIL = new Set();
 let calls = [], filters = [];
 globalThis.fetch = async (u, o = {}) => {
   u = String(u);
   if (u.includes('oauth2/token')) return new Response(JSON.stringify({ access_token: 'T', expires_in: 7200 }));
   const url = new URL(u), q = url.searchParams.get('q'), f = url.searchParams.get('filter');
-  calls.push(q + '|' + (f.includes('WORLDWIDE') ? 'abroad' : 'uk')); filters.push(f);
+  const country = (f.match(/itemLocationCountry:([A-Z]{2})/) || [])[1];
+  calls.push(q + '|' + (f.includes('WORLDWIDE') ? 'abroad' : country && country !== 'GB' ? 'abroad-' + country : 'uk')); filters.push(f);
   ok(o.headers['X-EBAY-C-MARKETPLACE-ID'] === 'EBAY_GB', 'asks eBay UK (' + q + ')');
+  if (country && country !== 'GB') {
+    if (FAIL.has(country)) return new Response('{}', { status: 500 });
+    // A country search finds that country's sellers, including ones the worldwide search never reached.
+    return new Response(JSON.stringify({ itemSummaries: [...(ABROAD[q] || []), ...(ONLY[q] || [])].filter(it => it.itemLocation?.country === country) }));
+  }
   return new Response(JSON.stringify({ itemSummaries: (f.includes('WORLDWIDE') ? ABROAD : UK)[q] || [] }));
 };
 const gaps = [];
@@ -73,3 +84,13 @@ ok(calls.length === before, 'repeat search within 15 minutes uses the saved answ
 
 const off = await (await worker.fetch(new Request('https://api.test/search?q=sunscreen'), { DB: env.DB }, ctx)).json();
 ok(Array.isArray(off.products) && off.products.length === 0, 'without eBay keys nothing changes');
+
+// Idea 2: also one search per seller country (Japan, China, Hong Kong), so the row isn't empty when the worldwide answer is all UK sellers.
+const cf = filters.filter(f => /itemLocationCountry:(JP|CN|HK)/.test(f));
+ok(['JP', 'CN', 'HK'].every(c => cf.some(f => f.includes('itemLocationCountry:' + c) && f.includes('deliveryCountry:GB'))), 'asks Japan, China and Hong Kong separately, each posting to the UK');
+FAIL.add('HK');
+const st = await s('phone stand'), sa = st.filter(p => p.abroad);
+ok(sa.length === 2 && sa.map(p => p.from).sort().join() === 'CN,JP', 'finds overseas sellers the worldwide search missed (got ' + sa.map(p => p.name).join(', ') + ')');
+ok(!st.some(p => p.abroad && p.from === 'GB'), 'UK sellers still never show as "from abroad"');
+ok(r.filter(p => p.abroad && /Anessa/.test(p.name)).length === 1, 'the same listing found by two searches shows once');
+

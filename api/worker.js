@@ -683,20 +683,27 @@ const COUNTRY = { JP: 'Japan', CN: 'China', HK: 'Hong Kong', KR: 'South Korea', 
   DE: 'Germany', FR: 'France', IT: 'Italy', ES: 'Spain', NL: 'Netherlands', IE: 'Ireland', PL: 'Poland', BE: 'Belgium', SG: 'Singapore',
   TH: 'Thailand', MY: 'Malaysia', IN: 'India', VN: 'Vietnam' };
 const countryName = c => { if (COUNTRY[c]) return COUNTRY[c]; try { return new Intl.DisplayNames(['en'], { type: 'region' }).of(c) || c; } catch { return c; } };
+// Seller countries searched one by one as well as the worldwide search (idea 2; tried first in the lab's eBay Asia experiment).
+const ABROAD_COUNTRIES = ['JP', 'CN', 'HK'];
 async function ebayAbroad(env, q, area) {
   if (!env.EBAY_CLIENT_ID || !env.EBAY_CLIENT_SECRET || !q) return [];
   const key = 'abroad|' + q + '|' + area, hit = LIVE_CACHE.get(key);
   if (hit && Date.now() - hit.t < 15 * 60 * 1000) return hit.v;
   const token = await ebayToken(env);
   // On eBay UK the location filter only offers WORLDWIDE, Europe or the EU, so UK sellers are taken out below.
-  const filter = 'buyingOptions:{FIXED_PRICE},conditions:{NEW},deliveryCountry:GB,itemLocationRegion:WORLDWIDE';
+  // A worldwide search comes back mostly from UK sellers, so the "From abroad" row was nearly always empty. As well as it,
+  // ask once per main seller country (eBay UK accepts one country per search), in parallel; duplicates are dropped.
+  const base = 'buyingOptions:{FIXED_PRICE},conditions:{NEW},deliveryCountry:GB,';
   const ctx = 'contextualLocation=' + encodeURIComponent('country=GB,zip=' + (area || 'SE1')) + (env.EPN_CAMPAIGN_ID ? ',affiliateCampaignId=' + env.EPN_CAMPAIGN_ID : '');
-  const r = await fetch('https://api.ebay.com/buy/browse/v1/item_summary/search?limit=50&q=' + encodeURIComponent(q) + '&filter=' + encodeURIComponent(filter), {
+  const one = loc => fetch('https://api.ebay.com/buy/browse/v1/item_summary/search?limit=50&q=' + encodeURIComponent(q) + '&filter=' + encodeURIComponent(base + loc), {
     headers: { Authorization: 'Bearer ' + token, 'X-EBAY-C-MARKETPLACE-ID': 'EBAY_GB', 'X-EBAY-C-ENDUSERCTX': ctx },
-  });
-  if (!r.ok) return [];
-  const j = await r.json(), today = londonDate(new Date()), tomorrow = londonDate(new Date(Date.now() + 864e5));
-  const v = (j.itemSummaries || []).map(it => {
+  }).then(r => (r.ok ? r.json() : null)).catch(() => null);
+  const answers = await Promise.all(['itemLocationRegion:WORLDWIDE', ...ABROAD_COUNTRIES.map(c => 'itemLocationCountry:' + c)].map(one));
+  if (!answers.some(Boolean)) return [];
+  const seen = new Set(), summaries = answers.flatMap(x => (x && x.itemSummaries) || [])
+    .filter(it => { const k = it.itemId || it.itemWebUrl; if (!k || seen.has(k)) return false; seen.add(k); return true; });
+  const today = londonDate(new Date()), tomorrow = londonDate(new Date(Date.now() + 864e5));
+  const v = summaries.map(it => {
     const from = String(it.itemLocation?.country || '').toUpperCase();
     if (!/^[A-Z]{2}$/.test(from) || from === 'GB' || (it.price?.currency && it.price.currency !== 'GBP')) return null;
     // Cheapest postage the seller offers to this postcode; without a postage price we can't say what it costs all-in, so it's left out.

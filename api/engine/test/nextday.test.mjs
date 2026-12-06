@@ -5,7 +5,7 @@ const iso=d=>new Date(Date.now()+d*864e5).toISOString();
 let mode='mixed', asked='';
 globalThis.fetch = async (u) => { u=String(u);
   if (u.includes('oauth2/token')) return new Response(JSON.stringify({access_token:'T', expires_in:7200}));
-  if (u.includes('itemLocationRegion')) return new Response(JSON.stringify({ itemSummaries: [] }));
+  if (/itemLocationRegion|itemLocationCountry:(?!GB)/.test(decodeURIComponent(u))) return new Response(JSON.stringify({ itemSummaries: [] }));
   asked=u;
   const item=(i,days)=>({ title:'Kettle model '+i, price:{value:String(20+i)}, itemWebUrl:'https://www.ebay.co.uk/itm/'+i, shippingOptions:[{shippingCost:{value:'0.00'}, maxEstimatedDeliveryDate: iso(days)}] });
   // mixed: 10 slow sellers listed first, then 6 next-day; slow: only slow sellers
