@@ -4,7 +4,7 @@
 // the postcode today, from the shop rules file); overseas shops come from the private supplier list, already translated.
 // Publishing plan: UK shops on the live site first; overseas links only once JP puts the supplier database live.
 import { httpsUrl } from './lib.js';
-import { kindsOf } from './no-match-rescue.js';
+import { kindsOf, pickShops } from './no-match-rescue.js';
 
 const AMAZON_TAG = 'jpfsystems-21';
 // Each shop's own search page, the same links the live site uses (food-delivery apps are parked for now).
@@ -39,6 +39,18 @@ export function shopFits(id, kinds) {
   return sells.includes('everything') || sells.some(x => kinds.includes(x));
 }
 
+// Added 6 Dec (23:35): the 23:17 "matcha" trial opened only Amazon and eBay in the UK, because none of the 6 big shops sells food,
+// while the no-match links already knew two checked next-day tea and cookware shops (Sous Chef, Brew Tea Company). When the kind of
+// item is clear, up to 2 checked UK specialist shops from the source finder's list are added after the big shops. Most open only on
+// their home page (their search page isn't confirmed yet), so they are marked that way, with their order-by time and fee.
+const MAX_SPECIALISTS = 2;
+export function ukSpecialists(q, kinds, routes) {
+  if (!kinds.length) return [];
+  const builtIn = new Set(UK_SHOPS.map(s => s.id));
+  return pickShops(q, kinds, routes).filter(l => !builtIn.has(l.id)).slice(0, MAX_SPECIALISTS)
+    .map(l => ({ id: l.id, name: l.name, url: l.url, note: l.delivery || '', specialist: true, ...(l.homeOnly ? { homeOnly: true } : {}) }));
+}
+
 const STATE = { open: 'Can still deliver today', maybe: 'Maybe today in some areas', after_cutoff: 'Today’s orders have closed', not_open_yet: 'Not open yet',
   closed: 'Closed today', not_here: 'Doesn’t deliver here' };
 
@@ -61,6 +73,12 @@ export default {
       const note = !st ? '' : st.kind === 'next_day' && st.state === 'open' ? 'Order now for tomorrow' : STATE[st.state] || st.why || '';
       return { id: s.id, name: s.name, url: s.url(q), note: s.note || note, here: !st || st.state !== 'not_here' };
     }).filter(s => s.here).map(({ here, ...s }) => s);
+    let routes = [];
+    if (kinds.length && env.DB) {
+      try { routes = (await env.DB.prepare('SELECT id, name, market, sells, search_url, hidden, status, delivery, site, cutoff, fee, notes FROM shop_routes').all()).results || []; } catch { /* table not there */ }
+    }
+    const extra = ukSpecialists(q, kinds, routes);
+    uk.push(...extra);
     const abroad = ((sup && sup.matches) || []).map(m => ({ id: m.id, name: m.name, market: m.marketName, url: httpsUrl(m.searchLink), searchedFor: m.searchedFor,
       route: m.route, routeNote: m.route === 'direct' ? 'Ships to the UK' : m.route === 'proxy' || m.route === 'forwarder' ? 'Through ' + ((m.via || []).join(', ') || 'a buying service') : m.route === 'none' ? 'Doesn’t reach the UK' : 'Route not checked yet' }))
       .filter(m => m.url && m.route !== 'none');
@@ -68,9 +86,10 @@ export default {
     const home = shown.filter(m => m.homeOnly).length, checked = shown.filter(m => m.route in ROUTE_RANK).length;
     return {
       ok: true, uk, abroad: shown,
-      summary: { found: uk.length + shown.length, uk: uk.length, ukLeftOut: leftOut.length, guessedKind: kinds.length ? 1 : 0, abroad: shown.length, abroadHomeOnly: home, abroadRouteChecked: checked, abroadAvailable: abroad.length },
+      summary: { found: uk.length + shown.length, uk: uk.length, ukSpecialists: extra.length, ukLeftOut: leftOut.length, guessedKind: kinds.length ? 1 : 0, abroad: shown.length, abroadHomeOnly: home, abroadRouteChecked: checked, abroadAvailable: abroad.length },
       verdict: `${uk.length} UK shop${uk.length === 1 ? '' : 's'} would open on ${uk.length === 1 ? 'its' : 'their'} own search page` +
         (shown.length ? `, plus ${shown.length} overseas shop${shown.length === 1 ? '' : 's'}: ${shown.length - home} on a search page and ${home} only on a home page; ${checked} of ${shown.length} ha${checked === 1 ? 's' : 've'} a checked way to reach the UK.` : '; no overseas shop fits.') +
+        (extra.length ? ` That includes ${extra.length} specialist UK shop${extra.length === 1 ? '' : 's'} (${extra.map(e => e.name).join(', ')})${extra.some(e => e.homeOnly) ? ', opening on the home page where the search page isn’t confirmed' : ''}.` : '') +
         (leftOut.length ? ` Left out ${leftOut.join(', ')}, which ${leftOut.length === 1 ? 'doesn’t' : 'don’t'} sell ${kinds.join(' or ')} items.` : '') +
         (sup && sup.locked ? ' Overseas shops are hidden: the lab couldn’t unlock the private supplier list.' : ''),
     };
