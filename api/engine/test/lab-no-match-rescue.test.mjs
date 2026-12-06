@@ -88,3 +88,18 @@ const DB2 = { prepare: () => ({ all: async () => ({ results: finder }) }) };
 r = await exp.run({ env: { DB: DB2 }, q: 'dog lead', area: 'SE1', live: async () => ({ products: [] }) });
 ok(r.ok && r.summary.homePages === 1 && /home page/.test(r.verdict) && r.links.some(l => l.id === 'harringtons'), 'a pet search with nothing found offers the pet shop’s home page');
 ok(fetched === 0, 'still nothing is fetched from any shop');
+
+// Added 6 Dec: cookware and heater shops only count for "home" when the search names something they sell (14:17 "scented candle" offered ProCook).
+const homeShops = [
+  { id: 'procook', name: 'ProCook', market: 'GB', sells: 'home', search_url: '', hidden: 0, status: 'checked', delivery: 'next_day', site: 'https://www.procook.co.uk/' },
+  { id: 'heatershop', name: 'Heater Shop', market: 'GB', sells: 'home', search_url: '', hidden: 0, status: 'checked', delivery: 'next_day', site: 'https://www.heatershop.co.uk/' },
+  { id: 'cosy', name: 'Cosy', market: 'GB', sells: 'home', search_url: '', hidden: 0, status: 'checked', delivery: 'next_day', site: 'https://cosy.example/' },
+];
+links = pickShops('scented candle', kindsOf('scented candle'), homeShops);
+ok(!links.some(l => ['procook', 'heatershop'].includes(l.id)) && links.some(l => l.id === 'cosy'), 'a candle gets neither the cookware shop nor the heater shop, but a general home shop still fits');
+links = pickShops('frying pan', kindsOf('frying pan'), homeShops);
+ok(links.some(l => l.id === 'procook') && !links.some(l => l.id === 'heatershop'), 'a frying pan gets the cookware shop, not the heater shop');
+links = pickShops('oil filled radiator', kindsOf('oil filled radiator'), homeShops);
+ok(!links.some(l => l.id === 'procook'), 'a radiator never gets the cookware shop');
+const { specialistFits } = await import('../../lab/experiments/no-match-rescue.js?t2=' + Date.now());
+ok(specialistFits('heatershop', 'oil filled radiator') && !specialistFits('heatershop', 'scented candle') && specialistFits('cosy', 'scented candle'), 'heater shops fit heater searches only; other shops are not limited');

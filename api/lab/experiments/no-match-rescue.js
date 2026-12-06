@@ -23,7 +23,7 @@ export const KINDS = {
   baby: ['baby', 'nappy', 'nappies', 'wipes', 'formula', 'dummy', 'pram', 'buggy', 'teat', 'steriliser', 'sterilizer', 'tommee'],
   toys: ['lego', 'toy', 'toys', 'game', 'puzzle', 'doll', 'pokemon', 'barbie', 'nerf', 'jigsaw'],
   home: ['candle', 'towel', 'duvet', 'pillow', 'mug', 'pan', 'knife', 'umbrella', 'mat', 'blanket', 'radiator', 'heater', 'lamp',
-    'bottle', 'flask', 'tumbler'],
+    'bottle', 'flask', 'tumbler', 'saucepan', 'wok', 'cookware', 'casserole', 'teapot', 'cafetiere', 'cutlery', 'dehumidifier'],
   // Added 6 Dec: the source finder now lists DIY, pet, gift and food shops, and "matcha" (5 Dec) couldn't be placed.
   food: ['matcha', 'tea', 'coffee', 'chocolate', 'biscuit', 'cake', 'beef', 'hamburger', 'burger', 'snack', 'sweets', 'protein', 'pasta',
     'rice', 'honey', 'wine', 'gin', 'beer', 'whisky', 'hamper'],
@@ -36,12 +36,20 @@ export const KINDS = {
 const KIND_NAMES = { diy: 'DIY', health: 'health', beauty: 'beauty', baby: 'baby', toys: 'toys', home: 'home', electronics: 'electronics',
   food: 'food', pets: 'pets', gifts: 'gifts' };
 const kindText = kinds => kinds.map(k => KIND_NAMES[k] || k).join(' and ');
-export function kindsOf(q) {
-  const words = String(q || '').toLowerCase().split(/[^\p{L}\p{N}]+/u).filter(Boolean);
+const hasWord = (q, w) => String(q || '').toLowerCase().split(/[^\p{L}\p{N}]+/u).filter(Boolean)
   // "gtx1050" and "rtx4060" count as graphics cards.
-  const has = w => words.some(x => x === w || x === w + 's' || x + 's' === w || ((w === 'gtx' || w === 'rtx') && x.startsWith(w)));
-  return Object.keys(KINDS).filter(k => KINDS[k].some(has));
+  .some(x => x === w || x === w + 's' || x + 's' === w || ((w === 'gtx' || w === 'rtx') && x.startsWith(w)));
+export function kindsOf(q) {
+  return Object.keys(KINDS).filter(k => KINDS[k].some(w => hasWord(q, w)));
 }
+// Added 6 Dec: "home" in the source finder's list covers both cookware shops and heater shops. The 14:17 "scented candle" trial
+// offered ProCook (pans and knives), and a radiator search would have offered it too. These specialist shops now only count for
+// "home" when the search names something they actually sell.
+const KITCHEN = ['pan', 'saucepan', 'frying', 'wok', 'knife', 'cookware', 'casserole', 'mug', 'kettle', 'toaster', 'fryer', 'flask',
+  'tumbler', 'teapot', 'cafetiere', 'cutlery', 'bakeware', 'baking', 'whisk', 'grater', 'chopping', 'utensil', 'blender', 'mixer'];
+const HEATING = ['radiator', 'heater', 'heating', 'dehumidifier', 'fan'];
+export const HOME_SPECIALISTS = { procook: KITCHEN, boroughkitchen: KITCHEN, lakeland: KITCHEN, heatershop: HEATING, electricradiatorshop: HEATING };
+export const specialistFits = (id, q) => !HOME_SPECIALISTS[id] || HOME_SPECIALISTS[id].some(w => hasWord(q, w));
 // What each of the built-in shops sells (the source finder's own rows win when they exist).
 const BUILT_IN_SELLS = { argos: 'electronics,home,toys', amazon: 'everything', currys: 'electronics,home', johnlewis: 'home,electronics,toys,beauty',
   boots: 'health,beauty,baby', ebay: 'everything' };
@@ -76,6 +84,7 @@ export function pickShops(q, kinds, routes) {
   // Which of the searched-for kinds this shop sells (so "why" names only those: Argos sells electronics, not DIY, for a drill).
   const fitKinds = s => s.sells.map(x => x.trim())
     .filter(x => !(x === 'home' && APPLIANCE_ONLY.has(s.id) && !kinds.includes('electronics')))
+    .filter(x => !(x === 'home' && !specialistFits(s.id, q)))
     .filter(x => kinds.includes(x));
   const fits = s => fitKinds(s).length > 0;
   // Search pages first (fitting shops 2-3, everything shops 1), then fitting home pages (0.5): a search page is more use than a home page.
