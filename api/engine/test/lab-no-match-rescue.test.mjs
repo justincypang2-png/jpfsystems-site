@@ -48,3 +48,12 @@ ok(!links.some(l => l.id === 'currys') && links.some(l => l.id === 'johnlewis'),
 links = pickShops('kettle', kindsOf('kettle'), [...routes, { id: 'currys', name: 'Currys', market: 'GB', sells: 'electronics,home', search_url: null, hidden: 0 }]);
 ok(links.some(l => l.id === 'currys'), 'a kettle still goes to Currys');
 ok(fetched === 0, 'nothing is fetched from any shop');
+let asked = '';
+r = await exp.run({ env: { DB }, q: 'kettle', area: 'SE1', live: async p => { asked = p; return { products: [], trace: { sources: [
+  { id: 'ebay', name: 'eBay', on: true, found: 0, error: 'rate limited' }, { id: 'amazon', name: 'Amazon', on: true, found: 0, error: 'timeout' }, { id: 'cj', name: 'CJ', on: false } ] } }; } });
+ok(/trace=1/.test(asked), 'it asks the live search what each source did');
+ok(r.ok === false && /every source failed/.test(r.error) && /eBay/.test(r.error), 'if every source failed, it says it couldn’t tell instead of claiming nothing matched');
+r = await exp.run({ env: { DB }, q: 'kettle', area: 'SE1', live: async () => ({ products: [], trace: { sources: [
+  { id: 'ebay', name: 'eBay', on: true, found: 0, error: 'rate limited' }, { id: 'amazon', name: 'Amazon', on: true, found: 0 } ] } }) });
+ok(r.ok && r.summary.wouldShow === 1 && r.summary.liveFailed === 1 && /eBay failed/.test(r.verdict), 'if one source failed, the links still show and the failure is named');
+ok(fetched === 0, 'nothing is fetched from any shop');

@@ -67,18 +67,26 @@ export function pickShops(q, kinds, routes) {
 export default {
   id: 'no-match-rescue',
   async run({ env, q, area, live }) {
-    const res = await live('/search?q=' + encodeURIComponent(q) + '&area=' + encodeURIComponent(area || '')).catch(() => null);
+    // trace=1 makes the live search say what each source did, so "found nothing" can be told apart from "a source failed".
+    const res = await live('/search?trace=1&q=' + encodeURIComponent(q) + '&area=' + encodeURIComponent(area || '')).catch(() => null);
     if (!res) return { ok: false, error: 'The live search didn’t answer, so the lab couldn’t tell whether anything matched.' };
     const liveResults = (res.products || []).length;
+    // Added 6 Dec: the 06:18 morning trial saw 0 live results for all 5 everyday searches, while the hourly trials before it saw 6 to 9.
+    // Sources that were switched on but failed are now named, and if every one failed the trial says it couldn't tell.
+    const on = ((res.trace && res.trace.sources) || []).filter(s => s.on);
+    const failed = on.filter(s => s.error).map(s => String(s.name || s.id).slice(0, 30));
+    if (!liveResults && on.length && failed.length === on.length)
+      return { ok: false, error: `The live search found nothing because every source failed (${failed.join(', ')}), so the lab couldn’t tell whether anything really matched.`, summary: { liveResults: 0, liveFailed: failed.length } };
     let routes = [];
     try { routes = (await env.DB.prepare('SELECT id, name, market, sells, search_url, hidden FROM shop_routes').all()).results || []; } catch { /* table not there */ }
     const kinds = kindsOf(q), links = pickShops(q, kinds, routes);
     const wouldShow = liveResults === 0;
     return {
       ok: links.length > 0, links, liveResults, kinds,
-      summary: { found: links.length, liveResults, wouldShow: wouldShow ? 1 : 0, guessedKind: kinds.length ? 1 : 0 },
+      summary: { found: links.length, liveResults, wouldShow: wouldShow ? 1 : 0, guessedKind: kinds.length ? 1 : 0, liveFailed: failed.length },
       verdict: (wouldShow ? `The live search found nothing for “${q}”, so shoppers would see ` : `The live search found ${liveResults} result${liveResults === 1 ? '' : 's'}, so nothing extra would show; if it had found nothing, shoppers would see `) +
-        `${links.length} shop link${links.length === 1 ? '' : 's'} (${links.map(l => l.name).join(', ')})` + (kinds.length ? `, chosen for ${kindText(kinds)}.` : ', the shops that sell almost everything (the kind of item wasn’t clear).'),
+        `${links.length} shop link${links.length === 1 ? '' : 's'} (${links.map(l => l.name).join(', ')})` + (kinds.length ? `, chosen for ${kindText(kinds)}.` : ', the shops that sell almost everything (the kind of item wasn’t clear).') +
+        (failed.length ? ` Note: ${failed.join(', ')} failed during this search.` : ''),
     };
   },
 };
