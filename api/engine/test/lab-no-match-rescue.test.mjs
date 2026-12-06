@@ -7,7 +7,10 @@ globalThis.fetch = async u => { fetched++; throw new Error('unexpected fetch ' +
 
 ok(kindsOf('laptop GTX1050 graphics card').includes('electronics') && kindsOf('GTX1050').includes('electronics'), 'a laptop or a GTX1050 is electronics');
 ok(kindsOf('Paracetamol').includes('health') && kindsOf('perfume gift set').includes('beauty') && kindsOf('baby wipes').includes('baby'), 'medicine, perfume and baby wipes are recognised');
-ok(kindsOf('beef regular hamburger').length === 0, 'something it can’t place gets no kind');
+ok(kindsOf('qwerty zorb').length === 0, 'something it can’t place gets no kind');
+ok(kindsOf('matcha').includes('food') && kindsOf('beef regular hamburger').includes('food'), 'matcha and hamburgers are food');
+ok(kindsOf('dog lead').includes('pets') && kindsOf('cordless drill').includes('diy') && kindsOf('christmas gift').includes('gifts'), 'pet, DIY and gift searches are recognised');
+ok(!kindsOf('graphics card').includes('gifts'), 'a graphics card is not a gift card');
 
 const routes = [
   { id: 'boots', name: 'Boots', market: 'GB', sells: 'health,beauty,baby', search_url: null, hidden: 0 },
@@ -25,7 +28,7 @@ ok(links.some(l => l.id === 'scan' && l.url === 'https://www.scan.co.uk/search?q
 ok(!links.some(l => ['hiddenshop', 'abroad', 'nosearch', 'bad'].includes(l.id)), 'hidden, overseas, no-search-page and unsafe shops are never offered');
 links = pickShops('paracetamol', ['health'], routes);
 ok(links[0].id === 'boots', 'Boots first for paracetamol');
-links = pickShops('beef regular hamburger', [], routes);
+links = pickShops('qwerty zorb', [], routes);
 ok(links.length === 2 && links.every(l => ['amazon', 'ebay'].includes(l.id)), 'unknown kind: only the shops that sell almost everything');
 ok(links.find(l => l.id === 'amazon').url.includes('tag=jpfsystems-21'), 'the Amazon link keeps the NoLag tag');
 
@@ -36,4 +39,8 @@ r = await exp.run({ env: { DB }, q: 'kettle', area: 'SE1', live: async () => ({ 
 ok(r.ok && r.summary.wouldShow === 0 && r.summary.liveResults === 2 && /nothing extra would show/.test(r.verdict), 'when the live search finds something, nothing extra shows');
 r = await exp.run({ env: { DB }, q: 'kettle', area: 'SE1', live: async () => { throw new Error('down'); } });
 ok(r.ok === false && /didn’t answer/.test(r.error), 'if the live search is down it says so instead of guessing');
+links = pickShops('cordless drill', kindsOf('cordless drill'), routes);
+ok(links.length >= 2 && links.every(l => l.url.startsWith('https://')), 'a DIY search still gets shop links');
+r = await exp.run({ env: { DB }, q: 'cordless drill', area: 'SE1', live: async () => ({ products: [] }) });
+ok(/DIY/.test(r.verdict) && !/diy/.test(r.verdict), 'the verdict says DIY in plain words');
 ok(fetched === 0, 'nothing is fetched from any shop');

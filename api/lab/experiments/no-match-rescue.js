@@ -19,7 +19,18 @@ export const KINDS = {
   baby: ['baby', 'nappy', 'nappies', 'wipes', 'formula', 'dummy', 'pram', 'buggy', 'bottle'],
   toys: ['lego', 'toy', 'toys', 'game', 'puzzle', 'doll', 'pokemon', 'barbie', 'nerf', 'jigsaw'],
   home: ['candle', 'towel', 'duvet', 'pillow', 'mug', 'pan', 'knife', 'umbrella', 'mat', 'blanket', 'radiator', 'heater', 'lamp'],
+  // Added 6 Dec: the source finder now lists DIY, pet, gift and food shops, and "matcha" (5 Dec) couldn't be placed.
+  food: ['matcha', 'tea', 'coffee', 'chocolate', 'biscuit', 'cake', 'beef', 'hamburger', 'burger', 'snack', 'sweets', 'protein', 'pasta',
+    'rice', 'honey', 'wine', 'gin', 'beer', 'whisky', 'hamper'],
+  pets: ['dog', 'cat', 'puppy', 'kitten', 'pet', 'bird', 'fish', 'litter', 'collar', 'kibble', 'hamster', 'rabbit', 'feeder'],
+  diy: ['screw', 'screwdriver', 'drill', 'hammer', 'saw', 'paint', 'tape', 'glue', 'sealant', 'silicone', 'bolt', 'spanner', 'wrench',
+    'ladder', 'fuse', 'socket', 'bulb', 'pipe', 'timber', 'toolbox'],
+  gifts: ['gift', 'present', 'hamper', 'personalised', 'birthday', 'christmas', 'stocking'],
 };
+// How each kind reads in a sentence.
+const KIND_NAMES = { diy: 'DIY', health: 'health', beauty: 'beauty', baby: 'baby', toys: 'toys', home: 'home', electronics: 'electronics',
+  food: 'food', pets: 'pets', gifts: 'gifts' };
+const kindText = kinds => kinds.map(k => KIND_NAMES[k] || k).join(' and ');
 export function kindsOf(q) {
   const words = String(q || '').toLowerCase().split(/[^\p{L}\p{N}]+/u).filter(Boolean);
   // "gtx1050" and "rtx4060" count as graphics cards.
@@ -44,7 +55,7 @@ export function pickShops(q, kinds, routes) {
   const ranked = shops.map((s, i) => ({ ...s, i, score: score(s) })).sort((a, b) => b.score - a.score || a.i - b.i);
   // With no idea what it is, only the everything shops make sense; otherwise shops that sell that kind of thing, then everything shops.
   return ranked.filter(s => kinds.length ? s.score > 0 : s.sells.includes('everything')).slice(0, MAX_LINKS)
-    .map(({ id, name, url, score }) => ({ id, name, url, why: score >= 2 ? 'Sells ' + kinds.join(' and ') : 'Sells almost everything' }));
+    .map(({ id, name, url, score }) => ({ id, name, url, why: score >= 2 ? 'Sells ' + kindText(kinds) : 'Sells almost everything' }));
 }
 
 export default {
@@ -61,7 +72,7 @@ export default {
       ok: links.length > 0, links, liveResults, kinds,
       summary: { found: links.length, liveResults, wouldShow: wouldShow ? 1 : 0, guessedKind: kinds.length ? 1 : 0 },
       verdict: (wouldShow ? `The live search found nothing for “${q}”, so shoppers would see ` : `The live search found ${liveResults} result${liveResults === 1 ? '' : 's'}, so nothing extra would show; if it had found nothing, shoppers would see `) +
-        `${links.length} shop link${links.length === 1 ? '' : 's'} (${links.map(l => l.name).join(', ')})` + (kinds.length ? `, chosen for ${kinds.join(' and ')}.` : ', the shops that sell almost everything (the kind of item wasn’t clear).'),
+        `${links.length} shop link${links.length === 1 ? '' : 's'} (${links.map(l => l.name).join(', ')})` + (kinds.length ? `, chosen for ${kindText(kinds)}.` : ', the shops that sell almost everything (the kind of item wasn’t clear).'),
     };
   },
 };
