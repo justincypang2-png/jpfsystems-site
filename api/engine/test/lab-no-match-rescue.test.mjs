@@ -57,3 +57,30 @@ r = await exp.run({ env: { DB }, q: 'kettle', area: 'SE1', live: async () => ({ 
   { id: 'ebay', name: 'eBay', on: true, found: 0, error: 'rate limited' }, { id: 'amazon', name: 'Amazon', on: true, found: 0 } ] } }) });
 ok(r.ok && r.summary.wouldShow === 1 && r.summary.liveFailed === 1 && /eBay failed/.test(r.verdict), 'if one source failed, the links still show and the failure is named');
 ok(fetched === 0, 'nothing is fetched from any shop');
+
+// Added 6 Dec: checked UK next-day shops with no confirmed search page are offered on their home page, after search pages.
+const finder = [
+  { id: 'screwfix', name: 'Screwfix', market: 'GB', sells: 'diy', search_url: '', hidden: 0, status: 'checked', delivery: 'next_day', site: 'https://www.screwfix.com/', cutoff: '21:00', fee: '£5, free over £50' },
+  { id: 'harringtons', name: 'Harringtons', market: 'GB', sells: 'pets', search_url: '', hidden: 0, status: 'checked', delivery: 'next_day', site: 'https://www.harringtonspetfood.com/', cutoff: '', fee: '£4.99' },
+  { id: 'unsure', name: 'Unsure', market: 'GB', sells: 'diy', search_url: '', hidden: 0, status: 'candidate', delivery: 'next_day', site: 'https://unsure.example/' },
+  { id: 'slow', name: 'Slow', market: 'GB', sells: 'diy', search_url: '', hidden: 0, status: 'checked', delivery: 'unknown', site: 'https://slow.example/' },
+  { id: 'badsite', name: 'Bad site', market: 'GB', sells: 'diy', search_url: '', hidden: 0, status: 'checked', delivery: 'next_day', site: 'http://insecure.example/' },
+  { id: 'amazon', name: 'Amazon', market: 'GB', sells: 'everything', search_url: null, hidden: 0, status: 'checked', delivery: 'same_day' },
+];
+links = pickShops('screwdriver', kindsOf('screwdriver'), finder);
+const sf = links.find(l => l.id === 'screwfix');
+ok(sf && sf.homeOnly && sf.url === 'https://www.screwfix.com/' && /home page/.test(sf.why), 'a checked next-day DIY shop is offered on its home page, marked as such');
+ok(sf && sf.delivery === 'Next-day delivery if ordered by 21:00, £5, free over £50', 'the link carries the order-by time and fee');
+ok(links.findIndex(l => l.id === 'amazon') < links.findIndex(l => l.id === 'screwfix'), 'search pages come before home pages');
+ok(links.find(l => l.id === 'amazon').delivery === 'Same-day delivery', 'built-in shops get their delivery note too');
+ok(!links.some(l => ['unsure', 'slow', 'badsite', 'harringtons'].includes(l.id)), 'unchecked, slow, non-https and non-fitting shops are left out');
+links = pickShops('qwerty zorb', [], finder);
+ok(!links.some(l => l.homeOnly), 'an unclear search never gets home-page links');
+links = pickShops('laptop', ['electronics'], [...finder, { id: 'box', name: 'Box', market: 'GB', sells: 'electronics', search_url: '', hidden: 0, status: 'checked', delivery: 'next_day', site: 'https://box.co.uk/' }]);
+ok(!links.some(l => l.homeOnly), 'when 5 search pages fit, no home pages are added');
+links = pickShops('cordless drill', kindsOf('cordless drill'), finder);
+ok(links.find(l => l.id === 'argos').why === 'Sells electronics', 'the reason names only what that shop sells (Argos: electronics, not DIY)');
+const DB2 = { prepare: () => ({ all: async () => ({ results: finder }) }) };
+r = await exp.run({ env: { DB: DB2 }, q: 'dog lead', area: 'SE1', live: async () => ({ products: [] }) });
+ok(r.ok && r.summary.homePages === 1 && /home page/.test(r.verdict) && r.links.some(l => l.id === 'harringtons'), 'a pet search with nothing found offers the pet shop’s home page');
+ok(fetched === 0, 'still nothing is fetched from any shop');

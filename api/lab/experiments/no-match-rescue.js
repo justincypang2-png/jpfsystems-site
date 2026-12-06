@@ -54,14 +54,35 @@ export function pickShops(q, kinds, routes) {
     const url = httpsUrl(String(r.search_url).replace('{q}', encodeURIComponent(q)));
     if (url) shops.push({ id: r.id, name: String(r.name || r.id).slice(0, 40), url, sells: String(r.sells || '').split(',') });
   }
-  const fits = s => s.sells.map(x => x.trim())
+  // Added 6 Dec: none of the source finder's 32 UK shops has a confirmed search page yet, so pet, DIY, food and gift searches only
+  // ever got Amazon and eBay. A checked UK shop that fits and delivers next day or same day can now be offered on its HOME page,
+  // after the shops whose own search page opens, and clearly marked as a home page. Still links only: nothing is read from the shop.
+  for (const r of byId.values()) {
+    if (shops.some(s => s.id === r.id) || r.market !== 'GB' || r.status !== 'checked' || !['next_day', 'same_day'].includes(r.delivery)) continue;
+    const url = httpsUrl(String(r.site || '').trim());
+    if (url) shops.push({ id: r.id, name: String(r.name || r.id).slice(0, 40), url, sells: String(r.sells || '').split(','), homeOnly: true });
+  }
+  // The delivery facts the source finder wrote down (order-by time, fee), so a shopper can see if it will come tomorrow.
+  const deliveryNote = id => {
+    const r = byId.get(id); if (!r || !['next_day', 'same_day'].includes(r.delivery)) return '';
+    const when = r.delivery === 'same_day' ? 'Same-day delivery' : 'Next-day delivery';
+    return when + (/^\d\d:\d\d$/.test(r.cutoff || '') ? ' if ordered by ' + r.cutoff : '') + (r.fee ? ', ' + String(r.fee).slice(0, 60) : '');
+  };
+  // Which of the searched-for kinds this shop sells (so "why" names only those: Argos sells electronics, not DIY, for a drill).
+  const fitKinds = s => s.sells.map(x => x.trim())
     .filter(x => !(x === 'home' && APPLIANCE_ONLY.has(s.id) && !kinds.includes('electronics')))
-    .some(x => kinds.includes(x));
-  const score = s => (fits(s) ? 2 : 0) + (s.sells.includes('everything') ? 1 : 0);
-  const ranked = shops.map((s, i) => ({ ...s, i, score: score(s) })).sort((a, b) => b.score - a.score || a.i - b.i);
+    .filter(x => kinds.includes(x));
+  const fits = s => fitKinds(s).length > 0;
+  // Search pages first (fitting shops 2-3, everything shops 1), then fitting home pages (0.5): a search page is more use than a home page.
+  const score = s => s.homeOnly ? (fits(s) ? 0.5 : 0) : (fits(s) ? 2 : 0) + (s.sells.includes('everything') ? 1 : 0);
+  const ranked = shops.map((s, i) => ({ ...s, i, score: score(s), matched: fitKinds(s) })).sort((a, b) => b.score - a.score || a.i - b.i);
   // With no idea what it is, only the everything shops make sense; otherwise shops that sell that kind of thing, then everything shops.
-  return ranked.filter(s => kinds.length ? s.score > 0 : s.sells.includes('everything')).slice(0, MAX_LINKS)
-    .map(({ id, name, url, score }) => ({ id, name, url, why: score >= 2 ? 'Sells ' + kindText(kinds) : 'Sells almost everything' }));
+  return ranked.filter(s => kinds.length ? s.score > 0 : s.sells.includes('everything') && !s.homeOnly).slice(0, MAX_LINKS)
+    .map(({ id, name, url, score, homeOnly, matched }) => {
+      const why = homeOnly ? 'Sells ' + kindText(matched) + ' (opens its home page: its search page isn’t confirmed yet)' : score >= 2 ? 'Sells ' + kindText(matched) : 'Sells almost everything';
+      const delivery = deliveryNote(id);
+      return { id, name, url, why, ...(homeOnly ? { homeOnly: true } : {}), ...(delivery ? { delivery } : {}) };
+    });
 }
 
 export default {
@@ -78,14 +99,15 @@ export default {
     if (!liveResults && on.length && failed.length === on.length)
       return { ok: false, error: `The live search found nothing because every source failed (${failed.join(', ')}), so the lab couldn’t tell whether anything really matched.`, summary: { liveResults: 0, liveFailed: failed.length } };
     let routes = [];
-    try { routes = (await env.DB.prepare('SELECT id, name, market, sells, search_url, hidden FROM shop_routes').all()).results || []; } catch { /* table not there */ }
+    try { routes = (await env.DB.prepare('SELECT id, name, market, sells, search_url, hidden, status, delivery, site, cutoff, fee FROM shop_routes').all()).results || []; } catch { /* table not there */ }
     const kinds = kindsOf(q), links = pickShops(q, kinds, routes);
-    const wouldShow = liveResults === 0;
+    const wouldShow = liveResults === 0, homePages = links.filter(l => l.homeOnly).length;
     return {
       ok: links.length > 0, links, liveResults, kinds,
-      summary: { found: links.length, liveResults, wouldShow: wouldShow ? 1 : 0, guessedKind: kinds.length ? 1 : 0, liveFailed: failed.length },
+      summary: { found: links.length, liveResults, wouldShow: wouldShow ? 1 : 0, guessedKind: kinds.length ? 1 : 0, liveFailed: failed.length, homePages, withDelivery: links.filter(l => l.delivery).length },
       verdict: (wouldShow ? `The live search found nothing for “${q}”, so shoppers would see ` : `The live search found ${liveResults} result${liveResults === 1 ? '' : 's'}, so nothing extra would show; if it had found nothing, shoppers would see `) +
         `${links.length} shop link${links.length === 1 ? '' : 's'} (${links.map(l => l.name).join(', ')})` + (kinds.length ? `, chosen for ${kindText(kinds)}.` : ', the shops that sell almost everything (the kind of item wasn’t clear).') +
+        (homePages ? ` ${homePages} of them open${homePages === 1 ? 's' : ''} the shop’s home page, because its search page isn’t confirmed yet.` : '') +
         (failed.length ? ` Note: ${failed.join(', ')} failed during this search.` : ''),
     };
   },
