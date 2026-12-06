@@ -12,6 +12,8 @@ ok(kindsOf('matcha').includes('food') && kindsOf('beef regular hamburger').inclu
 ok(kindsOf('dog lead').includes('pets') && kindsOf('cordless drill').includes('diy') && kindsOf('christmas gift').includes('gifts'), 'pet, DIY and gift searches are recognised');
 ok(!kindsOf('graphics card').includes('gifts'), 'a graphics card is not a gift card');
 ok(!kindsOf('water bottle').includes('baby') && kindsOf('water bottle').includes('home') && !kindsOf('hot water bottle').includes('baby'), 'a water bottle is homeware, not a baby item');
+ok(kindsOf('extension lead').includes('electronics') && kindsOf('extension lead').includes('diy') && kindsOf('AA batteries').includes('electronics'), 'extension leads and batteries are recognised');
+ok(!kindsOf('dog lead').includes('electronics'), 'a dog lead is not electrical');
 ok(kindsOf('baby bottle').includes('baby') && kindsOf('tommee tippee bottle').includes('baby') && kindsOf('bottle steriliser').includes('baby'), 'baby bottles are still baby items');
 
 const routes = [

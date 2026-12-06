@@ -12,7 +12,9 @@ export const KINDS = {
   electronics: ['laptop', 'notebook', 'computer', 'pc', 'gpu', 'graphics', 'gtx', 'rtx', 'monitor', 'keyboard', 'mouse', 'ssd', 'hdmi', 'usb', 'cable',
     'charger', 'phone', 'iphone', 'samsung', 'tablet', 'ipad', 'tv', 'television', 'headphone', 'earbud', 'speaker', 'bluetooth', 'ps5', 'ps4',
     'playstation', 'xbox', 'nintendo', 'switch', 'controller', 'console', 'camera', 'printer', 'ink', 'router', 'kettle', 'toaster', 'fryer',
-    'hoover', 'vacuum', 'drill', 'lamp', 'radiator', 'heater', 'fan', 'dryer', 'toothbrush'],
+    'hoover', 'vacuum', 'drill', 'lamp', 'radiator', 'heater', 'fan', 'dryer', 'toothbrush',
+    // Added 6 Dec: the 13:17 "extension lead" trial couldn't be placed, so it only got Amazon and eBay. ("lead" alone stays out: dog lead.)
+    'extension', 'adapter', 'adaptor', 'battery', 'batteries', 'powerbank', 'surge'],
   health: ['paracetamol', 'ibuprofen', 'vitamin', 'plaster', 'cold', 'flu', 'allergy', 'hayfever', 'medicine', 'thermometer', 'toothpaste', 'toothbrush'],
   beauty: ['perfume', 'aftershave', 'sunscreen', 'spf', 'moisturiser', 'moisturizer', 'serum', 'shampoo', 'conditioner', 'makeup', 'mascara',
     'lipstick', 'foundation', 'skincare', 'cream', 'lotion', 'deodorant', 'nail', 'hair'],
@@ -27,7 +29,7 @@ export const KINDS = {
     'rice', 'honey', 'wine', 'gin', 'beer', 'whisky', 'hamper'],
   pets: ['dog', 'cat', 'puppy', 'kitten', 'pet', 'bird', 'fish', 'litter', 'collar', 'kibble', 'hamster', 'rabbit', 'feeder'],
   diy: ['screw', 'screwdriver', 'drill', 'hammer', 'saw', 'paint', 'tape', 'glue', 'sealant', 'silicone', 'bolt', 'spanner', 'wrench',
-    'ladder', 'fuse', 'socket', 'bulb', 'pipe', 'timber', 'toolbox'],
+    'ladder', 'fuse', 'socket', 'bulb', 'pipe', 'timber', 'toolbox', 'extension'],
   gifts: ['gift', 'present', 'hamper', 'personalised', 'birthday', 'christmas', 'stocking'],
 };
 // How each kind reads in a sentence.
