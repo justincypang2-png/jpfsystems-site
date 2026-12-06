@@ -209,3 +209,8 @@ ok(r.j.nothingFound.length === 1 && r.j.nothingFound[0].search === 'Laptop', 'se
 ok(!r.j.noClick.some(x => /air fryer/i.test(x.search)), 'a search someone clicked on is not on the list');
 ok(/is on the list/.test(r.j.verdict) && r.j.summary.found === 1, 'the Try search says whether it is on the list');
 ok(ebayCalls.length === fc, 'the no-click list makes no eBay calls');
+ok(/at most 3 results/.test(r.j.noClick[0].hint) && r.j.summary.oneResultOnly === 0, 'each no-click search gets a plain likely reason from how many results it showed');
+ev(days(-1), 'search', 'PS5 console', 1); ev(days(-1), 'search', 'PS5 console', 0);
+r = await call('/try/no-click-list?q=x');
+const ps5 = r.j.noClick.find(x => x.search === 'PS5 console');
+ok(ps5 && /Never showed more than 1 result and 1 of 2 times it found nothing/.test(ps5.hint) && r.j.summary.oneResultOnly === 1 && /too little choice/.test(r.j.verdict), 'a search that only ever showed 1 result is called out as too little choice');
