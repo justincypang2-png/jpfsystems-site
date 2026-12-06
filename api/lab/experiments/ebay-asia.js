@@ -27,6 +27,12 @@ export function sameSizePairs(abroad, uk) {
     .sort((a, b) => b.save - a.save);
 }
 
+// Worth the wait (added 6 Dec after hourly trials): savings of 38p (desk lamp) and 61p (USB-C cable) were counted as "cheaper",
+// but an overseas parcel takes a week or more and can be harder to return. A like-for-like saving only counts as worth it when it
+// is at least £3 AND at least 10% of the same-size UK price.
+export const WORTH_IT = { pounds: 3, share: 0.1 };
+export const worthIt = p => p.save >= WORTH_IT.pounds && p.save >= p.uk.total * WORTH_IT.share;
+
 export default {
   id: 'ebay-asia',
   async run({ env, q, area }) {
@@ -57,7 +63,7 @@ export default {
     });
     const all = codes.flatMap((c, i) => offers(per[i], o => o.from === c)).sort((a, b) => a.total - b.total), allShown = all.filter(beatsUK);
     const from = [...new Set(allShown.map(o => COUNTRIES[o.from]))];
-    const pairs = sameSizePairs(all.filter(comparable), ukOffers), cheaperPairs = pairs.filter(p => p.save > 0);
+    const pairs = sameSizePairs(all.filter(comparable), ukOffers), cheaperPairs = pairs.filter(p => p.save > 0), worthPairs = cheaperPairs.filter(worthIt);
     const failed = byCountry.filter(c => !c.ok).map(c => c.name);
     return {
       ok: uk.ok || world.ok || per.some(p => p.ok),
@@ -66,15 +72,16 @@ export default {
         today: { label: 'Today: one worldwide search', calls: 1, found: today.length, shown: todayShown.length, sample: todayShown.slice(0, 3), warning: world.warning || undefined },
         perCountry: { label: 'New: one search per country', calls: codes.length, found: all.length, shown: allShown.length, sample: allShown.slice(0, 4), byCountry },
       },
-      sameSize: { label: 'Same size or pack as a UK offer', paired: pairs.length, cheaper: cheaperPairs.length, sample: pairs.slice(0, 4) },
+      sameSize: { label: 'Same size or pack as a UK offer', paired: pairs.length, cheaper: cheaperPairs.length, worthIt: worthPairs.length, sample: pairs.slice(0, 4) },
       summary: { found: allShown.length, todayShown: todayShown.length, newFound: all.length, todayFound: today.length, tooCheapToBeTheProduct: all.filter(o => !comparable(o)).length, ebayCalls: 2 + codes.length, sameSizePaired: pairs.length, sameSizeCheaper: cheaperPairs.length,
-        bestSameSizeSave: cheaperPairs.length ? cheaperPairs[0].save : 0 },
+        bestSameSizeSave: cheaperPairs.length ? cheaperPairs[0].save : 0, sameSizeWorthIt: worthPairs.length },
       verdict: `One search per country found ${allShown.length} overseas offer${allShown.length === 1 ? '' : 's'} cheaper than the cheapest UK eBay offer` +
         (from.length ? ` (from ${from.join(', ')})` : '') + `; today's worldwide search found ${todayShown.length}.` +
         (ukCheapest == null ? ' No UK eBay offer matched, so every overseas offer counts.' : '') +
         (all.some(o => !comparable(o)) ? ` ${all.filter(o => !comparable(o)).length} left out as far too cheap to be the product (under a third of the typical UK price).` : '') +
         (pairs.length ? ` Like for like, ${pairs.length} overseas offer${pairs.length === 1 ? '' : 's'} had a UK offer of the same size or pack, and ${cheaperPairs.length} ${cheaperPairs.length === 1 ? 'was' : 'were'} cheaper` +
-          (cheaperPairs.length ? ` (best: £${cheaperPairs[0].save.toFixed(2)} less for ${cheaperPairs[0].size}).` : '.') : ' No overseas offer had a UK offer of the same size or pack to compare with.') +
+          (cheaperPairs.length ? ` (best: £${cheaperPairs[0].save.toFixed(2)} less for ${cheaperPairs[0].size}).` : '.') +
+          (cheaperPairs.length ? ` ${worthPairs.length} of those saved enough to be worth the overseas wait (at least £3 and 10%).` : '') : ' No overseas offer had a UK offer of the same size or pack to compare with.') +
         (failed.length ? ` eBay didn't answer for ${failed.join(', ')}.` : ''),
     };
   },
