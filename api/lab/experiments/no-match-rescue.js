@@ -57,6 +57,21 @@ const MAX_LINKS = 5;
 // Added 6 Dec: Currys and AO sell home APPLIANCES (kettles, heaters), not homeware. The 03:17 trial offered Currys for "umbrella",
 // so for these shops "home" only counts when the search is also an electronics item.
 const APPLIANCE_ONLY = new Set(['currys', 'ao']);
+const MAX_HOME_PAGES = 2;
+const BROAD_KINDS = new Set(['home', 'gifts', 'food']);
+// Does this text (a shop's name and notes) mention one of the searched words (3+ letters, singular or plural)?
+// Returns how many different searched words it mentions (0 = none), so "phone charger" prefers a shop selling chargers.
+export const namesSearchWord = (text, q) => {
+  const t = String(text || '').toLowerCase().split(/[^\p{L}\p{N}]+/u).filter(Boolean);
+  return [...new Set(wordsOf(q))].filter(w => !COMMON.has(w)).filter(w => t.some(x => x === w || x === w + 's' || x + 's' === w || x === w + 'es')).length;
+};
+// Only the first sentence of the source finder's notes describes what the shop sells; later sentences are about delivery, phone
+// numbers and pages ("phone 01423..."), which would make a phone charger search pick a hair-tool shop.
+export const firstSentence = notes => String(notes || '').split(/\.\s/)[0];
+// Words too common in notes to show what a shop specialises in.
+const COMMON = new Set(['set', 'pack', 'gift', 'gifts', 'the', 'and', 'for', 'with', 'next', 'day', 'delivery', 'uk', 'shop', 'new', 'mini', 'large', 'small', 'store', 'independent', 'brand', 'direct', 'online', 'london', 'searches', 'gap', 'fits',
+  // Place names in notes (My Small World is in Bath, so "bath towel" must not pick a toy shop).
+  'bath']);
 
 export function pickShops(q, kinds, routes) {
   const byId = new Map((routes || []).filter(r => !r.hidden).map(r => [r.id, r]));
@@ -73,7 +88,8 @@ export function pickShops(q, kinds, routes) {
   for (const r of byId.values()) {
     if (shops.some(s => s.id === r.id) || r.market !== 'GB' || r.status !== 'checked' || !['next_day', 'same_day'].includes(r.delivery)) continue;
     const url = httpsUrl(String(r.site || '').trim());
-    if (url) shops.push({ id: r.id, name: String(r.name || r.id).slice(0, 40), url, sells: String(r.sells || '').split(','), homeOnly: true });
+    if (url) shops.push({ id: r.id, name: String(r.name || r.id).slice(0, 40), url, sells: String(r.sells || '').split(','), homeOnly: true,
+      named: !specialistFits(r.id, q) ? 0 : namesSearchWord(String(r.name || '') + ' ' + firstSentence(r.notes), q) });
   }
   // The delivery facts the source finder wrote down (order-by time, fee), so a shopper can see if it will come tomorrow.
   const deliveryNote = id => {
@@ -87,13 +103,22 @@ export function pickShops(q, kinds, routes) {
     .filter(x => !(x === 'home' && !specialistFits(s.id, q)))
     .filter(x => kinds.includes(x));
   const fits = s => fitKinds(s).length > 0;
-  // Search pages first (fitting shops 2-3, everything shops 1), then fitting home pages (0.5): a search page is more use than a home page.
-  const score = s => s.homeOnly ? (fits(s) ? 0.5 : 0) : (fits(s) ? 2 : 0) + (s.sells.includes('everything') ? 1 : 0);
+  // Added 6 Dec: a home-page shop whose own name or source-finder notes mention a searched word is a specialist for it (Umbrella Heaven
+  // for "umbrella", Leisure Games for "board game", Cloud Nine for "hair dryer"). It counts even if its kind list doesn't match, and it
+  // comes before the everything shops (1.5). When a specialist exists, broad home, gift and food shops that don't mention the item
+  // are dropped, so an umbrella search no longer offers a candle shop. At most 2 home pages, so search pages stay the main links.
+  const anyNamed = shops.some(s => s.homeOnly && s.named && kinds.length);
+  const broadOnly = s => fitKinds(s).every(k => BROAD_KINDS.has(k));
+  const score = s => s.homeOnly ? (s.named && kinds.length ? 1.5 + Math.min(s.named, 4) / 10 : fits(s) && !(anyNamed && broadOnly(s)) ? 0.5 : 0)
+    : (fits(s) ? 2 : 0) + (s.sells.includes('everything') ? 1 : 0);
   const ranked = shops.map((s, i) => ({ ...s, i, score: score(s), matched: fitKinds(s) })).sort((a, b) => b.score - a.score || a.i - b.i);
   // With no idea what it is, only the everything shops make sense; otherwise shops that sell that kind of thing, then everything shops.
-  return ranked.filter(s => kinds.length ? s.score > 0 : s.sells.includes('everything') && !s.homeOnly).slice(0, MAX_LINKS)
-    .map(({ id, name, url, score, homeOnly, matched }) => {
-      const why = homeOnly ? 'Sells ' + kindText(matched) + ' (opens its home page: its search page isn’t confirmed yet)' : score >= 2 ? 'Sells ' + kindText(matched) : 'Sells almost everything';
+  let homes = 0;
+  return ranked.filter(s => kinds.length ? s.score > 0 : s.sells.includes('everything') && !s.homeOnly)
+    .filter(s => !s.homeOnly || ++homes <= MAX_HOME_PAGES).slice(0, MAX_LINKS)
+    .map(({ id, name, url, score, homeOnly, matched, named }) => {
+      const what = named && kinds.length ? 'Specialises in what you searched for' : 'Sells ' + kindText(matched);
+      const why = homeOnly ? what + ' (opens its home page: its search page isn’t confirmed yet)' : score >= 2 ? 'Sells ' + kindText(matched) : 'Sells almost everything';
       const delivery = deliveryNote(id);
       return { id, name, url, why, ...(homeOnly ? { homeOnly: true } : {}), ...(delivery ? { delivery } : {}) };
     });
@@ -113,7 +138,7 @@ export default {
     if (!liveResults && on.length && failed.length === on.length)
       return { ok: false, error: `The live search found nothing because every source failed (${failed.join(', ')}), so the lab couldn’t tell whether anything really matched.`, summary: { liveResults: 0, liveFailed: failed.length } };
     let routes = [];
-    try { routes = (await env.DB.prepare('SELECT id, name, market, sells, search_url, hidden, status, delivery, site, cutoff, fee FROM shop_routes').all()).results || []; } catch { /* table not there */ }
+    try { routes = (await env.DB.prepare('SELECT id, name, market, sells, search_url, hidden, status, delivery, site, cutoff, fee, notes FROM shop_routes').all()).results || []; } catch { /* table not there */ }
     const kinds = kindsOf(q), links = pickShops(q, kinds, routes);
     const wouldShow = liveResults === 0, homePages = links.filter(l => l.homeOnly).length;
     return {

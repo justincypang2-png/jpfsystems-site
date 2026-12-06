@@ -103,3 +103,27 @@ links = pickShops('oil filled radiator', kindsOf('oil filled radiator'), homeSho
 ok(!links.some(l => l.id === 'procook'), 'a radiator never gets the cookware shop');
 const { specialistFits } = await import('../../lab/experiments/no-match-rescue.js?t2=' + Date.now());
 ok(specialistFits('heatershop', 'oil filled radiator') && !specialistFits('heatershop', 'scented candle') && specialistFits('cosy', 'scented candle'), 'heater shops fit heater searches only; other shops are not limited');
+
+// Added 6 Dec (15:40): home-page shops whose own notes name the searched item come first and push out broad home/gift shops.
+const specialists = [
+  { id: 'umbrellaheaven', name: 'Umbrella Heaven', market: 'GB', sells: 'fashion,gifts', search_url: '', hidden: 0, status: 'checked', delivery: 'next_day', site: 'https://www.umbrellaheaven.com', notes: 'Independent umbrella and parasol shop in Shildon. Next day' },
+  { id: 'candles', name: 'Candle Co', market: 'GB', sells: 'home,gifts', search_url: '', hidden: 0, status: 'checked', delivery: 'next_day', site: 'https://candles.example/', notes: 'UK home fragrance brand for the scented candle searches. Delivery page' },
+  { id: 'mobilefun', name: 'Mobile Fun', market: 'GB', sells: 'electronics', search_url: '', hidden: 0, status: 'checked', delivery: 'next_day', site: 'https://www.mobilefun.co.uk/', notes: 'Phone cases, chargers and accessories. Next-day' },
+  { id: 'cases', name: 'Case Shop', market: 'GB', sells: 'electronics', search_url: '', hidden: 0, status: 'checked', delivery: 'next_day', site: 'https://cases.example/', notes: 'Phone cases and screen protectors. Next day' },
+  { id: 'hairtools', name: 'Hair Tools', market: 'GB', sells: 'beauty', search_url: '', hidden: 0, status: 'checked', delivery: 'next_day', site: 'https://hair.example/', notes: 'Hair-tool brand (straighteners, dryers). Contact: phone 01423 223327, charger questions by email' },
+  { id: 'toyshop', name: 'Toy Shop', market: 'GB', sells: 'toys,baby,gifts', search_url: '', hidden: 0, status: 'checked', delivery: 'next_day', site: 'https://toys.example/', notes: 'Independent toy shop in Bath, on Shopify. Orders' },
+  ...homeShops,
+];
+links = pickShops('umbrella', kindsOf('umbrella'), specialists);
+ok(links.some(l => l.id === 'umbrellaheaven' && l.homeOnly && /Specialises/.test(l.why)) && !links.some(l => l.id === 'candles' || l.id === 'cosy'), 'an umbrella search offers the umbrella shop, not the candle shop or a general home shop');
+ok(links.findIndex(l => l.id === 'umbrellaheaven') < links.findIndex(l => l.id === 'amazon'), 'a named specialist comes before the shops that sell almost everything');
+links = pickShops('scented candle', kindsOf('scented candle'), specialists);
+ok(links.some(l => l.id === 'candles') && !links.some(l => l.id === 'umbrellaheaven'), 'a candle search offers the candle shop, not the umbrella shop');
+links = pickShops('phone charger', kindsOf('phone charger'), specialists);
+ok(links.filter(l => l.homeOnly)[0]?.id === 'mobilefun', 'the shop naming both "phone" and "charger" beats one naming only "phone"');
+ok(!links.some(l => l.id === 'hairtools'), 'words after the first sentence of the notes (a phone number, an email note) do not count');
+ok(links.filter(l => l.homeOnly).length <= 2, 'at most 2 home pages');
+links = pickShops('bath towel', kindsOf('bath towel'), specialists);
+ok(!links.some(l => l.id === 'toyshop' || l.id === 'heatershop'), 'a town name (Bath) or a heater shop\'s towel rails do not make a shop a specialist for a bath towel');
+links = pickShops('qwerty umbrella zorb', [], specialists);
+ok(!links.some(l => l.homeOnly), 'with no kind guessed, still no home pages');
