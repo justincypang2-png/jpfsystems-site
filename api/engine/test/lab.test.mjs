@@ -70,6 +70,10 @@ ok(sz.modelKeys('Sony WH-1000XM5 Wireless Headphones BT5.3 2024').join() === 'wh
 { const uk = [{ name: 'Sony SRS-XB13 Speaker', total: 40 }, { name: 'Anker T110 speaker 20W', total: 25 }], ab = [{ name: 'SONY SRSXB13 portable speaker', total: 30 }, { name: 'Anker T110 speaker 10W', total: 15 }, { name: 'Random speaker', total: 5 }];
   const ps = sz.sameSizePairs(ab, uk);
   ok(ps.length === 1 && ps[0].by === 'model' && ps[0].size === 'model SRSXB13' && ps[0].save === 10, 'same model pairs an overseas speaker with no size (SRS-XB13, £10 less); a model match whose sizes disagree (20W vs 10W) is not paired'); }
+{ const uk = [{ name: 'Remington D3010 hair dryer 2000W', total: 30 }, { name: 'Babyliss 800W travel hair dryer', total: 25 }], ab = [{ name: 'Mini hair dryer 800W foldable', total: 6 }, { name: 'BaByliss hair dryer 800W dual voltage', total: 15 }, { name: 'Generic 2000W hair dryer', total: 10 }];
+  const ps = sz.sameSizePairs(ab, uk, 'hair dryer');
+  ok(sz.specOnly('800w') && sz.specOnly('128gb 6.1in') && !sz.specOnly('50ml') && !sz.specOnly('4l') && !sz.specOnly('800w 3pack'), 'power, battery, screen and storage sizes alone are spec-only; ml, litres and packs are not');
+  ok(ps.length === 1 && ps[0].abroad.name.startsWith('BaByliss') && ps[0].uk.name.startsWith('Babyliss') && ps[0].save === 10, 'an 800W hair dryer pairs only with the same brand (BaByliss with Babyliss, £10 less); an unbranded 800W or 2000W one is not paired'); }
 ok(!sz.worthIt({ save: 0.61, uk: { total: 5 } }) && !sz.worthIt({ save: 3.5, uk: { total: 60 } }) && sz.worthIt({ save: 5.03, uk: { total: 30 } }), 'worth it needs at least £3 and 10%: 61p no, £3.50 off £60 no, £5.03 off £30 yes');
 EBAY.CN.push(item('Air fryer rubber feet set of 4', 3, 'CN', 1), item('Air fryer 2L mini', 8, 'CN', 1));
 r = await call('/try/ebay-asia?q=air%20fryer&area=SE1');

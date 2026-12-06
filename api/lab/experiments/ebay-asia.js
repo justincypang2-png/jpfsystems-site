@@ -32,19 +32,32 @@ export function modelKeys(name) {
   }
   return [...out];
 }
-export function sameSizePairs(abroad, uk) {
+// Spec-only sizes (added 6 Dec after the 10:17 hair dryer trial): power, battery, screen and storage (800W, 5000mAh, 55in, 128GB)
+// say what kind of device it is, not which product. "800W" paired two unrelated hair dryers and counted a £19.37 saving. A spec-only
+// size now pairs only when both titles also share a brand-like word near the start (not the searched words or filler like "new").
+const SPEC_ONLY = /^\d+(?:\.\d+)?(w|mah|in|gb|tb)$/;
+export const specOnly = k => !!k && k.split(' ').every(x => SPEC_ONLY.test(x));
+const FILLER = new Set(['new', 'the', 'and', 'for', 'with', 'brand', 'original', 'genuine', 'official', 'free', 'fast', 'hot', 'sale', 'black', 'white', 'pink', 'blue', 'red', 'grey', 'gray', 'silver', 'gold', 'professional', 'pro', 'mini', 'portable', 'electric', 'wireless', 'plug', 'uk', 'eu', 'us', 'ship', 'shipping', 'post', 'delivery', 'stock', 'best', 'quality', 'high', 'power', 'powerful', 'smart', 'digital', 'household', 'home', 'travel', 'women', 'men', 'kids', 'large', 'small']);
+export function brandWords(name, q = '') {
+  const skip = new Set(String(q).toLowerCase().split(/[^a-z]+/).filter(Boolean).flatMap(w => [w, w.replace(/s$/, ''), w + 's']));
+  return String(name || '').toLowerCase().split(/[^a-z0-9]+/).filter(Boolean).slice(0, 4).filter(w => /^[a-z]{3,}$/.test(w) && !FILLER.has(w) && !skip.has(w));
+}
+export const sameBrand = (a, b, q) => { const bw = new Set(brandWords(b, q)); return brandWords(a, q).some(w => bw.has(w)); };
+export function sameSizePairs(abroad, uk, q = '') {
   const ukBySize = new Map(), ukByModel = new Map();
   for (const o of uk) {
-    const k = sizeKey(o.name); if (k && (!ukBySize.has(k) || o.total < ukBySize.get(k).total)) ukBySize.set(k, o);
+    const k = sizeKey(o.name); if (k) { if (!ukBySize.has(k)) ukBySize.set(k, []); ukBySize.get(k).push(o); }
     for (const m of modelKeys(o.name)) if (!ukByModel.has(m) || o.total < ukByModel.get(m).total) ukByModel.set(m, o);
   }
+  for (const list of ukBySize.values()) list.sort((a, b) => a.total - b.total);
   const pair = (o, u, label, by) => ({ size: label, by, abroad: o, uk: u, save: Math.round((u.total - o.total) * 100) / 100 });
   return abroad.map(o => {
     const k = sizeKey(o.name);
-    if (k && ukBySize.has(k)) return pair(o, ukBySize.get(k), k, 'size');
+    const u = k && ukBySize.has(k) && (specOnly(k) ? ukBySize.get(k).find(x => sameBrand(o.name, x.name, q)) : ukBySize.get(k)[0]);
+    if (u) return pair(o, u, k, 'size');
     for (const m of modelKeys(o.name)) {
-      const u = ukByModel.get(m), uk = u && sizeKey(u.name);
-      if (u && (!k || !uk || uk === k)) return pair(o, u, 'model ' + m.toUpperCase(), 'model');
+      const um = ukByModel.get(m), uk = um && sizeKey(um.name);
+      if (um && (!k || !uk || uk === k)) return pair(o, um, 'model ' + m.toUpperCase(), 'model');
     }
     return null;
   }).filter(Boolean).sort((a, b) => b.save - a.save);
@@ -86,7 +99,7 @@ export default {
     });
     const all = codes.flatMap((c, i) => offers(per[i], o => o.from === c)).sort((a, b) => a.total - b.total), allShown = all.filter(beatsUK);
     const from = [...new Set(allShown.map(o => COUNTRIES[o.from]))];
-    const pairs = sameSizePairs(all.filter(comparable), ukOffers), cheaperPairs = pairs.filter(p => p.save > 0), worthPairs = cheaperPairs.filter(worthIt);
+    const pairs = sameSizePairs(all.filter(comparable), ukOffers, q), cheaperPairs = pairs.filter(p => p.save > 0), worthPairs = cheaperPairs.filter(worthIt);
     const failed = byCountry.filter(c => !c.ok).map(c => c.name);
     // What the lab counts as "found" (changed 6 Dec): overseas offers worth a shopper's look, either cheaper than the cheapest UK
     // offer or a same-size saving worth the wait. Before, only the first counted, so 22 trials in a row read "0 found" even when
