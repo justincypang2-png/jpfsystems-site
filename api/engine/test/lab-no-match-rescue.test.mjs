@@ -135,3 +135,17 @@ links = pickShops('nintendo switch game', kindsOf('nintendo switch game'), games
 ok(!links.some(l => l.id === 'leisuregames') && links.length > 0, 'a Switch game search does not offer the board-game shop');
 links = pickShops('board game', kindsOf('board game'), games);
 ok(links.some(l => l.id === 'leisuregames'), 'a board game search still offers the board-game shop');
+
+// Added 6 Dec (18:35): sports searches reach the bike shop and the riding shop, and only when they fit.
+const sporty = [...games,
+  { id: 'biketart', name: 'Biketart', market: 'GB', sells: 'sports', search_url: '', hidden: 0, status: 'checked', delivery: 'next_day', site: 'https://www.biketart.com/', notes: 'Bike shop. Its help centre says next-working-day delivery' },
+  { id: 'justhorseriders', name: 'Just Horse Riders', market: 'GB', sells: 'sports,pets', search_url: '', hidden: 0, status: 'checked', delivery: 'next_day', site: 'https://www.justhorseriders.co.uk/', notes: 'Equestrian shop (riding wear and boots, rugs, tack, grooming, supplements, plus a pets section). Delivery page' }];
+ok(kindsOf('bike pump').includes('sports'), 'a bike pump is a sports search');
+links = pickShops('bike pump', kindsOf('bike pump'), sporty);
+ok(links[0]?.id === 'biketart' && !links.some(l => l.id === 'justhorseriders'), 'a bike pump search offers the bike shop first, not the riding shop');
+links = pickShops('riding boots', kindsOf('riding boots'), sporty);
+ok(links.some(l => l.id === 'justhorseriders') && !links.some(l => l.id === 'biketart'), 'riding boots get the riding shop, not the bike shop');
+links = pickShops('yoga mat', kindsOf('yoga mat'), sporty);
+ok(!links.some(l => l.id === 'biketart' || l.id === 'justhorseriders'), 'a yoga mat gets neither the bike shop nor the riding shop');
+links = pickShops('living room rug', kindsOf('living room rug'), sporty);
+ok(!links.some(l => l.id === 'justhorseriders'), 'a living-room rug does not get the riding shop because its notes mention horse rugs');

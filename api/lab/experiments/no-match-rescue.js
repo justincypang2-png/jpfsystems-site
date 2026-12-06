@@ -31,10 +31,14 @@ export const KINDS = {
   diy: ['screw', 'screwdriver', 'drill', 'hammer', 'saw', 'paint', 'tape', 'glue', 'sealant', 'silicone', 'bolt', 'spanner', 'wrench',
     'ladder', 'fuse', 'socket', 'bulb', 'pipe', 'timber', 'toolbox', 'extension'],
   gifts: ['gift', 'present', 'hamper', 'personalised', 'birthday', 'christmas', 'stocking'],
+  // Added 6 Dec (18:35): the source finder added a bike shop (Biketart) and a riding shop (Just Horse Riders) as "sports", but no
+  // search could be placed as sports, so "bike pump" or "riding boots" only ever got Amazon and eBay.
+  sports: ['bike', 'bicycle', 'cycling', 'cycle', 'puncture', 'pedal', 'saddle', 'helmet', 'horse', 'pony', 'riding', 'equestrian',
+    'jodhpurs', 'bridle', 'gym', 'yoga', 'dumbbell', 'kettlebell', 'football', 'tennis', 'golf', 'running', 'swimming', 'goggles', 'racket'],
 };
 // How each kind reads in a sentence.
 const KIND_NAMES = { diy: 'DIY', health: 'health', beauty: 'beauty', baby: 'baby', toys: 'toys', home: 'home', electronics: 'electronics',
-  food: 'food', pets: 'pets', gifts: 'gifts' };
+  food: 'food', pets: 'pets', gifts: 'gifts', sports: 'sports' };
 const kindText = kinds => kinds.map(k => KIND_NAMES[k] || k).join(' and ');
 const hasWord = (q, w) => String(q || '').toLowerCase().split(/[^\p{L}\p{N}]+/u).filter(Boolean)
   // "gtx1050" and "rtx4060" count as graphics cards.
@@ -53,7 +57,13 @@ export function kindsOf(q) {
 const KITCHEN = ['pan', 'saucepan', 'frying', 'wok', 'knife', 'cookware', 'casserole', 'mug', 'kettle', 'toaster', 'fryer', 'flask',
   'tumbler', 'teapot', 'cafetiere', 'cutlery', 'bakeware', 'baking', 'whisk', 'grater', 'chopping', 'utensil', 'blender', 'mixer'];
 const HEATING = ['radiator', 'heater', 'heating', 'dehumidifier', 'fan'];
-export const HOME_SPECIALISTS = { procook: KITCHEN, boroughkitchen: KITCHEN, lakeland: KITCHEN, heatershop: HEATING, electricradiatorshop: HEATING };
+// Added 6 Dec (18:35): the same rule for "sports": a bike shop only for cycling searches, a riding shop only for horse and riding
+// searches, so a yoga mat doesn't get either. (Just Horse Riders still counts for pet searches through its pets section.)
+const CYCLING = ['bike', 'bicycle', 'cycling', 'cycle', 'puncture', 'pedal', 'saddle', 'helmet'];
+const EQUESTRIAN = ['horse', 'pony', 'riding', 'equestrian', 'jodhpurs', 'bridle', 'saddle'];
+export const HOME_SPECIALISTS = { procook: KITCHEN, boroughkitchen: KITCHEN, lakeland: KITCHEN, heatershop: HEATING, electricradiatorshop: HEATING,
+  biketart: CYCLING, justhorseriders: EQUESTRIAN };
+const LIMITED_KINDS = new Set(['home', 'sports']);
 export const specialistFits = (id, q) => !HOME_SPECIALISTS[id] || HOME_SPECIALISTS[id].some(w => hasWord(q, w));
 // What each of the built-in shops sells (the source finder's own rows win when they exist).
 const BUILT_IN_SELLS = { argos: 'electronics,home,toys', amazon: 'everything', currys: 'electronics,home', johnlewis: 'home,electronics,toys,beauty',
@@ -105,7 +115,7 @@ export function pickShops(q, kinds, routes) {
   // Which of the searched-for kinds this shop sells (so "why" names only those: Argos sells electronics, not DIY, for a drill).
   const fitKinds = s => s.sells.map(x => x.trim())
     .filter(x => !(x === 'home' && APPLIANCE_ONLY.has(s.id) && !kinds.includes('electronics')))
-    .filter(x => !(x === 'home' && !specialistFits(s.id, q)))
+    .filter(x => !(LIMITED_KINDS.has(x) && !specialistFits(s.id, q)))
     .filter(x => kinds.includes(x));
   const fits = s => fitKinds(s).length > 0;
   // Added 6 Dec: a home-page shop whose own name or source-finder notes mention a searched word is a specialist for it (Umbrella Heaven
