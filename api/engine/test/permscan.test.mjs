@@ -1,0 +1,25 @@
+// Tests for the permission scan's pure helpers: reading terms, finding the terms link, spotting bot blocks, the verdict.
+import { termsVerdict, termsLinks, blocked, overall, textOf } from '../permscan.mjs';
+let pass = 0, fail = 0;
+const ok = (c, m) => { if (c) { pass++; console.log('ok   ' + m); } else { fail++; console.log('FAIL ' + m); } };
+const pad = 'This website is operated by Example Shop Ltd. '.repeat(40);
+
+ok(termsVerdict(pad + 'You must not use any robot, spider, scraper or other automated means to access the site.').verdict === 'forbids', 'a clause banning robots and scrapers is read as forbids');
+ok(termsVerdict(pad + 'SECTION 12 - PROHIBITED USES In addition to other prohibitions as set forth in the Terms of Service, you are prohibited from using the site or its content: (a) for any unlawful purpose; (b) to solicit others to perform or participate in any unlawful acts; (c) to violate any regulations; (j) to spam, phish, pharm, pretext, spider, crawl, or scrape; (k) for any obscene or immoral purpose.').verdict === 'forbids', 'Shopify’s standard prohibited-uses list (scrape in item j, the ban in the heading) is read as forbids');
+ok(termsVerdict(pad + 'Our warehouse uses a robot to pack orders quickly. ' + pad).verdict === 'silent', 'a robot in the warehouse, with no ban nearby, isn’t a ban');
+ok(termsVerdict(pad + 'You may not use data mining, robots or similar data gathering and extraction tools without our prior written consent.').verdict === 'forbids', 'data mining without consent is read as forbids');
+ok(termsVerdict(pad + 'The content of this site is for your personal, non-commercial use only.').verdict === 'limits', 'personal, non-commercial use only is read as limits');
+ok(termsVerdict(pad + 'We deliver next day across the UK. Our robot vacuum cleaners are the best.').verdict === 'silent', 'a product called a robot isn’t a ban');
+ok(termsVerdict('Too short to judge.').verdict === 'unknown', 'a page too short to be terms is unknown');
+
+const home = `<footer><a href="/pages/delivery">Delivery</a><a href="/policies/terms-of-service">Terms of Service</a><a href="https://other.example/terms">Partner terms</a>
+  <a href="/terms-and-conditions">Terms &amp; Conditions</a><a href="/privacy">Privacy</a><a href="/gift-card-terms">Gift card terms</a></footer><script src="https://cdn.shopify.com/x.js"></script>`;
+const L = termsLinks(home, 'https://www.example.co.uk/');
+ok(L[0] === 'https://www.example.co.uk/policies/terms-of-service' && L.includes('https://www.example.co.uk/terms-and-conditions') && !L.some(u => /other\.example|gift-card|privacy|delivery/.test(u)), 'terms links: same site only, terms of service first, not gift cards, privacy or delivery');
+ok(blocked(403, '') && blocked(200, '<title>Just a moment...</title><div id="challenge-platform">') && !blocked(200, '<html>Shop</html>'), 'a 403 or a bot-check page counts as turned away');
+ok(overall({ robots: 'allows', block: false, terms: 'silent' }) === 'green' && overall({ robots: 'allows', block: false, terms: 'forbids' }) === 'red'
+  && overall({ robots: 'blocks', block: false, terms: 'silent' }) === 'red' && overall({ robots: 'allows', block: true, terms: 'silent' }) === 'red'
+  && overall({ robots: 'allows', block: false, terms: 'unknown' }) === 'amber' && overall({ robots: 'allows', block: false, terms: 'limits' }) === 'amber', 'verdict: green only when all three allow it');
+ok(textOf('<p>Hi&nbsp;there</p><script>var x=1</script>') === 'Hi there', 'page text without scripts');
+
+console.log(`\n${pass} passed, ${fail} failed`); if (fail) process.exit(1);

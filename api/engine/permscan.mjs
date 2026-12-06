@@ -1,0 +1,132 @@
+// Permission scan (Sandbox research, run by hand from GitHub Actions): for every shop in shop_routes, may NoLag read its product
+// pages automatically? It reads only the pages where a shop states its rules, never a product, search or price page:
+//   1. robots.txt: may a bot open product pages (/products/..., /product/..., /p/...)?
+//   2. the home page: does the site turn automated visitors away (403/429/503 or a bot-check page)? If it does, NoLag stops there:
+//      it never tries to get round a block.
+//   3. the shop's terms of use (linked from its home page, or Shopify's standard /policies/terms-of-service): does any sentence
+//      forbid scraping, crawling, robots or automated collection, or limit the site to personal, non-commercial use?
+// green = robots allows product pages AND the site lets NoLag in AND the terms say nothing against it.
+// red = any of the three says no.  amber = the terms couldn't be read, or only limit the site to personal use.
+// Results go to lab_cache ('permscan|<shop id>' and 'permscan|summary') and one lab_log line, for JP's decision in HQ.
+import { rulesFor, allowed, BOT } from '../lab/experiments/shop-permissions.js';
+
+const env = process.env;
+const UA = `${BOT}/0.1 (+https://www.jpfsystems.co/; permission check: reads robots.txt and terms pages only)`;
+const PRODUCT_PATHS = ['/products/example-item', '/product/example-item', '/p/example-item'];
+
+// ---------- pure helpers (tested in api/engine/test/permscan.test.mjs) ----------
+export const textOf = html => String(html || '').replace(/<(script|style|noscript)[\s\S]*?<\/\1>/gi, ' ').replace(/<[^>]+>/g, ' ')
+  .replace(/&nbsp;/g, ' ').replace(/&amp;/g, '&').replace(/&#39;|&rsquo;/g, '’').replace(/&quot;/g, '"').replace(/\s+/g, ' ').trim();
+
+const BAN = /(scrap(e|er|ers|ing)|crawl(er|ers|ing)?|spider(s|ing)?|robots?\b|\bbots?\b|data[- ]?mining|harvest(ing)?|automated (means|systems?|software|tools?|process(es)?|devices?|access|programs?|scripts?|queries)|extract(ion|ing)? (of )?(data|content|information))/i;
+const NEG = /(\bnot\b|prohibit|forbid|must not|may not|shall not|agree not|without (our|the|any)? ?(prior )?(express )?(written )?(consent|permission|authori[sz]ation)|unauthori[sz]ed|is restricted|are restricted)/i;
+const PERSONAL = /(personal,? non-?commercial|non-?commercial (personal )?use only|for your personal use only|solely for (your )?(own )?personal)/i;
+
+// What the terms say about automated reading: forbids (with the sentence), limits (personal, non-commercial use only), silent or unknown.
+export function termsVerdict(text) {
+  const t = String(text || '');
+  if (t.length < 1500) return { verdict: 'unknown', quote: '' };
+  const sentences = t.split(/(?<=[.;!?])\s+/);
+  // A ban can sit in a list under one heading ("you are prohibited from using the site: ... (j) to spider, crawl, or scrape;"),
+  // so the sentence naming scraping counts when it, or the 1,200 characters before it, says it isn't allowed.
+  let at = 0;
+  for (const s of sentences) {
+    const pos = t.indexOf(s, at); at = pos < 0 ? at : pos + s.length;
+    if (s.length < 700 && BAN.test(s) && (NEG.test(s) || NEG.test(t.slice(Math.max(0, pos - 1200), pos)))) return { verdict: 'forbids', quote: s.slice(0, 300) };
+  }
+  const lim = sentences.find(s => s.length < 700 && PERSONAL.test(s));
+  if (lim) return { verdict: 'limits', quote: lim.slice(0, 300) };
+  return { verdict: 'silent', quote: '' };
+}
+
+// Links on the home page that lead to the site's terms of use (same site only), best first.
+export function termsLinks(html, base) {
+  const out = [], seen = new Set(), host = new URL(base).hostname.replace(/^www\./, '');
+  const re = /<a\b[^>]*href\s*=\s*["']([^"'#]+)["'][^>]*>([\s\S]*?)<\/a>/gi; let m;
+  while ((m = re.exec(String(html || '')))) {
+    const href = m[1], label = textOf(m[2]).toLowerCase();
+    if (!/terms|conditions|t-?and-?c|t&amp;c|t&c|website-?use|legal|policies\/terms/i.test(href + ' ' + label)) continue;
+    if (/cookie|privacy|delivery|returns|shipping|sale|promotion|competition|gift ?card|voucher/i.test(href + ' ' + label) && !/terms of (use|service|website)|website terms|terms-of-(use|service)/i.test(href + ' ' + label)) continue;
+    let u; try { u = new URL(href, base); } catch { continue; }
+    if (!/^https?:$/.test(u.protocol) || u.hostname.replace(/^www\./, '') !== host) continue;
+    u.hash = ''; const k = u.toString(); if (seen.has(k)) continue; seen.add(k);
+    const score = /terms of (use|service|website)|website terms|terms-of-(use|service)|website-use/i.test(href + ' ' + label) ? 2 : 1;
+    out.push({ url: k, score });
+  }
+  if (/cdn\.shopify\.com|Shopify\.theme|myshopify\.com/i.test(String(html || ''))) out.push({ url: new URL('/policies/terms-of-service', base).toString(), score: 1 });
+  return out.sort((a, b) => b.score - a.score).map(x => x.url).filter((u, i, a) => a.indexOf(u) === i).slice(0, 3);
+}
+
+// Does this answer look like the site turning an automated visitor away?
+export const blocked = (status, html) => [401, 403, 429, 503].includes(status) ||
+  /cf-chl|challenge-platform|just a moment\.\.\.|attention required|captcha|access denied|px-captcha|datadome|incapsula|request unsuccessful/i.test(String(html || '').slice(0, 30000));
+
+// The verdict for one shop.
+export function overall({ robots, block, terms }) {
+  if (block || robots === 'blocks' || terms === 'forbids') return 'red';
+  if (robots === 'allows' && terms === 'silent') return 'green';
+  return 'amber';
+}
+
+// ---------- the scan ----------
+const lit = v => v == null || v === '' ? 'NULL' : "'" + String(v).replace(/'/g, "''") + "'";
+async function d1(sql) {
+  if (env.LOCAL_DB) { const { DatabaseSync } = await import('node:sqlite'); const db = new DatabaseSync(env.LOCAL_DB); return /^\s*select/i.test(sql) ? db.prepare(sql).all() : (db.exec(sql), []); }
+  const res = await fetch(`https://api.cloudflare.com/client/v4/accounts/${env.CLOUDFLARE_ACCOUNT_ID}/d1/database/${env.D1_DATABASE_ID}/query`, {
+    method: 'POST', headers: { Authorization: `Bearer ${env.CLOUDFLARE_API_TOKEN}`, 'Content-Type': 'application/json' }, body: JSON.stringify({ sql }) });
+  const j = await res.json().catch(() => ({}));
+  if (!res.ok || !j.success) throw new Error('D1: ' + JSON.stringify(j.errors || res.status).slice(0, 300));
+  return (j.result || []).at(-1)?.results || [];
+}
+async function get(url, ms = 15000) {
+  try {
+    const r = await fetch(url, { headers: { 'User-Agent': UA, Accept: 'text/html,text/plain;q=0.9,*/*;q=0.5', 'Accept-Language': 'en-GB' }, redirect: 'follow', signal: AbortSignal.timeout(ms) });
+    const buf = await r.arrayBuffer(); return { status: r.status, url: r.url, text: Buffer.from(buf.slice(0, 600000)).toString('utf8') };
+  } catch (e) { return { status: 0, url, text: '', error: String(e.message || e).slice(0, 120) }; }
+}
+const pause = ms => new Promise(r => setTimeout(r, ms));
+
+async function scanShop(s) {
+  const base = new URL(s.site).origin;
+  const rb = await get(base + '/robots.txt'); await pause(800);
+  const rules = rb.status === 200 ? rulesFor(rb.text) : [];
+  const robots = rb.status === 200 || rb.status === 404 ? (PRODUCT_PATHS.every(p => allowed(rules, p)) ? 'allows' : 'blocks') : 'unknown';
+  const aiBlocked = rb.status === 200 && /user-agent:\s*(gptbot|claudebot|ccbot|anthropic-ai|google-extended)[\s\S]{0,200}?disallow:\s*\/\s*$/im.test(rb.text);
+  const home = await get(base + '/'); await pause(800);
+  const block = blocked(home.status, home.text);
+  let terms = { verdict: 'unknown', quote: '', url: '' };
+  if (!block && home.status === 200) {
+    for (const u of termsLinks(home.text, home.url || base)) {
+      const t = await get(u); await pause(800);
+      if (t.status !== 200 || blocked(t.status, t.text)) continue;
+      const v = termsVerdict(textOf(t.text));
+      if (v.verdict !== 'unknown') { terms = { ...v, url: t.url || u }; if (v.verdict === 'forbids') break; }
+    }
+  }
+  const res = { id: s.id, name: s.name, site: s.site, directFit: !!s.direct_fit, robots, robotsStatus: rb.status, aiBlocked,
+    homeStatus: home.status, block, terms: terms.verdict, termsUrl: terms.url, quote: terms.quote, overall: overall({ robots, block, terms: terms.verdict }),
+    checked: new Date().toISOString() };
+  return res;
+}
+
+export async function main() {
+  const shops = await d1('SELECT id, name, site, direct_fit FROM shop_routes WHERE site IS NOT NULL ORDER BY direct_fit DESC, name');
+  const out = []; let i = 0;
+  const worker = async () => { while (i < shops.length) { const s = shops[i++]; try { out.push(await scanShop(s)); } catch (e) { out.push({ id: s.id, name: s.name, overall: 'amber', error: String(e.message).slice(0, 120) }); } } };
+  await Promise.all([worker(), worker(), worker()]);
+  out.sort((a, b) => a.name.localeCompare(b.name));
+  const n = c => out.filter(x => x.overall === c).length;
+  const summary = { ts: new Date().toISOString(), checked: out.length, green: n('green'), amber: n('amber'), red: n('red'),
+    blockedSites: out.filter(x => x.block).length, robotsBlocks: out.filter(x => x.robots === 'blocks').length,
+    termsForbid: out.filter(x => x.terms === 'forbids').length, termsLimit: out.filter(x => x.terms === 'limits').length,
+    termsSilent: out.filter(x => x.terms === 'silent').length, termsUnknown: out.filter(x => x.terms === 'unknown').length,
+    shops: out.map(x => ({ id: x.id, name: x.name, overall: x.overall, robots: x.robots, block: x.block, terms: x.terms, termsUrl: x.termsUrl, quote: x.quote, homeStatus: x.homeStatus, aiBlocked: x.aiBlocked, directFit: x.directFit })) };
+  const stmts = out.map(x => `INSERT OR REPLACE INTO lab_cache (k, ts, v) VALUES (${lit('permscan|' + x.id)}, ${lit(x.checked)}, ${lit(JSON.stringify(x))})`);
+  stmts.push(`INSERT OR REPLACE INTO lab_cache (k, ts, v) VALUES ('permscan|summary', ${lit(summary.ts)}, ${lit(JSON.stringify(summary))})`);
+  stmts.push(`INSERT INTO lab_log (ts, experiment, who, text) VALUES (${lit(summary.ts)}, 'shop-permissions', 'Claude', ${lit(`Permission scan of ${out.length} shops: ${summary.green} allow automated reading, ${summary.red} forbid it, ${summary.amber} unclear (${summary.blockedSites} turn bots away, ${summary.robotsBlocks} block product pages in robots.txt, ${summary.termsForbid} forbid it in their terms).`)})`);
+  for (const s of stmts) await d1(s);
+  console.log(JSON.stringify({ ...summary, shops: undefined }, null, 1));
+  for (const x of out) console.log(`${x.overall.padEnd(5)} ${x.name} | robots ${x.robots} (${x.robotsStatus}) | home ${x.homeStatus}${x.block ? ' BLOCKED' : ''} | terms ${x.terms}${x.quote ? ': ' + x.quote.slice(0, 140) : ''}`);
+}
+
+if (process.argv[1] && process.argv[1].endsWith('permscan.mjs')) main().catch(e => { console.error(e); process.exit(1); });

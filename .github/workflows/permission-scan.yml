@@ -1,0 +1,26 @@
+# Sandbox research: may NoLag read each known shop's product pages automatically? Reads only robots.txt, the home page and the
+# shop's terms of use for every shop in the source finder's list, and saves the answer for HQ (lab_cache 'permscan|...').
+# It never opens product, search or price pages, and never tries to get round a site that turns bots away.
+# Run it by hand from the Actions tab, or it runs every Monday morning to catch changed terms.
+name: Permission scan
+on:
+  workflow_dispatch: {}
+  schedule:
+    - cron: '23 6 * * 1'
+jobs:
+  scan:
+    runs-on: ubuntu-latest
+    timeout-minutes: 30
+    steps:
+      - uses: actions/checkout@v4
+      - uses: actions/setup-node@v4
+        with:
+          node-version: '22'
+      - name: Test the scan's rules
+        run: node api/engine/test/permscan.test.mjs
+      - name: Scan every shop's published rules
+        run: node api/engine/permscan.mjs
+        env:
+          CLOUDFLARE_API_TOKEN: ${{ secrets.CLOUDFLARE_API_TOKEN }}
+          CLOUDFLARE_ACCOUNT_ID: ${{ secrets.CLOUDFLARE_ACCOUNT_ID }}
+          D1_DATABASE_ID: ${{ secrets.D1_DATABASE_ID }}
