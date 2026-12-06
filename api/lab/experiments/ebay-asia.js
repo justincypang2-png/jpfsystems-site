@@ -65,6 +65,10 @@ export default {
     const from = [...new Set(allShown.map(o => COUNTRIES[o.from]))];
     const pairs = sameSizePairs(all.filter(comparable), ukOffers), cheaperPairs = pairs.filter(p => p.save > 0), worthPairs = cheaperPairs.filter(worthIt);
     const failed = byCountry.filter(c => !c.ok).map(c => c.name);
+    // What the lab counts as "found" (changed 6 Dec): overseas offers worth a shopper's look, either cheaper than the cheapest UK
+    // offer or a same-size saving worth the wait. Before, only the first counted, so 22 trials in a row read "0 found" even when
+    // sunscreen and matcha had real like-for-like savings.
+    const worthLook = new Set([...allShown, ...worthPairs.map(p => p.abroad)]);
     return {
       ok: uk.ok || world.ok || per.some(p => p.ok),
       ukCheapest, ukMedian, ukFound: ukOffers.length,
@@ -73,7 +77,7 @@ export default {
         perCountry: { label: 'New: one search per country', calls: codes.length, found: all.length, shown: allShown.length, sample: allShown.slice(0, 4), byCountry },
       },
       sameSize: { label: 'Same size or pack as a UK offer', paired: pairs.length, cheaper: cheaperPairs.length, worthIt: worthPairs.length, sample: pairs.slice(0, 4) },
-      summary: { found: allShown.length, todayShown: todayShown.length, newFound: all.length, todayFound: today.length, tooCheapToBeTheProduct: all.filter(o => !comparable(o)).length, ebayCalls: 2 + codes.length, sameSizePaired: pairs.length, sameSizeCheaper: cheaperPairs.length,
+      summary: { found: worthLook.size, cheaperThanCheapestUK: allShown.length, todayShown: todayShown.length, newFound: all.length, todayFound: today.length, tooCheapToBeTheProduct: all.filter(o => !comparable(o)).length, ebayCalls: 2 + codes.length, sameSizePaired: pairs.length, sameSizeCheaper: cheaperPairs.length,
         bestSameSizeSave: cheaperPairs.length ? cheaperPairs[0].save : 0, sameSizeWorthIt: worthPairs.length },
       verdict: `One search per country found ${allShown.length} overseas offer${allShown.length === 1 ? '' : 's'} cheaper than the cheapest UK eBay offer` +
         (from.length ? ` (from ${from.join(', ')})` : '') + `; today's worldwide search found ${todayShown.length}.` +

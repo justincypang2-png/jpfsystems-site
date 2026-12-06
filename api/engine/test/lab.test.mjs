@@ -65,6 +65,7 @@ ok(sz.sizeKey('Biore UV Aqua Rich 50ml') === '50ml' && sz.sizeKey('Air fryer 4 L
 ok(r.j.sameSize.paired === 1 && r.j.sameSize.cheaper === 1 && r.j.sameSize.sample[0].size === '4l' && r.j.sameSize.sample[0].save === 12, 'like for like: the 4L air fryer from China (£33) is paired with the 4L UK one (£45), £12 less');
 ok(r.j.summary.sameSizePaired === 1 && r.j.summary.bestSameSizeSave === 12 && /Like for like/.test(r.j.verdict), 'same-size numbers are in the summary and the plain verdict');
 ok(r.j.sameSize.worthIt === 1 && r.j.summary.sameSizeWorthIt === 1 && /worth the overseas wait/.test(r.j.verdict), 'a £12 saving on £45 (27%) counts as worth the overseas wait');
+ok(r.j.summary.found === 2 && r.j.summary.cheaperThanCheapestUK === 2, 'found counts overseas offers worth a look once each (the £33 4L fryer is both cheapest-beating and a same-size saving)');
 ok(!sz.worthIt({ save: 0.61, uk: { total: 5 } }) && !sz.worthIt({ save: 3.5, uk: { total: 60 } }) && sz.worthIt({ save: 5.03, uk: { total: 30 } }), 'worth it needs at least £3 and 10%: 61p no, £3.50 off £60 no, £5.03 off £30 yes');
 EBAY.CN.push(item('Air fryer rubber feet set of 4', 3, 'CN', 1), item('Air fryer 2L mini', 8, 'CN', 1));
 r = await call('/try/ebay-asia?q=air%20fryer&area=SE1');
