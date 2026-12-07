@@ -115,6 +115,14 @@ for (let i = 0; i < 40; i++) web[`https://shop8.test/thing-${i}`] = [i % 2 ? 404
 res = await T.trackShop({ id: 'shop8', name: 'Shop 8', site: 'https://shop8.test' });
 ok(res.status === 'empty' && /200×15, 404×15; 0 had structured data/.test(res.note), 'a shop that gives nothing says what it sent back: ' + res.note);
 
+// a sitemap with a block of 40 category pages before the products: the reader still reaches the products
+web['https://shop9.test/robots.txt'] = [200, 'Sitemap: https://shop9.test/s.xml'];
+web['https://shop9.test/s.xml'] = [200, '<urlset>' + Array.from({ length: 40 }, (_, i) => `<url><loc>https://shop9.test/feeders/type-${i}.html</loc></url>`).join('') + Array.from({ length: 20 }, (_, i) => `<url><loc>https://shop9.test/feeder-${i}.html</loc></url>`).join('') + '</urlset>'];
+for (let i = 0; i < 40; i++) web[`https://shop9.test/feeders/type-${i}.html`] = [200, '<script type="application/ld+json">{"@type":"BreadcrumbList"}</script>'];
+for (let i = 0; i < 20; i++) web[`https://shop9.test/feeder-${i}.html`] = [200, `<script type="application/ld+json">{"@type":"Product","name":"Feeder ${i}","offers":[{"@type":"Offer","price":${10 + i},"priceCurrency":"GBP","availability":"https://schema.org/InStock"}]}</script>`];
+res = await T.trackShop({ id: 'shop9', name: 'Shop 9', site: 'https://shop9.test' });
+ok(res.items.length === 20, 'a block of category pages at the start of a sitemap doesn’t stop the reader (' + res.items.length + ' of 20 products)');
+
 // more products than one run reads: it reads a different slice each day and doesn't mark the unread ones gone
 const big = Array.from({ length: 10 }, (_, i) => i);
 ok(T.sliceForToday(big, 4, 0).join() === '0,1,2,3' && T.sliceForToday(big, 4, 1).join() === '4,5,6,7' && T.sliceForToday(big, 4, 2).join() === '8,9,0,1', 'long lists are read in daily slices that cover everything');

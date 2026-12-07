@@ -68,6 +68,7 @@ export const looksLikeProduct = u => /\/(products?|p|item|shop)\/[^/?#]+\/?$/i.t
 export const sitemapEntries = xml => [...String(xml || '').matchAll(/<url>([\s\S]*?)<\/url>/gi)].map(m => ({ loc: (m[1].match(/<loc>\s*([^<\s]+)\s*<\/loc>/i) || [])[1]?.replace(/&amp;/g, '&'), img: /<image:(image|loc)/i.test(m[1]) })).filter(e => e.loc);
 // Pages that are clearly not products.
 export const notProduct = u => { const p = new URL(u).pathname.replace(/\/+$/, ''); return !p || /\/(blog|news|articles?|pages?|about|contact|help|faq|delivery|returns|terms|privacy|cookies?|category|categories|collections?|brands?|tag|author|stores?|account|basket|cart|checkout|search|wishlist|sitemap)(\/|$)/i.test(p) || /\.(xml|pdf|jpe?g|png|webp)$/i.test(p); };
+export const spread = u => { let h = 2166136261; for (let i = 0; i < u.length; i++) h = Math.imul(h ^ u.charCodeAt(i), 16777619); return h >>> 0; };
 // Which slice of a long list to read today, so a shop with more pages than one run allows is covered over several days.
 export const sliceForToday = (list, max, day = Math.floor(Date.now() / 864e5)) => { if (list.length <= max) return list; const start = (day * max) % list.length; return [...list.slice(start), ...list.slice(0, start)].slice(0, max); };
 
@@ -147,7 +148,8 @@ export async function trackShop(shop, { now = new Date().toISOString() } = {}) {
           if (isProdMap || looksLikeProduct(e.loc)) sure.set(e.loc, 1); else if (!productMaps && !notProduct(e.loc)) maybe.set(e.loc, e.img ? 1 : 0); }
       }
       // Product sitemaps or product-looking addresses first; otherwise pages with pictures, then the rest, stopping early if they turn out not to be products.
-      const list = sure.size ? [...sure.keys()] : [...maybe.entries()].sort((a, b) => b[1] - a[1]).map(x => x[0]);
+      // An unsure list is mixed up (the same way every day) so a block of category pages can't fill the first pages read.
+      const list = sure.size ? [...sure.keys()] : [...maybe.entries()].sort((a, b) => b[1] - a[1] || spread(a[0]) - spread(b[0])).map(x => x[0]);
       const today = sliceForToday(list, MAX_PAGES); complete = list.length <= MAX_PAGES;
       let read = 0, hits = 0, withData = 0; const answers = {};
       for (const u of today) {
