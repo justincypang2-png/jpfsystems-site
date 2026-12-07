@@ -561,7 +561,10 @@ function drawTry(id,j){
   if(!j||j.ok===false&&!j.methods&&!j.uk) return `<p class="msg bad">${esc((j&&j.error)||'It didn’t work. Try again in a moment.')}</p>`;
   let h=`<p><b>${esc(j.verdict||'Done.')}</b> <span class="cap">${j.ms!=null?(j.ms/1000).toFixed(1)+' s':''}${j.cached?', from earlier today (free)':''}</span></p>`;
   const link=(u,t)=>`<a href="${esc(u)}" target="_blank" rel="noopener noreferrer">${esc(t)}</a>`;
-  if(id==='ebay-asia'&&j.methods){ const pc=j.methods.perCountry, td=j.methods.today;
+  if(id==='own-engine'&&j.items){
+    h+=j.items.length?`<p class="cap">From the products NoLag’s own tracker read (${j.tracked} shops whose rules allow it; no photos). Totals include the shop’s delivery charge where it states one.</p>
+    <table class="stack"><thead><tr><th>Product</th><th>Shop</th><th class="n">Price</th><th class="n">Total</th><th>Arrives</th></tr></thead><tbody>${j.items.map(i=>`<tr><td data-l="Product">${link(i.url,i.name)}${i.was?` <span class="cap">was ${esc(gbp(i.was))}</span>`:''}</td><td data-l="Shop">${esc(i.shop)}</td><td class="n" data-l="Price">${esc(gbp(i.price))}</td><td class="n" data-l="Total">${i.feeFrom?'from ':''}${esc(gbp(i.total))}${i.feeKnown?'':' <span class="est">+ delivery</span>'}</td><td data-l="Arrives">${esc(i.arrivesLabel)}</td></tr>`).join('')}</tbody></table>`:'';
+  } else if(id==='ebay-asia'&&j.methods){ const pc=j.methods.perCountry, td=j.methods.today;
     h+=`<p class="cap">Cheapest UK eBay offer all-in: ${esc(gbp(j.ukCheapest))} (${j.ukFound} UK offers matched).</p>
     <table class="stack"><thead><tr><th>Asked eBay</th><th class="n">Overseas offers</th><th class="n">Cheaper than the UK</th><th>Cheapest</th></tr></thead><tbody>
     <tr><td data-l="Asked eBay"><b>${esc(td.label)}</b></td><td class="n" data-l="Offers">${td.found}</td><td class="n" data-l="Cheaper">${td.shown}</td><td data-l="Cheapest">${td.sample[0]?link(td.sample[0].url,gbp(td.sample[0].total)):'–'}</td></tr>

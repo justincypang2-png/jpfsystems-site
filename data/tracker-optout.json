@@ -1,0 +1,4 @@
+{
+  "note": "Shops that asked NoLag not to read their products. Add the shop id from HQ’s Source finder; the tracker skips them from its next run.",
+  "shops": []
+}

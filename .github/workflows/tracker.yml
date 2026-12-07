@@ -1,0 +1,26 @@
+# NoLag's own product tracker (Sandbox stage): every day, reads products from the small UK shops whose published rules allow it
+# (the permission scan's green shops), facts only (name, price, stock, link; no photos), and keeps a price history.
+# Results stay in the Sandbox (tables tracked_products, tracked_prices, tracker_runs) until JP approves the "own-engine"
+# experiment in HQ. Shops that ask to be left out go in data/tracker-optout.json.
+name: Product tracker
+on:
+  workflow_dispatch: {}
+  schedule:
+    - cron: '41 4 * * *'   # every morning at about 4:41am UK time, after the Monday permission scan on Mondays
+jobs:
+  track:
+    runs-on: ubuntu-latest
+    timeout-minutes: 90
+    steps:
+      - uses: actions/checkout@v4
+      - uses: actions/setup-node@v4
+        with:
+          node-version: '22'
+      - name: Test the tracker first
+        run: node api/engine/test/tracker.test.mjs && node api/engine/test/permscan.test.mjs
+      - name: Read the shops whose rules allow it
+        run: node api/engine/tracker.mjs
+        env:
+          CLOUDFLARE_API_TOKEN: ${{ secrets.CLOUDFLARE_API_TOKEN }}
+          CLOUDFLARE_ACCOUNT_ID: ${{ secrets.CLOUDFLARE_ACCOUNT_ID }}
+          D1_DATABASE_ID: ${{ secrets.D1_DATABASE_ID }}

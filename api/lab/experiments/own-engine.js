@@ -1,0 +1,64 @@
+// Experiment: NoLag's own engine. Search the products NoLag's daily tracker read itself (api/engine/tracker.mjs, tables
+// tracked_products and tracked_prices), from small UK shops whose published rules allow it, with no photos.
+// Why: JP wants NoLag to have its own product database that it updates itself every day, so search doesn't depend on networks
+// approving NoLag or on Claude. The permission scan (6 Dec) found 12 small next-day shops whose rules don't forbid reading.
+// How: for the words searched, it finds tracked products that are in stock and were seen in the last 3 days, works out each
+// one's total with the shop's delivery charge and the day it would arrive from the shop's cut-off (Monday to Friday dispatch,
+// skipping bank holidays), leaves out accessories, and sorts by arrival and then total. It also says when a price fell, from the
+// price history. It reads only NoLag's own database: nothing outside NoLag is called and it costs nothing.
+// Publishing plan (only if JP approves in HQ): these products join the live search results with the shop's name, price, delivery
+// and arrival day, and the shop's own link; no photo until the shop shares one through NoLag Direct.
+import { cleanText, wordsOf, isAccessory } from './lib.js';
+import { feeOf, arrival } from '../../engine/direct.mjs';
+
+const FRESH_MS = 3 * 864e5;
+const londonNow = (d = new Date()) => { const p = Object.fromEntries(new Intl.DateTimeFormat('en-GB', { timeZone: 'Europe/London', year: 'numeric', month: '2-digit', day: '2-digit', hour: '2-digit', minute: '2-digit', hourCycle: 'h23' }).formatToParts(d).map(x => [x.type, x.value]));
+  return { date: `${p.year}-${p.month}-${p.day}`, h: +p.hour + +p.minute / 60 }; };
+const dayName = ymd => new Date(ymd + 'T12:00:00Z').toLocaleDateString('en-GB', { weekday: 'short', day: 'numeric', month: 'short', timeZone: 'UTC' });
+
+// Rank tracked rows for a search. Pure, so it can be tested on its own.
+export function rank(rows, q, now = londonNow()) {
+  const words = wordsOf(q); if (!words.length) return [];
+  const out = [];
+  for (const r of rows) {
+    const name = String(r.name || '').toLowerCase();
+    if (!words.every(w => name.includes(w) || name.includes(w.replace(/s$/, '')))) continue;
+    if (isAccessory(r.name, words)) continue;
+    // A shop with no stated cut-off is assumed to dispatch orders placed by noon, and the day is marked "probably".
+    // A delivery charge given as a range ("from £2.99", "£4.59 to £7.99") makes the total a "from" total.
+    const fee = feeOf(r.fee, r.price), a = r.delivery === 'next_day' || r.delivery === 'same_day' ? arrival(r.delivery, r.cutoff || '12:00', '1,2,3,4,5', now) : null;
+    const feeFrom = fee > 0 && /\bfrom\b|\bto\b|-|–/i.test(String(r.fee || '').split(/,|;/)[0]);
+    out.push({ shop: cleanText(r.shop_name, 60), shopId: r.shop, name: cleanText(r.name, 140), price: r.price, fee, total: Math.round((r.price + (fee ?? 0)) * 100) / 100, feeKnown: fee != null, feeFrom,
+      arrives: a ? a.date : null, arrivesLabel: a ? (r.cutoff ? '' : 'probably ') + dayName(a.date) : 'Delivery time not known', days: a ? a.days : 99, url: r.url,
+      was: r.was && r.was > r.price ? r.was : (r.prev && r.prev > r.price ? r.prev : null), seen: r.last_seen });
+  }
+  return out.sort((x, y) => x.days - y.days || x.total - y.total);
+}
+
+export default {
+  id: 'own-engine',
+  async run({ env, q }) {
+    const words = wordsOf(q);
+    if (!words.length) return { ok: false, error: 'Type what you’re looking for.' };
+    let rows = [], shops = 0;
+    try {
+      const like = words.slice(0, 4);
+      const since = new Date(Date.now() - FRESH_MS).toISOString();
+      rows = (await env.DB.prepare(`SELECT t.id, t.shop, t.name, t.price, t.was, t.url, t.last_seen, s.name AS shop_name, s.delivery, s.cutoff, s.fee,
+          (SELECT p.price FROM tracked_prices p WHERE p.pid = t.id AND p.price > t.price ORDER BY p.ts DESC LIMIT 1) AS prev
+        FROM tracked_products t JOIN shop_routes s ON s.id = t.shop
+        WHERE t.stock = 'in' AND t.last_seen >= ? AND COALESCE(s.hidden, 0) = 0 ${like.map(() => 'AND LOWER(t.name) LIKE ?').join(' ')} LIMIT 300`)
+        .bind(since, ...like.map(w => '%' + w.replace(/s$/, '') + '%')).all()).results || [];
+      shops = Number(((await env.DB.prepare('SELECT COUNT(DISTINCT t.shop) AS n FROM tracked_products t JOIN shop_routes s ON s.id = t.shop WHERE t.last_seen >= ? AND COALESCE(s.hidden, 0) = 0').bind(since).all()).results || [])[0]?.n) || 0;
+    } catch (e) { return { ok: false, error: 'The tracker’s tables aren’t there yet: run the daily tracker first.' }; }
+    const items = rank(rows, q);
+    const best = items[0];
+    return {
+      ok: shops > 0, items: items.slice(0, 15), tracked: shops,
+      summary: { found: items.length, shops: new Set(items.map(i => i.shopId)).size, trackedShops: shops, cheapest: best ? best.total : null, arrives: best ? best.arrives : null },
+      verdict: !shops ? 'NoLag’s own tracker hasn’t read any shop yet.'
+        : items.length ? `${items.length} products from ${new Set(items.map(i => i.shopId)).size} of the ${shops} shops NoLag tracks itself; the best arrives ${best.arrivesLabel} for ${best.feeFrom ? 'from ' : ''}£${best.total.toFixed(2)}${best.feeKnown ? ' with delivery' : ' plus delivery'}.`
+        : `None of the ${shops} shops NoLag tracks itself sells “${cleanText(q, 60)}” right now.`,
+    };
+  },
+};

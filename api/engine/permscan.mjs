@@ -86,7 +86,7 @@ async function get(url, ms = 15000) {
 }
 const pause = ms => new Promise(r => setTimeout(r, ms));
 
-async function scanShop(s) {
+export async function scanShop(s) {
   const base = new URL(s.site).origin;
   const rb = await get(base + '/robots.txt'); await pause(800);
   const rules = rb.status === 200 ? rulesFor(rb.text) : [];

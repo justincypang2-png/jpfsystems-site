@@ -77,3 +77,11 @@ CREATE INDEX IF NOT EXISTS idx_direct_clicks_shop ON direct_clicks (shop, ts);
 -- Every change a shop makes from its own page (or NoLag makes for it), shown to JP in HQ
 CREATE TABLE IF NOT EXISTS direct_changes (id INTEGER PRIMARY KEY AUTOINCREMENT, ts TEXT, shop TEXT, field TEXT, old TEXT, new TEXT, who TEXT);
 CREATE INDEX IF NOT EXISTS idx_direct_changes_shop ON direct_changes (shop, ts);
+
+-- NoLag's own product tracker (Sandbox stage): products read daily from shops whose rules allow it, facts only (no photos),
+-- with a price history row whenever a price or stock changes, and one run row per shop
+CREATE TABLE IF NOT EXISTS tracked_products (id TEXT PRIMARY KEY, shop TEXT, name TEXT, brand TEXT, category TEXT, price REAL, was REAL, stock TEXT, url TEXT, sku TEXT, gtin TEXT, variants INTEGER, first_seen TEXT, last_seen TEXT, last_changed TEXT);
+CREATE INDEX IF NOT EXISTS idx_tracked_shop ON tracked_products (shop, last_seen);
+CREATE TABLE IF NOT EXISTS tracked_prices (id INTEGER PRIMARY KEY AUTOINCREMENT, pid TEXT, ts TEXT, price REAL, stock TEXT);
+CREATE INDEX IF NOT EXISTS idx_tracked_prices ON tracked_prices (pid, ts);
+CREATE TABLE IF NOT EXISTS tracker_runs (id INTEGER PRIMARY KEY AUTOINCREMENT, ts TEXT, shop TEXT, method TEXT, status TEXT, found INTEGER, added INTEGER, changed INTEGER, removed INTEGER, note TEXT);
