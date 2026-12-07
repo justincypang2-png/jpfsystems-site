@@ -103,6 +103,18 @@ web['https://shop6.test/bird-feeders'] = [200, '<h1>Bird feeders</h1>'];
 asked = []; res = await T.trackShop({ id: 'shop6', name: 'Shop 6', site: 'https://shop6.test' });
 ok(res.items.length === 1 && res.items[0].name === 'Robin nest box' && asked.indexOf('https://shop6.test/robin-nest-box') < asked.indexOf('https://shop6.test/bird-feeders') && !asked.includes('https://shop6.test/blog/winter'), 'mixed sitemap: reads pages with pictures first, never blog pages');
 
+// a shop that moves visitors from www. to no www.: its sitemap addresses still count
+web['https://www.shop7.test/robots.txt'] = [200, 'User-agent: *\nDisallow: /wp-admin/'];
+web['https://www.shop7.test/sitemap.xml'] = [200, '<urlset><url><loc>https://shop7.test/product/mini/</loc></url></urlset>'];
+web['https://shop7.test/product/mini/'] = web['https://shop3.test/p/mini'];
+res = await T.trackShop({ id: 'shop7', name: 'Shop 7', site: 'https://www.shop7.test' });
+ok(res.items.length === 1 && T.sameSite('https://www.a.test/x', 'https://a.test') && !T.sameSite('https://b.test', 'https://a.test'), 'www. and no www. count as the same shop');
+web['https://shop8.test/robots.txt'] = [200, 'Sitemap: https://shop8.test/s.xml'];
+web['https://shop8.test/s.xml'] = [200, '<urlset>' + Array.from({ length: 40 }, (_, i) => `<url><loc>https://shop8.test/thing-${i}</loc></url>`).join('') + '</urlset>'];
+for (let i = 0; i < 40; i++) web[`https://shop8.test/thing-${i}`] = [i % 2 ? 404 : 200, '<p>hello</p>'];
+res = await T.trackShop({ id: 'shop8', name: 'Shop 8', site: 'https://shop8.test' });
+ok(res.status === 'empty' && /200×15, 404×15; 0 had structured data/.test(res.note), 'a shop that gives nothing says what it sent back: ' + res.note);
+
 // more products than one run reads: it reads a different slice each day and doesn't mark the unread ones gone
 const big = Array.from({ length: 10 }, (_, i) => i);
 ok(T.sliceForToday(big, 4, 0).join() === '0,1,2,3' && T.sliceForToday(big, 4, 1).join() === '4,5,6,7' && T.sliceForToday(big, 4, 2).join() === '8,9,0,1', 'long lists are read in daily slices that cover everything');

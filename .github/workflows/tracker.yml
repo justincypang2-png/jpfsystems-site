@@ -4,7 +4,12 @@
 # experiment in HQ. Shops that ask to be left out go in data/tracker-optout.json.
 name: Product tracker
 on:
-  workflow_dispatch: {}
+  workflow_dispatch:
+    inputs:
+      only:
+        description: 'Only these shops (ids, comma-separated); empty for all'
+        required: false
+        default: ''
   schedule:
     - cron: '41 4 * * *'   # every morning at about 4:41am UK time, after the Monday permission scan on Mondays
 jobs:
@@ -24,3 +29,4 @@ jobs:
           CLOUDFLARE_API_TOKEN: ${{ secrets.CLOUDFLARE_API_TOKEN }}
           CLOUDFLARE_ACCOUNT_ID: ${{ secrets.CLOUDFLARE_ACCOUNT_ID }}
           D1_DATABASE_ID: ${{ secrets.D1_DATABASE_ID }}
+          TRACK_ONLY: ${{ github.event.inputs.only }}

@@ -61,6 +61,8 @@ export function jsonLdProduct(html, pageUrl) {
 // Page addresses listed in a sitemap (or the child sitemaps listed in a sitemap index).
 export const sitemapLocs = xml => [...String(xml || '').matchAll(/<loc>\s*([^<\s]+)\s*<\/loc>/gi)].map(m => m[1].replace(/&amp;/g, '&'));
 export const isIndex = xml => /<sitemapindex/i.test(String(xml || ''));
+// The same shop with or without "www." (many shops move visitors from one to the other).
+export const sameSite = (u, base) => { try { const h = x => new URL(x).host.replace(/^www\./i, '').toLowerCase(); return h(u) === h(base); } catch { return false; } };
 export const looksLikeProduct = u => /\/(products?|p|item|shop)\/[^/?#]+\/?$/i.test(new URL(u).pathname) && !/\/(category|categories|collections?|tag|brand|page)\//i.test(u);
 // Each page in a sitemap, noting whether it lists a picture (shops' sitemaps usually list pictures for product pages only).
 export const sitemapEntries = xml => [...String(xml || '').matchAll(/<url>([\s\S]*?)<\/url>/gi)].map(m => ({ loc: (m[1].match(/<loc>\s*([^<\s]+)\s*<\/loc>/i) || [])[1]?.replace(/&amp;/g, '&'), img: /<image:(image|loc)/i.test(m[1]) })).filter(e => e.loc);
@@ -97,19 +99,20 @@ function politeGetter() {
     catch (e) { return { status: 0, text: '', error: String(e.message || e).slice(0, 100) }; }
     const text = Buffer.from((await r.arrayBuffer()).slice(0, 8e6)).toString('utf8');
     if (blocked(r.status, json ? '' : text)) throw new Refused(`the shop turned NoLag away (answer ${r.status})`);
-    return { status: r.status, text, type: r.headers.get('content-type') || '' };
+    return { status: r.status, text, type: r.headers.get('content-type') || '', url: r.url || url };
   };
 }
 
 // ---------- one shop ----------
 export async function trackShop(shop, { now = new Date().toISOString() } = {}) {
-  const base = new URL(shop.site).origin, get = politeGetter(), items = new Map();
+  let base = new URL(shop.site).origin; const get = politeGetter(), items = new Map();
   let method = '', note = '', complete = false;
   try {
     const rb = await get(base + '/robots.txt');
     const rules = rb.status === 200 ? rulesFor(rb.text) : [];
     const may = p => (rb.status === 200 || rb.status === 404) && allowed(rules, p);
     if (!(rb.status === 200 || rb.status === 404)) throw new Refused(`robots.txt couldn’t be read (answer ${rb.status})`);
+    if (rb.url && sameSite(rb.url, base)) base = new URL(rb.url).origin; // follow the shop's own move between www. and no www.
     // Shopify's public product list
     if (may('/products.json')) {
       const first = await get(base + '/products.json?limit=250&page=1', { json: true });
@@ -128,32 +131,35 @@ export async function trackShop(shop, { now = new Date().toISOString() } = {}) {
     // Everyone else: the product sitemap, then each product page's structured data
     if (!method) {
       method = 'sitemap';
-      const named = (rb.text.match(/^\s*sitemap:\s*(\S+)/gim) || []).map(l => l.replace(/^\s*sitemap:\s*/i, '').trim()).filter(u => { try { return new URL(u).origin === base; } catch { return false; } });
+      const named = (rb.text.match(/^\s*sitemap:\s*(\S+)/gim) || []).map(l => l.replace(/^\s*sitemap:\s*/i, '').trim()).filter(u => sameSite(u, base));
       const queue = named.length ? [...named] : [];
       if (!queue.length) for (const guess of ['/sitemap.xml', '/sitemap_index.xml', '/wp-sitemap.xml']) { // the usual addresses, when robots.txt names none
         if (!may(guess)) continue; const r = await get(base + guess); if (r.status === 200 && /<(urlset|sitemapindex)/i.test(r.text)) { queue.push(base + guess); break; } }
-      const sure = new Map(), maybe = new Map(); let reads = 0, productMaps = false; const done = new Set();
+      const sure = new Map(), maybe = new Map(), seenMaps = []; let reads = 0, productMaps = false; const done = new Set();
       while (queue.length && reads < 15) {
-        const sm = queue.shift(); if (done.has(sm)) continue; done.add(sm); if (!may(new URL(sm).pathname)) continue;
-        const r = await get(sm); reads++; if (r.status !== 200) continue;
-        if (isIndex(r.text)) { const kids = sitemapLocs(r.text).filter(u => { try { return new URL(u).origin === base; } catch { return false; } });
+        const sm = queue.shift(); if (done.has(sm)) continue; done.add(sm); if (!may(new URL(sm).pathname)) { seenMaps.push('robots says no: ' + new URL(sm).pathname); continue; }
+        const r = await get(sm); reads++; seenMaps.push(`${new URL(sm).pathname} ${r.status}`); if (r.status !== 200) continue;
+        if (isIndex(r.text)) { const kids = sitemapLocs(r.text).filter(u => sameSite(u, base));
           const prod = kids.filter(u => /product/i.test(u)); if (prod.length) productMaps = true;
           queue.push(...prod, ...(prod.length ? [] : kids.filter(u => !/post|page|categor|tag|author|blog|news|image|video/i.test(u)).slice(0, 4))); continue; }
         const isProdMap = /product/i.test(sm);
-        for (const e of sitemapEntries(r.text)) { let u; try { u = new URL(e.loc); } catch { continue; } if (u.origin !== base) continue;
+        for (const e of sitemapEntries(r.text)) { try { new URL(e.loc); } catch { continue; } if (!sameSite(e.loc, base)) continue;
           if (isProdMap || looksLikeProduct(e.loc)) sure.set(e.loc, 1); else if (!productMaps && !notProduct(e.loc)) maybe.set(e.loc, e.img ? 1 : 0); }
       }
       // Product sitemaps or product-looking addresses first; otherwise pages with pictures, then the rest, stopping early if they turn out not to be products.
       const list = sure.size ? [...sure.keys()] : [...maybe.entries()].sort((a, b) => b[1] - a[1]).map(x => x[0]);
       const today = sliceForToday(list, MAX_PAGES); complete = list.length <= MAX_PAGES;
-      let read = 0, hits = 0;
+      let read = 0, hits = 0, withData = 0; const answers = {};
       for (const u of today) {
-        if (!sure.size && read >= 30 && !hits) { note = 'its pages don’t publish product details NoLag can read'; complete = false; break; }
+        if (!sure.size && read >= 30 && !hits) { complete = false; break; }
         const url = new URL(u); if (!may(url.pathname + url.search)) continue;
-        const r = await get(u); read++; if (r.status !== 200) continue;
+        const r = await get(u); read++; answers[r.status] = (answers[r.status] || 0) + 1; if (r.status !== 200) continue;
+        if (/ld\+json/i.test(r.text)) withData++;
         const it = jsonLdProduct(r.text, u); if (it) { items.set(it.key, it); hits++; }
       }
-      if (!list.length) note = 'no product pages found in its sitemap';
+      // What the shop sent back, so a shop that gives nothing can be looked into
+      if (read && !hits) note = `read ${read} pages (answers: ${Object.entries(answers).map(([k, v]) => `${k}×${v}`).join(', ')}; ${withData} had structured data) but found no product details NoLag can read`;
+      if (!list.length) note = `no product pages found in its sitemap (${seenMaps.slice(0, 4).join('; ') || 'no sitemap found'})`;
       else if (!complete && !note) note = `read ${today.length} of its ${list.length} product pages today; the rest over the next days`;
     }
   } catch (e) {
