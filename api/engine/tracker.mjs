@@ -8,6 +8,7 @@
 //   4. saves to tracked_products, adds a row to tracked_prices whenever a price or stock changes, marks items no longer listed as
 //      gone, and writes one tracker_runs row per shop. Nothing here reaches shoppers: the Sandbox's "own-engine" search reads it.
 // It is polite: it says who it is, waits 1.5 seconds between requests to a shop, and gives up on a shop at the first refusal.
+// It writes little: new products, changes and items gone; an unchanged product is rewritten at most every 5 days.
 import { readFileSync } from 'node:fs';
 import { join, dirname } from 'node:path';
 import { fileURLToPath } from 'node:url';
@@ -17,7 +18,7 @@ import { blocked } from './permscan.mjs';
 const env = process.env;
 const HERE = dirname(fileURLToPath(import.meta.url));
 export const UA = 'NoLagBot/0.1 (+https://www.jpfsystems.co/; reads products only where the shop\'s rules allow it)';
-export const MAX_SHOPIFY_PAGES = 40, MAX_PAGES = 200, PACE = Number(env.TRACKER_PACE_MS ?? 1500), SCAN_MAX_AGE = 9 * 864e5;
+export const MAX_SHOPIFY_PAGES = 120, MAX_PAGES = 400, PACE = Number(env.TRACKER_PACE_MS ?? 1500), SCAN_MAX_AGE = 9 * 864e5;
 
 // ---------- reading what shops publish (pure, tested in api/engine/test/tracker.test.mjs) ----------
 const num = v => { const n = parseFloat(String(v ?? '').replace(/[^0-9.]/g, '')); return Number.isFinite(n) && n > 0 ? Math.round(n * 100) / 100 : null; };
@@ -61,6 +62,12 @@ export function jsonLdProduct(html, pageUrl) {
 export const sitemapLocs = xml => [...String(xml || '').matchAll(/<loc>\s*([^<\s]+)\s*<\/loc>/gi)].map(m => m[1].replace(/&amp;/g, '&'));
 export const isIndex = xml => /<sitemapindex/i.test(String(xml || ''));
 export const looksLikeProduct = u => /\/(products?|p|item|shop)\/[^/?#]+\/?$/i.test(new URL(u).pathname) && !/\/(category|categories|collections?|tag|brand|page)\//i.test(u);
+// Each page in a sitemap, noting whether it lists a picture (shops' sitemaps usually list pictures for product pages only).
+export const sitemapEntries = xml => [...String(xml || '').matchAll(/<url>([\s\S]*?)<\/url>/gi)].map(m => ({ loc: (m[1].match(/<loc>\s*([^<\s]+)\s*<\/loc>/i) || [])[1]?.replace(/&amp;/g, '&'), img: /<image:(image|loc)/i.test(m[1]) })).filter(e => e.loc);
+// Pages that are clearly not products.
+export const notProduct = u => { const p = new URL(u).pathname.replace(/\/+$/, ''); return !p || /\/(blog|news|articles?|pages?|about|contact|help|faq|delivery|returns|terms|privacy|cookies?|category|categories|collections?|brands?|tag|author|stores?|account|basket|cart|checkout|search|wishlist|sitemap)(\/|$)/i.test(p) || /\.(xml|pdf|jpe?g|png|webp)$/i.test(p); };
+// Which slice of a long list to read today, so a shop with more pages than one run allows is covered over several days.
+export const sliceForToday = (list, max, day = Math.floor(Date.now() / 864e5)) => { if (list.length <= max) return list; const start = (day * max) % list.length; return [...list.slice(start), ...list.slice(0, start)].slice(0, max); };
 
 // ---------- database ----------
 const lit = v => v == null || v === '' ? 'NULL' : typeof v === 'number' ? (Number.isFinite(v) ? String(v) : 'NULL') : "'" + String(v).replace(/\u0000/g, '').replace(/'/g, "''") + "'";
@@ -97,7 +104,7 @@ function politeGetter() {
 // ---------- one shop ----------
 export async function trackShop(shop, { now = new Date().toISOString() } = {}) {
   const base = new URL(shop.site).origin, get = politeGetter(), items = new Map();
-  let method = '', note = '';
+  let method = '', note = '', complete = false;
   try {
     const rb = await get(base + '/robots.txt');
     const rules = rb.status === 200 ? rulesFor(rb.text) : [];
@@ -108,49 +115,62 @@ export async function trackShop(shop, { now = new Date().toISOString() } = {}) {
       const first = await get(base + '/products.json?limit=250&page=1', { json: true });
       let list = null; try { list = JSON.parse(first.text).products; } catch { list = null; }
       if (first.status === 200 && Array.isArray(list)) {
-        method = 'shopify';
-        for (let page = 1; page <= MAX_SHOPIFY_PAGES && list && list.length; page++) {
+        method = 'shopify'; complete = true;
+        for (let page = 1; list && list.length; page++) {
           for (const p of list) { const it = shopifyItem(p, base); if (it && it.name) items.set(it.key, it); }
           if (list.length < 250) break;
+          if (page >= MAX_SHOPIFY_PAGES) { complete = false; note = `read the first ${items.size} products (the most one run reads)`; break; }
           const nx = await get(`${base}/products.json?limit=250&page=${page + 1}`, { json: true });
-          try { list = JSON.parse(nx.text).products; } catch { list = null; }
+          try { list = JSON.parse(nx.text).products; } catch { list = null; complete = false; note = 'its product list stopped part-way'; }
         }
       }
     }
     // Everyone else: the product sitemap, then each product page's structured data
     if (!method) {
       method = 'sitemap';
-      const starts = (rb.text.match(/^\s*sitemap:\s*(\S+)/gim) || []).map(l => l.replace(/^\s*sitemap:\s*/i, '').trim()).filter(u => { try { return new URL(u).origin === base; } catch { return false; } });
-      if (!starts.length) starts.push(base + '/sitemap.xml');
-      const pages = new Set(); const queue = [...starts]; let reads = 0;
-      while (queue.length && reads < 12 && pages.size < MAX_PAGES * 3) {
-        const sm = queue.shift(); if (!may(new URL(sm).pathname)) continue;
+      const named = (rb.text.match(/^\s*sitemap:\s*(\S+)/gim) || []).map(l => l.replace(/^\s*sitemap:\s*/i, '').trim()).filter(u => { try { return new URL(u).origin === base; } catch { return false; } });
+      const queue = named.length ? [...named] : [];
+      if (!queue.length) for (const guess of ['/sitemap.xml', '/sitemap_index.xml', '/wp-sitemap.xml']) { // the usual addresses, when robots.txt names none
+        if (!may(guess)) continue; const r = await get(base + guess); if (r.status === 200 && /<(urlset|sitemapindex)/i.test(r.text)) { queue.push(base + guess); break; } }
+      const sure = new Map(), maybe = new Map(); let reads = 0, productMaps = false; const done = new Set();
+      while (queue.length && reads < 15) {
+        const sm = queue.shift(); if (done.has(sm)) continue; done.add(sm); if (!may(new URL(sm).pathname)) continue;
         const r = await get(sm); reads++; if (r.status !== 200) continue;
-        if (isIndex(r.text)) { const kids = sitemapLocs(r.text); queue.push(...kids.filter(u => /product/i.test(u)), ...kids.filter(u => !/product/i.test(u)).slice(0, 3)); continue; }
-        for (const u of sitemapLocs(r.text)) { try { if (new URL(u).origin === base && (/product/i.test(sm) || looksLikeProduct(u))) pages.add(u); } catch {} }
+        if (isIndex(r.text)) { const kids = sitemapLocs(r.text).filter(u => { try { return new URL(u).origin === base; } catch { return false; } });
+          const prod = kids.filter(u => /product/i.test(u)); if (prod.length) productMaps = true;
+          queue.push(...prod, ...(prod.length ? [] : kids.filter(u => !/post|page|categor|tag|author|blog|news|image|video/i.test(u)).slice(0, 4))); continue; }
+        const isProdMap = /product/i.test(sm);
+        for (const e of sitemapEntries(r.text)) { let u; try { u = new URL(e.loc); } catch { continue; } if (u.origin !== base) continue;
+          if (isProdMap || looksLikeProduct(e.loc)) sure.set(e.loc, 1); else if (!productMaps && !notProduct(e.loc)) maybe.set(e.loc, e.img ? 1 : 0); }
       }
-      let read = 0;
-      for (const u of pages) {
-        if (read >= MAX_PAGES) { note = `read the first ${MAX_PAGES} of ${pages.size} product pages this run`; break; }
-        if (!may(new URL(u).pathname + new URL(u).search)) continue;
+      // Product sitemaps or product-looking addresses first; otherwise pages with pictures, then the rest, stopping early if they turn out not to be products.
+      const list = sure.size ? [...sure.keys()] : [...maybe.entries()].sort((a, b) => b[1] - a[1]).map(x => x[0]);
+      const today = sliceForToday(list, MAX_PAGES); complete = list.length <= MAX_PAGES;
+      let read = 0, hits = 0;
+      for (const u of today) {
+        if (!sure.size && read >= 30 && !hits) { note = 'its pages don’t publish product details NoLag can read'; complete = false; break; }
+        const url = new URL(u); if (!may(url.pathname + url.search)) continue;
         const r = await get(u); read++; if (r.status !== 200) continue;
-        const it = jsonLdProduct(r.text, u); if (it) items.set(it.key, it);
+        const it = jsonLdProduct(r.text, u); if (it) { items.set(it.key, it); hits++; }
       }
-      if (!pages.size) note = 'no product pages found in its sitemap';
+      if (!list.length) note = 'no product pages found in its sitemap';
+      else if (!complete && !note) note = `read ${today.length} of its ${list.length} product pages today; the rest over the next days`;
     }
   } catch (e) {
     if (e instanceof Refused) return { shop: shop.id, method: method || 'none', status: 'refused', note: e.message, items: [] };
     return { shop: shop.id, method: method || 'none', status: 'error', note: String(e.message || e).slice(0, 160), items: [] };
   }
-  return { shop: shop.id, method, status: items.size ? 'ok' : 'empty', note, items: [...items.values()] };
+  return { shop: shop.id, method, status: items.size ? 'ok' : 'empty', note, complete, items: [...items.values()] };
 }
 
 // ---------- saving: new items, changes (with price history) and items no longer listed ----------
+// To keep database writes low, an unchanged product is written only when its last_seen is more than 5 days old.
+export const REFRESH_MS = 5 * 864e5;
 export async function save(shop, res, now) {
-  const have = new Map((await d1(`SELECT id, price, stock FROM tracked_products WHERE shop = ${lit(shop.id)}`)).map(r => [r.id, r]));
-  const st = [], seen = []; let added = 0, changed = 0;
+  const have = new Map((await d1(`SELECT id, name, url, price, stock, last_seen FROM tracked_products WHERE shop = ${lit(shop.id)}`)).map(r => [r.id, r]));
+  const st = [], seen = new Set(); let added = 0, changed = 0;
   for (const it of res.items) {
-    const id = shop.id + ':' + it.key; seen.push(id); const old = have.get(id);
+    const id = shop.id + ':' + it.key; if (seen.has(id)) continue; seen.add(id); const old = have.get(id);
     const cols = `name = ${lit(it.name)}, brand = ${lit(it.brand)}, category = ${lit(it.category)}, price = ${lit(it.price)}, was = ${lit(it.was)}, stock = ${lit(it.stock)}, url = ${lit(it.url)}, sku = ${lit(it.sku)}, gtin = ${lit(it.gtin)}, variants = ${lit(it.variants)}`;
     if (!old) { added++;
       st.push(`INSERT INTO tracked_products (id, shop, name, brand, category, price, was, stock, url, sku, gtin, variants, first_seen, last_seen, last_changed) VALUES (${[id, shop.id, it.name, it.brand, it.category, it.price, it.was, it.stock, it.url, it.sku, it.gtin, it.variants, now, now, now].map(lit).join(', ')})`);
@@ -158,18 +178,18 @@ export async function save(shop, res, now) {
     } else if (old.price !== it.price || old.stock !== it.stock) { changed++;
       st.push(`UPDATE tracked_products SET ${cols}, last_seen = ${lit(now)}, last_changed = ${lit(now)} WHERE id = ${lit(id)}`);
       st.push(`INSERT INTO tracked_prices (pid, ts, price, stock) VALUES (${lit(id)}, ${lit(now)}, ${lit(it.price)}, ${lit(it.stock)})`);
-    } else st.push(`UPDATE tracked_products SET ${cols}, last_seen = ${lit(now)} WHERE id = ${lit(id)}`);
+    } else if (old.name !== it.name || old.url !== it.url || Date.parse(now) - Date.parse(old.last_seen || 0) > REFRESH_MS) st.push(`UPDATE tracked_products SET ${cols}, last_seen = ${lit(now)} WHERE id = ${lit(id)}`);
   }
-  // A shop that refused or failed keeps its last list (its prices go stale and the search leaves them out after 3 days);
-  // only a good read marks missing items as gone.
+  // Only a full, good read marks missing items as gone. A shop that refused, failed or was read in part keeps its last list
+  // (its prices go stale and the search leaves them out).
   let removed = 0;
-  if (res.status === 'ok') {
-    removed = [...have.keys()].filter(id => !seen.includes(id) && have.get(id).stock !== 'gone').length;
-    if (removed) st.push(`UPDATE tracked_products SET stock = 'gone', last_changed = ${lit(now)} WHERE shop = ${lit(shop.id)} AND last_seen < ${lit(now)} AND stock != 'gone'`);
+  if (res.status === 'ok' && res.complete) {
+    const gone = [...have.keys()].filter(id => !seen.has(id) && have.get(id).stock !== 'gone'); removed = gone.length;
+    for (let i = 0; i < gone.length; i += 400) st.push(`UPDATE tracked_products SET stock = 'gone', last_changed = ${lit(now)} WHERE id IN (${gone.slice(i, i + 400).map(lit).join(', ')})`);
   }
   st.push(`INSERT INTO tracker_runs (ts, shop, method, status, found, added, changed, removed, note) VALUES (${[now, shop.id, res.method, res.status, res.items.length, added, changed, removed, res.note || null].map(lit).join(', ')})`);
   await run(st);
-  return { found: res.items.length, added, changed, removed };
+  return { found: res.items.length, added, changed, removed, writes: st.length };
 }
 
 // ---------- which shops ----------

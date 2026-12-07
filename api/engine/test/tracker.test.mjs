@@ -56,6 +56,10 @@ ok(n.changed === 2 && p1.price === 8.5 && p1.last_changed === now2, 'next run: a
 ok(db.prepare("SELECT COUNT(*) AS c FROM tracked_prices WHERE pid = 'shoptest:1'").get().c === 2, 'and the price history keeps both prices');
 ok(n.removed === 51 && db.prepare("SELECT COUNT(*) AS c FROM tracked_products WHERE shop = 'shoptest' AND stock = 'gone'").get().c === 51, 'items the shop no longer lists are marked gone, not deleted');
 
+// a third run with nothing changed writes almost nothing (just the run's own row)
+res = await T.trackShop(shop); n = await T.save(shop, res, '2026-12-08T13:00:00.000Z');
+ok(n.added === 0 && n.changed === 0 && n.writes === 1, 'a run where nothing changed writes only its own run row');
+
 web['https://shop.test/products.json'] = [429, 'slow down'];
 res = await T.trackShop(shop); n = await T.save(shop, res, '2026-12-09T01:00:00.000Z');
 ok(res.status === 'refused' && n.removed === 0 && db.prepare("SELECT COUNT(*) AS c FROM tracked_products WHERE shop = 'shoptest' AND stock = 'gone'").get().c === 51, 'a shop that says slow down: NoLag stops and changes nothing');
@@ -82,6 +86,32 @@ web['https://shop4.test/robots.txt'] = [200, ''];
 web['https://shop4.test/products.json'] = [403, '<title>Just a moment...</title>'];
 res = await T.trackShop({ id: 'shop4', name: 'Shop 4', site: 'https://shop4.test' });
 ok(res.status === 'refused' && res.items.length === 0, 'a bot check or 403: NoLag leaves the shop alone');
+
+// a WordPress shop whose robots.txt names no sitemap: NoLag tries the usual address
+web['https://shop5.test/robots.txt'] = [200, 'User-agent: *\nDisallow: /wp-admin/'];
+web['https://shop5.test/sitemap.xml'] = [200, '<sitemapindex><sitemap><loc>https://shop5.test/post-sitemap.xml</loc></sitemap><sitemap><loc>https://shop5.test/product-sitemap.xml</loc></sitemap></sitemapindex>'];
+web['https://shop5.test/product-sitemap.xml'] = [200, '<urlset><url><loc>https://shop5.test/product/mini/</loc></url></urlset>'];
+web['https://shop5.test/product/mini/'] = web['https://shop3.test/p/mini'];
+asked = []; res = await T.trackShop({ id: 'shop5', name: 'Shop 5', site: 'https://shop5.test' });
+ok(res.items.length === 1 && res.complete && !asked.includes('https://shop5.test/post-sitemap.xml'), 'no sitemap named: finds /sitemap.xml, reads only the product sitemap, skips blog posts');
+
+// a shop whose one sitemap mixes products and category pages (product addresses don't say "product"): pages with pictures first
+web['https://shop6.test/robots.txt'] = [200, 'User-agent: *\nDisallow: /checkout\nSitemap: https://shop6.test/media/sitemap-all.xml'];
+web['https://shop6.test/media/sitemap-all.xml'] = [200, '<urlset><url><loc>https://shop6.test/bird-feeders</loc></url><url><loc>https://shop6.test/blog/winter</loc></url><url><loc>https://shop6.test/robin-nest-box</loc><image:image><image:loc>https://shop6.test/i.jpg</image:loc></image:image></url></urlset>'];
+web['https://shop6.test/robin-nest-box'] = [200, '<script type="application/ld+json">{"@type":"Product","name":"Robin nest box","offers":{"price":"18.99","priceCurrency":"GBP"}}</script>'];
+web['https://shop6.test/bird-feeders'] = [200, '<h1>Bird feeders</h1>'];
+asked = []; res = await T.trackShop({ id: 'shop6', name: 'Shop 6', site: 'https://shop6.test' });
+ok(res.items.length === 1 && res.items[0].name === 'Robin nest box' && asked.indexOf('https://shop6.test/robin-nest-box') < asked.indexOf('https://shop6.test/bird-feeders') && !asked.includes('https://shop6.test/blog/winter'), 'mixed sitemap: reads pages with pictures first, never blog pages');
+
+// more products than one run reads: it reads a different slice each day and doesn't mark the unread ones gone
+const big = Array.from({ length: 10 }, (_, i) => i);
+ok(T.sliceForToday(big, 4, 0).join() === '0,1,2,3' && T.sliceForToday(big, 4, 1).join() === '4,5,6,7' && T.sliceForToday(big, 4, 2).join() === '8,9,0,1', 'long lists are read in daily slices that cover everything');
+const capShop = { id: 'capshop', name: 'Cap', site: 'https://cap.test' };
+web['https://cap.test/robots.txt'] = [404, ''];
+web['https://cap.test/products.json'] = pageOf([prod(1, 5), prod(2, 6)]);
+await T.save(capShop, await T.trackShop(capShop), '2026-12-07T02:00:00.000Z');
+n = await T.save(capShop, { shop: 'capshop', method: 'shopify', status: 'ok', complete: false, note: 'capped', items: [T.shopifyItem(prod(1, 5), 'https://cap.test')] }, '2026-12-08T02:00:00.000Z');
+ok(n.removed === 0 && db.prepare("SELECT stock FROM tracked_products WHERE id = 'capshop:2'").get().stock === 'in', 'a partial read never marks unread products as gone');
 
 // ---------- which shops ----------
 const scan = (id, overall, daysOld = 1) => db.prepare('INSERT OR REPLACE INTO lab_cache (k, ts, v) VALUES (?, ?, ?)').run('permscan|' + id, new Date().toISOString(), JSON.stringify({ id, overall, checked: new Date(Date.now() - daysOld * 864e5).toISOString() }));
