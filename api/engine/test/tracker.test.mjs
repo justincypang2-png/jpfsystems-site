@@ -133,6 +133,14 @@ await T.save(capShop, await T.trackShop(capShop), '2026-12-07T02:00:00.000Z');
 n = await T.save(capShop, { shop: 'capshop', method: 'shopify', status: 'ok', complete: false, note: 'capped', items: [T.shopifyItem(prod(1, 5), 'https://cap.test')] }, '2026-12-08T02:00:00.000Z');
 ok(n.removed === 0 && db.prepare("SELECT stock FROM tracked_products WHERE id = 'capshop:2'").get().stock === 'in', 'a partial read never marks unread products as gone');
 
+// the daily database allowance: a big new shop is loaded over several runs, and changes come before new products
+const bigShop = { id: 'bigshop', name: 'Big', site: 'https://big.test' };
+const bigList = Array.from({ length: 30 }, (_, i) => T.shopifyItem(prod(1000 + i, 10 + i), 'https://big.test'));
+n = await T.save(bigShop, { shop: 'bigshop', method: 'shopify', status: 'ok', complete: true, items: bigList }, '2026-12-07T03:00:00.000Z', 21);
+ok(n.added === 10 && n.skipped === 20 && /held back/.test(db.prepare("SELECT note FROM tracker_runs ORDER BY id DESC").get().note), 'over the allowance: 10 of 30 new products saved, the rest held back and noted');
+bigList[0].price = 1; n = await T.save(bigShop, { shop: 'bigshop', method: 'shopify', status: 'ok', complete: true, items: bigList }, '2026-12-08T03:00:00.000Z', 21);
+ok(n.changed === 1 && n.added === 9 && n.removed === 0, 'next run: the price change first, then the next new products, and nothing marked gone while some are held back');
+
 // ---------- which shops ----------
 const scan = (id, overall, daysOld = 1) => db.prepare('INSERT OR REPLACE INTO lab_cache (k, ts, v) VALUES (?, ?, ?)').run('permscan|' + id, new Date().toISOString(), JSON.stringify({ id, overall, checked: new Date(Date.now() - daysOld * 864e5).toISOString() }));
 const route = (id, fit = 1, hidden = 0) => db.prepare('INSERT OR REPLACE INTO shop_routes (id, name, site, direct_fit, hidden) VALUES (?, ?, ?, ?, ?)').run(id, id.toUpperCase(), 'https://' + id + '.test', fit, hidden);

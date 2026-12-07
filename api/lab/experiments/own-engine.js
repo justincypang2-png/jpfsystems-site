@@ -11,7 +11,9 @@
 import { cleanText, wordsOf, isAccessory } from './lib.js';
 import { feeOf, arrival } from '../../engine/direct.mjs';
 
-const FRESH_MS = 3 * 864e5, SEEN_MS = 7 * 864e5; // the shop read in the last 3 days, and the product confirmed in the last 7
+// The shop must have been read in the last 3 days. Shopify shops are read in full every day, so their products are current;
+// shops read through their sitemap are read in daily slices, so each of their products must have been seen in the last 14 days.
+const FRESH_MS = 3 * 864e5, SEEN_MS = 14 * 864e5;
 const londonNow = (d = new Date()) => { const p = Object.fromEntries(new Intl.DateTimeFormat('en-GB', { timeZone: 'Europe/London', year: 'numeric', month: '2-digit', day: '2-digit', hour: '2-digit', minute: '2-digit', hourCycle: 'h23' }).formatToParts(d).map(x => [x.type, x.value]));
   return { date: `${p.year}-${p.month}-${p.day}`, h: +p.hour + +p.minute / 60 }; };
 const dayName = ymd => new Date(ymd + 'T12:00:00Z').toLocaleDateString('en-GB', { weekday: 'short', day: 'numeric', month: 'short', timeZone: 'UTC' });
@@ -47,9 +49,10 @@ export default {
       rows = (await env.DB.prepare(`SELECT t.id, t.shop, t.name, t.price, t.was, t.url, t.last_seen, s.name AS shop_name, s.delivery, s.cutoff, s.fee,
           (SELECT p.price FROM tracked_prices p WHERE p.pid = t.id AND p.price > t.price ORDER BY p.ts DESC LIMIT 1) AS prev
         FROM tracked_products t JOIN shop_routes s ON s.id = t.shop
-        WHERE t.stock = 'in' AND t.last_seen >= ? AND COALESCE(s.hidden, 0) = 0 AND t.shop IN (SELECT shop FROM tracker_runs WHERE status = 'ok' AND ts >= ?)
+        WHERE t.stock = 'in' AND COALESCE(s.hidden, 0) = 0 AND t.shop IN (SELECT shop FROM tracker_runs WHERE status = 'ok' AND ts >= ?)
+          AND (t.last_seen >= ? OR t.shop IN (SELECT shop FROM tracker_runs WHERE status = 'ok' AND method = 'shopify' AND ts >= ?))
           ${like.map(() => 'AND LOWER(t.name) LIKE ?').join(' ')} LIMIT 300`)
-        .bind(seen, since, ...like.map(w => '%' + w.replace(/s$/, '') + '%')).all()).results || [];
+        .bind(since, seen, since, ...like.map(w => '%' + w.replace(/s$/, '') + '%')).all()).results || [];
       shops = Number(((await env.DB.prepare("SELECT COUNT(DISTINCT r.shop) AS n FROM tracker_runs r JOIN shop_routes s ON s.id = r.shop WHERE r.status = 'ok' AND r.ts >= ? AND COALESCE(s.hidden, 0) = 0").bind(since).all()).results || [])[0]?.n) || 0;
     } catch (e) { return { ok: false, error: 'The tracker’s tables aren’t there yet: run the daily tracker first.' }; }
     const items = rank(rows, q);

@@ -172,32 +172,44 @@ export async function trackShop(shop, { now = new Date().toISOString() } = {}) {
 }
 
 // ---------- saving: new items, changes (with price history) and items no longer listed ----------
-// To keep database writes low, an unchanged product is written only when its last_seen is more than 5 days old.
-export const REFRESH_MS = 5 * 864e5;
-export async function save(shop, res, now) {
-  const have = new Map((await d1(`SELECT id, name, url, price, stock, last_seen FROM tracked_products WHERE shop = ${lit(shop.id)}`)).map(r => [r.id, r]));
-  const st = [], seen = new Set(); let added = 0, changed = 0;
+// Database writes are kept low (Cloudflare's free plan allows 100,000 row writes a day for all of NoLag): an unchanged product is
+// never rewritten (Shopify shops are read in full, so a missing product is reliably gone), except sitemap shops' products,
+// whose last_seen is refreshed when read (at most 400 a day per shop), because those shops are read in daily slices.
+// Each run has an allowance (TRACKER_WRITE_BUDGET rows, default 6,000): changes come first, then new products; a big new shop
+// is loaded over several days.
+export const WRITE_BUDGET = Number(env.TRACKER_WRITE_BUDGET || 6000);
+export async function save(shop, res, now, budget = WRITE_BUDGET) {
+  const have = new Map((await d1(`SELECT id, name, url, price, stock FROM tracked_products WHERE shop = ${lit(shop.id)}`)).map(r => [r.id, r]));
+  const changes = [], refresh = [], fresh = [], seen = new Set();
   for (const it of res.items) {
     const id = shop.id + ':' + it.key; if (seen.has(id)) continue; seen.add(id); const old = have.get(id);
     const cols = `name = ${lit(it.name)}, brand = ${lit(it.brand)}, category = ${lit(it.category)}, price = ${lit(it.price)}, was = ${lit(it.was)}, stock = ${lit(it.stock)}, url = ${lit(it.url)}, sku = ${lit(it.sku)}, gtin = ${lit(it.gtin)}, variants = ${lit(it.variants)}`;
-    if (!old) { added++;
-      st.push(`INSERT INTO tracked_products (id, shop, name, brand, category, price, was, stock, url, sku, gtin, variants, first_seen, last_seen, last_changed) VALUES (${[id, shop.id, it.name, it.brand, it.category, it.price, it.was, it.stock, it.url, it.sku, it.gtin, it.variants, now, now, now].map(lit).join(', ')})`);
-      st.push(`INSERT INTO tracked_prices (pid, ts, price, stock) VALUES (${lit(id)}, ${lit(now)}, ${lit(it.price)}, ${lit(it.stock)})`);
-    } else if (old.price !== it.price || old.stock !== it.stock) { changed++;
-      st.push(`UPDATE tracked_products SET ${cols}, last_seen = ${lit(now)}, last_changed = ${lit(now)} WHERE id = ${lit(id)}`);
-      st.push(`INSERT INTO tracked_prices (pid, ts, price, stock) VALUES (${lit(id)}, ${lit(now)}, ${lit(it.price)}, ${lit(it.stock)})`);
-    } else if (old.name !== it.name || old.url !== it.url || Date.parse(now) - Date.parse(old.last_seen || 0) > REFRESH_MS) st.push(`UPDATE tracked_products SET ${cols}, last_seen = ${lit(now)} WHERE id = ${lit(id)}`);
+    if (!old) fresh.push([
+      `INSERT INTO tracked_products (id, shop, name, brand, category, price, was, stock, url, sku, gtin, variants, first_seen, last_seen, last_changed) VALUES (${[id, shop.id, it.name, it.brand, it.category, it.price, it.was, it.stock, it.url, it.sku, it.gtin, it.variants, now, now, now].map(lit).join(', ')})`,
+      `INSERT INTO tracked_prices (pid, ts, price, stock) VALUES (${lit(id)}, ${lit(now)}, ${lit(it.price)}, ${lit(it.stock)})`]);
+    else if (old.price !== it.price || old.stock !== it.stock) changes.push([
+      `UPDATE tracked_products SET ${cols}, last_seen = ${lit(now)}, last_changed = ${lit(now)} WHERE id = ${lit(id)}`,
+      `INSERT INTO tracked_prices (pid, ts, price, stock) VALUES (${lit(id)}, ${lit(now)}, ${lit(it.price)}, ${lit(it.stock)})`]);
+    else if (old.name !== it.name || old.url !== it.url || res.method === 'sitemap') refresh.push(`UPDATE tracked_products SET ${cols}, last_seen = ${lit(now)} WHERE id = ${lit(id)}`);
   }
-  // Only a full, good read marks missing items as gone. A shop that refused, failed or was read in part keeps its last list
-  // (its prices go stale and the search leaves them out).
+  const st = []; let used = 0, skipped = 0;
+  for (const c of changes) { st.push(...c); used += 2; }
+  for (const r of refresh) { if (used + 1 > budget) { skipped++; continue; } st.push(r); used++; }
+  let added = 0;
+  for (const f of fresh) { if (used + 2 > budget) { skipped++; continue; } st.push(...f); used += 2; added++; }
+  // Only a full, good read (with nothing held back for the allowance) marks missing items as gone. A shop that refused, failed or
+  // was read in part keeps its last list (its prices go stale and the search leaves them out).
   let removed = 0;
-  if (res.status === 'ok' && res.complete) {
-    const gone = [...have.keys()].filter(id => !seen.has(id) && have.get(id).stock !== 'gone'); removed = gone.length;
-    for (let i = 0; i < gone.length; i += 400) st.push(`UPDATE tracked_products SET stock = 'gone', last_changed = ${lit(now)} WHERE id IN (${gone.slice(i, i + 400).map(lit).join(', ')})`);
+  if (res.status === 'ok' && res.complete && !skipped) {
+    const gone = [...have.keys()].filter(id => !seen.has(id) && have.get(id).stock !== 'gone');
+    if (used + gone.length <= budget) { removed = gone.length; used += gone.length;
+      for (let i = 0; i < gone.length; i += 400) st.push(`UPDATE tracked_products SET stock = 'gone', last_changed = ${lit(now)} WHERE id IN (${gone.slice(i, i + 400).map(lit).join(', ')})`); }
+    else skipped += gone.length;
   }
-  st.push(`INSERT INTO tracker_runs (ts, shop, method, status, found, added, changed, removed, note) VALUES (${[now, shop.id, res.method, res.status, res.items.length, added, changed, removed, res.note || null].map(lit).join(', ')})`);
+  const note = [res.note, skipped ? `${skipped} updates held back to keep within the daily database allowance; they follow on the next runs` : ''].filter(Boolean).join('; ');
+  st.push(`INSERT INTO tracker_runs (ts, shop, method, status, found, added, changed, removed, note) VALUES (${[now, shop.id, res.method, res.status, res.items.length, added, changes.length, removed, note || null].map(lit).join(', ')})`);
   await run(st);
-  return { found: res.items.length, added, changed, removed, writes: st.length };
+  return { found: res.items.length, added, changed: changes.length, removed, writes: st.length, used: used + 1, skipped };
 }
 
 // ---------- which shops ----------
@@ -218,11 +230,14 @@ export async function shopsToTrack() {
 
 export async function main() {
   const shops = env.TRACK_ONLY ? (await shopsToTrack()).filter(s => env.TRACK_ONLY.split(',').includes(s.id)) : await shopsToTrack();
-  const now = new Date().toISOString(), lines = []; let total = 0, refused = 0;
-  console.log(`Tracking ${shops.length} shops whose rules allow it: ${shops.map(s => s.name).join(', ')}`);
+  const now = new Date().toISOString(), lines = []; let total = 0, refused = 0, budget = WRITE_BUDGET;
+  console.log(`Tracking ${shops.length} shops whose rules allow it: ${shops.map(s => s.name).join(', ')} (database allowance this run: ${budget} rows)`);
   for (const shop of shops) {
     const t0 = Date.now(); const res = await trackShop(shop, { now });
-    const n = await save(shop, res, now); total += n.found; if (res.status === 'refused') refused++;
+    let n;
+    try { n = await save(shop, res, now, Math.max(budget, 1)); }
+    catch (e) { if (/limit/i.test(e.message)) { console.error('The database has stopped accepting writes for today (Cloudflare’s daily limit). Stopping; nothing more is written until midnight UTC.'); process.exit(1); } throw e; }
+    budget -= n.used; total += n.found; if (res.status === 'refused') refused++;
     const line = `${shop.name}: ${res.status} via ${res.method}, ${n.found} products (${n.added} new, ${n.changed} changed, ${n.removed} gone) in ${Math.round((Date.now() - t0) / 1000)} s${res.note ? ' — ' + res.note : ''}`;
     lines.push(line); console.log(line);
   }
