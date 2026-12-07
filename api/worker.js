@@ -307,6 +307,13 @@ const app = {
       return new Response(null, { status: 204, headers: cors });
     }
 
+    // ---------- HQ: searches nobody clicked in the last 7 days (published from the Sandbox, 7 Dec). Needs the control key. ----------
+    if (url.pathname === '/noclick' && req.method === 'GET') {
+      const reply = (b, status = 200) => new Response(JSON.stringify(b), { status, headers: { 'Content-Type': 'application/json', 'Access-Control-Allow-Origin': '*', 'Cache-Control': 'no-store' } });
+      if (!env.REPORT_KEY || url.searchParams.get('key') !== env.REPORT_KEY) return reply({ locked: true, error: 'Needs your control key (type it once in HQ, Settings, on this device).' }, 401);
+      try { return reply(await noClickReport(env, 7)); } catch { return reply({ error: 'Couldn’t read the search log.' }, 500); }
+    }
+
     // ---------- reports (protected by your secret key) ----------
     if (url.pathname === '/report' || url.pathname === '/export.csv') {
       if (!env.REPORT_KEY || url.searchParams.get('key') !== env.REPORT_KEY) return new Response('not allowed', { status: 401 });
@@ -396,6 +403,7 @@ const app = {
   },
 };
 import { checkFeed, googleRows, fromRow, parseCSV, sheetLink, fileType, hostOf, onSite, arrival, cutoffHour, dayList, feeOf, publicLink } from './engine/direct.mjs';
+import { noClickReport } from './engine/noclick.mjs';
 
 export default {
   fetch: (req, env, ctx) => app.fetch(req, env, ctx),

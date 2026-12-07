@@ -130,6 +130,9 @@ iframe{width:100%;height:calc(100vh - 170px);min-height:600px;border:1px solid v
 <section class="view" id="v-engine" aria-labelledby="h-engine">
   <h1 id="h-engine">Engine</h1>
   <p class="sub">Send a search through the live engine and watch each part work, including the private overseas suppliers. <a href="engine.html" target="_blank" rel="noopener">Open on its own page</a>.</p>
+  <h2>Searches nobody clicked</h2>
+  <p class="sub">Last 7 days, from NoLag’s own anonymous search log. Each search has a likely reason, so you know what to fix first.</p>
+  <div id="noclick"><p class="empty">Loading…</p></div>
   <iframe id="engine-frame" title="NoLag engine view" loading="lazy"></iframe>
 </section>
 
@@ -275,6 +278,7 @@ function show(){ const v=VIEWS.includes(location.hash.slice(1))?location.hash.sl
   VIEWS.forEach(x=>$('v-'+x).classList.toggle('on',x===v));
   document.querySelectorAll('#nav a').forEach(a=>a.toggleAttribute('aria-current',a.getAttribute('href')==='#'+v)&&a.setAttribute('aria-current','page'));
   const cur=document.querySelector('#nav a[aria-current]'); if(cur&&cur.scrollIntoView) cur.scrollIntoView({block:'nearest',inline:'nearest'});
+  if(v==='engine') loadNoClick();
   if(v==='engine'&&!$('engine-frame').src) $('engine-frame').src='engine.html'+(API.startsWith('http://localhost')?'?api='+encodeURIComponent(API):'');
   if(v==='rules'&&!$('rules').dataset.loaded) loadRules();
   if(v==='sandbox') loadLab();
@@ -290,6 +294,16 @@ async function load(run){
   H=h; S=s; TODO=t;
   if(!H){ $('pill').className='pill fail'; $('pill').textContent='Engine not answering'; $('ov-head').textContent='The engine didn’t answer'; $('ov-head').className='fail'; $('when').textContent='Couldn’t reach '+API+'. If a deploy just ran, try again in a minute.'; return; }
   drawTop(); drawOverview(); drawHealth(); drawIdeas(); drawNeeds(); drawSettings();
+}
+// Searches nobody clicked (published from the Sandbox, 7 Dec)
+async function loadNoClick(){
+  const k=getKey(), el=$('noclick'); let j;
+  try{ j=await fetch(`${API}/noclick${k?'?key='+encodeURIComponent(k):''}`,{cache:'no-store'}).then(r=>r.json()); }catch(e){ j={error:'The engine didn’t answer ('+e.message+').'}; }
+  if(j.locked||j.error){ el.innerHTML=`<p class="empty">${esc(j.locked?'Locked: save your control key in Settings.':j.error)}</p>`; return; }
+  const row=r=>`<li class="item"><h3>${esc(r.search)} <span class="cap">(${Number(r.times)}×)</span></h3><p>${esc(r.hint)}</p></li>`;
+  el.innerHTML=`<p>${Number(j.searches)} searches and ${Number(j.clicks)} clicks to shops. ${Number(j.noClickTotal)} different searches showed results but got no click; ${Number(j.nothingFoundTotal)} found nothing.</p>
+    <h3>Showed results, no click</h3><ul class="list">${j.noClick.map(row).join('')||'<li class="empty">None this week.</li>'}</ul>
+    <h3>Found nothing</h3><ul class="list">${j.nothingFound.map(row).join('')||'<li class="empty">None this week.</li>'}</ul>`;
 }
 async function loadSuppliers(){
   const k=getKey();
