@@ -1,6 +1,6 @@
 {
   "about": "Things only the founder can do, shown under 'Needs you' in NoLag HQ. Items with 'auto' tick themselves when the engine sees them done.",
-  "updated": "2026-12-05",
+  "updated": "2026-12-07",
   "items": [
     {
       "id": "epn",
@@ -87,6 +87,24 @@
       "id": "direct-charging",
       "title": "Later: decide Direct pricing and set up Stripe before charging any shop",
       "why": "Shops are free while NoLag launches, and the terms promise 30 days' notice before any charge. HQ already drafts monthly statements per shop (per click, monthly or commission), but nothing can be charged until you choose a price, tell shops, and connect Stripe.",
+      "done": false
+    },
+    {
+      "id": "own-engine-trial",
+      "title": "Try NoLag's own engine in HQ → Sandbox",
+      "why": "About 42,300 products from 10 small shops whose rules allow reading, read by NoLag itself every morning (no photos). Try a few searches and approve it in HQ if the results are good enough to show shoppers.",
+      "done": false
+    },
+    {
+      "id": "cloudflare-paid",
+      "title": "Decide: Cloudflare Workers Paid ($5 a month) or stay on the free plan",
+      "why": "The free plan allows 100,000 database saves a day for all of NoLag; the first full product collection used it up on 7 Dec. Paid includes 50 million a month. The tracker now keeps within a daily allowance, so free still works, just slower to add big shops. You'd upgrade yourself in the Cloudflare dashboard.",
+      "done": false
+    },
+    {
+      "id": "own-engine-index",
+      "title": "Before the own engine goes live: a fast word index for its products",
+      "why": "Each own-engine search currently reads every tracked product (about 42,000). Fine in the Sandbox; before shoppers use it, it needs the same kind of word index the main search has, so searches stay fast and cheap.",
       "done": false
     }
   ]
