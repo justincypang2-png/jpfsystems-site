@@ -606,6 +606,9 @@
   .morelist{list-style:none;margin:0;padding:0;display:grid;gap:8px}
   .morelist li{border:1px solid var(--line);border-radius:12px;padding:10px 14px;display:flex;flex-wrap:wrap;gap:4px 12px;align-items:baseline}
   .morelist a{font-weight:700}.morelist .mfacts{color:var(--muted);font-size:calc((15px) * var(--fs,1))}
+  .openallbtn{font:inherit;font-weight:700;border:0;border-radius:12px;padding:0 18px;margin:0 0 10px;background:var(--blue);color:var(--on-fill);cursor:pointer;min-height:48px}
+  .openallbtn:hover{background:var(--blue-dark)}
+  .openallbtn:focus-visible{outline:3px solid var(--focus);outline-offset:2px}
   @media(max-width:520px){ .pgrid{grid-template-columns:1fr 1fr;gap:10px} .pbody{padding:10px 12px 12px} .pname{font-size:calc((15px) * var(--fs,1))} .pprice{font-size:calc((21px) * var(--fs,1))} .parr{font-size:calc((14px) * var(--fs,1))} .pbuy{min-height:44px;font-size:calc((15px) * var(--fs,1))} }
   /* Phones: actions in thumb reach at the bottom of the screen while reading results */
   .mbar{display:none}
@@ -757,6 +760,12 @@
     <h3 class="shopshead" id="morehead">More shops that deliver soon</h3>
     <p class="morenote">Found and checked by NoLag’s research. Each link opens the shop’s own search, so check delivery to your address there.</p>
     <ul class="morelist" id="morelist"></ul>
+  </section>
+  <section class="moreshops openall" id="openall" aria-labelledby="openallhead" hidden>
+    <h3 class="shopshead" id="openallhead">Compare every shop yourself</h3>
+    <button type="button" class="openallbtn" id="openallbtn">Open every shop</button>
+    <p class="morenote" id="openallnote">Opens each shop’s own search for this item, each in a new tab. Your browser may ask once to allow several tabs, so the links are here too.</p>
+    <ul class="morelist" id="openalllist"></ul>
   </section>
   <div class="helpcard">
     <div>
@@ -2031,7 +2040,7 @@
   async function loadProducts(spec){
     const seq=++pSeq, label=spec.l, area=(((current&&current.pc)||'').toUpperCase().replace(/\s/g,'').match(/^[A-Z]{1,2}\d[A-Z\d]?/)||[''])[0], key=norm(label)+'|'+area;
     prodList=null; calSel=null; $('prods').hidden=true; $('shopshead').hidden=true; $('pgroups').innerHTML=''; $('pcalwrap').hidden=true;
-    if(BANNED.test(spec.q)){ $('moreshops').hidden=true; return; }
+    if(BANNED.test(spec.q)){ $('moreshops').hidden=true; $('openall').hidden=true; return; }
     loadMoreShops(label,area,seq);
     let list=PCACHE[key];
     if(!list){
@@ -2051,19 +2060,84 @@
   // ---------- more shops: shops NoLag's background research found and checked (same-day or next-day), linking to their own search ----------
   const MCACHE={};
   async function loadMoreShops(label,area,seq){
-    const box=$('moreshops'); box.hidden=true;
-    if(DEMO || !CONFIG.API_URL) return;
+    const box=$('moreshops'); box.hidden=true; $('openall').hidden=true;
+    if(DEMO || !CONFIG.API_URL){ drawOpenAll(label,[]); return; }
     let j=MCACHE[norm(label)];
     if(!j){ try{ const ac=new AbortController(), t=setTimeout(()=>ac.abort(),3000);
         const r=await fetch(CONFIG.API_URL.replace(/\/$/,'')+'/shops?q='+encodeURIComponent(label),{signal:ac.signal}); clearTimeout(t);
         j=r.ok?await r.json():null; }catch(e){ j=null; }
       if(j) MCACHE[norm(label)]=j; }
+    if(seq===pSeq) drawOpenAll(label,(j&&j.shops)||[]);
     if(seq!==pSeq || !j || !(j.shops||[]).length) return;
     $('morelist').innerHTML=j.shops.map((s,i)=>{ const when=s.delivery==='same_day'?'Same-day delivery':'Next-day delivery';
       const facts=[when, s.cutoff?'order by '+s.cutoff:'', s.fee||''].filter(Boolean).join(', ');
       return `<li><a class="moreshop" href="${esc(s.url)}" target="_blank" rel="noopener" data-shop="${esc(s.id)}" data-pos="${i+1}">${esc(s.name)}</a><span class="mfacts">${esc(facts)}${s.checked?' (checked '+esc(new Date(s.checked).toLocaleDateString('en-GB',{day:'numeric',month:'short'}))+')':''}</span></li>`; }).join('');
     box.hidden=false; if(typeof trTree==='function' && I18N.lang!=='en') trTree(box);
   }
+  // ---------- "Open every shop" (from the Sandbox experiment open-every-shop, approved by JP in HQ on 7 Dec 2026) ----------
+  // One tap opens each shop's OWN search page for the item. Nothing is read from the shops: these are links only.
+  // The 6 big UK shops come first, minus the ones that don't sell this kind of thing (Amazon and eBay always stay), then up to 2
+  // checked next-day specialist shops from "More shops that deliver soon". Overseas shops wait until the supplier list is live.
+  /*OPENALL-START*/
+  const OE_TAG='jpfsystems-21';
+  const OE_SHOPS=[
+    ['argos','Argos',q=>`https://www.argos.co.uk/search/${encodeURIComponent(q.trim().toLowerCase().replace(/\s+/g,'-'))}/`],
+    ['amazon','Amazon',q=>`https://www.amazon.co.uk/s?k=${encodeURIComponent(q)}&tag=${OE_TAG}`],
+    ['currys','Currys',q=>`https://www.currys.co.uk/search?q=${encodeURIComponent(q)}`],
+    ['johnlewis','John Lewis',q=>`https://www.johnlewis.com/search?search-term=${encodeURIComponent(q)}`],
+    ['boots','Boots',q=>`https://www.boots.com/sitesearch?searchTerm=${encodeURIComponent(q)}`],
+    ['ebay','eBay UK',q=>`https://www.ebay.co.uk/sch/i.html?_nkw=${encodeURIComponent(q)}`]];
+  // What each big shop sells, and simple words for the kind of thing searched for (the same lists the Sandbox trials used).
+  const OE_SELLS={argos:'electronics,home,toys,baby,sports,beauty,gifts,diy',amazon:'everything',currys:'electronics',ebay:'everything',
+    johnlewis:'home,electronics,toys,beauty,baby,gifts,sports',boots:'health,beauty,baby,gifts'};
+  const OE_KINDS={
+    electronics:'laptop notebook computer pc gpu graphics gtx rtx monitor keyboard mouse ssd hdmi usb cable charger phone iphone samsung tablet ipad tv television headphone earbud speaker bluetooth ps5 ps4 playstation xbox nintendo switch controller console camera printer ink router kettle toaster fryer hoover vacuum drill lamp radiator heater fan dryer toothbrush extension adapter adaptor battery batteries powerbank surge',
+    health:'paracetamol ibuprofen vitamin plaster cold flu allergy hayfever medicine thermometer toothpaste toothbrush',
+    beauty:'perfume aftershave sunscreen spf moisturiser moisturizer serum shampoo conditioner makeup mascara lipstick foundation skincare cream lotion deodorant nail hair',
+    baby:'baby nappy nappies wipes formula dummy pram buggy teat steriliser sterilizer tommee',
+    toys:'lego toy toys game puzzle doll pokemon barbie nerf jigsaw',
+    home:'candle towel duvet pillow mug pan knife umbrella mat blanket radiator heater lamp bottle flask tumbler saucepan wok cookware casserole teapot cafetiere cutlery dehumidifier',
+    food:'matcha tea coffee chocolate biscuit cake beef hamburger burger snack sweets protein pasta rice honey wine gin beer whisky hamper',
+    pets:'dog cat puppy kitten pet bird fish litter collar kibble hamster rabbit feeder',
+    diy:'screw screwdriver drill hammer saw paint tape glue sealant silicone bolt spanner wrench ladder fuse socket bulb pipe timber toolbox extension',
+    gifts:'gift present hamper personalised birthday christmas stocking',
+    sports:'bike bicycle cycling cycle puncture pedal saddle helmet horse pony riding equestrian jodhpurs bridle gym yoga dumbbell kettlebell football tennis golf running swimming goggles racket'};
+  const OE_VIDEO=['nintendo','switch','ps5','ps4','playstation','xbox','console','steam'];
+  const oeWords=q=>String(q||'').toLowerCase().split(/[^\p{L}\p{N}]+/u).filter(Boolean);
+  const oeHas=(ws,w)=>ws.some(x=>x===w||x===w+'s'||x+'s'===w||((w==='gtx'||w==='rtx')&&x.startsWith(w)));
+  function oeKinds(q){
+    const ws=oeWords(q), video=OE_VIDEO.some(w=>oeHas(ws,w));
+    return Object.keys(OE_KINDS).filter(k=>OE_KINDS[k].split(' ').some(w=>!(video&&(w==='game'||w==='games'))&&oeHas(ws,w)));
+  }
+  // shops: the source finder's checked shops for this search (/shops), already in the "More shops" box. Returns the links to open.
+  function openAllLinks(q,shops,reachesHere){
+    const kinds=oeKinds(q), fits=id=>{ const s=(OE_SELLS[id]||'everything').split(','); return !kinds.length||s.includes('everything')||s.some(x=>kinds.includes(x)); };
+    const big=OE_SHOPS.filter(([id])=>fits(id)&&(!reachesHere||reachesHere(id))).map(([id,name,url])=>({id,name,url:url(q)}));
+    const ids=new Set(OE_SHOPS.map(s=>s[0]));
+    const extra=kinds.length?(shops||[]).filter(s=>s&&!ids.has(s.id)&&/^https:\/\/[^\s"'<>]+$/.test(String(s.url||''))).slice(0,2).map(s=>{
+      const when=s.delivery==='same_day'?'Same-day delivery':'Next-day delivery';
+      return {id:String(s.id),name:String(s.name||s.id).slice(0,60),url:String(s.url),homeOnly:s.searchLink===false,
+        note:[when,s.cutoff?'order by '+s.cutoff:'',s.fee||''].filter(Boolean).join(', ')}; }):[];
+    return big.concat(extra);
+  }
+  /*OPENALL-END*/
+  let OE_LINKS=[];
+  function drawOpenAll(label,shops){
+    const box=$('openall'); if(!box) return;
+    const pc=current&&current.pc;
+    const here=id=>{ const s=SOURCES.find(x=>x.id===id); return !s||reaches(s,pc); };
+    OE_LINKS=openAllLinks(label,shops,here);
+    if(OE_LINKS.length<2){ box.hidden=true; return; }
+    $('openallbtn').textContent=`Open every shop (${OE_LINKS.length})`;
+    $('openalllist').innerHTML=OE_LINKS.map((s,i)=>`<li><a class="oeshop" href="${esc(s.url)}" target="_blank" rel="noopener" data-shop="${esc(s.id)}" data-pos="${i+1}">${esc(s.name)}</a>${s.note||s.homeOnly?`<span class="mfacts">${esc([s.note,s.homeOnly?'opens its home page: search there':''].filter(Boolean).join('; '))}</span>`:''}</li>`).join('');
+    box.hidden=false; if(typeof trTree==='function' && I18N.lang!=='en') trTree(box);
+  }
+  document.addEventListener('click',e=>{
+    if(!e.target.closest('#openallbtn') || !OE_LINKS.length) return;
+    OE_LINKS.forEach(s=>{ try{ window.open(s.url,'_blank','noopener'); }catch(err){} });
+    if(lastSearch) track('click',{shop:'openall', understood:lastSearch.q, area:lastSearch.pc||null, position:OE_LINKS.length, sort:'openall'});
+    toast('Opening '+OE_LINKS.length+' shops. If only one opened, your browser blocked the rest: allow pop-ups for NoLag, or use the links below.');
+  });
   // ---------- search assistant: asks one short question when a search is vague ----------
   // With the live API it uses AI (Cloudflare Workers AI) to understand any wording and ask up to 2 questions;
   // otherwise (preview, or AI unavailable) it asks a built-in question from our product lists.
