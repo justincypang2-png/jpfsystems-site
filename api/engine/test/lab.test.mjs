@@ -103,6 +103,15 @@ ok(r.j.uk.length === 6 && r.j.summary.ukLeftOut === 0, 'when the kind of item is
 r = await call('/try/open-every-shop?q=air%20fryer&area=BT1');
 ok(!r.j.uk.some(s => s.id === 'argos'), 'shops that don’t deliver to the postcode (Argos in Northern Ireland) are left out');
 
+{ // a slow live look-up never holds the button up: shops still open without it, and the verdict says what was skipped
+  const oes = (await import('../../lab/experiments/open-every-shop.js')).default;
+  const t0 = Date.now();
+  const slow = await oes.run({ env: {}, q: 'air fryer', area: 'SE15', live: () => new Promise(res => setTimeout(() => res({ services: [], matches: [] }), 8000).unref()) });
+  ok(Date.now() - t0 < 4500 && slow.uk.length >= 5 && slow.summary.lateParts === 2 && /Didn’t wait for delivery times and overseas shops/.test(slow.verdict), 'a look-up slower than 3 seconds is skipped, UK shops still open and the verdict says so');
+  const quick = await oes.run({ env: {}, q: 'air fryer', area: 'SE15', live: async () => ({ services: [], matches: [] }) });
+  ok(quick.summary.lateParts === 0 && !/Didn’t wait/.test(quick.verdict), 'a quick look-up is used as before');
+}
+
 // 3) Claude web search: needs its API key and the control key; capped; cached; only links from the search results; never Amazon or eBay
 r = await call('/try/claude-web-search?q=air%20fryer');
 ok(r.status === 401 && r.j.locked, 'without a control key the paid experiment doesn’t run at all');

@@ -10,6 +10,12 @@ export const cleanText = (v, max) => String(v ?? '').replace(/[<>]/g, '').replac
 // lab's first real trial (5 Dec: the cheapest "air fryers" from China were rubber feet and racks). A word counts unless it was searched for.
 const ACC = /\b(case|cases|cover|covers|cable|cables|lead|leads|charger|chargers|charging|controller|strap|protector|skin|stand|mount|adapter|replacement|refill|sleeve|holder|bag|grip|dock|tips|decal|sticker|compatible|feet|foot|rack|racks|liner|liners|paper|tray|trays|basket|baskets|mat|mats|pad|pads|lid|lids|knob|knobs|handle|handles|seal|gasket|filter|filters|spare|spares|part|parts|accessory|accessories|insert|inserts)\b/g;
 export const isAccessory = (name, words) => (String(name || '').toLowerCase().match(ACC) || []).some(w => !words.some(q => q === w || q + 's' === w || q === w + 's'));
+// Waits at most ms for a slow call; gives back null (and calls onLate) instead of making the shopper wait.
+export const withTimeout = (p, ms, onLate) => {
+  let t;
+  const late = new Promise(res => { t = setTimeout(() => { if (onLate) onLate(); res(null); }, ms); });
+  return Promise.race([Promise.resolve(p).catch(() => null), late]).finally(() => clearTimeout(t));
+};
 export const httpsUrl = u => (/^https:\/\/[^\s"'<>]+$/.test(String(u || '')) ? String(u) : '');
 
 // UK import costs on top of the price and postage (same rule as the live engine): eBay adds VAT at checkout up to £135;

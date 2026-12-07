@@ -3,7 +3,7 @@
 // no prices or stock are read from the shops, it only builds links. UK shops come first (with whether they can still deliver to
 // the postcode today, from the shop rules file); overseas shops come from the private supplier list, already translated.
 // Publishing plan: UK shops on the live site first; overseas links only once JP puts the supplier database live.
-import { httpsUrl } from './lib.js';
+import { httpsUrl, withTimeout } from './lib.js';
 import { kindsOf, pickShops } from './no-match-rescue.js';
 
 const AMAZON_TAG = 'jpfsystems-21';
@@ -54,12 +54,17 @@ export function ukSpecialists(q, kinds, routes) {
 const STATE = { open: 'Can still deliver today', maybe: 'Maybe today in some areas', after_cutoff: 'Today’s orders have closed', not_open_yet: 'Not open yet',
   closed: 'Closed today', not_here: 'Doesn’t deliver here' };
 
+export const WAIT_MS = 3000;
+
 export default {
   id: 'open-every-shop',
   async run({ env, q, area, live }) {
+    // Added 7 Dec (00:35): the 00:17 "hdmi cable" trial took 10 seconds (others under 3), waiting on the live engine. A button that
+    // opens shops must feel instant, so each look-up gets at most WAIT_MS; if it's late the shops still open, just without that part.
+    const late = [];
     const [svc, sup] = await Promise.all([
-      live('/services?area=' + encodeURIComponent(area || '')).catch(() => null),
-      live('/suppliers?q=' + encodeURIComponent(q) + (env.REPORT_KEY ? '&key=' + encodeURIComponent(env.REPORT_KEY) : '')).catch(() => null),
+      withTimeout(live('/services?area=' + encodeURIComponent(area || '')), WAIT_MS, () => late.push('delivery times')),
+      withTimeout(live('/suppliers?q=' + encodeURIComponent(q) + (env.REPORT_KEY ? '&key=' + encodeURIComponent(env.REPORT_KEY) : '')), WAIT_MS, () => late.push('overseas shops')),
     ]);
     const states = new Map(((svc && svc.services) || []).map(s => [s.id, s]));
     // Added 6 Dec (20:35): every trial so far opened the same 6 UK shops whatever was searched, so "printer ink" opened Boots and
@@ -86,12 +91,13 @@ export default {
     const home = shown.filter(m => m.homeOnly).length, checked = shown.filter(m => m.route in ROUTE_RANK).length;
     return {
       ok: true, uk, abroad: shown,
-      summary: { found: uk.length + shown.length, uk: uk.length, ukSpecialists: extra.length, ukLeftOut: leftOut.length, guessedKind: kinds.length ? 1 : 0, abroad: shown.length, abroadHomeOnly: home, abroadRouteChecked: checked, abroadAvailable: abroad.length },
+      summary: { found: uk.length + shown.length, uk: uk.length, ukSpecialists: extra.length, ukLeftOut: leftOut.length, guessedKind: kinds.length ? 1 : 0, abroad: shown.length, abroadHomeOnly: home, abroadRouteChecked: checked, abroadAvailable: abroad.length, lateParts: late.length },
       verdict: `${uk.length} UK shop${uk.length === 1 ? '' : 's'} would open on ${uk.length === 1 ? 'its' : 'their'} own search page` +
         (shown.length ? `, plus ${shown.length} overseas shop${shown.length === 1 ? '' : 's'}: ${shown.length - home} on a search page and ${home} only on a home page; ${checked} of ${shown.length} ha${checked === 1 ? 's' : 've'} a checked way to reach the UK.` : '; no overseas shop fits.') +
         (extra.length ? ` That includes ${extra.length} specialist UK shop${extra.length === 1 ? '' : 's'} (${extra.map(e => e.name).join(', ')})${extra.some(e => e.homeOnly) ? ', opening on the home page where the search page isn’t confirmed' : ''}.` : '') +
         (leftOut.length ? ` Left out ${leftOut.join(', ')}, which ${leftOut.length === 1 ? 'doesn’t' : 'don’t'} sell ${kinds.join(' or ')} items.` : '') +
-        (sup && sup.locked ? ' Overseas shops are hidden: the lab couldn’t unlock the private supplier list.' : ''),
+        (sup && sup.locked ? ' Overseas shops are hidden: the lab couldn’t unlock the private supplier list.' : '') +
+        (late.length ? ` Didn’t wait for ${late.join(' and ')}: the look-up took over ${WAIT_MS / 1000} seconds, so those are left out this time.` : ''),
     };
   },
 };
