@@ -188,7 +188,7 @@ feedStatus = 500; await importDirect();
 const bad = db.prepare("SELECT feed_fails, feed_error FROM direct_shops WHERE id = 'nolag-test'").get();
 ok(bad.feed_fails === 1 && /500/.test(bad.feed_error) && db.prepare("SELECT COUNT(*) AS n FROM products WHERE id LIKE 'direct:nolag-test:%'").get().n === 6, 'a file that fails once keeps its products (for up to 48 hours) and the failure is recorded');
 const h = await (await w2.fetch(new Request('https://nolag-api.test/health?run=1'), env, { waitUntil() {} })).json();
-ok(/NoLag Direct/.test(JSON.stringify(h.checks.find(c => c.name === 'direct'))), 'the watchdog reports on NoLag Direct');
+ok(/Sell on NoLag/.test(JSON.stringify(h.checks.find(c => c.name === 'direct'))), 'the watchdog reports on the Sell on NoLag shops');
 db.prepare("UPDATE direct_shops SET feed_ok = ? WHERE id = 'nolag-test'").run(new Date(Date.now() - 12 * 3600e3).toISOString());
 db.prepare('DELETE FROM checks').run(); // the watchdog runs at most once every 5 minutes on request
 const h2 = await (await w2.fetch(new Request('https://nolag-api.test/health?run=1'), env, { waitUntil() {} })).json();

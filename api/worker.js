@@ -427,7 +427,7 @@ const SITE = 'https://www.jpfsystems.co';
 const LANGS = ['ar', 'de', 'es', 'fr', 'hi', 'it', 'ja', 'pl', 'pt', 'yue', 'zh'];
 const CHECK_LABELS = { database: 'Database', registry: 'Shop rules file', ebay: 'eBay UK (live products)', abroad: 'eBay sellers abroad',
   search: 'Search, end to end', ai: 'Search assistant (AI)', website: 'Website', languages: 'Translations', pages: 'Engine view and NoLag HQ',
-  feeds: 'Nightly shop feeds', direct: 'NoLag Direct shops', activity: 'Visitors (last 24 hours)', suppliers: 'Overseas supplier research (private)', deep: 'Nightly deep test' };
+  feeds: 'Nightly shop feeds', direct: 'Sell on NoLag shops', activity: 'Visitors (last 24 hours)', suppliers: 'Overseas supplier research (private)', deep: 'Nightly deep test' };
 async function timed(name, fn) {
   const t = Date.now();
   try { const r = await fn(); return { name, label: CHECK_LABELS[name] || name, ms: Date.now() - t, ...r }; }

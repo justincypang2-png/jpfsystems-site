@@ -14,12 +14,31 @@ on:
     branches: [main]
     paths: ['local-shops.json'] # a shop was added or changed: load its products straight away
   workflow_dispatch: {}         # or run it now from the Actions tab
+permissions:
+  contents: read
+  actions: write     # the nightly run starts the permission scan and product tracker when GitHub skipped their own schedules
 jobs:
   import:
     runs-on: ubuntu-latest
     timeout-minutes: 120
     steps:
       - uses: actions/checkout@v4
+      # GitHub often skips daily scheduled workflows. The hourly feeds run fires reliably, so the first run after 3am
+      # checks whether today's Permission scan and Product tracker have started, and starts any that haven't.
+      - name: Start the daily scan and tracker if GitHub skipped them
+        if: github.event_name == 'schedule'
+        env:
+          GH_TOKEN: ${{ github.token }}
+        run: |
+          for W in permission-scan.yml tracker.yml; do
+            TODAY=$(date -u +%Y-%m-%d)
+            RAN=$(gh api "repos/${{ github.repository }}/actions/workflows/$W/runs?per_page=5" --jq "[.workflow_runs[] | select(.created_at >= \"${TODAY}T02:00:00Z\")] | length")
+            if [ "$RAN" = "0" ] && [ "$(date -u +%H)" -ge 3 ]; then
+              gh api "repos/${{ github.repository }}/actions/workflows/$W/dispatches" -f ref=main && echo "started $W (its own schedule was skipped)"
+            else
+              echo "$W already ran today ($RAN) or it is before 3am"
+            fi
+          done
       - uses: actions/setup-node@v4
         with:
           node-version: '22'

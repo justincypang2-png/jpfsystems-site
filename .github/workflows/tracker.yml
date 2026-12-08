@@ -11,7 +11,11 @@ on:
         required: false
         default: ''
   schedule:
-    - cron: '41 4 * * *'   # every morning at about 4:41am UK time, after the Monday permission scan on Mondays
+    - cron: '41 4 * * *'   # every morning at about 4:41am UK time. GitHub often skips daily scheduled runs,
+                           # so the nightly Product feeds run also starts this one if it hasn't run yet (see product-feeds.yml).
+concurrency:
+  group: product-tracker   # never two at once; a second start waits
+  cancel-in-progress: false
 jobs:
   track:
     runs-on: ubuntu-latest

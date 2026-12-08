@@ -7,6 +7,9 @@ on:
   workflow_dispatch: {}
   schedule:
     - cron: '23 5 * * *'   # daily: new candidate shops get their permission answer within a day
+concurrency:
+  group: permission-scan
+  cancel-in-progress: false
 jobs:
   scan:
     runs-on: ubuntu-latest

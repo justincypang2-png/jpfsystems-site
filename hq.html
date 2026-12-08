@@ -92,7 +92,7 @@ iframe{width:100%;height:calc(100vh - 170px);min-height:600px;border:1px solid v
   <a href="#health">Health <span class="n" id="n-health" hidden></span></a>
   <a href="#engine">Engine</a>
   <a href="#sources">Source finder</a>
-  <a href="#direct">NoLag Direct <span class="n" id="n-direct" hidden></span></a>
+  <a href="#direct">Sell on NoLag <span class="n" id="n-direct" hidden></span></a>
   <a href="#suppliers">Suppliers</a>
   <a href="#ideas">Ideas <span class="n" id="n-ideas" hidden></span></a>
   <a href="#sandbox">Sandbox <span class="n" id="n-sandbox" hidden></span></a>
@@ -149,7 +149,7 @@ iframe{width:100%;height:calc(100vh - 170px);min-height:600px;border:1px solid v
 </section>
 
 <section class="view" id="v-direct" aria-labelledby="h-direct">
-  <h1 id="h-direct">NoLag Direct</h1>
+  <h1 id="h-direct">Sell on NoLag</h1>
   <p class="sub">Online shops that sign up with NoLag themselves at <a href="./#sell" target="_blank" rel="noopener">jpfsystems.co/#sell</a> and share their product file. Each application is checked straight away; you approve it here; the products then load every 2 hours in the day and every night, and each shop gets a private page with its clicks. Statements are drafts: nothing is ever charged from here.</p>
   <div id="dnote"></div>
   <div class="figs" id="dfigs"></div>
@@ -355,7 +355,7 @@ function drawOverview(){
   const N=needsList(); $('ov-needs').innerHTML=N.slice(0,4).map(t=>`<li class="item"><h3>${esc(t.title)}</h3><p>${esc(t.why)}</p></li>`).join('')||'<li class="empty">Nothing waiting on you.</li>';
   const P=(H.ideas||[]).filter(i=>i.status==='proposed'), XR=LABD&&LABD.experiments?LABD.experiments.filter(x=>x.status==='ready'):[];
   const DW=DIR&&DIR.shops?DIR.shops.filter(x=>x.status==='applied'):[];
-  $('ov-ideas').innerHTML=[...DW.slice(0,3).map(x=>`<li class="item"><h3><span class="st ready">NoLag Direct</span><a href="#direct">${esc(x.name)} wants to sell on NoLag</a></h3><p>${esc(x.check&&x.check.verdict==='good'?'Product file looks good.':'Product file needs a look.')}</p></li>`),
+  $('ov-ideas').innerHTML=[...DW.slice(0,3).map(x=>`<li class="item"><h3><span class="st ready">Sell on NoLag</span><a href="#direct">${esc(x.name)} wants to sell on NoLag</a></h3><p>${esc(x.check&&x.check.verdict==='good'?'Product file looks good.':'Product file needs a look.')}</p></li>`),
     ...XR.slice(0,3).map(x=>`<li class="item"><h3><span class="st ready">Sandbox</span><a href="#sandbox">${esc(x.title)}</a></h3>${x.findings?`<p>${esc(x.findings)}</p>`:''}</li>`),
     ...P.slice(0,3).map(i=>ideaItem(i,true))].join('')||'<li class="empty">Nothing waiting.</li>';
   $('ov-chg').innerHTML=sup&&sup.changes.length?sup.changes.slice(0,5).map(chgItem).join(''):`<li class="empty">${SUP&&SUP.locked?'Locked: save your control key in Settings.':'No changes yet.'}</li>`;
@@ -391,7 +391,7 @@ document.addEventListener('click',async e=>{ const b=e.target.closest('[data-d]'
 $('addidea').addEventListener('submit',async e=>{ e.preventDefault(); const t=$('ititle').value.trim(), m=$('addmsg'); if(!t){ m.textContent='Write the idea first.'; m.className='msg bad'; return; }
   if(await post('/ideas',{action:'add',title:t,why:$('iwhy').value.trim()},m)){ m.textContent='Added and approved.'; m.className='msg good'; $('ititle').value=''; $('iwhy').value=''; load(); } });
 
-// ---------- NoLag Direct: shops that signed up themselves ----------
+// ---------- Sell on NoLag (shops that signed up themselves; called NoLag Direct until 8 Dec 2026 — that name now means the own engine) ----------
 const DV={good:['ok','File good'],fix:['warn','File needs fixes'],bad:['fail','File unusable']};
 const DSTATE={applied:'Waiting for you',live:'Live',paused:'Paused',rejected:'Turned down',test:'Test shop',left:'Left NoLag'};
 const DDEL={same_day:'Same-day',next_day:'Next-day',standard:'Standard'}, WDS=['Sun','Mon','Tue','Wed','Thu','Fri','Sat'];
@@ -456,7 +456,7 @@ function drawDirect(){
     <p class="cap">Drafts only. NoLag never charges anyone from here; invoicing comes later, with your agreement and Stripe.</p>`:'<p class="empty">No live shops yet.</p>';
   drawInvites();
 }
-// Shops to invite to NoLag Direct: independent UK shops the source finder found that deliver same-day or next-day and would suit
+// Shops to invite to Sell on NoLag: independent UK shops the source finder found that deliver same-day or next-day and would suit
 // a free listing (big retailers work through affiliate networks instead). JP checks each email and sends it himself.
 const SENT_KEY='nolag-invites-sent';
 const sentGet=()=>{ try{ return JSON.parse(localStorage.getItem(SENT_KEY)||'{}'); }catch{ return {}; } };
