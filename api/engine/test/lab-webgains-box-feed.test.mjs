@@ -1,4 +1,4 @@
-// NoLag Lab: Box.co.uk through its Webgains product feed. Mocked feed only: nothing while the feed address is missing, quoted CSV read
+// NoLag Lab: Box.co.uk, Appliances Direct and Chemist4U through their Webgains product feeds. Mocked feed only: nothing while the feed address is missing, quoted CSV read
 // correctly even when split into pieces, only in-stock pounds prices with a safe https link, accessories left out, cheapest first.
 const { default: exp, csvReader, columns, money, shippingCost, searchFeed } = await import('../../lab/experiments/webgains-box-feed.js?t=' + Date.now());
 const { EXPERIMENTS } = await import('../../lab/experiments/index.js?t=' + Date.now());
@@ -38,7 +38,7 @@ ok((await searchFeed(bodyOf(FEED), 'monitor')).products[0].price === 1199, 'pric
 let fetched = [];
 globalThis.fetch = async u => { fetched.push(String(u)); return { ok: true, status: 200, body: bodyOf(FEED) }; };
 let r = await exp.run({ env: {}, q: 'laptop' });
-ok(r.ok === false && r.needs === 'WEBGAINS_BOX_FEED_URL' && r.products.length === 0 && fetched.length === 0, 'without the feed address it returns nothing, fetches nothing and says what it needs');
+ok(r.ok === false && /WEBGAINS_BOX_FEED_URL/.test(r.needs) && /WEBGAINS_CHEMIST4U_FEED_URL/.test(r.needs) && r.products.length === 0 && fetched.length === 0, 'without the feed address it returns nothing, fetches nothing and says what it needs');
 r = await exp.run({ env: { WEBGAINS_BOX_FEED_URL: 'http://insecure.example/feed' }, q: 'laptop' });
 ok(r.ok === false && fetched.length === 0, 'a feed address that isn’t https is not used');
 r = await exp.run({ env: { WEBGAINS_BOX_FEED_URL: 'https://feeds.webgains.example/box.csv' }, q: 'laptop' });
@@ -52,4 +52,22 @@ ok(r.ok === false && /expected columns/.test(r.error), 'a feed without title, pr
 globalThis.fetch = async () => ({ ok: false, status: 401, body: null });
 r = await exp.run({ env: { WEBGAINS_BOX_FEED_URL: 'https://feeds.webgains.example/box.csv' }, q: 'laptop' });
 ok(r.ok === false && /401/.test(r.error), 'a refused feed is reported, not hidden');
-ok(EXPERIMENTS['webgains-box-feed']?.id === exp.id && EXPERIMENTS['webgains-box-feed'].needs === 'WEBGAINS_BOX_FEED_URL', 'listed in the lab, marked as waiting for its feed address');
+ok(EXPERIMENTS['webgains-box-feed']?.id === exp.id && EXPERIMENTS['webgains-box-feed'].needs.includes('WEBGAINS_BOX_FEED_URL') && EXPERIMENTS['webgains-box-feed'].needs.length === 3, 'listed in the lab, marked as waiting for its three feed addresses');
+
+// Several shops at once
+const CHEM = ['id,title,link,availability,price,shipping', '9,Paracetamol 500mg Tablets 32,https://track.webgains.com/click.html?product=9,in stock,1.49 GBP,GB::Standard:3.99 GBP',
+  '10,Laptop stand,https://track.webgains.com/click.html?product=10,in stock,19.00 GBP,'].join('\n') + '\n';
+fetched = [];
+globalThis.fetch = async u => { fetched.push(String(u)); if (/chemist/.test(u)) return { ok: true, status: 200, body: bodyOf(CHEM) }; if (/appliances/.test(u)) return { ok: false, status: 403, body: null }; return { ok: true, status: 200, body: bodyOf(FEED) }; };
+const all = { WEBGAINS_BOX_FEED_URL: 'https://feeds.webgains.example/box.csv', WEBGAINS_APPLIANCESDIRECT_FEED_URL: 'https://feeds.webgains.example/appliances.csv', WEBGAINS_CHEMIST4U_FEED_URL: 'https://feeds.webgains.example/chemist.csv' };
+r = await exp.run({ env: all, q: 'paracetamol' });
+ok(r.ok && r.summary.found === 1 && r.products[0].shop === 'Chemist4U' && /Chemist4U/.test(r.verdict), 'a Chemist4U product is found and named with its shop');
+ok(r.summary.feeds === 2 && r.summary.feedsFailed === 1 && /403/.test(r.verdict), 'one refused feed is reported while the other two still work');
+ok(fetched.length === 3 && fetched.every(u => u.startsWith('https://feeds.webgains.example/')), 'only the three Webgains feeds are fetched, no shop website');
+r = await exp.run({ env: { WEBGAINS_CHEMIST4U_FEED_URL: all.WEBGAINS_CHEMIST4U_FEED_URL }, q: 'paracetamol' });
+ok(r.ok && r.summary.feeds === 1 && r.products.length === 1, 'works with just one shop’s feed saved');
+globalThis.fetch = async () => { throw new Error('network down'); };
+r = await exp.run({ env: all, q: 'laptop' });
+ok(r.ok === false && /couldn’t be read/.test(r.error), 'a network failure on every feed is reported, not thrown');
+const { waitingFor } = await import('../../lab/lab.js?t=' + Date.now());
+ok(waitingFor(exp, {}) && !waitingFor(exp, { WEBGAINS_CHEMIST4U_FEED_URL: 'x' }) && waitingFor({ needs: 'K' }, {}) === 'K' && !waitingFor({}, {}), 'the lab tries it once any one feed address is saved');
