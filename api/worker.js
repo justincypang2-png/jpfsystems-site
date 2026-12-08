@@ -126,6 +126,7 @@ const app = {
       const abroadPromise = time('abroad', ebayAbroad(env, q, area)); // the same search with sellers in other countries
       const amazonPromise = time('amazon', amazonLive(env, q));
       const cjPromise = time('cj', cjLive(env, q));
+      const ownPromise = time('own', ownLive(env, q)); // NoLag Direct, the own engine (empty until JP approves it in HQ)
       let rows = [], feedErr;
       const tf = Date.now();
       try {
@@ -199,6 +200,13 @@ const app = {
             ...(r.local ? { local: true, collect: r.collect, shopId: r.shopId, phone: r.phone, arriveDate: r.arriveDate || undefined } : {}),
             ...(r.direct ? { direct: true, shopId: r.shopId, arriveDate: r.arriveDate || undefined } : {}) });
         });
+      // NoLag Direct (the own engine): after the shops that signed up, before the marketplaces, at most 8 per arrival group.
+      (await ownPromise).forEach(p => {
+        const g = groups[p.speed] || groups.unknown;
+        const key = p.shop.toLowerCase() + '|' + p.name.toLowerCase();
+        if (seen.has(key) || g.length >= 8) return;
+        seen.add(key); g.push({ src: 'own', ...p });
+      });
       // Next day first: a live source can fill the today and tomorrow groups (up to 8 each), but adds only 3 slower items
       // once something faster exists, so the page leads with what arrives soonest. With nothing fast, it shows up to 6 slower ones.
       const liveFast = live.some(p => (p.speed === 'today' || p.speed === 'tomorrow') && !isAcc(p.name.toLowerCase()));
@@ -412,6 +420,7 @@ const app = {
 };
 import { checkFeed, googleRows, fromRow, parseCSV, sheetLink, fileType, hostOf, onSite, arrival, cutoffHour, dayList, feeOf, publicLink } from './engine/direct.mjs';
 import { noClickReport } from './engine/noclick.mjs';
+import ownEngine from './lab/experiments/own-engine.js';
 
 export default {
   fetch: (req, env, ctx) => app.fetch(req, env, ctx),
@@ -623,12 +632,33 @@ const SOURCES = [
   ['amazon', 'Amazon Prime', 'live', '10 Amazon sales in 30 days through jpfsystems-21 links, then Creators API keys (AMAZON_CREDENTIAL_ID, AMAZON_CREDENTIAL_SECRET, AMAZON_PARTNER_TAG).'],
   ['cj', 'Argos and other CJ shops', 'live', 'A CJ account with Argos approval, then CJ_TOKEN, CJ_COMPANY_ID and CJ_WEBSITE_ID.'],
   ['abroad', 'eBay sellers abroad', 'live', 'The same eBay keys as eBay UK.'],
+  ['own', 'NoLag Direct (the own engine)', 'database', 'Products NoLag reads itself every day from shops whose rules allow it. Joins live search once JP approves the own-engine experiment in HQ.'],
 ];
 function sourceOn(env, id) {
   if (id === 'ebay' || id === 'abroad') return !!(env.EBAY_CLIENT_ID && env.EBAY_CLIENT_SECRET);
   if (id === 'amazon') return !!(env.AMAZON_CREDENTIAL_ID && env.AMAZON_CREDENTIAL_SECRET && env.AMAZON_PARTNER_TAG);
   if (id === 'cj') return !!(env.CJ_TOKEN && env.CJ_COMPANY_ID && env.CJ_WEBSITE_ID);
   return true; // the database is always searched; /status says whether it holds anything
+}
+
+// ---------- NoLag Direct, the own engine: live only after JP approves it in HQ (Sandbox, "Approve to publish") ----------
+// The gate is the own-engine experiment's status in the experiments table; it is re-read at most once a minute.
+let OWN_GATE = { t: 0, on: false };
+async function ownLive(env, q) {
+  try {
+    if (Date.now() - OWN_GATE.t > Number(env.OWN_GATE_MS ?? 60e3)) {
+      const r = await env.DB.prepare("SELECT status FROM experiments WHERE id = 'own-engine'").all();
+      OWN_GATE = { t: Date.now(), on: (((r.results || [])[0] || {}).status) === 'approved' };
+    }
+    if (!OWN_GATE.on) return [];
+    // The Sandbox's own search, unchanged, with a time limit so a slow day never slows shoppers.
+    const res = await Promise.race([ownEngine.run({ env, q }), new Promise(ok => setTimeout(() => ok(null), 2500))]);
+    if (!res || !res.ok || !Array.isArray(res.items)) return [];
+    return res.items.map(it => ({ shop: it.shop, shopId: it.shopId, name: it.name, price: it.price, was: it.was || undefined,
+      url: it.url, stock: 'in', speed: it.days === 0 ? 'today' : it.days === 1 ? 'tomorrow' : it.arrives ? 'later' : 'unknown',
+      arriveDate: it.arrives || undefined,
+      fee: it.feeKnown ? (it.fee ? (it.feeFrom ? 'from ' : '') + '£' + it.fee.toFixed(2) + ' delivery' : 'Free delivery') : '' }));
+  } catch { return []; }
 }
 
 // ---------- live listings from eBay's free Browse API ----------

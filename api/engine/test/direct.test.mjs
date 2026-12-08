@@ -194,3 +194,19 @@ db.prepare('DELETE FROM checks').run(); // the watchdog runs at most once every 
 const h2 = await (await w2.fetch(new Request('https://nolag-api.test/health?run=1'), env, { waitUntil() {} })).json();
 const dc = h2.checks.find(c => c.name === 'direct');
 ok(dc.status === 'warn' && /test shop for 12 hours/.test(dc.detail), 'the watchdog warns when the product run stops reading the test shop');
+
+// ---------- NoLag Direct, the own engine, behind JP's Approve button ----------
+env.OWN_GATE_MS = '0';
+db.prepare("INSERT OR REPLACE INTO shop_routes (id, name, site, delivery, cutoff, fee, direct_fit) VALUES ('enginetest', 'Engine Test Shop', 'https://enginetest.example', 'next_day', '14:00', '£3.95', 1)").run();
+db.prepare("INSERT OR REPLACE INTO tracked_products (id, shop, name, price, stock, url, last_seen) VALUES ('enginetest:1', 'enginetest', 'Copper watering can', 24.5, 'in', 'https://enginetest.example/p/can', ?)").run(new Date().toISOString());
+db.prepare("INSERT INTO tracker_runs (ts, shop, method, status, found) VALUES (?, 'enginetest', 'shopify', 'ok', 1)").run(new Date().toISOString());
+db.prepare("INSERT OR REPLACE INTO experiments (id, title, status) VALUES ('own-engine', 'NoLag Direct', 'testing')").run();
+let sr = await (await w2.fetch(new Request('https://nolag-api.test/search?q=watering+can&area=SE1'), env, { waitUntil() {} })).json();
+ok(!(sr.products || []).some(p => p.name === 'Copper watering can'), 'before JP approves: the engine’s products stay out of live search');
+db.prepare("UPDATE experiments SET status = 'approved' WHERE id = 'own-engine'").run();
+sr = await (await w2.fetch(new Request('https://nolag-api.test/search?q=watering+can&area=SE1'), env, { waitUntil() {} })).json();
+const ep = (sr.products || []).find(p => p.name === 'Copper watering can');
+ok(!!ep && ep.shop === 'Engine Test Shop' && ep.price === 24.5 && /£3\.95/.test(ep.fee || '') && (ep.speed === 'tomorrow' || ep.speed === 'later'), 'after Approve: the engine’s products join live search with the shop’s delivery charge — ' + JSON.stringify(ep || null).slice(0, 140));
+db.prepare("UPDATE experiments SET status = 'testing' WHERE id = 'own-engine'").run();
+sr = await (await w2.fetch(new Request('https://nolag-api.test/search?q=watering+can&area=SE1'), env, { waitUntil() {} })).json();
+ok(!(sr.products || []).some(p => p.name === 'Copper watering can'), 'set back to testing: the engine leaves live search again');
