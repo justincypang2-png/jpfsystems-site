@@ -12,7 +12,7 @@
 // Stores no names, emails, IP addresses or cookies. Postcodes are cut to the area (e.g. "SE15").
 
 const ALLOWED_ORIGINS = ['https://www.jpfsystems.co', 'https://jpfsystems.co'];
-const TYPES = ['search', 'click', 'sort', 'doit', 'local', 'listing']; // local = Call/Website on a local shop, listing = a shop sent its details
+const TYPES = ['search', 'click', 'sort', 'doit', 'local', 'listing', 'visit']; // local = Call/Website on a local shop, listing = a shop sent its details, visit = arrived from a shared link tagged ?src= (the tag is kept in `understood`)
 // Keep only the postcode area: "SE15 4AB" -> "SE15", "SE5 4AB" -> "SE5", "SE5" -> "SE5".
 const outward = pc => {
   if (!pc) return null;
@@ -345,7 +345,7 @@ const app = {
       }
 
       const q = (sql, ...args) => env.DB.prepare(sql).bind(since, ...args).all().then(r => r.results);
-      const [byType, visits, topSearches, notUnderstood, clicksByShop, clicksByProduct, doit, byHour, byArea, localLeads] = await Promise.all([
+      const [byType, visits, topSearches, notUnderstood, clicksByShop, clicksByProduct, doit, byHour, byArea, localLeads, bySource] = await Promise.all([
         q('SELECT type, COUNT(*) AS n FROM events WHERE ts >= ? GROUP BY type'),
         q("SELECT COUNT(DISTINCT session) AS visits_that_searched FROM events WHERE ts >= ? AND type = 'search'"),
         q("SELECT COALESCE(understood, typed) AS search, COUNT(*) AS n FROM events WHERE ts >= ? AND type = 'search' GROUP BY 1 ORDER BY n DESC LIMIT 25"),
@@ -356,6 +356,8 @@ const app = {
         q("SELECT CAST(strftime('%H', ts) AS INTEGER) AS hour_utc, COUNT(*) AS searches FROM events WHERE ts >= ? AND type = 'search' GROUP BY 1 ORDER BY 1"),
         q("SELECT area, COUNT(*) AS searches FROM events WHERE ts >= ? AND type = 'search' AND area IS NOT NULL GROUP BY area ORDER BY searches DESC LIMIT 20"),
         q("SELECT shop, SUM(sort = 'call') AS calls, SUM(sort = 'web') AS website_visits, COUNT(*) AS leads FROM events WHERE ts >= ? AND type = 'local' GROUP BY shop ORDER BY leads DESC"),
+        // Which shared link (?src=) each visit came from, and what those visitors went on to do in the same visit.
+        q("SELECT v.understood AS source, COUNT(DISTINCT v.session) AS visits, COUNT(DISTINCT CASE WHEN e.type = 'search' THEN e.session END) AS searched, COUNT(DISTINCT CASE WHEN e.type = 'click' THEN e.session END) AS clicked_a_shop, COUNT(DISTINCT CASE WHEN e.type = 'doit' THEN e.session END) AS asked_do_it_for_me FROM events v LEFT JOIN events e ON e.session = v.session AND e.ts >= v.ts WHERE v.ts >= ? AND v.type = 'visit' GROUP BY v.understood ORDER BY visits DESC LIMIT 30"),
       ]);
       // Searches where buying from abroad was cheaper, all costs included: the shortlist of products worth bringing in.
       const priceGaps = await q(`SELECT q AS search, COUNT(*) AS searches, ROUND(AVG(uk_min), 2) AS uk_cheapest, ROUND(AVG(uk_fast_min), 2) AS uk_cheapest_today_or_tomorrow,
@@ -375,6 +377,7 @@ const app = {
           sort_changes: count('sort'),
           local_shop_leads: count('local'),
           shop_listings_sent: count('listing'),
+          visits_from_shared_links: count('visit'),
         },
         top_searches: topSearches,
         searches_we_did_not_understand: notUnderstood,
@@ -385,6 +388,7 @@ const app = {
         leads_by_local_shop: localLeads,
         searches_by_area: byArea,
         cheaper_from_abroad: priceGaps,
+        visits_by_source: bySource,
       };
       return new Response(JSON.stringify(report, null, 2), { headers: { 'Content-Type': 'application/json; charset=utf-8' } });
     }

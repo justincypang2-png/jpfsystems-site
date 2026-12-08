@@ -5,6 +5,22 @@
 <meta name="viewport" content="width=device-width, initial-scale=1">
 <title>NoLag: search every same-day shop in the UK at once</title>
 <meta name="description" content="Type what you need and your postcode. See every shop that can deliver it to you today, anywhere in the UK. Or let us order it for you.">
+<link rel="canonical" href="https://www.jpfsystems.co/">
+<meta property="og:type" content="website">
+<meta property="og:site_name" content="NoLag">
+<meta property="og:locale" content="en_GB">
+<meta property="og:url" content="https://www.jpfsystems.co/">
+<meta property="og:title" content="NoLag: search every same-day shop in the UK at once">
+<meta property="og:description" content="Type what you need and your postcode. See every shop that can deliver it to you today, anywhere in the UK. Or let us order it for you.">
+<meta property="og:image" content="https://www.jpfsystems.co/share.png">
+<meta property="og:image:width" content="1200">
+<meta property="og:image:height" content="630">
+<meta property="og:image:alt" content="NoLag: search every same-day shop in the UK at once. Your 25th hour.">
+<meta name="twitter:card" content="summary_large_image">
+<meta name="twitter:title" content="NoLag: search every same-day shop in the UK at once">
+<meta name="twitter:description" content="Type what you need and your postcode. See every shop that can deliver it to you today, anywhere in the UK. Or let us order it for you.">
+<meta name="twitter:image" content="https://www.jpfsystems.co/share.png">
+<script type="application/ld+json">[{"@context":"https://schema.org","@type":"Organization","@id":"https://www.jpfsystems.co/#org","name":"NoLag","url":"https://www.jpfsystems.co/","slogan":"Your 25th hour.","email":"enquiries@jpfsystems.co","areaServed":"GB","parentOrganization":{"@type":"Organization","name":"J.P. Freglien Systems","url":"https://www.jpfsystems.co/jpf/"}},{"@context":"https://schema.org","@type":"WebSite","@id":"https://www.jpfsystems.co/#website","name":"NoLag","url":"https://www.jpfsystems.co/","inLanguage":"en-GB","publisher":{"@id":"https://www.jpfsystems.co/#org"},"potentialAction":{"@type":"SearchAction","target":{"@type":"EntryPoint","urlTemplate":"https://www.jpfsystems.co/?q={search_term_string}"},"query-input":"required name=search_term_string"}},{"@context":"https://schema.org","@type":"FAQPage","mainEntity":[{"@type":"Question","name":"Is searching really free?","acceptedAnswer":{"@type":"Answer","text":"Yes. You buy from the shop at its normal price. We may earn a small commission from some shops, which never changes what you pay."}},{"@type":"Question","name":"How do I pay?","acceptedAnswer":{"@type":"Answer","text":"We send you a quote first. If you're happy, you pay the item price by a secure link and we order it. Our fee is a second link, sent only after it has arrived."}},{"@type":"Question","name":"What if it's late or wrong?","acceptedAnswer":{"@type":"Answer","text":"You pay no fee. We'll also chase the shop or courier for you. The item itself is covered by the shop's normal returns."}},{"@type":"Question","name":"Where do you deliver?","acceptedAnswer":{"@type":"Answer","text":"Anywhere in the UK. Searching works for any UK postcode. Same-day options are best in towns and cities, and there are fewer in the Scottish Highlands and islands, Northern Ireland and other islands, so we'll tell you honestly if nothing can reach you today."}},{"@type":"Question","name":"Who are we?","acceptedAnswer":{"@type":"Answer","text":"NoLag is a small team based in London, part of J.P. Freglien Systems. Our aim is to give people time back."}}]}]</script>
 <link rel="icon" href="data:image/svg+xml,%3Csvg xmlns='http://www.w3.org/2000/svg' viewBox='0 0 32 32'%3E%3Crect width='32' height='32' rx='8' fill='%231556D6'/%3E%3Cpath d='M17.5 5 8 18h8l-1.5 9L24 14h-8z' fill='%23fff'/%3E%3C/svg%3E">
 <link rel="preload" href="fonts/ahn-latin-400.woff2" as="font" type="font/woff2" crossorigin>
 <link rel="preload" href="fonts/ahn-latin-700.woff2" as="font" type="font/woff2" crossorigin>
@@ -1337,6 +1353,13 @@
       if(!(navigator.sendBeacon && navigator.sendBeacon(url, new Blob([body],{type:'text/plain'}))))
         fetch(url,{method:'POST',body,headers:{'Content-Type':'text/plain'},keepalive:true}).catch(()=>{});
     }catch(e){}
+  }
+  // Shared links can carry ?src=peckham-fb so the report shows which post brought each visit.
+  // The tag is recorded once, then taken out of the address so a re-shared link doesn't keep the old tag.
+  const SRC=(new URLSearchParams(location.search).get('src')||'').toLowerCase().replace(/[^a-z0-9-]/g,'').slice(0,40);
+  if(SRC){
+    track('visit',{understood:SRC});
+    try{ const u=new URL(location.href); u.searchParams.delete('src'); history.replaceState(history.state,'',u.pathname+u.search+u.hash); }catch(e){}
   }
   const esc = s => String(s).replace(/[&<>"]/g,c=>({'&':'&amp;','<':'&lt;','>':'&gt;','"':'&quot;'}[c]));
   const val = n => (form.querySelector(`[name="${n}"]:checked`)||{}).value || '';
