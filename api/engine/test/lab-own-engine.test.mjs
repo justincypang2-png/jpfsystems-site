@@ -1,10 +1,10 @@
 // Tests for the Sandbox's "own engine" search over the tracker's products.
 import { DatabaseSync } from 'node:sqlite'; import { readFileSync } from 'node:fs';
-import own, { rank, joinPlugs } from '../../lab/experiments/own-engine.js';
+import own, { rank, joinPlugs, buildIndex, lookup, keysOf } from '../../lab/experiments/own-engine.js';
 let pass = 0, fail = 0; const ok = (c, m) => { if (c) { pass++; console.log('ok   ' + m); } else { fail++; console.log('FAIL ' + m); } };
 const db = new DatabaseSync(':memory:');
 for (const s of readFileSync(new URL('../../schema.sql', import.meta.url), 'utf8').split(';').map(x => x.trim()).filter(Boolean)) db.exec(s);
-const D1 = { prepare(sql) { const st = db.prepare(sql); let a = []; return { bind(...x) { a = x; return this; }, async all() { return { results: st.all(...a) }; } }; } };
+const D1 = { prepare(sql) { const st = db.prepare(sql); let a = []; return { bind(...x) { a = x; return this; }, async all() { return { results: st.all(...a) }; }, async run() { return st.run(...a); } }; } };
 const now = new Date().toISOString(), old = new Date(Date.now() - 5 * 864e5).toISOString();
 db.prepare("INSERT INTO shop_routes (id, name, site, delivery, cutoff, fee) VALUES ('uh', 'Umbrella Heaven', 'https://uh.test', 'next_day', '14:00', '£4.95, free over £40')").run();
 db.prepare("INSERT INTO shop_routes (id, name, site, delivery, cutoff, fee) VALUES ('gw', 'Garden Things', 'https://gw.test', 'next_day', '13:00', '')").run();
@@ -40,6 +40,24 @@ const plugs = q => rank(cables, q).map(i => i.name).sort();
 ok(JSON.stringify(plugs('usb c cable')) === JSON.stringify(['Ethos USB C Charging Cable', 'Type-C fast cable', 'USB-A to USB-C Cable - 1.5m']) && JSON.stringify(plugs('usb-c cable')) === JSON.stringify(plugs('type c cable')), 'usb c, usb-c and type c all mean a USB-C plug: Micro USB, Apple and plain USB cables stay out');
 ok(plugs('usb cable').length === 6 && joinPlugs('usb charger and usb adapter') === 'usb charger and usb adapter', 'a plain usb search still finds every USB cable, and words like charger or and are not taken for a plug letter');
 add('uh:5', 'uh', 'Umbrella USB-C cable', 5); add('uh:6', 'uh', 'Umbrella micro USB cable', 4);
+db.prepare("INSERT INTO tracker_runs (ts, shop, method, status, found) VALUES (?, 'uh', 'shopify', 'ok', 6)").run(new Date(Date.now() + 500).toISOString());
 const pr = await own.run({ env: { DB: D1 }, q: 'umbrella usb c cable' });
 ok(pr.items.map(i => i.name).join() === 'Umbrella USB-C cable', 'the database search finds the USB-C cable and not the micro USB one');
+// Word index: built once per tracker run, then searches read only the matching products.
+const metaOf = () => JSON.parse(db.prepare("SELECT v FROM lab_cache WHERE k = 'own-index:meta'").get()?.v || 'null');
+ok(metaOf() && pr.summary.indexed === true, 'the searches above built and used the word index, kept in 4 small lab_cache rows');
+const again = await own.run({ env: { DB: D1 }, q: 'umbrella' });
+ok(again.summary.indexed && !again.summary.indexBuilt && JSON.stringify(again.items.map(i => i.name).sort()) === JSON.stringify(r.items.map(i => i.name).sort()), 'a later search reuses the index and finds exactly what the full read found');
+add('uh:7', 'uh', 'Travel umbrella, red', 12);
+const stale = await own.run({ env: { DB: D1 }, q: 'travel umbrella' });
+ok(stale.summary.found === 0 && !stale.summary.indexBuilt, 'a product added without a new tracker run waits for the next index (the tracker is what adds products)');
+db.prepare("INSERT INTO tracker_runs (ts, shop, method, status, found) VALUES (?, 'uh', 'shopify', 'ok', 7)").run(new Date(Date.now() + 1000).toISOString());
+const fresh = await own.run({ env: { DB: D1 }, q: 'travel umbrella' });
+ok(fresh.summary.indexBuilt && fresh.items.map(i => i.name).join() === 'Travel umbrella, red', 'a new tracker run rebuilds the index, so new products are found');
+const none = await own.run({ env: { DB: D1 }, q: 'zebra' });
+ok(none.summary.indexed && none.summary.candidates === 0 && none.summary.found === 0 && /sells “zebra”/.test(none.verdict), 'a word no product has reads no products at all');
+const sh = buildIndex([{ rid: 3, name: 'Fork Dust Wiper Kit' }, { rid: 9, name: 'Wet Wipes 80 pack' }, { rid: 40, name: 'USB-C cable' }, { rid: 1000, name: 'Glasses case' }]);
+const look = w => lookup(Object.fromEntries(sh.map((v, i) => [i, v])), w);
+ok(JSON.stringify(look(['wipes'])) === '[9]' && JSON.stringify(look(['usbc', 'cable'])) === '[40]' && JSON.stringify(look(['usb'])) === '[40]' && JSON.stringify(look(['glass'])) === '[1000]' && look(['kit', 'wipes']).length === 0, 'the index keeps whole words and plurals the same way the search does (wipes is not Wiper, usb finds USB-C, glass finds Glasses)');
+ok(keysOf('A b USB C').has('usbc') && !keysOf('A b').size, 'one- and two-letter words are not indexed, plug types are');
 console.log(`\n${pass} passed, ${fail} failed`); if (fail) process.exit(1);

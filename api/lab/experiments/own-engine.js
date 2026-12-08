@@ -29,6 +29,55 @@ export const hasWord = (name, w) => joinPlugs(name).split(/[^\p{L}\p{N}]+/u).som
 // What the database narrows by first (rank() then checks whole words): a plug word only needs "usb" or "type" in the name.
 const likeOf = w => /^usb[abc]$/.test(w) ? null : '%' + stem(w) + '%';
 
+// Word index (8 Dec): without it every search read all ~43,000 tracked rows, about 1 million database reads a day from the
+// hourly trial alone. After each tracker run the lab reads the in-stock names once and saves, in 4 lab_cache rows, which
+// products contain each word (the database's own row numbers, gaps written in base 36 to keep the rows small). A search then
+// reads 1 cache query plus only the products that have every searched word. If the index can't be built, the old full read is used.
+const IDX = 'own-index:', SHARDS = 4, MAX_SHARD = 1_800_000, MAX_IDX_AGE = 26 * 36e5;
+export const keysOf = name => { const ks = new Set();
+  for (const t of joinPlugs(name).split(/[^\p{L}\p{N}]+/u)) { if (t.length < 3) continue; ks.add(stem(t)); if (/^usb[abc]$/.test(t)) ks.add('usb'); }
+  return ks; };
+export const shardOf = k => k.codePointAt(0) % SHARDS;
+const encode = ids => { let last = 0; return ids.map(n => { const d = (n - last).toString(36); last = n; return d; }).join(','); };
+const decode = s => { let last = 0; return String(s || '').split(',').filter(Boolean).map(d => (last += parseInt(d, 36))); };
+// Build the shards from [{ rid, name }]. Pure, so it can be tested on its own.
+export function buildIndex(rows) {
+  const map = new Map();
+  for (const r of rows) for (const k of keysOf(r.name)) { let a = map.get(k); if (!a) map.set(k, a = []); a.push(Number(r.rid)); }
+  const shards = Array.from({ length: SHARDS }, () => ({}));
+  for (const [k, ids] of map) shards[shardOf(k)][k] = encode(ids.sort((a, b) => a - b));
+  return shards.map(o => JSON.stringify(o));
+}
+// Row numbers of products containing every searched word, from the saved shards ({ shardNo: json }). Pure.
+export function lookup(shardJson, words) {
+  let out = null;
+  for (const w of words) {
+    const k = stem(w), sh = shardJson[shardOf(k)]; if (sh == null) return null;
+    const ids = decode(JSON.parse(sh)[k]);
+    out = out ? ids.filter(Set.prototype.has, new Set(out)) : ids;
+    if (!out.length) break;
+  }
+  return out || [];
+}
+async function indexedIds(env, words, lastRun) {
+  const need = [...new Set(words.map(w => shardOf(stem(w))))];
+  const keys = [IDX + 'meta', ...need.map(n => IDX + n)];
+  let got = Object.fromEntries(((await env.DB.prepare(`SELECT k, v FROM lab_cache WHERE k IN (${keys.map(() => '?').join(',')})`).bind(...keys).all()).results || []).map(r => [r.k, r.v]));
+  let meta = null; try { meta = JSON.parse(got[IDX + 'meta'] || 'null'); } catch {}
+  let built = false;
+  if (!meta || meta.from !== lastRun || Date.now() - Date.parse(meta.built) > MAX_IDX_AGE) {
+    const rows = (await env.DB.prepare("SELECT rowid AS rid, name FROM tracked_products WHERE stock = 'in'").all()).results || [];
+    const shards = buildIndex(rows);
+    if (shards.some(s => s.length > MAX_SHARD)) return { ids: null };
+    const now = new Date().toISOString();
+    const put = (k, v) => env.DB.prepare('INSERT OR REPLACE INTO lab_cache (k, ts, v) VALUES (?, ?, ?)').bind(k, now, v);
+    const stmts = [...shards.map((v, i) => put(IDX + i, v)), put(IDX + 'meta', JSON.stringify({ built: now, from: lastRun, products: rows.length, bytes: shards.reduce((a, s) => a + s.length, 0) }))];
+    if (env.DB.batch) await env.DB.batch(stmts); else for (const st of stmts) await st.run();
+    got = Object.fromEntries(shards.map((v, i) => [IDX + i, v])); built = true;
+  }
+  return { ids: lookup(Object.fromEntries(need.map(n => [n, got[IDX + n]])), words), built };
+}
+
 // Rank tracked rows for a search. Pure, so it can be tested on its own.
 export function rank(rows, q, now = londonNow()) {
   const words = searchWords(q); if (!words.length) return [];
@@ -53,25 +102,28 @@ export default {
   async run({ env, q }) {
     const words = searchWords(q);
     if (!words.length) return { ok: false, error: 'Type what you’re looking for.' };
-    let rows = [], shops = 0;
+    let rows = [], shops = 0, indexed = false, built = false, candidates = null;
     try {
       const plug = words.some(w => /^usb[abc]$/.test(w));
       const like = words.map(likeOf).filter(Boolean).slice(0, 4);
       const since = new Date(Date.now() - FRESH_MS).toISOString(), seen = new Date(Date.now() - SEEN_MS).toISOString();
-      rows = (await env.DB.prepare(`SELECT t.id, t.shop, t.name, t.price, t.was, t.url, t.last_seen, s.name AS shop_name, s.delivery, s.cutoff, s.fee,
+      const st = ((await env.DB.prepare("SELECT COUNT(DISTINCT CASE WHEN r.status = 'ok' AND r.ts >= ? AND s.id IS NOT NULL AND COALESCE(s.hidden, 0) = 0 THEN r.shop END) AS n, MAX(r.ts) AS last FROM tracker_runs r LEFT JOIN shop_routes s ON s.id = r.shop").bind(since).all()).results || [])[0] || {};
+      shops = Number(st.n) || 0;
+      try { const x = await indexedIds(env, words, st.last || ''); if (x.ids) { candidates = x.ids.slice(0, 300); indexed = true; built = !!x.built; } } catch { /* fall back to the full read */ }
+      const base = `SELECT t.id, t.shop, t.name, t.price, t.was, t.url, t.last_seen, s.name AS shop_name, s.delivery, s.cutoff, s.fee,
           (SELECT p.price FROM tracked_prices p WHERE p.pid = t.id AND p.price > t.price ORDER BY p.ts DESC LIMIT 1) AS prev
         FROM tracked_products t JOIN shop_routes s ON s.id = t.shop
         WHERE t.stock = 'in' AND COALESCE(s.hidden, 0) = 0 AND t.shop IN (SELECT shop FROM tracker_runs WHERE status = 'ok' AND ts >= ?)
-          AND (t.last_seen >= ? OR t.shop IN (SELECT shop FROM tracker_runs WHERE status = 'ok' AND method = 'shopify' AND ts >= ?))
-          ${like.map(() => 'AND LOWER(t.name) LIKE ?').join(' ')} ${plug ? "AND (LOWER(t.name) LIKE '%usb%' OR LOWER(t.name) LIKE '%type%c%')" : ''} LIMIT 300`)
+          AND (t.last_seen >= ? OR t.shop IN (SELECT shop FROM tracker_runs WHERE status = 'ok' AND method = 'shopify' AND ts >= ?))`;
+      if (indexed) rows = candidates.length ? (await env.DB.prepare(base + ' AND t.rowid IN (SELECT value FROM json_each(?)) LIMIT 300').bind(since, seen, since, JSON.stringify(candidates)).all()).results || [] : [];
+      else rows = (await env.DB.prepare(base + ` ${like.map(() => 'AND LOWER(t.name) LIKE ?').join(' ')} ${plug ? "AND (LOWER(t.name) LIKE '%usb%' OR LOWER(t.name) LIKE '%type%c%')" : ''} LIMIT 300`)
         .bind(since, seen, since, ...like).all()).results || [];
-      shops = Number(((await env.DB.prepare("SELECT COUNT(DISTINCT r.shop) AS n FROM tracker_runs r JOIN shop_routes s ON s.id = r.shop WHERE r.status = 'ok' AND r.ts >= ? AND COALESCE(s.hidden, 0) = 0").bind(since).all()).results || [])[0]?.n) || 0;
     } catch (e) { return { ok: false, error: 'The tracker’s tables aren’t there yet: run the daily tracker first.' }; }
     const items = rank(rows, q);
     const best = items[0];
     return {
       ok: shops > 0, items: items.slice(0, 15), tracked: shops,
-      summary: { found: items.length, shops: new Set(items.map(i => i.shopId)).size, trackedShops: shops, cheapest: best ? best.total : null, arrives: best ? best.arrives : null },
+      summary: { indexed, indexBuilt: built, candidates: candidates ? candidates.length : null, found: items.length, shops: new Set(items.map(i => i.shopId)).size, trackedShops: shops, cheapest: best ? best.total : null, arrives: best ? best.arrives : null },
       verdict: !shops ? 'NoLag’s own tracker hasn’t read any shop yet.'
         : items.length ? `${items.length} products from ${new Set(items.map(i => i.shopId)).size} of the ${shops} shops NoLag tracks itself; the best arrives ${best.arrivesLabel} for ${best.feeFrom ? 'from ' : ''}£${best.total.toFixed(2)}${best.feeKnown ? ' with delivery' : ' plus delivery'}.`
         : `None of the ${shops} shops NoLag tracks itself sells “${cleanText(q, 60)}” right now.`,
