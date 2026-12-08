@@ -58,6 +58,21 @@ export function jsonLdProduct(html, pageUrl) {
   return null;
 }
 
+// Some shops (WordPress ones especially) publish no schema.org Product block, but do publish the price as Open Graph tags
+// (product:price:amount), the way Facebook reads it. Used only when a page has no structured data.
+export function ogProduct(html, pageUrl) {
+  const h = String(html || '');
+  const meta = n => (h.match(new RegExp('<meta[^>]+(?:property|name)=["\']' + n + '["\'][^>]*>', 'i')) || [''])[0].match(/content=["']([^"']*)["']/i)?.[1];
+  const price = num(meta('product:price:amount') || meta('og:price:amount'));
+  const cur = meta('product:price:currency') || meta('og:price:currency');
+  const name = clean(meta('og:title') || '', 200).replace(/\s*[|\u2013-]\s*[^|\u2013-]{0,60}$/, '');
+  if (!price || !name || (cur && !/^GBP$/i.test(cur))) return null;
+  const avail = (meta('product:availability') || meta('og:availability') || 'instock').toLowerCase();
+  if (!/instock|in stock|available/.test(avail) && avail) { if (!/oos|out/.test(avail)) return null; }
+  return { key: clean(pageUrl, 120), name, brand: '', category: '', price, was: null,
+    stock: /oos|out/.test(avail) ? 'out' : 'in', sku: null, gtin: null, url: clean(meta('og:url') || pageUrl, 500), variants: 1 };
+}
+
 // Page addresses listed in a sitemap (or the child sitemaps listed in a sitemap index).
 export const sitemapLocs = xml => [...String(xml || '').matchAll(/<loc>\s*([^<\s]+)\s*<\/loc>/gi)].map(m => m[1].replace(/&amp;/g, '&'));
 export const isIndex = xml => /<sitemapindex/i.test(String(xml || ''));
@@ -157,7 +172,8 @@ export async function trackShop(shop, { now = new Date().toISOString() } = {}) {
         const url = new URL(u); if (!may(url.pathname + url.search)) continue;
         const r = await get(u); read++; answers[r.status] = (answers[r.status] || 0) + 1; if (r.status !== 200) continue;
         if (/ld\+json/i.test(r.text)) withData++;
-        const it = jsonLdProduct(r.text, u); if (it) { items.set(it.key, it); hits++; }
+        const it = jsonLdProduct(r.text, u) || ogProduct(r.text, u); if (it) { items.set(it.key, it); hits++; }
+        if (read >= 40 && !hits) { complete = false; break; } // 40 pages with nothing readable: this shop publishes no product details
       }
       // What the shop sent back, so a shop that gives nothing can be looked into
       if (read && !hits) note = `read ${read} pages (answers: ${Object.entries(answers).map(([k, v]) => `${k}×${v}`).join(', ')}; ${withData} had structured data) but found no product details NoLag can read`;

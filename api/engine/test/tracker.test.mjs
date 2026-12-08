@@ -87,6 +87,18 @@ web['https://shop4.test/products.json'] = [403, '<title>Just a moment...</title>
 res = await T.trackShop({ id: 'shop4', name: 'Shop 4', site: 'https://shop4.test' });
 ok(res.status === 'refused' && res.items.length === 0, 'a bot check or 403: NoLag leaves the shop alone');
 
+// a WordPress shop with no structured data, but Open Graph price tags (like Umbrella Heaven)
+const ogPage = '<meta property="og:title" content="Clear dome umbrella | Umbrella Shop" /><meta property="og:url" content="https://shop10.test/product/dome/" /><meta property="product:price:amount" content="24.99" /><meta property="product:price:currency" content="GBP" />';
+const og = T.ogProduct(ogPage, 'https://shop10.test/product/dome/');
+ok(og && og.price === 24.99 && og.name === 'Clear dome umbrella' && og.stock === 'in', 'Open Graph fallback: price, name without the shop suffix, in stock');
+ok(T.ogProduct('<meta property="product:price:amount" content="10" /><meta property="product:price:currency" content="EUR" /><meta property="og:title" content="X" />', 'u') === null, 'Open Graph fallback: prices not in pounds are left out');
+web['https://shop10.test/robots.txt'] = [200, 'User-agent: *\nDisallow: /wp-admin/'];
+web['https://shop10.test/sitemap.xml'] = [200, '<sitemapindex><sitemap><loc>https://shop10.test/wp-sitemap-products-1.xml</loc></sitemap></sitemapindex>'];
+web['https://shop10.test/wp-sitemap-products-1.xml'] = [200, '<urlset><url><loc>https://shop10.test/product/dome/</loc></url></urlset>'];
+web['https://shop10.test/product/dome/'] = [200, ogPage];
+res = await T.trackShop({ id: 'shop10', name: 'Shop 10', site: 'https://shop10.test' });
+ok(res.items.length === 1 && res.items[0].price === 24.99, 'a shop with only Open Graph tags is still read');
+
 // a WordPress shop whose robots.txt names no sitemap: NoLag tries the usual address
 web['https://shop5.test/robots.txt'] = [200, 'User-agent: *\nDisallow: /wp-admin/'];
 web['https://shop5.test/sitemap.xml'] = [200, '<sitemapindex><sitemap><loc>https://shop5.test/post-sitemap.xml</loc></sitemap><sitemap><loc>https://shop5.test/product-sitemap.xml</loc></sitemap></sitemapindex>'];
