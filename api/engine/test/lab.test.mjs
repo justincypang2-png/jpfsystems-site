@@ -254,3 +254,12 @@ ev(days(-1), 'search', 'PS5 console', 1); ev(days(-1), 'search', 'PS5 console', 
 r = await call('/try/no-click-list?q=x');
 const ps5 = r.j.noClick.find(x => x.search === 'PS5 console');
 ok(ps5 && /Never showed more than 1 result and 1 of 2 times it found nothing/.test(ps5.hint) && r.j.summary.oneResultOnly === 1 && /too little choice/.test(r.j.verdict), 'a search that only ever showed 1 result is called out as too little choice');
+
+// A failed save answers politely with CORS headers, naming the real reason (instead of the browser's bare "Failed to fetch")
+{
+  const { default: entry } = await import('../../lab/worker.js');
+  const throwingEnv = { REPORT_KEY: 'k3ytest', DB: { prepare() { return { bind() { return this; }, async all() { throw new Error('exceeded daily row write limit'); }, async run() { throw new Error('exceeded daily row write limit'); } }; }, async batch() { throw new Error('exceeded daily row write limit'); } } };
+  const r = await entry.fetch(new Request('https://nolag-lab.test/decide', { method: 'POST', headers: { Origin: 'https://www.jpfsystems.co' }, body: JSON.stringify({ key: 'k3ytest', id: 'own-engine', decision: 'approve' }) }), throwingEnv, { waitUntil() {} });
+  const j = await r.json();
+  ok(r.status === 500 && j.ok === false && /midnight/.test(j.error) && r.headers.get('Access-Control-Allow-Origin') === 'https://www.jpfsystems.co', 'a refused save answers with the real reason and CORS headers: ' + (j.error || '').slice(0, 80));
+}

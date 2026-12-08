@@ -422,8 +422,18 @@ import { checkFeed, googleRows, fromRow, parseCSV, sheetLink, fileType, hostOf, 
 import { noClickReport } from './engine/noclick.mjs';
 import ownEngine from './lab/experiments/own-engine.js';
 
+// A failed save (for example Cloudflare's free daily write limit) must answer politely, with CORS headers:
+// without them the browser can only say "Failed to fetch" and HQ can't show the real reason.
+const friendlyError = e => /limit/i.test(String(e && e.message)) ?
+  'The database is refusing saves right now: Cloudflare\u2019s free daily limit, which resets at midnight UK time. Nothing was saved \u2014 try this again after midnight, or sooner if the Cloudflare plan is upgraded.' :
+  'Something went wrong in the engine: ' + String((e && e.message) || e).slice(0, 140);
+const errorReply = (e, origin) => new Response(JSON.stringify({ ok: false, error: friendlyError(e) }),
+  { status: 500, headers: { 'Access-Control-Allow-Origin': origin, 'Content-Type': 'application/json', 'Cache-Control': 'no-store' } });
 export default {
-  fetch: (req, env, ctx) => app.fetch(req, env, ctx),
+  fetch: async (req, env, ctx) => {
+    try { return await app.fetch(req, env, ctx); }
+    catch (e) { return errorReply(e, '*'); }
+  },
   // Every 30 minutes (wrangler.toml): check every part, fix what can be fixed safely, log the rest.
   scheduled: (event, env, ctx) => ctx.waitUntil(watchdog(env, ctx, app)),
 };

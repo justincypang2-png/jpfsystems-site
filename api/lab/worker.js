@@ -3,8 +3,20 @@
 // and, at 17 minutes past each of the other 23 hours, one extra search per free experiment.
 import { app, trials, hourlyTry } from './lab.js';
 
+// A failed save (for example Cloudflare's free daily write limit) must answer politely, with CORS headers:
+// without them the browser can only say "Failed to fetch" and HQ can't show the real reason.
+const friendlyError = e => /limit/i.test(String(e && e.message)) ?
+  'The database is refusing saves right now: Cloudflare\u2019s free daily limit, which resets at midnight UK time. Nothing was saved \u2014 try this again after midnight, or sooner if the Cloudflare plan is upgraded.' :
+  'Something went wrong in the engine: ' + String((e && e.message) || e).slice(0, 140);
+const errorReply = (e, origin) => new Response(JSON.stringify({ ok: false, error: friendlyError(e) }),
+  { status: 500, headers: { 'Access-Control-Allow-Origin': origin, 'Content-Type': 'application/json', 'Cache-Control': 'no-store' } });
+const LAB_ORIGINS = ['https://www.jpfsystems.co', 'https://jpfsystems.co'];
+
 export default {
-  fetch: (req, env, ctx) => app.fetch(req, env, ctx),
+  fetch: async (req, env, ctx) => {
+    try { return await app.fetch(req, env, ctx); }
+    catch (e) { const o = req.headers.get('Origin') || ''; return errorReply(e, LAB_ORIGINS.includes(o) ? o : LAB_ORIGINS[0]); }
+  },
   scheduled: (event, env, ctx) => {
     const at = new Date(event.scheduledTime || Date.now());
     ctx.waitUntil(at.getUTCHours() === 6 ? trials(env) : hourlyTry(env, at));
