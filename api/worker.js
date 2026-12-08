@@ -47,12 +47,20 @@ const app = {
         `\nQuestions asked so far: ${history.length} of 2.` +
         (LANG_NAMES[body.lang] ? `\nWrite "question" and "options" in ${LANG_NAMES[body.lang]}. Keep "search" in English, because the shops search in English.` : '');
       try {
-        const out = await env.AI.run('@cf/meta/llama-3.1-8b-instruct-fast', {
-          messages: [{ role: 'system', content: ASK_PROMPT }, { role: 'user', content: user }],
-          response_format: { type: 'json_schema', json_schema: ASK_SCHEMA }, max_tokens: 220, temperature: 0.2,
-        });
-        let r = out && out.response;
-        if (typeof r === 'string') { try { r = JSON.parse(r); } catch { r = null; } }
+        // The small model muddles Polish and Arabic, so those two try the larger model first; if it fails or answers
+        // something unreadable, the small one still answers. Every other language stays on the small free model.
+        let r = null;
+        for (const model of ASK_MODELS[body.lang] || ASK_MODELS.default) {
+          try {
+            const out = await env.AI.run(model, {
+              messages: [{ role: 'system', content: ASK_PROMPT }, { role: 'user', content: user }],
+              response_format: { type: 'json_schema', json_schema: ASK_SCHEMA }, max_tokens: 220, temperature: 0.2,
+            });
+            r = out && out.response;
+            if (typeof r === 'string') { try { r = JSON.parse(r); } catch { r = null; } }
+          } catch { r = null; }
+          if (r && typeof r === 'object') break;
+        }
         if (!r || typeof r !== 'object') return reply({ ai: false });
         const clean = t => String(t || '').replace(/[<>]/g, '').replace(/\s+/g, ' ').trim();
         const search = clean(r.search).slice(0, 70);
@@ -895,6 +903,8 @@ If it is not specific enough, ask ONE short, friendly question (under 12 words) 
 Ask at most 2 questions in total. When the item is clear, or 2 questions have been answered, set done to true, leave question empty and options empty.
 Always set "search" to the best plain search words so far, under 60 characters, for example "43 inch smart TV". Keep any brand or model the person gave.
 Never mention prices, stock, shops or delivery times. Write in British English.`;
+const ASK_SMALL = '@cf/meta/llama-3.1-8b-instruct-fast', ASK_LARGE = '@cf/meta/llama-3.3-70b-instruct-fp8-fast';
+const ASK_MODELS = { default: [ASK_SMALL], pl: [ASK_LARGE, ASK_SMALL], ar: [ASK_LARGE, ASK_SMALL] };
 const ASK_SCHEMA = {
   type: 'object',
   properties: {

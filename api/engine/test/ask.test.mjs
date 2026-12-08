@@ -21,5 +21,19 @@ r=await ask({q:'broken'}); ok(r.ai===false,'unreadable AI answer -> site falls b
 r=await ask({q:'tv'},'https://evil.example'); ok(r.ai===false,'other websites cannot use your AI allowance');
 let busy=0; for(let i=0;i<25;i++){ const x=await ask({q:'tv'},undefined,'9.9.9.9'); if(x.reason==='busy') busy++; }
 ok(busy===5,'one visitor is limited to 20 questions a minute (blocked '+busy+' of 25)');
+// Polish and Arabic: larger model first, small model as the fallback; other languages stay on the small model.
+seen=[]; r=await ask({q:'tv',lang:'pl'},undefined,'2.2.2.2');
+ok(r.ai && seen.length===1 && seen[0].model.includes('llama-3.3-70b') && seen[0].input.messages[1].content.includes('Polish'),'Polish uses the larger model');
+seen=[]; r=await ask({q:'tv',lang:'ar'},undefined,'2.2.2.3');
+ok(r.ai && seen[0].model.includes('llama-3.3-70b'),'Arabic uses the larger model');
+seen=[]; r=await ask({q:'tv',lang:'fr'},undefined,'2.2.2.4');
+ok(r.ai && seen.length===1 && seen[0].model.includes('llama-3.1-8b'),'French stays on the small model');
+const big=AI.run; AI.run=async(model,input)=>{ if(model.includes('70b')) throw new Error('busy'); return big(model,input); };
+seen=[]; r=await ask({q:'tv',lang:'pl'},undefined,'2.2.2.5');
+ok(r.ai && r.options.length===5 && seen.length===1 && seen[0].model.includes('llama-3.1-8b'),'larger model down -> the small one still answers');
+AI.run=async(model,input)=>{ if(model.includes('70b')) return {response:'not json'}; return big(model,input); };
+seen=[]; r=await ask({q:'tv',lang:'ar'},undefined,'2.2.2.6');
+ok(r.ai && r.options.length===5,'larger model answers nonsense -> the small one still answers');
+AI.run=big;
 r=await worker.fetch(new Request('https://api.test/ask',{method:'POST',headers:{Origin:'https://www.jpfsystems.co'},body:'{"q":"tv"}'}),{}).then(r=>r.json());
 ok(r.ai===false,'without the AI switched on, it says so and the site uses its own questions');
