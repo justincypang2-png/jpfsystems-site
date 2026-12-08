@@ -245,18 +245,31 @@ export async function shopsToTrack() {
 }
 
 export async function main() {
-  const shops = env.TRACK_ONLY ? (await shopsToTrack()).filter(s => env.TRACK_ONLY.split(',').includes(s.id)) : await shopsToTrack();
-  const now = new Date().toISOString(), lines = []; let total = 0, refused = 0, budget = WRITE_BUDGET;
-  console.log(`Tracking ${shops.length} shops whose rules allow it: ${shops.map(s => s.name).join(', ')} (database allowance this run: ${budget} rows)`);
-  for (const shop of shops) {
-    const t0 = Date.now(); const res = await trackShop(shop, { now });
-    let n;
-    try { n = await save(shop, res, now, Math.max(budget, 1)); }
-    catch (e) { if (/limit/i.test(e.message)) { console.error('The database has stopped accepting writes for today (Cloudflare’s daily limit). Stopping; nothing more is written until midnight UTC.'); process.exit(1); } throw e; }
-    budget -= n.used; total += n.found; if (res.status === 'refused') refused++;
-    const line = `${shop.name}: ${res.status} via ${res.method}, ${n.found} products (${n.added} new, ${n.changed} changed, ${n.removed} gone) in ${Math.round((Date.now() - t0) / 1000)} s${res.note ? ' — ' + res.note : ''}`;
-    lines.push(line); console.log(line);
-  }
+  let shops = env.TRACK_ONLY ? (await shopsToTrack()).filter(s => env.TRACK_ONLY.split(',').includes(s.id)) : await shopsToTrack();
+  // The order rotates with the day, so if a run ever runs out of time, a different set of shops goes first tomorrow.
+  const day = Math.floor(Date.now() / 864e5);
+  shops = shops.map((s, i) => [spread(s.id + day), s]).sort((a, b) => a[0] - b[0]).map(x => x[1]);
+  const now = new Date().toISOString(), lines = []; let total = 0, refused = 0, budget = WRITE_BUDGET, stop = false;
+  console.log(`Tracking ${shops.length} shops whose rules allow it (database allowance this run: ${budget} rows)`);
+  // Four shops are read at a time. Each shop still gets one request every 1.5 seconds, from its own reader.
+  let i = 0;
+  const worker = async () => {
+    while (i < shops.length && !stop) {
+      const shop = shops[i++]; const t0 = Date.now();
+      try {
+        const res = await trackShop(shop, { now });
+        const n = await save(shop, res, now, Math.max(budget, 1));
+        budget -= n.used; total += n.found; if (res.status === 'refused') refused++;
+        const line = `${shop.name}: ${res.status} via ${res.method}, ${n.found} products (${n.added} new, ${n.changed} changed, ${n.removed} gone) in ${Math.round((Date.now() - t0) / 1000)} s${res.note ? ' — ' + res.note : ''}`;
+        lines.push(line); console.log(line);
+      } catch (e) {
+        if (/limit/i.test(String(e.message))) { stop = true; console.error('The database has stopped accepting writes for today (Cloudflare’s daily limit). Stopping; the rest follows tomorrow.'); return; }
+        console.error(`${shop.name}: ${String(e.message).slice(0, 160)}`);
+      }
+    }
+  };
+  await Promise.all([worker(), worker(), worker(), worker()]);
+  if (stop) process.exit(1);
   await run([`INSERT INTO lab_log (ts, experiment, who, text) VALUES (${lit(new Date().toISOString())}, 'own-engine', 'Tracker', ${lit(`Daily tracker read ${shops.length} shops whose rules allow it: ${total} products tracked${refused ? `, ${refused} shops turned NoLag away and were left alone` : ''}.`)})`]);
 }
 
