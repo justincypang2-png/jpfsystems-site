@@ -390,6 +390,27 @@ const app = {
     }
 
     // ---------- watchdog: health of every part, problems and fixes, ideas waiting for the founder ----------
+    // ---------- what's running: every background machine, its last run and whether it's overdue ----------
+    // Read-only, built from the rows each machine writes anyway, so it stays truthful even when saves are capped.
+    if (url.pathname === '/modules' && req.method === 'GET') {
+      const reply = b => new Response(JSON.stringify(b), { headers: { 'Content-Type': 'application/json', 'Access-Control-Allow-Origin': '*', 'Cache-Control': 'public, max-age=60' } });
+      const one = async (sql) => { try { return (((await env.DB.prepare(sql).all()).results || [])[0] || {}).t || null; } catch { return null; } };
+      const mods = [
+        { id: 'watchdog', name: 'Watchdog (self-checks and fixes)', where: 'Cloudflare, every 30 min', everyMin: 40, t: await one('SELECT MAX(ts) AS t FROM checks') },
+        { id: 'feeds', name: 'Product feeds (signed-up shops, hourly in the day)', where: 'GitHub', everyMin: 90, t: await one('SELECT MAX(updated) AS t FROM products') },
+        { id: 'tracker', name: 'NoLag Direct tracker (reads allowed shops nightly)', where: 'GitHub', everyMin: 1560, t: await one('SELECT MAX(ts) AS t FROM tracker_runs') },
+        { id: 'permscan', name: 'Permission scan (green, amber, red; daily)', where: 'GitHub', everyMin: 1560, t: await one("SELECT ts AS t FROM lab_cache WHERE k = 'permscan|summary'") },
+        { id: 'sourcefinder', name: 'Source finder (new shops and facts, hourly)', where: 'Claude', everyMin: 90, t: await one('SELECT MAX(updated) AS t FROM shop_routes') },
+        { id: 'trials', name: 'Sandbox trials (every experiment, hourly)', where: 'Cloudflare', everyMin: 90, t: await one('SELECT MAX(ts) AS t FROM lab_runs') },
+        { id: 'rnd', name: 'Research and development (builds in the Sandbox, hourly)', where: 'Claude', everyMin: 150, t: await one("SELECT MAX(ts) AS t FROM lab_log WHERE who != 'JP'") },
+        { id: 'suppliers', name: 'Overseas supplier research (nightly)', where: 'Claude', everyMin: 1560, t: await one('SELECT MAX(ts) AS t FROM supplier_changes') },
+      ];
+      const now = Date.now();
+      for (const m of mods) { const age = m.t ? Math.round((now - Date.parse(m.t)) / 60000) : null;
+        m.ageMin = age; m.status = age == null ? 'never' : age <= m.everyMin ? 'ok' : age <= m.everyMin * 2 ? 'late' : 'overdue'; delete m.everyMin; }
+      return reply({ ts: new Date(now).toISOString(), note: 'Times show when each machine last left a mark in the database. On a day when the free plan refuses saves, machines run but cannot leave marks, so they read late until midnight.', modules: mods });
+    }
+
     if (url.pathname === '/health' && req.method === 'GET') {
       const reply = (b, status = 200) => new Response(JSON.stringify(b, null, 2), { status, headers: { 'Content-Type': 'application/json', 'Access-Control-Allow-Origin': '*', 'Cache-Control': 'no-store' } });
       if (url.searchParams.get('run') === '1') { // "Run checks now" button: at most once every 5 minutes

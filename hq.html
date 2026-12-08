@@ -293,7 +293,7 @@ async function load(run){
   const [h,s,t]=await Promise.all([j(API+'/health'+(run?'?run=1':'')).catch(()=>null), j(API+'/status').catch(()=>null), j('data/todo.json?'+Date.now()).catch(()=>null)]);
   H=h; S=s; TODO=t;
   if(!H){ $('pill').className='pill fail'; $('pill').textContent='Engine not answering'; $('ov-head').textContent='The engine didn’t answer'; $('ov-head').className='fail'; $('when').textContent='Couldn’t reach '+API+'. If a deploy just ran, try again in a minute.'; return; }
-  drawTop(); drawOverview(); drawHealth(); drawIdeas(); drawNeeds(); drawSettings();
+  drawTop(); drawOverview(); drawHealth(); drawMachines(); drawIdeas(); drawNeeds(); drawSettings();
 }
 // Searches nobody clicked (published from the Sandbox, 7 Dec)
 async function loadNoClick(){
