@@ -1,7 +1,8 @@
 // NoLag Lab: "When nothing matches, offer shop search links". Links only (nothing is read from the shops), the right kind of shop first,
 // hidden or overseas shops never offered, at most 5 links, and it says whether the live search really found nothing.
-const { default: exp, kindsOf, pickShops } = await import('../../lab/experiments/no-match-rescue.js?t=' + Date.now());
+const { default: exp, kindsOf, pickShops, RETRY } = await import('../../lab/experiments/no-match-rescue.js?t=' + Date.now());
 const ok = (c, m) => { if (!c) { console.error('FAIL', m); process.exitCode = 1; } else console.log('ok  ', m); };
+RETRY.ms = 0;
 let fetched = 0;
 globalThis.fetch = async u => { fetched++; throw new Error('unexpected fetch ' + u); };
 
@@ -158,3 +159,19 @@ links = pickShops('kids headphones', kindsOf('kids headphones'), audience);
 ok(!links.some(l => l.id === 'scandiborn') && links.some(l => l.id === 'hifigear'), 'kids headphones get the headphone shop, not the kids shop');
 links = pickShops('kids toy', kindsOf('kids toy'), audience.slice(-2));
 ok(links.some(l => l.id === 'scandiborn'), 'a kids toy search still offers the kids shop');
+
+// Added 8 Dec: when nothing was found and a source failed, it asks once more, and keeps the failure's reason.
+let calls = 0;
+r = await exp.run({ env: { DB }, q: 'kettle', area: 'SE1', live: async () => (++calls === 1
+  ? { products: [], trace: { sources: [{ id: 'ebay', name: 'eBay', on: true, found: 0, error: 'HTTP 429 too many requests' }, { id: 'amazon', name: 'Amazon', on: true, found: 0 }] } }
+  : { products: [{}, {}, {}], trace: { sources: [{ id: 'ebay', name: 'eBay', on: true, found: 3 }, { id: 'amazon', name: 'Amazon', on: true, found: 0 }] } }) });
+ok(calls === 2 && r.summary.retried === 1 && r.summary.liveResults === 3 && r.summary.wouldShow === 0 && r.summary.liveFailed === 0, 'a failed first try is asked again, and the second answer counts');
+calls = 0;
+r = await exp.run({ env: { DB }, q: 'kettle', area: 'SE1', live: async () => { calls++; return { products: [], trace: { sources: [{ id: 'ebay', name: 'eBay', on: true, found: 0, error: 'HTTP 429 too many requests' }, { id: 'amazon', name: 'Amazon', on: true, found: 0 }] } }; } });
+ok(calls === 2 && r.summary.retried === 1 && r.summary.failReason === 'HTTP 429 too many requests' && r.summary.wouldShow === 1, 'if it fails twice, the links still show and the reason is kept');
+calls = 0;
+r = await exp.run({ env: { DB }, q: 'kettle', area: 'SE1', live: async () => { calls++; return { products: [], trace: { sources: [{ id: 'ebay', name: 'eBay', on: true, found: 0 }] } }; } });
+ok(calls === 1 && r.summary.retried === 0, 'a plain “nothing matched” is not asked again');
+calls = 0;
+r = await exp.run({ env: { DB }, q: 'kettle', area: 'SE1', live: async () => { calls++; return { products: [{}], trace: { sources: [{ id: 'ebay', name: 'eBay', on: true, found: 0, error: 'timeout' }, { id: 'amazon', name: 'Amazon', on: true, found: 1 }] } }; } });
+ok(calls === 1, 'when something was found, it is not asked again even if a source failed');

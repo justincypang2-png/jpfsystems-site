@@ -143,26 +143,39 @@ export function pickShops(q, kinds, routes) {
     });
 }
 
+// How long to wait before asking the live search again (tests set it to 0).
+export const RETRY = { ms: 2000 };
 export default {
   id: 'no-match-rescue',
   async run({ env, q, area, live }) {
     // trace=1 makes the live search say what each source did, so "found nothing" can be told apart from "a source failed".
-    const res = await live('/search?trace=1&q=' + encodeURIComponent(q) + '&area=' + encodeURIComponent(area || '')).catch(() => null);
+    const ask = () => live('/search?trace=1&q=' + encodeURIComponent(q) + '&area=' + encodeURIComponent(area || '')).catch(() => null);
+    const failedIn = r => ((r && r.trace && r.trace.sources) || []).filter(s => s.on && s.error);
+    let res = await ask(), retried = 0;
+    // Added 8 Dec: the 06:18 morning trials on 6 and 8 Dec saw eBay fail and 0 live results on 4 of 5 searches, while the live
+    // health check minutes later was fine. A shopper would just search again, so when nothing was found and a source failed,
+    // the lab waits a moment and asks once more before counting it as "nothing matched".
+    if (res && !(res.products || []).length && failedIn(res).length) {
+      await new Promise(r => setTimeout(r, RETRY.ms)); retried = 1;
+      const again = await ask(); if (again) res = again;
+    }
     if (!res) return { ok: false, error: 'The live search didn’t answer, so the lab couldn’t tell whether anything matched.' };
     const liveResults = (res.products || []).length;
     // Added 6 Dec: the 06:18 morning trial saw 0 live results for all 5 everyday searches, while the hourly trials before it saw 6 to 9.
     // Sources that were switched on but failed are now named, and if every one failed the trial says it couldn't tell.
     const on = ((res.trace && res.trace.sources) || []).filter(s => s.on);
     const failed = on.filter(s => s.error).map(s => String(s.name || s.id).slice(0, 30));
+    // The first failure's own reason is kept (short), so the next morning shows why eBay failed (too many calls, a timeout, ...).
+    const why = failedIn(res).map(s => String(s.error).slice(0, 80))[0] || '';
     if (!liveResults && on.length && failed.length === on.length)
-      return { ok: false, error: `The live search found nothing because every source failed (${failed.join(', ')}), so the lab couldn’t tell whether anything really matched.`, summary: { liveResults: 0, liveFailed: failed.length } };
+      return { ok: false, error: `The live search found nothing because every source failed (${failed.join(', ')}), so the lab couldn’t tell whether anything really matched.`, summary: { liveResults: 0, liveFailed: failed.length, retried, failReason: why } };
     let routes = [];
     try { routes = (await env.DB.prepare('SELECT id, name, market, sells, search_url, hidden, status, delivery, site, cutoff, fee, notes FROM shop_routes').all()).results || []; } catch { /* table not there */ }
     const kinds = kindsOf(q), links = pickShops(q, kinds, routes);
     const wouldShow = liveResults === 0, homePages = links.filter(l => l.homeOnly).length;
     return {
       ok: links.length > 0, links, liveResults, kinds,
-      summary: { found: links.length, liveResults, wouldShow: wouldShow ? 1 : 0, guessedKind: kinds.length ? 1 : 0, liveFailed: failed.length, homePages, withDelivery: links.filter(l => l.delivery).length },
+      summary: { found: links.length, liveResults, wouldShow: wouldShow ? 1 : 0, guessedKind: kinds.length ? 1 : 0, liveFailed: failed.length, retried, ...(why ? { failReason: why } : {}), homePages, withDelivery: links.filter(l => l.delivery).length },
       verdict: (wouldShow ? `The live search found nothing for “${q}”, so shoppers would see ` : `The live search found ${liveResults} result${liveResults === 1 ? '' : 's'}, so nothing extra would show; if it had found nothing, shoppers would see `) +
         `${links.length} shop link${links.length === 1 ? '' : 's'} (${links.map(l => l.name).join(', ')})` + (kinds.length ? `, chosen for ${kindText(kinds)}.` : ', the shops that sell almost everything (the kind of item wasn’t clear).') +
         (homePages ? ` ${homePages} of them open${homePages === 1 ? 's' : ''} the shop’s home page, because its search page isn’t confirmed yet.` : '') +
