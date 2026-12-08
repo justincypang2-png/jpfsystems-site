@@ -17,7 +17,7 @@ const EBAY = {
   GB: [item('Tower air fryer 4L', 45, 'GB', 0), item('Ninja air fryer AF100', 79, 'GB', 0)],
   WORLDWIDE: [item('Tower air fryer 4L', 44, 'GB', 0), item('Air fryer 5L uk stock', 50, 'GB', 0)],  // what eBay really does: UK sellers first
   JP: [item('Air fryer compact 3L Japan', 30, 'JP', 9), item('Air fryer silicone case', 5, 'JP', 2), item('Rice cooker', 20, 'JP', 5)],
-  CN: [item('Air fryer 4L digital', 25, 'CN', 8), item('Air fryer no postage price', 10, 'CN', null), item('Air fryer USD', 9, 'CN', 2, 'USD')],
+  CN: [item('Tower air fryer 4L digital', 25, 'CN', 8), item('Air fryer no postage price', 10, 'CN', null), item('Air fryer USD', 9, 'CN', 2, 'USD')],
   HK: [], KR: [item('Air fryer premium 6L', 90, 'KR', 20)], TW: 'error',
 };
 let ebayCalls = [], claudeCalls = [], claudeAnswer = null, robotsCalls = 0;
@@ -72,8 +72,12 @@ ok(sz.modelKeys('Sony WH-1000XM5 Wireless Headphones BT5.3 2024').join() === 'wh
   ok(ps.length === 1 && ps[0].by === 'model' && ps[0].size === 'model SRSXB13' && ps[0].save === 10, 'same model pairs an overseas speaker with no size (SRS-XB13, £10 less); a model match whose sizes disagree (20W vs 10W) is not paired'); }
 { const uk = [{ name: 'Remington D3010 hair dryer 2000W', total: 30 }, { name: 'Babyliss 800W travel hair dryer', total: 25 }], ab = [{ name: 'Mini hair dryer 800W foldable', total: 6 }, { name: 'BaByliss hair dryer 800W dual voltage', total: 15 }, { name: 'Generic 2000W hair dryer', total: 10 }];
   const ps = sz.sameSizePairs(ab, uk, 'hair dryer');
-  ok(sz.specOnly('800w') && sz.specOnly('128gb 6.1in') && !sz.specOnly('50ml') && !sz.specOnly('4l') && !sz.specOnly('800w 3pack'), 'power, battery, screen and storage sizes alone are spec-only; ml, litres and packs are not');
+  ok(sz.specOnly('800w') && sz.specOnly('128gb 6.1in') && sz.specOnly('3l') && sz.specOnly('2m') && !sz.specOnly('50ml') && !sz.specOnly('500g') && !sz.specOnly('800w 3pack'), 'power, battery, screen, storage, litres and lengths alone are spec-only; ml, grams and packs are not');
   ok(ps.length === 1 && ps[0].abroad.name.startsWith('BaByliss') && ps[0].uk.name.startsWith('Babyliss') && ps[0].save === 10, 'an 800W hair dryer pairs only with the same brand (BaByliss with Babyliss, £10 less); an unbranded 800W or 2000W one is not paired'); }
+{ const uk = [{ name: 'Russell Hobbs kettle 3L', total: 30 }, { name: 'Matcha powder 500g ceremonial', total: 60 }], ab = [{ name: 'Electric kettle 3L stainless', total: 25 }, { name: 'Japanese matcha 500g', total: 22 }];
+  const ps = sz.sameSizePairs(ab, uk, 'kettle');
+  ok(ps.length === 1 && ps[0].size === '500g', 'a 3L kettle with no shared brand is not paired with a different 3L kettle; 500g of matcha still pairs by weight alone'); }
+ok(sz.modelKeys('HDMI 2.1 cable 8K 96Gbps 48Gbps 120Hz 2m').length === 0 && sz.modelKeys('Ugreen HD140 cable 96Gbps').join() === 'hd140', 'speeds like 96Gbps and 48Gbps are specs, not model numbers; a real model (HD140) still counts');
 ok(!sz.worthIt({ save: 0.61, uk: { total: 5 } }) && !sz.worthIt({ save: 3.5, uk: { total: 60 } }) && sz.worthIt({ save: 5.03, uk: { total: 30 } }), 'worth it needs at least £3 and 10%: 61p no, £3.50 off £60 no, £5.03 off £30 yes');
 EBAY.CN.push(item('Air fryer rubber feet set of 4', 3, 'CN', 1), item('Air fryer 2L mini', 8, 'CN', 1));
 r = await call('/try/ebay-asia?q=air%20fryer&area=SE1');

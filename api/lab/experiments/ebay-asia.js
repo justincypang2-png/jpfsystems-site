@@ -22,7 +22,9 @@ export function sizeKey(name) {
 // Same model (added 6 Dec): electronics titles rarely carry a size ("bluetooth speaker" paired 1 of 157 overseas offers), but they
 // often carry a model number (WH-1000XM5, SRS-XB13, T110). An overseas offer with no same-size UK offer is paired with the cheapest UK
 // offer sharing a model number, as long as their sizes don't disagree. Spec words (BT5.3, IPX7, 4K, 1080p, USB3, 2024) aren't models.
-const SPEC = [/^(bt|v|ipx?|usb|wifi|type|gen|ddr|pcie|hdmi|qi|cat|rgb|ver)\d/, /^\d+(k|p|g|hz|th|nd|rd|st|x|in1|mp|hrs?|h|mins?|ft|v|a|w|db|mm|cm|m|kg|ml|l|gb|tb|mah|pcs|pack)$/, /^(19|20)\d\d$/];
+// Speeds and ratings (added 8 Dec after the 00:17 "hdmi cable" trial): "96Gbps" was read as a model number and paired two unrelated
+// cables for a £17.17 "saving". Gbps, Mbps, GHz, fps, nits, rpm and similar are specs, not models.
+const SPEC = [/^(bt|v|ipx?|usb|wifi|type|gen|ddr|pcie|hdmi|qi|cat|rgb|ver)\d/, /^\d+(k|p|g|hz|th|nd|rd|st|x|in1|mp|hrs?|h|mins?|ft|v|a|w|db|mm|cm|m|kg|ml|l|gb|tb|mah|pcs|pack|gbps|mbps|kbps|ghz|mhz|khz|fps|nits?|rpm|lm|kw|wh|ah|awg)$/, /^(19|20)\d\d$/];
 export function modelKeys(name) {
   const out = new Set();
   for (const t of String(name || '').toLowerCase().split(/[^a-z0-9-]+/)) {
@@ -35,7 +37,10 @@ export function modelKeys(name) {
 // Spec-only sizes (added 6 Dec after the 10:17 hair dryer trial): power, battery, screen and storage (800W, 5000mAh, 55in, 128GB)
 // say what kind of device it is, not which product. "800W" paired two unrelated hair dryers and counted a £19.37 saving. A spec-only
 // size now pairs only when both titles also share a brand-like word near the start (not the searched words or filler like "new").
-const SPEC_ONLY = /^\d+(?:\.\d+)?(w|mah|in|gb|tb)$/;
+// Capacity and length (added 8 Dec after the 01:17 "kettle" trial): a 3L kettle from abroad was paired with a different 3L UK kettle
+// for a £4.93 "saving", like the 3m extension lead earlier. Litres and lengths (l, m, cm, mm) describe a device, not which product it
+// is, so they now also need a shared brand word. Weights, ml and pack counts (500g matcha, 90ml sunscreen, pack of 3) still pair alone.
+const SPEC_ONLY = /^\d+(?:\.\d+)?(w|mah|in|gb|tb|l|m|cm|mm)$/;
 export const specOnly = k => !!k && k.split(' ').every(x => SPEC_ONLY.test(x));
 const FILLER = new Set(['new', 'the', 'and', 'for', 'with', 'brand', 'original', 'genuine', 'official', 'free', 'fast', 'hot', 'sale', 'black', 'white', 'pink', 'blue', 'red', 'grey', 'gray', 'silver', 'gold', 'professional', 'pro', 'mini', 'portable', 'electric', 'wireless', 'plug', 'uk', 'eu', 'us', 'ship', 'shipping', 'post', 'delivery', 'stock', 'best', 'quality', 'high', 'power', 'powerful', 'smart', 'digital', 'household', 'home', 'travel', 'women', 'men', 'kids', 'large', 'small']);
 export function brandWords(name, q = '') {
