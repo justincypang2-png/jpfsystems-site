@@ -21,15 +21,22 @@ const dayName = ymd => new Date(ymd + 'T12:00:00Z').toLocaleDateString('en-GB', 
 // A searched word must appear as a whole word (a plural or singular counts), not inside another word: the 8 Dec trials showed
 // "wipes" matching bike fork "Wiper" kits and "kettle" would match "kettlebell". The database query still narrows by LIKE first.
 const stem = w => w.replace(/(ss|sh|ch|x|z)es$/, '$1').replace(/([^s])s$/, '$1');
-export const hasWord = (name, w) => String(name || '').toLowerCase().split(/[^\p{L}\p{N}]+/u).some(t => t === w || stem(t) === stem(w));
+// Plug types are one word: "USB C", "USB-C" and "Type-C" all become "usbc" (likewise "usba"), because the 04:17 trial on 8 Dec
+// showed "usb c cable" dropping the one-letter "c" and finding Micro USB and Apple cables too.
+export const joinPlugs = s => String(s || '').toLowerCase().replace(/\b(?:usb[\s_-]*(?:type[\s_-]*)?|type[\s_-]*)([abc])\b/g, 'usb$1');
+export const searchWords = q => wordsOf(joinPlugs(q));
+export const hasWord = (name, w) => joinPlugs(name).split(/[^\p{L}\p{N}]+/u).some(t => t === w || stem(t) === stem(w) || (w === 'usb' && /^usb[abc]$/.test(t)));
+// What the database narrows by first (rank() then checks whole words): a plug word only needs "usb" or "type" in the name.
+const likeOf = w => /^usb[abc]$/.test(w) ? null : '%' + stem(w) + '%';
 
 // Rank tracked rows for a search. Pure, so it can be tested on its own.
 export function rank(rows, q, now = londonNow()) {
-  const words = wordsOf(q); if (!words.length) return [];
+  const words = searchWords(q); if (!words.length) return [];
   const out = [];
   for (const r of rows) {
     if (!words.every(w => hasWord(r.name, w))) continue;
-    if (isAccessory(r.name, words)) continue;
+    // A "charging cable" is the cable itself, not an accessory, when a cable or lead is what was searched for.
+    if (isAccessory(words.some(w => /^(cable|lead)s?$/.test(w)) ? String(r.name || '').replace(/\bcharging\b/gi, '') : r.name, words)) continue;
     // A shop with no stated cut-off is assumed to dispatch orders placed by noon, and the day is marked "probably".
     // A delivery charge given as a range ("from £2.99", "£4.59 to £7.99") makes the total a "from" total.
     const fee = feeOf(r.fee, r.price), a = r.delivery === 'next_day' || r.delivery === 'same_day' ? arrival(r.delivery, r.cutoff || '12:00', '1,2,3,4,5', now) : null;
@@ -44,19 +51,20 @@ export function rank(rows, q, now = londonNow()) {
 export default {
   id: 'own-engine',
   async run({ env, q }) {
-    const words = wordsOf(q);
+    const words = searchWords(q);
     if (!words.length) return { ok: false, error: 'Type what you’re looking for.' };
     let rows = [], shops = 0;
     try {
-      const like = words.slice(0, 4);
+      const plug = words.some(w => /^usb[abc]$/.test(w));
+      const like = words.map(likeOf).filter(Boolean).slice(0, 4);
       const since = new Date(Date.now() - FRESH_MS).toISOString(), seen = new Date(Date.now() - SEEN_MS).toISOString();
       rows = (await env.DB.prepare(`SELECT t.id, t.shop, t.name, t.price, t.was, t.url, t.last_seen, s.name AS shop_name, s.delivery, s.cutoff, s.fee,
           (SELECT p.price FROM tracked_prices p WHERE p.pid = t.id AND p.price > t.price ORDER BY p.ts DESC LIMIT 1) AS prev
         FROM tracked_products t JOIN shop_routes s ON s.id = t.shop
         WHERE t.stock = 'in' AND COALESCE(s.hidden, 0) = 0 AND t.shop IN (SELECT shop FROM tracker_runs WHERE status = 'ok' AND ts >= ?)
           AND (t.last_seen >= ? OR t.shop IN (SELECT shop FROM tracker_runs WHERE status = 'ok' AND method = 'shopify' AND ts >= ?))
-          ${like.map(() => 'AND LOWER(t.name) LIKE ?').join(' ')} LIMIT 300`)
-        .bind(since, seen, since, ...like.map(w => '%' + stem(w) + '%')).all()).results || [];
+          ${like.map(() => 'AND LOWER(t.name) LIKE ?').join(' ')} ${plug ? "AND (LOWER(t.name) LIKE '%usb%' OR LOWER(t.name) LIKE '%type%c%')" : ''} LIMIT 300`)
+        .bind(since, seen, since, ...like).all()).results || [];
       shops = Number(((await env.DB.prepare("SELECT COUNT(DISTINCT r.shop) AS n FROM tracker_runs r JOIN shop_routes s ON s.id = r.shop WHERE r.status = 'ok' AND r.ts >= ? AND COALESCE(s.hidden, 0) = 0").bind(since).all()).results || [])[0]?.n) || 0;
     } catch (e) { return { ok: false, error: 'The tracker’s tables aren’t there yet: run the daily tracker first.' }; }
     const items = rank(rows, q);

@@ -1,6 +1,6 @@
 // Tests for the Sandbox's "own engine" search over the tracker's products.
 import { DatabaseSync } from 'node:sqlite'; import { readFileSync } from 'node:fs';
-import own, { rank } from '../../lab/experiments/own-engine.js';
+import own, { rank, joinPlugs } from '../../lab/experiments/own-engine.js';
 let pass = 0, fail = 0; const ok = (c, m) => { if (c) { pass++; console.log('ok   ' + m); } else { fail++; console.log('FAIL ' + m); } };
 const db = new DatabaseSync(':memory:');
 for (const s of readFileSync(new URL('../../schema.sql', import.meta.url), 'utf8').split(';').map(x => x.trim()).filter(Boolean)) db.exec(s);
@@ -35,4 +35,11 @@ ok(ranged.feeFrom && ranged.total === 22.99 && ranged.arrivesLabel.startsWith('p
 const by = q => rank([{ name: 'Fork Dust Wiper Upgrade Kit', price: 37 }, { name: 'Battles Alcohol Free Wet Wipes', price: 9.55 }, { name: 'Competition Kettlebell 16kg', price: 40 }, { name: 'Graef Electric Kettle / Black', price: 170 }, { name: 'Reading Glasses', price: 8 }, { name: 'Storage Box', price: 12 }], q).map(i => i.name);
 ok(JSON.stringify(by('wet wipes')) === '["Battles Alcohol Free Wet Wipes"]' && JSON.stringify(by('kettle')) === '["Graef Electric Kettle / Black"]', 'a word inside another word does not match (wipes is not Wiper, kettle is not Kettlebell)');
 ok(by('glass').includes('Reading Glasses') && by('boxes').includes('Storage Box') && by('wipe').includes('Battles Alcohol Free Wet Wipes'), 'plurals and singulars still match (glass/glasses, boxes/box, wipe/wipes)');
+const cables = [{ name: 'USB-A to USB-C Cable - 1.5m', price: 12.95 }, { name: 'Ethos USB C Charging Cable', price: 10.95 }, { name: 'Type-C fast cable', price: 6 }, { name: 'LED Micro USB Cable', price: 3.6 }, { name: 'USB-A to Apple Cable', price: 12.95 }, { name: 'Blinder USB Extension Cable', price: 4.15 }];
+const plugs = q => rank(cables, q).map(i => i.name).sort();
+ok(JSON.stringify(plugs('usb c cable')) === JSON.stringify(['Ethos USB C Charging Cable', 'Type-C fast cable', 'USB-A to USB-C Cable - 1.5m']) && JSON.stringify(plugs('usb-c cable')) === JSON.stringify(plugs('type c cable')), 'usb c, usb-c and type c all mean a USB-C plug: Micro USB, Apple and plain USB cables stay out');
+ok(plugs('usb cable').length === 6 && joinPlugs('usb charger and usb adapter') === 'usb charger and usb adapter', 'a plain usb search still finds every USB cable, and words like charger or and are not taken for a plug letter');
+add('uh:5', 'uh', 'Umbrella USB-C cable', 5); add('uh:6', 'uh', 'Umbrella micro USB cable', 4);
+const pr = await own.run({ env: { DB: D1 }, q: 'umbrella usb c cable' });
+ok(pr.items.map(i => i.name).join() === 'Umbrella USB-C cable', 'the database search finds the USB-C cable and not the micro USB one');
 console.log(`\n${pass} passed, ${fail} failed`); if (fail) process.exit(1);
