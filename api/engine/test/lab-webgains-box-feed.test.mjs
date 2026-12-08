@@ -52,7 +52,7 @@ ok(r.ok === false && /expected columns/.test(r.error), 'a feed without title, pr
 globalThis.fetch = async () => ({ ok: false, status: 401, body: null });
 r = await exp.run({ env: { WEBGAINS_BOX_FEED_URL: 'https://feeds.webgains.example/box.csv' }, q: 'laptop' });
 ok(r.ok === false && /401/.test(r.error), 'a refused feed is reported, not hidden');
-ok(EXPERIMENTS['webgains-box-feed']?.id === exp.id && EXPERIMENTS['webgains-box-feed'].needs.includes('WEBGAINS_BOX_FEED_URL') && EXPERIMENTS['webgains-box-feed'].needs.length === 3, 'listed in the lab, marked as waiting for its three feed addresses');
+ok(EXPERIMENTS['webgains-box-feed']?.id === exp.id && EXPERIMENTS['webgains-box-feed'].needs.includes('WEBGAINS_BOX_FEED_URL') && EXPERIMENTS['webgains-box-feed'].needs.length === 4 && EXPERIMENTS['webgains-box-feed'].needs.includes('WEBGAINS_VALUELIGHTS_FEED_URL'), 'listed in the lab, marked as waiting for its four feed addresses (ValueLights added)');
 
 // Several shops at once
 const CHEM = ['id,title,link,availability,price,shipping', '9,Paracetamol 500mg Tablets 32,https://track.webgains.com/click.html?product=9,in stock,1.49 GBP,GB::Standard:3.99 GBP',
@@ -66,6 +66,12 @@ ok(r.summary.feeds === 2 && r.summary.feedsFailed === 1 && /403/.test(r.verdict)
 ok(fetched.length === 3 && fetched.every(u => u.startsWith('https://feeds.webgains.example/')), 'only the three Webgains feeds are fetched, no shop website');
 r = await exp.run({ env: { WEBGAINS_CHEMIST4U_FEED_URL: all.WEBGAINS_CHEMIST4U_FEED_URL }, q: 'paracetamol' });
 ok(r.ok && r.summary.feeds === 1 && r.products.length === 1, 'works with just one shop’s feed saved');
+const LAMPS = ['id,title,link,availability,price,shipping', '20,Brushed Chrome Desk Lamp,https://track.webgains.com/click.html?product=20,in stock,24.99 GBP,GB::Next Day:3.95 GBP',
+  '21,LED Desk Lamp Bulb,https://track.webgains.com/click.html?product=21,out of stock,4.99 GBP,'].join('\n') + '\n';
+fetched = [];
+globalThis.fetch = async u => { fetched.push(String(u)); return { ok: true, status: 200, body: bodyOf(LAMPS) }; };
+r = await exp.run({ env: { WEBGAINS_VALUELIGHTS_FEED_URL: 'https://feeds.webgains.example/valuelights.csv' }, q: 'desk lamp' });
+ok(r.ok && r.products.length === 1 && r.products[0].shop === 'ValueLights' && r.products[0].total === 28.94 && fetched.length === 1, 'a ValueLights feed alone works: in-stock desk lamp found with its £3.95 delivery, out-of-stock left out');
 globalThis.fetch = async () => { throw new Error('network down'); };
 r = await exp.run({ env: all, q: 'laptop' });
 ok(r.ok === false && /couldn’t be read/.test(r.error), 'a network failure on every feed is reported, not thrown');
