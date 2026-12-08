@@ -34,4 +34,4 @@ jobs:
           CLOUDFLARE_ACCOUNT_ID: ${{ secrets.CLOUDFLARE_ACCOUNT_ID }}
           D1_DATABASE_ID: ${{ secrets.D1_DATABASE_ID }}
           TRACK_ONLY: ${{ github.event.inputs.only }}
-          TRACKER_WRITE_BUDGET: '60000'
+          TRACKER_WRITE_BUDGET: '40000'   # leaves room for the hourly feeds, scans and visitors inside Cloudflare's free 100,000 writes a day
