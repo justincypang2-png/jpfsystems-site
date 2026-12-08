@@ -18,13 +18,17 @@ const londonNow = (d = new Date()) => { const p = Object.fromEntries(new Intl.Da
   return { date: `${p.year}-${p.month}-${p.day}`, h: +p.hour + +p.minute / 60 }; };
 const dayName = ymd => new Date(ymd + 'T12:00:00Z').toLocaleDateString('en-GB', { weekday: 'short', day: 'numeric', month: 'short', timeZone: 'UTC' });
 
+// A searched word must appear as a whole word (a plural or singular counts), not inside another word: the 8 Dec trials showed
+// "wipes" matching bike fork "Wiper" kits and "kettle" would match "kettlebell". The database query still narrows by LIKE first.
+const stem = w => w.replace(/(ss|sh|ch|x|z)es$/, '$1').replace(/([^s])s$/, '$1');
+export const hasWord = (name, w) => String(name || '').toLowerCase().split(/[^\p{L}\p{N}]+/u).some(t => t === w || stem(t) === stem(w));
+
 // Rank tracked rows for a search. Pure, so it can be tested on its own.
 export function rank(rows, q, now = londonNow()) {
   const words = wordsOf(q); if (!words.length) return [];
   const out = [];
   for (const r of rows) {
-    const name = String(r.name || '').toLowerCase();
-    if (!words.every(w => name.includes(w) || name.includes(w.replace(/s$/, '')))) continue;
+    if (!words.every(w => hasWord(r.name, w))) continue;
     if (isAccessory(r.name, words)) continue;
     // A shop with no stated cut-off is assumed to dispatch orders placed by noon, and the day is marked "probably".
     // A delivery charge given as a range ("from £2.99", "£4.59 to £7.99") makes the total a "from" total.
@@ -52,7 +56,7 @@ export default {
         WHERE t.stock = 'in' AND COALESCE(s.hidden, 0) = 0 AND t.shop IN (SELECT shop FROM tracker_runs WHERE status = 'ok' AND ts >= ?)
           AND (t.last_seen >= ? OR t.shop IN (SELECT shop FROM tracker_runs WHERE status = 'ok' AND method = 'shopify' AND ts >= ?))
           ${like.map(() => 'AND LOWER(t.name) LIKE ?').join(' ')} LIMIT 300`)
-        .bind(since, seen, since, ...like.map(w => '%' + w.replace(/s$/, '') + '%')).all()).results || [];
+        .bind(since, seen, since, ...like.map(w => '%' + stem(w) + '%')).all()).results || [];
       shops = Number(((await env.DB.prepare("SELECT COUNT(DISTINCT r.shop) AS n FROM tracker_runs r JOIN shop_routes s ON s.id = r.shop WHERE r.status = 'ok' AND r.ts >= ? AND COALESCE(s.hidden, 0) = 0").bind(since).all()).results || [])[0]?.n) || 0;
     } catch (e) { return { ok: false, error: 'The tracker’s tables aren’t there yet: run the daily tracker first.' }; }
     const items = rank(rows, q);

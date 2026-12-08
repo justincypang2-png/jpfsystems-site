@@ -32,4 +32,7 @@ const sorted = rank([{ name: 'Blue umbrella', price: 20, delivery: 'next_day', c
 ok(sorted[0].name === 'Blue umbrella' && sorted[1].arrivesLabel === 'Delivery time not known', 'sooner arrival comes first, and unknown delivery times are said plainly');
 const ranged = rank([{ name: 'Saddle pad', price: 20, delivery: 'next_day', cutoff: '', fee: 'from £2.99, free over £50' }], 'saddle pad')[0];
 ok(ranged.feeFrom && ranged.total === 22.99 && ranged.arrivesLabel.startsWith('probably '), 'a delivery charge given as a range says from, and a missing cut-off says probably');
+const by = q => rank([{ name: 'Fork Dust Wiper Upgrade Kit', price: 37 }, { name: 'Battles Alcohol Free Wet Wipes', price: 9.55 }, { name: 'Competition Kettlebell 16kg', price: 40 }, { name: 'Graef Electric Kettle / Black', price: 170 }, { name: 'Reading Glasses', price: 8 }, { name: 'Storage Box', price: 12 }], q).map(i => i.name);
+ok(JSON.stringify(by('wet wipes')) === '["Battles Alcohol Free Wet Wipes"]' && JSON.stringify(by('kettle')) === '["Graef Electric Kettle / Black"]', 'a word inside another word does not match (wipes is not Wiper, kettle is not Kettlebell)');
+ok(by('glass').includes('Reading Glasses') && by('boxes').includes('Storage Box') && by('wipe').includes('Battles Alcohol Free Wet Wipes'), 'plurals and singulars still match (glass/glasses, boxes/box, wipe/wipes)');
 console.log(`\n${pass} passed, ${fail} failed`); if (fail) process.exit(1);
