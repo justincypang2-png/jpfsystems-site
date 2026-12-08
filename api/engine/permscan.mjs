@@ -120,7 +120,9 @@ export async function main() {
     blockedSites: out.filter(x => x.block).length, robotsBlocks: out.filter(x => x.robots === 'blocks').length,
     termsForbid: out.filter(x => x.terms === 'forbids').length, termsLimit: out.filter(x => x.terms === 'limits').length,
     termsSilent: out.filter(x => x.terms === 'silent').length, termsUnknown: out.filter(x => x.terms === 'unknown').length,
-    shops: out.map(x => ({ id: x.id, name: x.name, overall: x.overall, robots: x.robots, block: x.block, terms: x.terms, termsUrl: x.termsUrl, quote: x.quote, homeStatus: x.homeStatus, aiBlocked: x.aiBlocked, directFit: x.directFit })) };
+    // Each shop's full detail (quote, terms page, statuses) lives in its own permscan|<id> row; the summary keeps only
+    // what HQ's overview needs, so it stays well inside the database's statement size however many shops there are.
+    shops: out.map(x => ({ id: x.id, name: x.name, overall: x.overall, directFit: !!x.directFit })) };
   const stmts = out.map(x => `INSERT OR REPLACE INTO lab_cache (k, ts, v) VALUES (${lit('permscan|' + x.id)}, ${lit(x.checked)}, ${lit(JSON.stringify(x))})`);
   stmts.push(`INSERT OR REPLACE INTO lab_cache (k, ts, v) VALUES ('permscan|summary', ${lit(summary.ts)}, ${lit(JSON.stringify(summary))})`);
   stmts.push(`INSERT INTO lab_log (ts, experiment, who, text) VALUES (${lit(summary.ts)}, 'shop-permissions', 'Claude', ${lit(`Permission scan of ${out.length} shops: ${summary.green} allow automated reading, ${summary.red} forbid it, ${summary.amber} unclear (${summary.blockedSites} turn bots away, ${summary.robotsBlocks} block product pages in robots.txt, ${summary.termsForbid} forbid it in their terms).`)})`);
