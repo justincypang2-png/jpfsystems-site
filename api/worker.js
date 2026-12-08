@@ -392,6 +392,16 @@ const app = {
     // ---------- watchdog: health of every part, problems and fixes, ideas waiting for the founder ----------
     // ---------- what's running: every background machine, its last run and whether it's overdue ----------
     // Read-only, built from the rows each machine writes anyway, so it stays truthful even when saves are capped.
+    // The Progress sheet, as data and as a spreadsheet file (newest first)
+    if ((url.pathname === '/stats' || url.pathname === '/stats.csv') && req.method === 'GET') {
+      let rows = [];
+      try { rows = (await env.DB.prepare('SELECT * FROM daily_stats ORDER BY day DESC LIMIT 400').all()).results || []; } catch {}
+      if (url.pathname === '/stats') return new Response(JSON.stringify({ rows }), { headers: { 'Content-Type': 'application/json', 'Access-Control-Allow-Origin': '*', 'Cache-Control': 'public, max-age=300' } });
+      const cols = rows.length ? Object.keys(rows[0]) : ['day'];
+      const csv = '\ufeff' + [cols.join(','), ...rows.map(r => cols.map(k => r[k] ?? '').join(','))].join('\r\n');
+      return new Response(csv, { headers: { 'Content-Type': 'text/csv; charset=utf-8', 'Content-Disposition': 'attachment; filename="nolag-progress.csv"', 'Access-Control-Allow-Origin': '*' } });
+    }
+
     if (url.pathname === '/modules' && req.method === 'GET') {
       const reply = b => new Response(JSON.stringify(b), { headers: { 'Content-Type': 'application/json', 'Access-Control-Allow-Origin': '*', 'Cache-Control': 'public, max-age=60' } });
       const one = async (sql) => { try { return (((await env.DB.prepare(sql).all()).results || [])[0] || {}).t || null; } catch { return null; } };
@@ -571,8 +581,33 @@ async function runChecks(env, ctx, app) {
 async function lastRunTime(env) {
   try { return ((await env.DB.prepare("SELECT MAX(ts) AS t FROM checks WHERE name != 'deep'").all()).results[0] || {}).t || null; } catch { return null; }
 }
+// ---------- the Progress sheet: one row per day, written by the watchdog, downloadable as a spreadsheet ----------
+const STAT_COLS = ['vendors', 'green', 'fact_checked', 'engine_products', 'engine_shops', 'price_rows', 'direct_shops', 'searches', 'shop_clicks', 'overseas'];
+async function dailyStats(env) {
+  const day = londonNow().date;
+  try {
+    const got = (await env.DB.prepare('SELECT day FROM daily_stats WHERE day = ?').bind(day).all()).results || [];
+    if (got.length) return; // today's row already written
+    const n = async sql => { try { return Number((((await env.DB.prepare(sql).all()).results || [])[0] || {}).n) || 0; } catch { return 0; } };
+    const row = [
+      await n('SELECT COUNT(*) AS n FROM shop_routes'),
+      await n(`SELECT COUNT(*) AS n FROM lab_cache WHERE k LIKE 'permscan|%' AND k != 'permscan|summary' AND v LIKE '%"overall":"green"%'`),
+      await n(`SELECT COUNT(*) AS n FROM shop_routes WHERE status != 'candidate'`),
+      await n('SELECT COUNT(*) AS n FROM tracked_products'),
+      await n(`SELECT COUNT(DISTINCT shop) AS n FROM tracked_products WHERE stock != 'gone'`),
+      await n('SELECT COUNT(*) AS n FROM tracked_prices'),
+      await n(`SELECT COUNT(*) AS n FROM direct_shops WHERE status = 'live'`),
+      await n(`SELECT COUNT(*) AS n FROM events WHERE kind = 'search' AND ts >= '${day}'`),
+      await n(`SELECT COUNT(*) AS n FROM events WHERE kind = 'shop' AND ts >= '${day}'`),
+      await n('SELECT COUNT(*) AS n FROM suppliers'),
+    ];
+    await env.DB.prepare(`INSERT OR IGNORE INTO daily_stats (day, ${STAT_COLS.join(', ')}) VALUES (?, ${STAT_COLS.map(() => '?').join(', ')})`).bind(day, ...row).run();
+  } catch { /* table missing or saves refused today: tries again on the next watchdog run */ }
+}
+
 async function watchdog(env, ctx, app) {
   const checks = await runChecks(env, ctx, app), ts = new Date().toISOString(), run = ts.slice(0, 16);
+  await dailyStats(env); // the Progress sheet: writes today's row once, the first time the watchdog runs after midnight
   const db = env.DB, stmts = checks.map(c => db.prepare('INSERT INTO checks (ts, run, name, status, ms, detail, fixed) VALUES (?, ?, ?, ?, ?, ?, ?)')
     .bind(ts, run, c.name, c.status, c.ms, c.detail || '', c.fixed || null));
   const open = Object.fromEntries(((await db.prepare("SELECT id, name FROM incidents WHERE status = 'open'").all()).results || []).map(r => [r.name, r.id]));

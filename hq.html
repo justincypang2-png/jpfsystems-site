@@ -125,6 +125,9 @@ iframe{width:100%;height:calc(100vh - 170px);min-height:600px;border:1px solid v
   <h2>What’s running</h2>
   <p class="sub">Every background machine, where it runs, and when it last left a mark. On a day when the free plan refuses saves, machines run but can’t leave marks, so they read late until midnight.</p>
   <div class="list" id="machines"><p class="empty">Loading…</p></div>
+  <h2>Progress</h2>
+  <p class="sub">One row per day, written automatically after midnight. <a id="statscsv" href="#">Download as a spreadsheet (CSV)</a> — opens in Excel or Numbers.</p>
+  <div class="list" id="progress"><p class="empty">Loading…</p></div>
   <h2>Problems and fixes</h2>
   <p class="sub">What broke, what the watchdog did about it, and whether it’s working again.</p>
   <ul class="list" id="incidents"></ul>
@@ -296,7 +299,7 @@ async function load(run){
   const [h,s,t]=await Promise.all([j(API+'/health'+(run?'?run=1':'')).catch(()=>null), j(API+'/status').catch(()=>null), j('data/todo.json?'+Date.now()).catch(()=>null)]);
   H=h; S=s; TODO=t;
   if(!H){ $('pill').className='pill fail'; $('pill').textContent='Engine not answering'; $('ov-head').textContent='The engine didn’t answer'; $('ov-head').className='fail'; $('when').textContent='Couldn’t reach '+API+'. If a deploy just ran, try again in a minute.'; return; }
-  drawTop(); drawOverview(); drawHealth(); drawMachines(); drawIdeas(); drawNeeds(); drawSettings();
+  drawTop(); drawOverview(); drawHealth(); drawMachines(); drawProgress(); drawIdeas(); drawNeeds(); drawSettings();
 }
 // Searches nobody clicked (published from the Sandbox, 7 Dec)
 async function loadNoClick(){
@@ -367,6 +370,17 @@ function drawOverview(){
 }
 
 // ---------- health ----------
+async function drawProgress(){
+  $('statscsv').href=API+'/stats.csv';
+  try{
+    const j=await (await fetch(API+'/stats',{cache:'no-store'})).json();
+    if(!j.rows||!j.rows.length){ $('progress').innerHTML='<p class="empty">The first row is written tonight, just after midnight.</p>'; return; }
+    const cols=[['day','Day'],['vendors','Vendors'],['green','Green'],['engine_products','Engine products'],['engine_shops','Engine shops'],['price_rows','Price history'],['direct_shops','Shops signed up'],['searches','Searches'],['shop_clicks','Clicks to shops']];
+    $('progress').innerHTML=`<table class="stack"><thead><tr>${cols.map(c=>`<th>${c[1]}</th>`).join('')}</tr></thead><tbody>${
+      j.rows.slice(0,30).map(r=>`<tr>${cols.map(c=>`<td data-l="${c[1]}">${esc(String(r[c[0]]??''))}</td>`).join('')}</tr>`).join('')
+    }</tbody></table>`;
+  }catch(e){ $('progress').innerHTML='<p class="empty">Couldn’t load (the engine didn’t answer).</p>'; }
+}
 async function drawMachines(){
   try{
     const j=await (await fetch(API+'/modules',{cache:'no-store'})).json();
