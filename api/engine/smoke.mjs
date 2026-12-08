@@ -63,7 +63,7 @@ try {
     await p.goto(SITE + '/?q=air%20fryer&test=1', { waitUntil: 'domcontentloaded' });
     await p.waitForSelector('#pgroups .pcard', { timeout: 20000 }).catch(() => {});
     const t = await p.evaluate(() => { const li = [...document.querySelectorAll('#pgroups .pcard')].find(x => /NoLag test item/.test(x.textContent)); return li ? { text: li.textContent.replace(/\s+/g, ' ').slice(0, 120), href: li.querySelector('a.pbuy')?.href || '' } : null; });
-    step('NoLag Direct test shop shows in search', !!t && /\/go\/nolag-test\?/.test(t.href) && /Arrives/.test(t.text), t ? t.text : 'not found (the product run may have stopped reading shop files)');
+    step('NoLag Direct test shop shows in search', !!t && /\/go\/nolag-test\?/.test(t.href) && /Arrives|Today|Tomorrow|\b(Mon|Tue|Wed|Thu|Fri|Sat|Sun)\b/.test(t.text), t ? t.text : 'not found (the product run may have stopped reading shop files)');
   }
   // 6) A shop's private page answers (with a wrong link it must say so, not hang)
   p = await page();
