@@ -48,6 +48,12 @@ export function brandWords(name, q = '') {
   return String(name || '').toLowerCase().split(/[^a-z0-9]+/).filter(Boolean).slice(0, 4).filter(w => /^[a-z]{3,}$/.test(w) && !FILLER.has(w) && !skip.has(w));
 }
 export const sameBrand = (a, b, q) => { const bw = new Set(brandWords(b, q)); return brandWords(a, q).some(w => bw.has(w)); };
+// Too cheap to be the same thing (added 8 Dec after the 07:17 "perfume gift set" trial): a 15ml offer from China was paired with a
+// 15ml UK perfume for an £88.20 "saving". Same size doesn't make it the same perfume. When the overseas offer costs under a third of
+// the UK offer it is paired with (the same line the lab already uses for "too cheap to be the product"), the pair now also needs a
+// shared brand word. 500g of matcha at £22 against £60 (37%) still pairs by weight alone.
+export const TOO_CHEAP_SHARE = 1 / 3;
+const believable = (o, u, q) => o.total >= u.total * TOO_CHEAP_SHARE || sameBrand(o.name, u.name, q);
 export function sameSizePairs(abroad, uk, q = '') {
   const ukBySize = new Map(), ukByModel = new Map();
   for (const o of uk) {
@@ -58,11 +64,11 @@ export function sameSizePairs(abroad, uk, q = '') {
   const pair = (o, u, label, by) => ({ size: label, by, abroad: o, uk: u, save: Math.round((u.total - o.total) * 100) / 100 });
   return abroad.map(o => {
     const k = sizeKey(o.name);
-    const u = k && ukBySize.has(k) && (specOnly(k) ? ukBySize.get(k).find(x => sameBrand(o.name, x.name, q)) : ukBySize.get(k)[0]);
+    const u = k && ukBySize.has(k) && (specOnly(k) ? ukBySize.get(k).find(x => sameBrand(o.name, x.name, q)) : ukBySize.get(k).find(x => believable(o, x, q)));
     if (u) return pair(o, u, k, 'size');
     for (const m of modelKeys(o.name)) {
       const um = ukByModel.get(m), uk = um && sizeKey(um.name);
-      if (um && (!k || !uk || uk === k)) return pair(o, um, 'model ' + m.toUpperCase(), 'model');
+      if (um && (!k || !uk || uk === k) && believable(o, um, q)) return pair(o, um, 'model ' + m.toUpperCase(), 'model');
     }
     return null;
   }).filter(Boolean).sort((a, b) => b.save - a.save);

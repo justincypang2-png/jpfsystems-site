@@ -77,6 +77,9 @@ ok(sz.modelKeys('Sony WH-1000XM5 Wireless Headphones BT5.3 2024').join() === 'wh
 { const uk = [{ name: 'Russell Hobbs kettle 3L', total: 30 }, { name: 'Matcha powder 500g ceremonial', total: 60 }], ab = [{ name: 'Electric kettle 3L stainless', total: 25 }, { name: 'Japanese matcha 500g', total: 22 }];
   const ps = sz.sameSizePairs(ab, uk, 'kettle');
   ok(ps.length === 1 && ps[0].size === '500g', 'a 3L kettle with no shared brand is not paired with a different 3L kettle; 500g of matcha still pairs by weight alone'); }
+{ const uk = [{ name: 'Chanel Chance Eau Tendre perfume 15ml', total: 95 }, { name: 'Dior Sauvage perfume gift set 15ml', total: 70 }], ab = [{ name: 'Perfume gift set 15ml women floral', total: 6.8 }, { name: 'DIOR Sauvage 15ml gift set', total: 40 }];
+  const ps = sz.sameSizePairs(ab, uk, 'perfume gift set');
+  ok(ps.length === 1 && ps[0].abroad.name.startsWith('DIOR') && ps[0].uk.name.startsWith('Dior') && ps[0].save === 30, 'a £6.80 15ml perfume is not paired with a £95 15ml Chanel (under a third of its price, no shared brand); the same-brand Dior pair still counts (£30 less)'); }
 ok(sz.modelKeys('HDMI 2.1 cable 8K 96Gbps 48Gbps 120Hz 2m').length === 0 && sz.modelKeys('Ugreen HD140 cable 96Gbps').join() === 'hd140', 'speeds like 96Gbps and 48Gbps are specs, not model numbers; a real model (HD140) still counts');
 ok(!sz.worthIt({ save: 0.61, uk: { total: 5 } }) && !sz.worthIt({ save: 3.5, uk: { total: 60 } }) && sz.worthIt({ save: 5.03, uk: { total: 30 } }), 'worth it needs at least £3 and 10%: 61p no, £3.50 off £60 no, £5.03 off £30 yes');
 EBAY.CN.push(item('Air fryer rubber feet set of 4', 3, 'CN', 1), item('Air fryer 2L mini', 8, 'CN', 1));
