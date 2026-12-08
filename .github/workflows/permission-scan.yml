@@ -6,7 +6,7 @@ name: Permission scan
 on:
   workflow_dispatch: {}
   schedule:
-    - cron: '23 6 * * 1'
+    - cron: '23 5 * * *'   # daily: new candidate shops get their permission answer within a day
 jobs:
   scan:
     runs-on: ubuntu-latest
