@@ -60,4 +60,9 @@ const sh = buildIndex([{ rid: 3, name: 'Fork Dust Wiper Kit' }, { rid: 9, name: 
 const look = w => lookup(Object.fromEntries(sh.map((v, i) => [i, v])), w);
 ok(JSON.stringify(look(['wipes'])) === '[9]' && JSON.stringify(look(['usbc', 'cable'])) === '[40]' && JSON.stringify(look(['usb'])) === '[40]' && JSON.stringify(look(['glass'])) === '[1000]' && look(['kit', 'wipes']).length === 0, 'the index keeps whole words and plurals the same way the search does (wipes is not Wiper, usb finds USB-C, glass finds Glasses)');
 ok(keysOf('A b USB C').has('usbc') && !keysOf('A b').size, 'one- and two-letter words are not indexed, plug types are');
+// The database refuses saves (daily limit): a search with a stale index still answers, from a fresh index it couldn't save
+db.prepare("DELETE FROM lab_cache WHERE k LIKE 'own-index:%'").run();
+const failingDB = { prepare: D1.prepare, batch() { throw new Error('exceeded daily row write limit'); } };
+const rCap = await own.run({ env: { DB: failingDB }, q: 'umbrella' });
+ok(rCap.ok && rCap.items.length >= 2, 'when the database refuses saves, search still answers from a fresh unsaved index');
 console.log(`\n${pass} passed, ${fail} failed`); if (fail) process.exit(1);

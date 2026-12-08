@@ -72,7 +72,9 @@ async function indexedIds(env, words, lastRun) {
     const now = new Date().toISOString();
     const put = (k, v) => env.DB.prepare('INSERT OR REPLACE INTO lab_cache (k, ts, v) VALUES (?, ?, ?)').bind(k, now, v);
     const stmts = [...shards.map((v, i) => put(IDX + i, v)), put(IDX + 'meta', JSON.stringify({ built: now, from: lastRun, products: rows.length, bytes: shards.reduce((a, s) => a + s.length, 0) }))];
-    if (env.DB.batch) await env.DB.batch(stmts); else for (const st of stmts) await st.run();
+    // If the database is refusing saves (the free plan's daily limit), the fresh index still works from memory for this
+    // search; it just isn't kept, and is rebuilt on the next search until a save succeeds.
+    try { if (env.DB.batch) await env.DB.batch(stmts); else for (const st of stmts) await st.run(); } catch {}
     got = Object.fromEntries(shards.map((v, i) => [IDX + i, v])); built = true;
   }
   return { ids: lookup(Object.fromEntries(need.map(n => [n, got[IDX + n]])), words), built };
