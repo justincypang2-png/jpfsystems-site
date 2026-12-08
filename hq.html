@@ -122,6 +122,9 @@ iframe{width:100%;height:calc(100vh - 170px);min-height:600px;border:1px solid v
   <h1 id="h-health">Health</h1>
   <p class="sub">Every part is checked every 30 minutes, and the whole site is tested in a real browser every night. Each strip is the last 24 hours: green working, amber watch, red broken.</p>
   <div class="list" id="parts"><p class="empty">Loading…</p></div>
+  <h2>What’s running</h2>
+  <p class="sub">Every background machine, where it runs, and when it last left a mark. On a day when the free plan refuses saves, machines run but can’t leave marks, so they read late until midnight.</p>
+  <div class="list" id="machines"><p class="empty">Loading…</p></div>
   <h2>Problems and fixes</h2>
   <p class="sub">What broke, what the watchdog did about it, and whether it’s working again.</p>
   <ul class="list" id="incidents"></ul>
@@ -364,6 +367,16 @@ function drawOverview(){
 }
 
 // ---------- health ----------
+async function drawMachines(){
+  try{
+    const j=await (await fetch(API+'/modules',{cache:'no-store'})).json();
+    const ago=m=>m==null?'never yet':m<2?'just now':m<60?m+' min ago':m<2880?Math.round(m/60)+' h ago':Math.round(m/1440)+' days ago';
+    const dot={ok:'ok',late:'warn',overdue:'bad',never:'bad'};
+    $('machines').innerHTML=`<table class="stack"><thead><tr><th>Machine</th><th>Runs on</th><th>Last mark</th></tr></thead><tbody>${
+      j.modules.map(m=>`<tr><td data-l="Machine"><span class="st ${dot[m.status]||''}">${m.status==='ok'?'OK':m.status==='late'?'Late':m.status==='overdue'?'Overdue':'Never'}</span> ${esc(m.name)}</td><td data-l="Runs on">${esc(m.where)}</td><td data-l="Last mark">${esc(ago(m.ageMin))}</td></tr>`).join('')
+    }</tbody></table>`;
+  }catch(e){ $('machines').innerHTML='<p class="empty">Couldn’t load (the engine didn’t answer).</p>'; }
+}
 function drawHealth(){
   const c=H.checks||[];
   $('parts').innerHTML=c.length?c.map(x=>{ const h=x.history||[], cells=Array(Math.max(0,48-h.length)).fill('').concat(h);
