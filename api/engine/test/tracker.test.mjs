@@ -148,10 +148,20 @@ ok(n.removed === 0 && db.prepare("SELECT stock FROM tracked_products WHERE id = 
 // the daily database allowance: a big new shop is loaded over several runs, and changes come before new products
 const bigShop = { id: 'bigshop', name: 'Big', site: 'https://big.test' };
 const bigList = Array.from({ length: 30 }, (_, i) => T.shopifyItem(prod(1000 + i, 10 + i), 'https://big.test'));
-n = await T.save(bigShop, { shop: 'bigshop', method: 'shopify', status: 'ok', complete: true, items: bigList }, '2026-12-07T03:00:00.000Z', 21);
+n = await T.save(bigShop, { shop: 'bigshop', method: 'shopify', status: 'ok', complete: true, items: bigList }, '2026-12-07T03:00:00.000Z', 50);
 ok(n.added === 10 && n.skipped === 20 && /held back/.test(db.prepare("SELECT note FROM tracker_runs ORDER BY id DESC").get().note), 'over the allowance: 10 of 30 new products saved, the rest held back and noted');
-bigList[0].price = 1; n = await T.save(bigShop, { shop: 'bigshop', method: 'shopify', status: 'ok', complete: true, items: bigList }, '2026-12-08T03:00:00.000Z', 21);
+bigList[0].price = 1; n = await T.save(bigShop, { shop: 'bigshop', method: 'shopify', status: 'ok', complete: true, items: bigList }, '2026-12-08T03:00:00.000Z', 50);
 ok(n.changed === 1 && n.added === 9 && n.removed === 0, 'next run: the price change first, then the next new products, and nothing marked gone while some are held back');
+// Cloudflare counts each index entry as a row written: the costs must match the real indexes, or the allowance is overspent
+// (on 8 and 9 Dec 2026 a "40,000 row" run really wrote about 100,000 and used up the whole day's database allowance)
+const idx = t => db.prepare(`PRAGMA index_list(${t})`).all().length;
+ok(T.COST.fresh === (1 + idx('tracked_products')) + (1 + idx('tracked_prices')) && T.COST.change === 2 + (1 + idx('tracked_prices')) && T.COST.refresh === 2,
+  'write costs count index entries the way Cloudflare does (new product 5, change 4, refresh 2)');
+const tiny = Array.from({ length: 5 }, (_, i) => T.shopifyItem(prod(2000 + i, 10 + i), 'https://tiny.test'));
+n = await T.save({ id: 'tinyshop', name: 'Tiny', site: 'https://tiny.test' }, { shop: 'tinyshop', method: 'shopify', status: 'ok', complete: true, items: tiny }, '2026-12-09T03:00:00.000Z', 12);
+ok(n.added === 2 && n.used <= 12 + T.COST.run, 'a small allowance is never overspent');
+tiny.forEach(t => t.price += 1); n = await T.save({ id: 'tinyshop', name: 'Tiny', site: 'https://tiny.test' }, { shop: 'tinyshop', method: 'shopify', status: 'ok', complete: true, items: tiny }, '2026-12-10T03:00:00.000Z', 4);
+ok(n.changed === 1 && n.skipped >= 1, 'changes are limited by the allowance too (they used to be saved without limit)');
 
 // ---------- which shops ----------
 const scan = (id, overall, daysOld = 1) => db.prepare('INSERT OR REPLACE INTO lab_cache (k, ts, v) VALUES (?, ?, ?)').run('permscan|' + id, new Date().toISOString(), JSON.stringify({ id, overall, checked: new Date(Date.now() - daysOld * 864e5).toISOString() }));

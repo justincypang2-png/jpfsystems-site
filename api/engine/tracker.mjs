@@ -89,7 +89,8 @@ export const sliceForToday = (list, max, day = Math.floor(Date.now() / 864e5)) =
 
 // ---------- database ----------
 const lit = v => v == null || v === '' ? 'NULL' : typeof v === 'number' ? (Number.isFinite(v) ? String(v) : 'NULL') : "'" + String(v).replace(/\u0000/g, '').replace(/'/g, "''") + "'";
-let local = null;
+let local = null, written = 0;
+export const rowsWritten = () => written;
 async function d1(sql) {
   if (env.LOCAL_DB) {
     if (!local) { const { DatabaseSync } = await import('node:sqlite'); local = new DatabaseSync(env.LOCAL_DB); }
@@ -100,6 +101,7 @@ async function d1(sql) {
     method: 'POST', headers: { Authorization: `Bearer ${env.CLOUDFLARE_API_TOKEN}`, 'Content-Type': 'application/json' }, body: JSON.stringify({ sql }) });
   const j = await res.json().catch(() => ({}));
   if (!res.ok || !j.success) throw new Error('D1: ' + JSON.stringify(j.errors || res.status).slice(0, 300));
+  for (const r of j.result || []) written += Number(r?.meta?.rows_written) || 0; // what Cloudflare itself counts (index entries included)
   return (j.result || []).at(-1)?.results || [];
 }
 async function run(statements) { let chunk = ''; for (const s of statements) { if (chunk.length + s.length > 90000) { await d1(chunk); chunk = ''; } chunk += s + ';\n'; } if (chunk) await d1(chunk); }
@@ -193,6 +195,10 @@ export async function trackShop(shop, { now = new Date().toISOString() } = {}) {
 // whose last_seen is refreshed when read (at most 400 a day per shop), because those shops are read in daily slices.
 // Each run has an allowance (TRACKER_WRITE_BUDGET rows, default 6,000): changes come first, then new products; a big new shop
 // is loaded over several days.
+// Cloudflare counts every index entry it touches as another row written, so each kind of save is counted at its real cost:
+// a new product is its row + 2 index entries (id, shop/last_seen) + a price row + 1 index entry = 5; a change is 2 + 2 = 4;
+// a refresh (last_seen moves, so its index entry moves) is 2; marking an item gone is 1; the run row is 1.
+export const COST = { fresh: 5, change: 4, refresh: 2, gone: 1, run: 1 };
 export const WRITE_BUDGET = Number(env.TRACKER_WRITE_BUDGET || 6000);
 export async function save(shop, res, now, budget = WRITE_BUDGET) {
   const have = new Map((await d1(`SELECT id, name, url, price, stock FROM tracked_products WHERE shop = ${lit(shop.id)}`)).map(r => [r.id, r]));
@@ -209,23 +215,24 @@ export async function save(shop, res, now, budget = WRITE_BUDGET) {
     else if (old.name !== it.name || old.url !== it.url || res.method === 'sitemap') refresh.push(`UPDATE tracked_products SET ${cols}, last_seen = ${lit(now)} WHERE id = ${lit(id)}`);
   }
   const st = []; let used = 0, skipped = 0;
-  for (const c of changes) { st.push(...c); used += 2; }
-  for (const r of refresh) { if (used + 1 > budget) { skipped++; continue; } st.push(r); used++; }
+  let changed = 0;
+  for (const c of changes) { if (used + COST.change > budget) { skipped++; continue; } st.push(...c); used += COST.change; changed++; }
+  for (const r of refresh) { if (used + COST.refresh > budget) { skipped++; continue; } st.push(r); used += COST.refresh; }
   let added = 0;
-  for (const f of fresh) { if (used + 2 > budget) { skipped++; continue; } st.push(...f); used += 2; added++; }
+  for (const f of fresh) { if (used + COST.fresh > budget) { skipped++; continue; } st.push(...f); used += COST.fresh; added++; }
   // Only a full, good read (with nothing held back for the allowance) marks missing items as gone. A shop that refused, failed or
   // was read in part keeps its last list (its prices go stale and the search leaves them out).
   let removed = 0;
   if (res.status === 'ok' && res.complete && !skipped) {
     const gone = [...have.keys()].filter(id => !seen.has(id) && have.get(id).stock !== 'gone');
-    if (used + gone.length <= budget) { removed = gone.length; used += gone.length;
+    if (used + gone.length * COST.gone <= budget) { removed = gone.length; used += gone.length * COST.gone;
       for (let i = 0; i < gone.length; i += 400) st.push(`UPDATE tracked_products SET stock = 'gone', last_changed = ${lit(now)} WHERE id IN (${gone.slice(i, i + 400).map(lit).join(', ')})`); }
     else skipped += gone.length;
   }
   const note = [res.note, skipped ? `${skipped} updates held back to keep within the daily database allowance; they follow on the next runs` : ''].filter(Boolean).join('; ');
-  st.push(`INSERT INTO tracker_runs (ts, shop, method, status, found, added, changed, removed, note) VALUES (${[now, shop.id, res.method, res.status, res.items.length, added, changes.length, removed, note || null].map(lit).join(', ')})`);
+  st.push(`INSERT INTO tracker_runs (ts, shop, method, status, found, added, changed, removed, note) VALUES (${[now, shop.id, res.method, res.status, res.items.length, added, changed, removed, note || null].map(lit).join(', ')})`);
   await run(st);
-  return { found: res.items.length, added, changed: changes.length, removed, writes: st.length, used: used + 1, skipped };
+  return { found: res.items.length, added, changed, removed, writes: st.length, used: used + COST.run, skipped };
 }
 
 // ---------- which shops ----------
@@ -249,17 +256,20 @@ export async function main() {
   // The order rotates with the day, so if a run ever runs out of time, a different set of shops goes first tomorrow.
   const day = Math.floor(Date.now() / 864e5);
   shops = shops.map((s, i) => [spread(s.id + day), s]).sort((a, b) => a[0] - b[0]).map(x => x[1]);
-  const now = new Date().toISOString(), lines = []; let total = 0, refused = 0, budget = WRITE_BUDGET, stop = false;
-  console.log(`Tracking ${shops.length} shops whose rules allow it (database allowance this run: ${budget} rows)`);
+  const now = new Date().toISOString(), lines = []; let total = 0, refused = 0, used = 0, stop = false, spent = false;
+  const start = written, left = () => WRITE_BUDGET - Math.max(used, written - start);
+  console.log(`Tracking ${shops.length} shops whose rules allow it (database allowance this run: ${WRITE_BUDGET} rows)`);
   // Four shops are read at a time. Each shop still gets one request every 1.5 seconds, from its own reader.
   let i = 0;
   const worker = async () => {
     while (i < shops.length && !stop) {
+      // The allowance is spent (by our own count or by Cloudflare's, whichever is higher): stop, so the rest of NoLag keeps its writes
+      if (left() <= 0) { if (!spent) { spent = true; console.log(`This run's database allowance (${WRITE_BUDGET} rows) is used up; ${shops.length - i} shops follow on the next run.`); } return; }
       const shop = shops[i++]; const t0 = Date.now();
       try {
         const res = await trackShop(shop, { now });
-        const n = await save(shop, res, now, Math.max(budget, 1));
-        budget -= n.used; total += n.found; if (res.status === 'refused') refused++;
+        const n = await save(shop, res, now, Math.max(left(), 1));
+        used += n.used; total += n.found; if (res.status === 'refused') refused++;
         const line = `${shop.name}: ${res.status} via ${res.method}, ${n.found} products (${n.added} new, ${n.changed} changed, ${n.removed} gone) in ${Math.round((Date.now() - t0) / 1000)} s${res.note ? ' — ' + res.note : ''}`;
         lines.push(line); console.log(line);
       } catch (e) {
@@ -270,6 +280,7 @@ export async function main() {
   };
   await Promise.all([worker(), worker(), worker(), worker()]);
   if (stop) process.exit(1);
+  console.log(`Rows written this run: about ${Math.max(used, written - start)} (allowance ${WRITE_BUDGET})`);
   await run([`INSERT INTO lab_log (ts, experiment, who, text) VALUES (${lit(new Date().toISOString())}, 'own-engine', 'Tracker', ${lit(`Daily tracker read ${shops.length} shops whose rules allow it: ${total} products tracked${refused ? `, ${refused} shops turned NoLag away and were left alone` : ''}.`)})`]);
 }
 
