@@ -279,7 +279,9 @@ export async function main() {
     }
   };
   await Promise.all([worker(), worker(), worker(), worker()]);
-  if (stop) process.exit(1);
+  // Stopping because Cloudflare's daily write limit is reached is expected behaviour, not a failure:
+  // the run ends cleanly (green in Actions) and the remaining shops follow after midnight UTC.
+  if (stop) { console.log('Stopped cleanly at the daily database limit; the remaining shops follow after midnight UTC.'); return; }
   console.log(`Rows written this run: about ${Math.max(used, written - start)} (allowance ${WRITE_BUDGET})`);
   await run([`INSERT INTO lab_log (ts, experiment, who, text) VALUES (${lit(new Date().toISOString())}, 'own-engine', 'Tracker', ${lit(`Daily tracker read ${shops.length} shops whose rules allow it: ${total} products tracked${refused ? `, ${refused} shops turned NoLag away and were left alone` : ''}.`)})`]);
 }
