@@ -64,14 +64,19 @@ async function indexedIds(env, words, lastRun) {
   const keys = [IDX + 'meta', ...need.map(n => IDX + n)];
   let got = Object.fromEntries(((await env.DB.prepare(`SELECT k, v FROM lab_cache WHERE k IN (${keys.map(() => '?').join(',')})`).bind(...keys).all()).results || []).map(r => [r.k, r.v]));
   let meta = null; try { meta = JSON.parse(got[IDX + 'meta'] || 'null'); } catch {}
+  // 10 Dec: the tracker stamps every shop with the time its run STARTED, but keeps adding products for a while after. The
+  // 9 Dec index was built 8 minutes into a run and held 55,532 of the 64,402 products, so a "kettle" search missed Lakeland's
+  // 13 next-day kettles from £20.83 and showed £135 as the best. So the index also notes the newest product number it saw, and
+  // is rebuilt when a newer product exists (reading the newest row number costs one database read).
+  const maxRid = Number(((await env.DB.prepare('SELECT MAX(rowid) AS m FROM tracked_products').all()).results || [])[0]?.m) || 0;
   let built = false;
-  if (!meta || meta.from !== lastRun || Date.now() - Date.parse(meta.built) > MAX_IDX_AGE) {
+  if (!meta || meta.from !== lastRun || !(meta.maxRid >= maxRid) || Date.now() - Date.parse(meta.built) > MAX_IDX_AGE) {
     const rows = (await env.DB.prepare("SELECT rowid AS rid, name FROM tracked_products WHERE stock = 'in'").all()).results || [];
     const shards = buildIndex(rows);
     if (shards.some(s => s.length > MAX_SHARD)) return { ids: null };
     const now = new Date().toISOString();
     const put = (k, v) => env.DB.prepare('INSERT OR REPLACE INTO lab_cache (k, ts, v) VALUES (?, ?, ?)').bind(k, now, v);
-    const stmts = [...shards.map((v, i) => put(IDX + i, v)), put(IDX + 'meta', JSON.stringify({ built: now, from: lastRun, products: rows.length, bytes: shards.reduce((a, s) => a + s.length, 0) }))];
+    const stmts = [...shards.map((v, i) => put(IDX + i, v)), put(IDX + 'meta', JSON.stringify({ built: now, from: lastRun, maxRid, products: rows.length, bytes: shards.reduce((a, s) => a + s.length, 0) }))];
     // If the database is refusing saves (the free plan's daily limit), the fresh index still works from memory for this
     // search; it just isn't kept, and is rebuilt on the next search until a save succeeds.
     try { if (env.DB.batch) await env.DB.batch(stmts); else for (const st of stmts) await st.run(); } catch {}

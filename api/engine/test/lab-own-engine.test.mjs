@@ -50,10 +50,13 @@ const again = await own.run({ env: { DB: D1 }, q: 'umbrella' });
 ok(again.summary.indexed && !again.summary.indexBuilt && JSON.stringify(again.items.map(i => i.name).sort()) === JSON.stringify(r.items.map(i => i.name).sort()), 'a later search reuses the index and finds exactly what the full read found');
 add('uh:7', 'uh', 'Travel umbrella, red', 12);
 const stale = await own.run({ env: { DB: D1 }, q: 'travel umbrella' });
-ok(stale.summary.found === 0 && !stale.summary.indexBuilt, 'a product added without a new tracker run waits for the next index (the tracker is what adds products)');
+ok(stale.summary.indexBuilt && stale.items.map(i => i.name).join() === 'Travel umbrella, red', 'a product the tracker adds after the index was built (same run, still writing) is found: the index is rebuilt');
+const steady = await own.run({ env: { DB: D1 }, q: 'travel umbrella' });
+ok(!steady.summary.indexBuilt && steady.summary.found === 1, 'with no newer products, the next search reuses the index instead of rebuilding');
 db.prepare("INSERT INTO tracker_runs (ts, shop, method, status, found) VALUES (?, 'uh', 'shopify', 'ok', 7)").run(new Date(Date.now() + 1000).toISOString());
+add('uh:8', 'uh', 'Travel umbrella, blue', 13);
 const fresh = await own.run({ env: { DB: D1 }, q: 'travel umbrella' });
-ok(fresh.summary.indexBuilt && fresh.items.map(i => i.name).join() === 'Travel umbrella, red', 'a new tracker run rebuilds the index, so new products are found');
+ok(fresh.summary.indexBuilt && fresh.items.map(i => i.name).sort().join() === 'Travel umbrella, blue,Travel umbrella, red', 'a new tracker run rebuilds the index, so new products are found');
 // A shop whose delivery time NoLag doesn't know: the verdict says so plainly instead of "arrives Delivery time not known".
 db.prepare("INSERT INTO shop_routes (id, name, site) VALUES ('nk', 'Cable Barn', 'https://nk.test')").run();
 add('nk:1', 'nk', 'HDMI cable 5m', 13.2);
