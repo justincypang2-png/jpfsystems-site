@@ -120,7 +120,9 @@ export const otherThing = (name, words) => {
 // "Wahl Professional Afro One Pik Hair Dryer Attachment" (£8.98 with delivery) first, ahead of real hair dryers from £13.99.
 // And a brush, cage or bolts made for it: the 12:17 "water bottle" trial on 10 Dec listed Lakeland's "LoofCo Water Bottle Brush" and
 // Biketart's "Water Bottle Cage Bolts" among the bottles.
-const GOES_WITH = /\b(cleaners?|cleaning|cookbooks?|recipes?|moulds?|molds?|bungs?|skewers?|attachments?|nozzles?|diffusers?|concentrators?|brush|brushes|cages?|bolts?)\b/g;
+// And an amplifier or DAC made for it: the 15:17 "headphones" trial on 10 Dec counted 5 of Peter Tyson's "Headphone Amplifier" and
+// "DAC & Headphone Amp" boxes (£49 to £1,299) among the headphones. "amp" alone is left alone: it is also a bike light and a dart name.
+const GOES_WITH = /\b(cleaners?|cleaning|cookbooks?|recipes?|moulds?|molds?|bungs?|skewers?|attachments?|nozzles?|diffusers?|concentrators?|brush|brushes|cages?|bolts?|amplifiers?|dacs?)\b/g;
 const MACHINE_CLEANER = /\b(vacuum|steam|carpet|window|floor|pool)\s+cleaners?\b/;
 export const goesWith = (name, words) => {
   const n = String(name || '').toLowerCase();

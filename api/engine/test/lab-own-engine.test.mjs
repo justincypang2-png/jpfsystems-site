@@ -97,6 +97,10 @@ const bottles = rank([{ name: 'LoofCo Water Bottle Brush', price: 4.16 }, { name
 ok(JSON.stringify(bottles) === '["Clear Branded Water Bottle, Wide Neck, 600ml"]', 'a water bottle search leaves out bottle brushes, cage bolts and hot water bottles');
 ok(rank([{ name: 'Mini Striped Hot Water Bottle', price: 16 }], 'hot water bottle').length === 1 && !goesWith('Bottle Cage', ['bottle', 'cage']), 'a hot water bottle or a bottle cage that was searched for still shows');
 ok(!goesWith('Hair Dryer Diffuser',['hair', 'dryer', 'diffuser']) && JSON.stringify(variantsOf(['hair', 'dryer'])) === '[["hair","dryer"],["hairdryer"]]' && variantsOf(['a1', 'b1', 'c1', 'd1', 'e1']).length === 4, 'a diffuser that was searched for still shows, and joined pairs are capped at 3');
+// 10 Dec 15:17 "headphones" trial: headphone amplifiers and DACs were counted among the headphones
+const phones = rank([{ name: 'FiiO GIGAS 1 Desktop Headphone Amplifier - Black', price: 49 }, { name: 'HifiMan Goldenwave Serenade DAC & Headphone Amp - Black', price: 1149 }, { name: 'FiiO EH11 Wireless Semi-open Headphones - Transparent', price: 24 }], 'headphones').map(i => i.name);
+ok(JSON.stringify(phones) === '["FiiO EH11 Wireless Semi-open Headphones - Transparent"]', 'a headphones search leaves out headphone amplifiers and DACs');
+ok(!goesWith('Marantz PM6007 Integrated Amplifier', ['amplifier']) && !goesWith('Chord Hugo TT 2 DAC', ['dac']) && !goesWith('AMP 500S Front Bike Light', ['bike', 'light']), 'an amplifier or DAC that was searched for still shows, and an AMP bike light is not taken for one');
 add('uh:9', 'uh', 'Compact Travel Hairdryer', 14); add('uh:10', 'uh', 'Salon Hair Dryer', 20);
 db.prepare("INSERT INTO tracker_runs (ts, shop, method, status, found) VALUES (?, 'uh', 'shopify', 'ok', 9)").run(new Date(Date.now() + 2000).toISOString());
 const hd = await own.run({ env: { DB: D1 }, q: 'hair dryer' });
