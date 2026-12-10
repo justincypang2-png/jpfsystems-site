@@ -212,4 +212,19 @@ ok(r.summary.shopifyPages === 1 && r.summary.homePages === 1 && r.links.some(l =
   ok(ul.some(l => l.id === 'argos') || ul.some(l => l.id === 'johnlewis'), 'the big built-in shops are not affected');
   ok(pickShops('saucepan', kindsOf('saucepan'), um).some(l => l.id === 'atlanticshopping'), 'with no specialist, the furniture shop is still offered for a home search');
 }
+// 10 Dec: a desk lamp no longer goes to a refurbished-phone shop or a video-game shop just because both count as electronics.
+{
+  const tech = [
+    { id: 'reboxed', name: 'Reboxed', market: 'GB', sells: 'electronics', search_url: 'https://reboxed.co/search?q={q}', hidden: 0, status: 'checked', delivery: 'next_day', notes: 'Refurbished phones (iPhone, Samsung, Pixel), tablets, Macs, watches and accessories; Shopify.' },
+    { id: 'simplygames', name: 'Simply Games', market: 'GB', sells: 'electronics,toys', search_url: 'https://www.simplygames.com/search?q={q}', hidden: 0, status: 'checked', delivery: 'next_day', notes: 'Video games and consoles retailer in St Ives.' },
+    { id: 'techmarket', name: 'Tech Market', market: 'GB', sells: 'electronics', search_url: 'https://techmarket.example/search?q={q}', hidden: 0, status: 'checked', delivery: 'next_day', notes: 'Refurbished phones, tablets, laptops.' },
+  ];
+  const lamp = pickShops('desk lamp', kindsOf('desk lamp'), tech);
+  ok(!lamp.some(l => ['reboxed', 'simplygames', 'techmarket'].includes(l.id)), 'a desk lamp search no longer offers phone or video-game shops');
+  ok(lamp.some(l => l.id === 'amazon') && lamp.some(l => l.id === 'argos'), 'a desk lamp search still offers Argos and Amazon');
+  ok(pickShops('iphone 13', kindsOf('iphone 13'), tech).some(l => l.id === 'reboxed'), 'an iphone search still offers the refurbished-phone shop');
+  ok(pickShops('ps5 controller', kindsOf('ps5 controller'), tech).some(l => l.id === 'simplygames'), 'a PS5 controller search still offers the video-game shop');
+  ok(!pickShops('lego', kindsOf('lego'), tech).some(l => l.id === 'simplygames'), 'a lego search no longer offers the video-game shop');
+  ok(!pickShops('hdmi cable', kindsOf('hdmi cable'), tech).some(l => l.id === 'reboxed'), 'an hdmi cable search no longer offers the refurbished-phone shop');
+}
 ok(fetched === 0, 'nothing was fetched from any shop');

@@ -61,9 +61,19 @@ const HEATING = ['radiator', 'heater', 'heating', 'dehumidifier', 'fan'];
 // searches, so a yoga mat doesn't get either. (Just Horse Riders still counts for pet searches through its pets section.)
 const CYCLING = ['bike', 'bicycle', 'cycling', 'cycle', 'puncture', 'pedal', 'saddle', 'helmet'];
 const EQUESTRIAN = ['horse', 'pony', 'riding', 'equestrian', 'jodhpurs', 'bridle', 'saddle'];
+// Added 10 Dec: the 05:17 "desk lamp" trial offered Reboxed (refurbished phones) and Simply Games (video games) ahead of Amazon,
+// only because both are listed as "electronics" and have a confirmed search page. Narrow tech shops now only count for electronics
+// (and games shops for toys) when the search names something they actually sell. Broad tech shops (Argos, Currys, Box...) are unaffected.
+const PHONES = ['phone', 'iphone', 'samsung', 'pixel', 'android', 'tablet', 'ipad', 'mac', 'macbook', 'laptop', 'watch', 'smartwatch',
+  'charger', 'case', 'airpods', 'earbud', 'refurbished'];
+const GAMES = ['ps5', 'ps4', 'playstation', 'xbox', 'nintendo', 'switch', 'console', 'controller', 'dualsense', 'gaming', 'video'];
+const INK = ['ink', 'toner', 'cartridge', 'printer', 'paper', 'label'];
+const CASES = ['phone', 'iphone', 'samsung', 'pixel', 'case', 'cover', 'protector', 'wallet', 'ipad', 'tablet'];
 export const HOME_SPECIALISTS = { procook: KITCHEN, boroughkitchen: KITCHEN, lakeland: KITCHEN, heatershop: HEATING, electricradiatorshop: HEATING,
-  biketart: CYCLING, justhorseriders: EQUESTRIAN };
-const LIMITED_KINDS = new Set(['home', 'sports']);
+  biketart: CYCLING, justhorseriders: EQUESTRIAN,
+  reboxed: PHONES, techmarket: PHONES, imfixed: PHONES, simplygames: GAMES, electricgames: GAMES, game: GAMES, thegamecollection: GAMES,
+  cartridgesave: INK, stinkyinkshop: INK, tonergiant: INK, gadgetwear: CASES, mediadevil: CASES, skinnydip: CASES, snakehive: CASES };
+const LIMITED_KINDS = new Set(['home', 'sports', 'electronics', 'toys']);
 export const specialistFits = (id, q) => !HOME_SPECIALISTS[id] || HOME_SPECIALISTS[id].some(w => hasWord(q, w));
 // What each of the built-in shops sells (the source finder's own rows win when they exist).
 const BUILT_IN_SELLS = { argos: 'electronics,home,toys', amazon: 'everything', currys: 'electronics,home', johnlewis: 'home,electronics,toys,beauty',
