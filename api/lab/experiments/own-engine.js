@@ -37,6 +37,10 @@ export const variantsOf = words => { const out = [words];
   // tries "iphone" and "smartphone" (at most 2 more ways). "headphones" is a different word and is not touched.
   const p = words.findIndex(w => stem(w) === 'phone');
   if (p >= 0) for (const alt of ['iphone', 'smartphone']) out.push(words.map((w, i) => i === p ? alt : w));
+  // "face" also tries "facial": the 18:17 "face moisturiser" trial on 10 Dec found 18 products, best £10.54, and missed
+  // Justmylook's 18 in-stock "Facial Moisturiser" items, the cheapest £4.99 (Biovene) and £6.80 (Palmer's). At most 1 more way.
+  const f = words.indexOf('face');
+  if (f >= 0) out.push(words.map((w, i) => i === f ? 'facial' : w));
   return out; };
 const likeOf = w => /^usb[abc]$/.test(w) ? null : '%' + stem(w) + '%';
 

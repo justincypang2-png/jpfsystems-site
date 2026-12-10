@@ -105,6 +105,10 @@ ok(!goesWith('Marantz PM6007 Integrated Amplifier', ['amplifier']) && !goesWith(
 const cases = rank([{ name: 'MAG Case - iPhone 17', price: 26.95 }, { name: 'Ocarina Mobile Phone Case in Black (18cm)', price: 55 }, { name: 'Samsung Galaxy Smartphone Case', price: 9 }, { name: 'TMA-2 Modular Headphones Hard Case, Large', price: 33.99 }, { name: 'iPhone 17 Screen Protector', price: 5 }], 'phone case').map(i => i.name).sort();
 ok(JSON.stringify(cases) === '["MAG Case - iPhone 17","Ocarina Mobile Phone Case in Black (18cm)","Samsung Galaxy Smartphone Case"]', 'a phone case search finds iPhone and smartphone cases, not a headphones case');
 ok(variantsOf(['headphones']).length === 1 && variantsOf(['phone', 'case']).length === 4, 'only "phone" gets the iPhone and smartphone ways, not "headphones"');
+// 10 Dec 18:17 "face moisturiser" trial: "Facial Moisturiser" items were missed because their names say "Facial"
+const faces = rank([{ name: 'Biovene Blemish Control Clear Complexion Facial Moisturiser Lotion 50ml', price: 4.99 }, { name: 'Face Moisturiser SPF15 50ml', price: 10.54 }, { name: 'Keratex Hoof Moisturiser', price: 8 }, { name: 'Cetraben Moisture Protect Facial Cleanser 200ml', price: 9.85 }], 'face moisturiser').map(i => i.name).sort();
+ok(JSON.stringify(faces) === '["Biovene Blemish Control Clear Complexion Facial Moisturiser Lotion 50ml","Face Moisturiser SPF15 50ml"]', 'a face moisturiser search finds facial moisturisers, not a hoof moisturiser or a facial cleanser');
+ok(variantsOf(['face', 'moisturiser']).some(v => v[0] === 'facial') && !variantsOf(['surface', 'cleaner']).some(v => v.includes('facial')), 'only the word "face" also tries "facial"');
 add('uh:9', 'uh', 'Compact Travel Hairdryer', 14); add('uh:10', 'uh', 'Salon Hair Dryer', 20);
 db.prepare("INSERT INTO tracker_runs (ts, shop, method, status, found) VALUES (?, 'uh', 'shopify', 'ok', 9)").run(new Date(Date.now() + 2000).toISOString());
 const hd = await own.run({ env: { DB: D1 }, q: 'hair dryer' });
