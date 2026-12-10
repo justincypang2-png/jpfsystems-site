@@ -727,6 +727,34 @@ async function ownLive(env, q) {
   } catch { return []; }
 }
 
+// Idea 3 (approved by JP): tidy shouty eBay titles. Emojis and symbol runs go, "!!!" becomes nothing, delivery-marketing
+// phrases ("FREE NEXT DAY", "FAST & FREE P&P", "UK SELLER") go, and a title written mostly in capitals is put into normal
+// case, keeping short codes and model numbers (USB, HDMI, PS5, 4K). The full original stays on the eBay page the link opens.
+const KEEP_CAPS = new Set(['UK','USB','HDMI','LED','LCD','OLED','QLED','TV','PC','PS4','PS5','XL','XXL','XS','DAB','DVD','UV','AA','AAA','GB','TB','MB','HD','UHD','SSD','HDD','RGB','USA','EU','PVC','BBQ','DIY','NFC','GPS','MP3','AC','DC','UPS','PD','ANC','TWS','HP','LG','JBL','AMD','RAM','SIM','CD','PU','NHS','VAT','II','III','IV','4K','8K']);
+const PROMO = /\b(?:free\s+)?(?:fast\s+)?(?:&\s*)?(?:free\s+)?(?:next|same)[\s-]?day\s*(?:delivery|del|dispatch|post(?:age)?|p\s*&\s*p)?\b|\bfast\s*(?:&|and)\s*free\s*(?:delivery|postage|p\s*&\s*p)?\b|\bfree\s+(?:uk\s+)?(?:delivery|postage|p\s*&\s*p)\b|\b(?:uk|british)\s+(?:seller|stock|stockist)\b|\bfast\s+(?:delivery|dispatch|shipping)\b|\b(?:brand\s+new|new)\s+in\s+box\b/gi;
+export function tidyTitle(t) {
+  let s = String(t || '');
+  const orig = s;
+  s = s.replace(/[\u{1F000}-\u{1FAFF}\u{2600}-\u{27BF}\u{2B00}-\u{2BFF}\u{FE0F}\u{200D}\u{2190}-\u{21FF}\u{25A0}-\u{25FF}★☆✓✔✅❌➤►▶◆♦●•™®©]/gu, ' ');
+  s = s.replace(PROMO, ' ');
+  s = s.replace(/[!]{1,}/g, ' ').replace(/[*~#=_]{2,}/g, ' ').replace(/(?:\s*[-|/,:;]\s*){2,}/g, ' - ');
+  const words = s.split(/\s+/).filter(Boolean);
+  const caps = words.filter(w => /[A-Z]/.test(w) && w === w.toUpperCase() && /[A-Z]{2}/.test(w));
+  const lettered = words.filter(w => /[A-Za-z]{2}/.test(w)); // ratio over real words, not sizes like 2M or 4K
+  if (lettered.length >= 2 && caps.length / lettered.length > 0.5) {
+    s = words.map(w => {
+      const bare = w.replace(/[^A-Za-z0-9]/g, '');
+      if (KEEP_CAPS.has(bare.toUpperCase()) && bare === bare.toUpperCase()) return w;
+      if (/\d/.test(w) || w !== w.toUpperCase() || bare.length <= 2 && /^[A-Z]+$/.test(bare) && words.length > 1 && bare !== 'OF' && bare !== 'TO' && bare !== 'IN' && bare !== 'ON' && bare !== 'BY' && bare !== 'AN' && bare !== 'OR') return w;
+      const lw = w.toLowerCase();
+      return /^(and|or|for|with|of|to|in|on|by|the|a|an)$/.test(lw.replace(/[^a-z]/g, '')) ? lw : lw.replace(/[a-z]/, c => c.toUpperCase());
+    }).join(' ');
+  } else s = words.join(' ');
+  s = s.replace(/^[\s\-|/,:;&+]+|[\s\-|/,:;&+]+$/g, '').replace(/\s{2,}/g, ' ').trim();
+  s = s.replace(/^./, c => c.toUpperCase());
+  return s.length >= 4 ? s : orig.trim(); // never leave a title empty or near-empty
+}
+
 // ---------- live listings from eBay's free Browse API ----------
 // Items people can pay for straight away, with the seller's own delivery estimate to the searcher's area.
 // Switched on by three Worker secrets: EBAY_CLIENT_ID, EBAY_CLIENT_SECRET, and optionally EPN_CAMPAIGN_ID (eBay Partner Network, for commission).
@@ -766,7 +794,7 @@ async function ebayLive(env, q, area) {
     const speed = !max ? 'unknown' : max <= today ? 'today' : max <= tomorrow ? 'tomorrow' : 'later';
     const cost = so.shippingCost ? Number(so.shippingCost.value) : null;
     return {
-      shop: 'eBay', seller: it.seller?.username || '', name: String(it.title || '').slice(0, 200), price: Number(it.price?.value),
+      shop: 'eBay', seller: it.seller?.username || '', name: tidyTitle(it.title).slice(0, 200), price: Number(it.price?.value),
       img: it.image?.imageUrl || it.thumbnailImages?.[0]?.imageUrl || '', url: it.itemAffiliateWebUrl || it.itemWebUrl,
       stock: 'in', speed, cutoff: null, live: true, arriveDate: max, epid: it.epid || undefined,
       arrive: !maxD ? '' : speed === 'later' ? 'by ' + shortDate(maxD) + ' (seller’s estimate)' : 'seller’s estimate',
@@ -825,7 +853,7 @@ async function ebayAbroad(env, q, area) {
     const maxD = so.maxEstimatedDeliveryDate ? new Date(so.maxEstimatedDeliveryDate) : null, max = maxD ? londonDate(maxD) : null;
     const imp = importCost('GB', price, ship, from);
     return {
-      shop: 'eBay', seller: it.seller?.username || '', name: String(it.title || '').slice(0, 200), price,
+      shop: 'eBay', seller: it.seller?.username || '', name: tidyTitle(it.title).slice(0, 200), price,
       img: it.image?.imageUrl || it.thumbnailImages?.[0]?.imageUrl || '', url: it.itemAffiliateWebUrl || it.itemWebUrl,
       stock: 'in', speed: !max ? 'later' : max <= today ? 'today' : max <= tomorrow ? 'tomorrow' : 'later', cutoff: null, live: true,
       abroad: true, from, fromName: countryName(from), epid: it.epid || undefined,
