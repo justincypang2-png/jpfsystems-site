@@ -54,6 +54,14 @@ ok(stale.summary.found === 0 && !stale.summary.indexBuilt, 'a product added with
 db.prepare("INSERT INTO tracker_runs (ts, shop, method, status, found) VALUES (?, 'uh', 'shopify', 'ok', 7)").run(new Date(Date.now() + 1000).toISOString());
 const fresh = await own.run({ env: { DB: D1 }, q: 'travel umbrella' });
 ok(fresh.summary.indexBuilt && fresh.items.map(i => i.name).join() === 'Travel umbrella, red', 'a new tracker run rebuilds the index, so new products are found');
+// A shop whose delivery time NoLag doesn't know: the verdict says so plainly instead of "arrives Delivery time not known".
+db.prepare("INSERT INTO shop_routes (id, name, site) VALUES ('nk', 'Cable Barn', 'https://nk.test')").run();
+add('nk:1', 'nk', 'HDMI cable 5m', 13.2);
+db.prepare("INSERT INTO tracker_runs (ts, shop, method, status, found) VALUES (?, 'nk', 'shopify', 'ok', 1)").run(new Date(Date.now() + 1500).toISOString());
+const unk = await own.run({ env: { DB: D1 }, q: 'hdmi cable' });
+ok(unk.summary.found === 1 && unk.summary.nextDay === 0 && /none of them says when it would arrive/.test(unk.verdict) && /£13\.20 plus delivery from Cable Barn/.test(unk.verdict) && !/arrives Delivery/.test(unk.verdict), 'when no result has a known delivery day, the verdict says so in plain words and names the cheapest shop');
+const known = await own.run({ env: { DB: D1 }, q: 'golf umbrella' });
+ok(known.summary.nextDay === 1 && /arrives .* from Umbrella Heaven\.$/.test(known.verdict), 'a result with a known delivery day names its shop and counts as next day');
 const none = await own.run({ env: { DB: D1 }, q: 'zebra' });
 ok(none.summary.indexed && none.summary.candidates === 0 && none.summary.found === 0 && /sells “zebra”/.test(none.verdict), 'a word no product has reads no products at all');
 const sh = buildIndex([{ rid: 3, name: 'Fork Dust Wiper Kit' }, { rid: 9, name: 'Wet Wipes 80 pack' }, { rid: 40, name: 'USB-C cable' }, { rid: 1000, name: 'Glasses case' }]);

@@ -122,12 +122,15 @@ export default {
         .bind(since, seen, since, ...like).all()).results || [];
     } catch (e) { return { ok: false, error: 'The tracker’s tables aren’t there yet: run the daily tracker first.' }; }
     const items = rank(rows, q);
-    const best = items[0];
+    const best = items[0], fast = items.filter(i => i.arrives);
+    const priceOf = i => `${i.feeFrom ? 'from ' : ''}£${i.total.toFixed(2)}${i.feeKnown ? ' with delivery' : ' plus delivery'}`;
     return {
       ok: shops > 0, items: items.slice(0, 15), tracked: shops,
-      summary: { indexed, indexBuilt: built, candidates: candidates ? candidates.length : null, found: items.length, shops: new Set(items.map(i => i.shopId)).size, trackedShops: shops, cheapest: best ? best.total : null, arrives: best ? best.arrives : null },
+      summary: { indexed, indexBuilt: built, candidates: candidates ? candidates.length : null, found: items.length, nextDay: fast.length, shops: new Set(items.map(i => i.shopId)).size, trackedShops: shops, cheapest: best ? best.total : null, arrives: best ? best.arrives : null },
       verdict: !shops ? 'NoLag’s own tracker hasn’t read any shop yet.'
-        : items.length ? `${items.length} products from ${new Set(items.map(i => i.shopId)).size} of the ${shops} shops NoLag tracks itself; the best arrives ${best.arrivesLabel} for ${best.feeFrom ? 'from ' : ''}£${best.total.toFixed(2)}${best.feeKnown ? ' with delivery' : ' plus delivery'}.`
+        : items.length ? `${items.length} products from ${new Set(items.map(i => i.shopId)).size} of the ${shops} shops NoLag tracks itself; ${fast.length
+          ? `the best arrives ${best.arrivesLabel} for ${priceOf(best)}, from ${best.shop}.`
+          : `none of them says when it would arrive, because NoLag doesn’t know these shops’ delivery times yet (cheapest: ${priceOf(best)} from ${best.shop}).`}`
         : `None of the ${shops} shops NoLag tracks itself sells “${cleanText(q, 60)}” right now.`,
     };
   },
