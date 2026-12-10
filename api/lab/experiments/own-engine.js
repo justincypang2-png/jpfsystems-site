@@ -89,8 +89,16 @@ async function indexedIds(env, words, lastRun) {
 // video cable (HDMI, DisplayPort, DVI, VGA), is a different thing unless that word was searched too: the 04:17 "usb c cable"
 // trial on 10 Dec listed a 3-port USB-C hub (£40.42) and a USB-C to DisplayPort cable (£42.39) among 12 results.
 const OTHER_THING = /\b(hubs?|docks?|docking|duplicators?|cloners?|displayport|hdmi|dvi|vga)\b/g;
-export const otherThing = (name, words) => words.some(w => /^(cable|lead)s?$/.test(w))
-  && (String(name || '').toLowerCase().match(OTHER_THING) || []).some(t => !words.some(w => stem(w) === stem(t) || (t === 'docking' && stem(w) === 'dock')));
+// When a speaker is searched for, a speaker built into a ceiling or wall is a different thing unless "ceiling" or "wall" was
+// searched too: the 08:17 "bluetooth speaker" trial on 10 Dec put a £189 Lithe Audio Bluetooth ceiling speaker first, ahead of
+// portable speakers, because it was the only cheap one with a known next-day delivery.
+const FITTED = /\b(?:in[\s-]*)?(ceiling|wall)[\s-]*(?:mount(?:ed)?\s+)?speakers?\b/g;
+export const otherThing = (name, words) => {
+  const n = String(name || '').toLowerCase();
+  if (words.some(w => /^speakers?$/.test(w)) && [...n.matchAll(FITTED)].some(m => !words.some(w => stem(w) === m[1]))) return true;
+  return words.some(w => /^(cable|lead)s?$/.test(w))
+    && (n.match(OTHER_THING) || []).some(t => !words.some(w => stem(w) === stem(t) || (t === 'docking' && stem(w) === 'dock')));
+};
 
 // Things made to go with the searched item (a cleaner, moulds, a cookbook, spare bungs or skewers) are not the item unless that word
 // was searched: the 06:17 "air fryer" trial on 10 Dec put "Air Fryer Cleaner 500ml" (£9.16 with delivery) first, ahead of real
