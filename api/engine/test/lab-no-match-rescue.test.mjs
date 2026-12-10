@@ -197,4 +197,19 @@ ok(links.find(l => l.id === 'babynest')?.homeOnly, 'without the tracker’s word
 const DB3 = { prepare: sql => ({ bind: () => ({ all: async () => ({ results: /tracker_runs/.test(sql) ? [{ shop: 'babynest' }] : babies }) }), all: async () => ({ results: babies }) }) };
 r = await exp.run({ env: { DB: DB3 }, q: 'baby wipes', area: 'SE1', live: async () => ({ products: [] }) });
 ok(r.summary.shopifyPages === 1 && r.summary.homePages === 1 && r.links.some(l => l.id === 'babynest' && l.shopifySearch), 'the trial counts Shopify search pages separately from home pages');
+// 10 Dec: a furniture shop with a confirmed search page no longer pushes the umbrella specialists aside.
+{
+  const um = [
+    { id: 'atlanticshopping', name: 'Atlantic Shopping', market: 'GB', sells: 'home', search_url: 'https://www.atlanticshopping.co.uk/search?q={q}', hidden: 0, status: 'checked', delivery: 'standard', notes: 'Birmingham furniture shop (stools, chairs, tables, beds), Shopify.' },
+    { id: 'umbrellaheaven', name: 'Umbrella Heaven', market: 'GB', sells: 'fashion,gifts', search_url: '', hidden: 0, status: 'checked', delivery: 'next_day', site: 'https://www.umbrellaheaven.com', notes: 'Independent umbrella and parasol shop in Shildon.' },
+    { id: 'londonundercover', name: 'London Undercover', market: 'GB', sells: 'fashion,gifts', search_url: '', hidden: 0, status: 'checked', delivery: 'next_day', site: 'https://londonundercover.co.uk', notes: 'London umbrella maker.' },
+    { id: 'candleshop', name: 'Wax Co', market: 'GB', sells: 'home', search_url: 'https://wax.example/s?q={q}', hidden: 0, status: 'checked', delivery: 'next_day', notes: 'Candles and umbrella stands.' },
+  ];
+  const ul = pickShops('umbrella', kindsOf('umbrella'), um);
+  ok(!ul.some(l => l.id === 'atlanticshopping'), 'an umbrella search no longer offers the furniture shop just because it is a home shop');
+  ok(ul.some(l => l.id === 'umbrellaheaven') && ul.some(l => l.id === 'londonundercover'), 'both umbrella specialists are offered');
+  ok(ul.some(l => l.id === 'candleshop'), 'a home shop with a search page that mentions umbrellas is still offered');
+  ok(ul.some(l => l.id === 'argos') || ul.some(l => l.id === 'johnlewis'), 'the big built-in shops are not affected');
+  ok(pickShops('saucepan', kindsOf('saucepan'), um).some(l => l.id === 'atlanticshopping'), 'with no specialist, the furniture shop is still offered for a home search');
+}
 ok(fetched === 0, 'nothing was fetched from any shop');

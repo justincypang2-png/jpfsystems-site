@@ -107,7 +107,8 @@ export function pickShops(q, kinds, routes, shopify = new Set()) {
   for (const r of byId.values()) {
     if (shops.some(s => s.id === r.id) || r.market !== 'GB' || !r.search_url || !String(r.search_url).includes('{q}')) continue;
     const url = httpsUrl(String(r.search_url).replace('{q}', encodeURIComponent(q)));
-    if (url) shops.push({ id: r.id, name: String(r.name || r.id).slice(0, 40), url, sells: String(r.sells || '').split(',') });
+    if (url) shops.push({ id: r.id, name: String(r.name || r.id).slice(0, 40), url, sells: String(r.sells || '').split(','), finder: true,
+      named: !specialistFits(r.id, q) ? 0 : namesSearchWord(String(r.name || '') + ' ' + firstSentence(r.notes), q) });
   }
   // Added 6 Dec: none of the source finder's 32 UK shops has a confirmed search page yet, so pet, DIY, food and gift searches only
   // ever got Amazon and eBay. A checked UK shop that fits and delivers next day or same day can now be offered on its HOME page,
@@ -140,7 +141,12 @@ export function pickShops(q, kinds, routes, shopify = new Set()) {
   const broadOnly = s => fitKinds(s).every(k => BROAD_KINDS.has(k));
   // A Shopify shop's search page ranks like any confirmed search page (2 when it sells that kind), and a specialist one comes
   // first (2.5 and up); broad home, gift and food shops still give way when a specialist exists.
-  const score = s => s.homeOnly ? (s.named && kinds.length ? 1.5 + Math.min(s.named, 4) / 10 : fits(s) && !(anyNamed && broadOnly(s)) ? 0.5 : 0)
+  // Added 10 Dec: the 03:17 "umbrella" trial offered Atlantic Shopping, a furniture shop (stools, beds) with a confirmed search
+  // page, ahead of the two umbrella specialists, only because it is listed as "home". The rule above now also covers shops the source
+  // finder found with a confirmed search page: when a specialist exists, a broad home, gift or food shop that doesn't mention the item
+  // gives way. The big built-in shops (Argos, John Lewis, Amazon...) are not affected.
+  const giveWay = s => anyNamed && broadOnly(s) && !s.named;
+  const score = s => s.finder && giveWay(s) ? 0 : s.homeOnly ? (s.named && kinds.length ? 1.5 + Math.min(s.named, 4) / 10 : fits(s) && !(anyNamed && broadOnly(s)) ? 0.5 : 0)
     : s.shopifySearch ? (s.named && kinds.length ? 2.5 + Math.min(s.named, 4) / 10 : fits(s) && !(anyNamed && broadOnly(s)) ? 2 : 0)
     : (fits(s) ? 2 : 0) + (s.sells.includes('everything') ? 1 : 0);
   const ranked = shops.map((s, i) => ({ ...s, i, score: score(s), matched: fitKinds(s) })).sort((a, b) => b.score - a.score || a.i - b.i);
