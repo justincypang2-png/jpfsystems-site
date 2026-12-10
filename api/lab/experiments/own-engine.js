@@ -101,9 +101,12 @@ const OTHER_THING = /\b(hubs?|docks?|docking|duplicators?|cloners?|displayport|h
 // When a speaker is searched for, a speaker built into a ceiling or wall is a different thing unless "ceiling" or "wall" was
 // searched too: the 08:17 "bluetooth speaker" trial on 10 Dec put a £189 Lithe Audio Bluetooth ceiling speaker first, ahead of
 // portable speakers, because it was the only cheap one with a known next-day delivery.
+// A hot water bottle is a different thing from a water bottle unless "hot" was searched: the same trial listed two.
+const HOT_BOTTLE = /\bhot[\s-]*water[\s-]*bottles?\b/;
 const FITTED = /\b(?:in[\s-]*)?(ceiling|wall)[\s-]*(?:mount(?:ed)?\s+)?speakers?\b/g;
 export const otherThing = (name, words) => {
   const n = String(name || '').toLowerCase();
+  if (words.some(w => /^bottles?$/.test(w)) && !words.includes('hot') && HOT_BOTTLE.test(n)) return true;
   if (words.some(w => /^speakers?$/.test(w)) && [...n.matchAll(FITTED)].some(m => !words.some(w => stem(w) === m[1]))) return true;
   return words.some(w => /^(cable|lead)s?$/.test(w))
     && (n.match(OTHER_THING) || []).some(t => !words.some(w => stem(w) === stem(t) || (t === 'docking' && stem(w) === 'dock')));
@@ -115,7 +118,9 @@ export const otherThing = (name, words) => {
 // steam, carpet, window, floor) still counts as the item.
 // Likewise an attachment, nozzle, diffuser or concentrator made for the item: the 10:17 "hair dryer" trial on 10 Dec put a £4.99
 // "Wahl Professional Afro One Pik Hair Dryer Attachment" (£8.98 with delivery) first, ahead of real hair dryers from £13.99.
-const GOES_WITH = /\b(cleaners?|cleaning|cookbooks?|recipes?|moulds?|molds?|bungs?|skewers?|attachments?|nozzles?|diffusers?|concentrators?)\b/g;
+// And a brush, cage or bolts made for it: the 12:17 "water bottle" trial on 10 Dec listed Lakeland's "LoofCo Water Bottle Brush" and
+// Biketart's "Water Bottle Cage Bolts" among the bottles.
+const GOES_WITH = /\b(cleaners?|cleaning|cookbooks?|recipes?|moulds?|molds?|bungs?|skewers?|attachments?|nozzles?|diffusers?|concentrators?|brush|brushes|cages?|bolts?)\b/g;
 const MACHINE_CLEANER = /\b(vacuum|steam|carpet|window|floor|pool)\s+cleaners?\b/;
 export const goesWith = (name, words) => {
   const n = String(name || '').toLowerCase();

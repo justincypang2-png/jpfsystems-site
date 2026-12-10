@@ -92,7 +92,11 @@ ok(kettles[0].name === 'Simply Lakeland Black Kettle' && kettles[1].total === 25
 // 10 Dec 10:17 "hair dryer" trial: a dryer attachment came first, and "Hairdryer" names were missed
 const dryers = rank([{ name: 'Wahl Professional Afro One Pik Hair Dryer Attachment', price: 4.99 }, { name: 'ghd Helios Wide Styling Hair Dryer Nozzle', price: 17.99 }, { name: 'Remington On The Go 2000W Compact Travel Hairdryer D1500', price: 13.99 }, { name: 'Wahl Power Shine Hair Dryer 2000W Black', price: 18.99 }, { name: 'Hair bobbles', price: 2 }], 'hair dryer').map(i => i.name);
 ok(JSON.stringify(dryers) === '["Remington On The Go 2000W Compact Travel Hairdryer D1500","Wahl Power Shine Hair Dryer 2000W Black"]', 'a hair dryer search finds "Hairdryer" names and leaves out attachments and nozzles');
-ok(!goesWith('Hair Dryer Diffuser', ['hair', 'dryer', 'diffuser']) && JSON.stringify(variantsOf(['hair', 'dryer'])) === '[["hair","dryer"],["hairdryer"]]' && variantsOf(['a1', 'b1', 'c1', 'd1', 'e1']).length === 4, 'a diffuser that was searched for still shows, and joined pairs are capped at 3');
+// 10 Dec 12:17 "water bottle" trial: a bottle brush, cage bolts and hot water bottles were listed among the bottles
+const bottles = rank([{ name: 'LoofCo Water Bottle Brush', price: 4.16 }, { name: 'Water Bottle Cage Bolts', price: 8 }, { name: 'Mini Striped Hot Water Bottle', price: 16 }, { name: 'Clear Branded Water Bottle, Wide Neck, 600ml', price: 3.95 }], 'water bottle').map(i => i.name);
+ok(JSON.stringify(bottles) === '["Clear Branded Water Bottle, Wide Neck, 600ml"]', 'a water bottle search leaves out bottle brushes, cage bolts and hot water bottles');
+ok(rank([{ name: 'Mini Striped Hot Water Bottle', price: 16 }], 'hot water bottle').length === 1 && !goesWith('Bottle Cage', ['bottle', 'cage']), 'a hot water bottle or a bottle cage that was searched for still shows');
+ok(!goesWith('Hair Dryer Diffuser',['hair', 'dryer', 'diffuser']) && JSON.stringify(variantsOf(['hair', 'dryer'])) === '[["hair","dryer"],["hairdryer"]]' && variantsOf(['a1', 'b1', 'c1', 'd1', 'e1']).length === 4, 'a diffuser that was searched for still shows, and joined pairs are capped at 3');
 add('uh:9', 'uh', 'Compact Travel Hairdryer', 14); add('uh:10', 'uh', 'Salon Hair Dryer', 20);
 db.prepare("INSERT INTO tracker_runs (ts, shop, method, status, found) VALUES (?, 'uh', 'shopify', 'ok', 9)").run(new Date(Date.now() + 2000).toISOString());
 const hd = await own.run({ env: { DB: D1 }, q: 'hair dryer' });
