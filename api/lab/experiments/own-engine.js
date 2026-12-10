@@ -85,12 +85,20 @@ async function indexedIds(env, words, lastRun) {
   return { ids: lookup(Object.fromEntries(need.map(n => [n, got[IDX + n]])), words), built };
 }
 
+// When a cable or lead is searched for, a product that is really a hub, a dock or a drive copier with a cable built in, or a
+// video cable (HDMI, DisplayPort, DVI, VGA), is a different thing unless that word was searched too: the 04:17 "usb c cable"
+// trial on 10 Dec listed a 3-port USB-C hub (£40.42) and a USB-C to DisplayPort cable (£42.39) among 12 results.
+const OTHER_THING = /\b(hubs?|docks?|docking|duplicators?|cloners?|displayport|hdmi|dvi|vga)\b/g;
+export const otherThing = (name, words) => words.some(w => /^(cable|lead)s?$/.test(w))
+  && (String(name || '').toLowerCase().match(OTHER_THING) || []).some(t => !words.some(w => stem(w) === stem(t) || (t === 'docking' && stem(w) === 'dock')));
+
 // Rank tracked rows for a search. Pure, so it can be tested on its own.
 export function rank(rows, q, now = londonNow()) {
   const words = searchWords(q); if (!words.length) return [];
   const out = [];
   for (const r of rows) {
     if (!words.every(w => hasWord(r.name, w))) continue;
+    if (otherThing(r.name, words)) continue;
     // A "charging cable" is the cable itself, not an accessory, when a cable or lead is what was searched for.
     if (isAccessory(words.some(w => /^(cable|lead)s?$/.test(w)) ? String(r.name || '').replace(/\bcharging\b/gi, '') : r.name, words)) continue;
     // A shop with no stated cut-off is assumed to dispatch orders placed by noon, and the day is marked "probably".

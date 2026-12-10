@@ -1,6 +1,6 @@
 // Tests for the Sandbox's "own engine" search over the tracker's products.
 import { DatabaseSync } from 'node:sqlite'; import { readFileSync } from 'node:fs';
-import own, { rank, joinPlugs, buildIndex, lookup, keysOf } from '../../lab/experiments/own-engine.js';
+import own, { rank, joinPlugs, buildIndex, lookup, keysOf, otherThing } from '../../lab/experiments/own-engine.js';
 let pass = 0, fail = 0; const ok = (c, m) => { if (c) { pass++; console.log('ok   ' + m); } else { fail++; console.log('FAIL ' + m); } };
 const db = new DatabaseSync(':memory:');
 for (const s of readFileSync(new URL('../../schema.sql', import.meta.url), 'utf8').split(';').map(x => x.trim()).filter(Boolean)) db.exec(s);
@@ -76,4 +76,9 @@ db.prepare("DELETE FROM lab_cache WHERE k LIKE 'own-index:%'").run();
 const failingDB = { prepare: D1.prepare, batch() { throw new Error('exceeded daily row write limit'); } };
 const rCap = await own.run({ env: { DB: failingDB }, q: 'umbrella' });
 ok(rCap.ok && rCap.items.length >= 2, 'when the database refuses saves, search still answers from a fresh unsaved index');
+// 10 Dec: a "usb c cable" search listed a USB-C hub and a USB-C to DisplayPort cable; those are different things unless searched for
+const cab = n => ({ shop: 's', shop_name: 'S', name: n, price: 5, fee: '', delivery: 'next_day', cutoff: '14:00', url: 'https://s.test' });
+const cabNames = rank(['USB-C 30 cm Cable', '3-Port USB-C Hub with Ethernet - USB Type-C Host Cable', 'USB-C to DisplayPort 1.2 Cable', 'USB C to HDMI Cable', 'Manhattan USB-C to USB-C Cable, 5m'].map(cab), 'usb c cable').map(i => i.name);
+ok(cabNames.length === 2 && cabNames.includes('USB-C 30 cm Cable') && cabNames.includes('Manhattan USB-C to USB-C Cable, 5m'), 'a cable search leaves out hubs and video cables (HDMI, DisplayPort) built around a cable');
+ok(!otherThing('USB-C to HDMI Cable', ['usbc', 'hdmi', 'cable']) && !otherThing('USB-C Docking Station', ['usbc', 'dock']) && !otherThing('USB-C Hub', ['usbc', 'hub']) && !otherThing('Bike hub', ['bike']), 'a hub, dock or HDMI cable still shows when that word was searched, and the rule only applies to cable searches');
 console.log(`\n${pass} passed, ${fail} failed`); if (fail) process.exit(1);
