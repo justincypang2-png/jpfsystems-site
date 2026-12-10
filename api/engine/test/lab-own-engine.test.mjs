@@ -1,6 +1,6 @@
 // Tests for the Sandbox's "own engine" search over the tracker's products.
 import { DatabaseSync } from 'node:sqlite'; import { readFileSync } from 'node:fs';
-import own, { rank, joinPlugs, buildIndex, lookup, keysOf, otherThing } from '../../lab/experiments/own-engine.js';
+import own, { rank, joinPlugs, buildIndex, lookup, keysOf, otherThing, goesWith } from '../../lab/experiments/own-engine.js';
 let pass = 0, fail = 0; const ok = (c, m) => { if (c) { pass++; console.log('ok   ' + m); } else { fail++; console.log('FAIL ' + m); } };
 const db = new DatabaseSync(':memory:');
 for (const s of readFileSync(new URL('../../schema.sql', import.meta.url), 'utf8').split(';').map(x => x.trim()).filter(Boolean)) db.exec(s);
@@ -81,4 +81,8 @@ const cab = n => ({ shop: 's', shop_name: 'S', name: n, price: 5, fee: '', deliv
 const cabNames = rank(['USB-C 30 cm Cable', '3-Port USB-C Hub with Ethernet - USB Type-C Host Cable', 'USB-C to DisplayPort 1.2 Cable', 'USB C to HDMI Cable', 'Manhattan USB-C to USB-C Cable, 5m'].map(cab), 'usb c cable').map(i => i.name);
 ok(cabNames.length === 2 && cabNames.includes('USB-C 30 cm Cable') && cabNames.includes('Manhattan USB-C to USB-C Cable, 5m'), 'a cable search leaves out hubs and video cables (HDMI, DisplayPort) built around a cable');
 ok(!otherThing('USB-C to HDMI Cable', ['usbc', 'hdmi', 'cable']) && !otherThing('USB-C Docking Station', ['usbc', 'dock']) && !otherThing('USB-C Hub', ['usbc', 'hub']) && !otherThing('Bike hub', ['bike']), 'a hub, dock or HDMI cable still shows when that word was searched, and the rule only applies to cable searches');
+// 10 Dec: an "air fryer" search put an air fryer cleaner first, with moulds and cookbooks; those go with the item, they aren't it
+const afNames = rank(['Air Fryer Cleaner 500ml', '2 Lakeland Air Fryer Silicone Muffin Moulds', 'Air Fryer Cookbook', 'Spare Rubber Bungs for Lakeland Dual Air Fryer', 'Lakeland 5.7L Air Fryer', 'Lakeland 12-in-1 Air Fryer Grill'].map(cab), 'air fryer').map(i => i.name);
+ok(afNames.length === 2 && afNames.includes('Lakeland 5.7L Air Fryer') && afNames.includes('Lakeland 12-in-1 Air Fryer Grill'), 'an air fryer search leaves out cleaners, moulds, cookbooks and spare bungs');
+ok(!goesWith('Robot Vacuum Cleaner', ['robot', 'vacuum']) && !goesWith('Karcher Window Cleaner', ['window']) && !goesWith('Air Fryer Cookbook', ['air', 'fryer', 'cookbook']) && !goesWith('Silicone muffin moulds', ['muffin', 'mould']) && goesWith('Kettle descaler and cleaner', ['kettle']), 'a cleaning machine, or a cookbook or mould that was searched for, still shows');
 console.log(`\n${pass} passed, ${fail} failed`); if (fail) process.exit(1);

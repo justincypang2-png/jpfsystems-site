@@ -92,13 +92,24 @@ const OTHER_THING = /\b(hubs?|docks?|docking|duplicators?|cloners?|displayport|h
 export const otherThing = (name, words) => words.some(w => /^(cable|lead)s?$/.test(w))
   && (String(name || '').toLowerCase().match(OTHER_THING) || []).some(t => !words.some(w => stem(w) === stem(t) || (t === 'docking' && stem(w) === 'dock')));
 
+// Things made to go with the searched item (a cleaner, moulds, a cookbook, spare bungs or skewers) are not the item unless that word
+// was searched: the 06:17 "air fryer" trial on 10 Dec put "Air Fryer Cleaner 500ml" (£9.16 with delivery) first, ahead of real
+// air fryers from £49.99, with silicone moulds and cookbooks among the 18 results. A cleaner that is itself a machine (vacuum,
+// steam, carpet, window, floor) still counts as the item.
+const GOES_WITH = /\b(cleaners?|cleaning|cookbooks?|recipes?|moulds?|molds?|bungs?|skewers?)\b/g;
+const MACHINE_CLEANER = /\b(vacuum|steam|carpet|window|floor|pool)\s+cleaners?\b/;
+export const goesWith = (name, words) => {
+  const n = String(name || '').toLowerCase();
+  return (n.match(GOES_WITH) || []).some(t => !words.some(w => stem(w) === stem(t)) && !(/^cleaner/.test(t) && MACHINE_CLEANER.test(n)));
+};
+
 // Rank tracked rows for a search. Pure, so it can be tested on its own.
 export function rank(rows, q, now = londonNow()) {
   const words = searchWords(q); if (!words.length) return [];
   const out = [];
   for (const r of rows) {
     if (!words.every(w => hasWord(r.name, w))) continue;
-    if (otherThing(r.name, words)) continue;
+    if (otherThing(r.name, words) || goesWith(r.name, words)) continue;
     // A "charging cable" is the cable itself, not an accessory, when a cable or lead is what was searched for.
     if (isAccessory(words.some(w => /^(cable|lead)s?$/.test(w)) ? String(r.name || '').replace(/\bcharging\b/gi, '') : r.name, words)) continue;
     // A shop with no stated cut-off is assumed to dispatch orders placed by noon, and the day is marked "probably".
