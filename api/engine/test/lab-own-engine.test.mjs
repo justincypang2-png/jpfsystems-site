@@ -109,6 +109,10 @@ ok(variantsOf(['headphones']).length === 1 && variantsOf(['phone', 'case']).leng
 const faces = rank([{ name: 'Biovene Blemish Control Clear Complexion Facial Moisturiser Lotion 50ml', price: 4.99 }, { name: 'Face Moisturiser SPF15 50ml', price: 10.54 }, { name: 'Keratex Hoof Moisturiser', price: 8 }, { name: 'Cetraben Moisture Protect Facial Cleanser 200ml', price: 9.85 }], 'face moisturiser').map(i => i.name).sort();
 ok(JSON.stringify(faces) === '["Biovene Blemish Control Clear Complexion Facial Moisturiser Lotion 50ml","Face Moisturiser SPF15 50ml"]', 'a face moisturiser search finds facial moisturisers, not a hoof moisturiser or a facial cleanser');
 ok(variantsOf(['face', 'moisturiser']).some(v => v[0] === 'facial') && !variantsOf(['surface', 'cleaner']).some(v => v.includes('facial')), 'only the word "face" also tries "facial"');
+// 10 Dec 20:17 "printer ink" trial: 152 "Ink Cartridge" items were missed because their names never say "printer"
+const inks = rank([{ name: 'Canon PGI-35BK Black Ink Cartridge', price: 14.54 }, { name: 'Brother LC3211C ink cartridge 1 pc(s) Original Standard Yield Cyan', price: 15.99 }, { name: 'Printer Cable USB 2m', price: 4 }, { name: 'Brother Toner Cartridge TN2420', price: 40 }], 'printer ink').map(i => i.name).sort();
+ok(JSON.stringify(inks) === '["Brother LC3211C ink cartridge 1 pc(s) Original Standard Yield Cyan","Canon PGI-35BK Black Ink Cartridge"]', 'a printer ink search finds ink cartridges, not a printer cable or a toner cartridge');
+ok(variantsOf(['printer', 'ink']).some(v => v.join(' ') === 'cartridge ink') && !variantsOf(['printer', 'paper']).some(v => v.includes('cartridge')), 'only "printer" with "ink" also tries "cartridge"');
 add('uh:9', 'uh', 'Compact Travel Hairdryer', 14); add('uh:10', 'uh', 'Salon Hair Dryer', 20);
 db.prepare("INSERT INTO tracker_runs (ts, shop, method, status, found) VALUES (?, 'uh', 'shopify', 'ok', 9)").run(new Date(Date.now() + 2000).toISOString());
 const hd = await own.run({ env: { DB: D1 }, q: 'hair dryer' });

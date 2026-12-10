@@ -41,6 +41,11 @@ export const variantsOf = words => { const out = [words];
   // Justmylook's 18 in-stock "Facial Moisturiser" items, the cheapest £4.99 (Biovene) and £6.80 (Palmer's). At most 1 more way.
   const f = words.indexOf('face');
   if (f >= 0) out.push(words.map((w, i) => i === f ? 'facial' : w));
+  // "printer ink" also tries "ink cartridge": the 20:17 "printer ink" trial on 10 Dec found nothing, yet Direct Computers and
+  // Buy Kingston (both read that evening) had 152 in-stock items named like "Canon PGI-35BK Black Ink Cartridge" (from £13.48),
+  // because the names never say "printer". At most 1 more way, and only when "ink" is searched too.
+  const pr = words.indexOf('printer');
+  if (pr >= 0 && words.includes('ink') && !words.some(w => stem(w) === 'cartridge')) out.push(words.map((w, i) => i === pr ? 'cartridge' : w));
   return out; };
 const likeOf = w => /^usb[abc]$/.test(w) ? null : '%' + stem(w) + '%';
 
