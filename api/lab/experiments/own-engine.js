@@ -27,6 +27,12 @@ export const joinPlugs = s => String(s || '').toLowerCase().replace(/\b(?:usb[\s
 export const searchWords = q => wordsOf(joinPlugs(q));
 export const hasWord = (name, w) => joinPlugs(name).split(/[^\p{L}\p{N}]+/u).some(t => t === w || stem(t) === stem(w) || (w === 'usb' && /^usb[abc]$/.test(t)));
 // What the database narrows by first (rank() then checks whole words): a plug word only needs "usb" or "type" in the name.
+// Two searched words written as one in a product name count too: the 10:17 "hair dryer" trial on 10 Dec missed Justmylook's
+// "Remington On The Go 2000W Compact Travel Hairdryer" (£13.99) and "Power Dry Hairdryer" (£15.95), the two cheapest real dryers,
+// because their names say "Hairdryer". So a search also tries each pair of neighbouring words joined ("hairdryer"), at most 3 ways.
+export const variantsOf = words => { const out = [words];
+  for (let i = 0; i + 1 < words.length && out.length < 4; i++) { const j = words[i] + words[i + 1]; if (j.length <= 24) out.push([...words.slice(0, i), j, ...words.slice(i + 2)]); }
+  return out; };
 const likeOf = w => /^usb[abc]$/.test(w) ? null : '%' + stem(w) + '%';
 
 // Word index (8 Dec): without it every search read all ~43,000 tracked rows, about 1 million database reads a day from the
@@ -60,7 +66,8 @@ export function lookup(shardJson, words) {
   return out || [];
 }
 async function indexedIds(env, words, lastRun) {
-  const need = [...new Set(words.map(w => shardOf(stem(w))))];
+  const vs = variantsOf(words);
+  const need = [...new Set(vs.flat().map(w => shardOf(stem(w))))];
   const keys = [IDX + 'meta', ...need.map(n => IDX + n)];
   let got = Object.fromEntries(((await env.DB.prepare(`SELECT k, v FROM lab_cache WHERE k IN (${keys.map(() => '?').join(',')})`).bind(...keys).all()).results || []).map(r => [r.k, r.v]));
   let meta = null; try { meta = JSON.parse(got[IDX + 'meta'] || 'null'); } catch {}
@@ -82,7 +89,9 @@ async function indexedIds(env, words, lastRun) {
     try { if (env.DB.batch) await env.DB.batch(stmts); else for (const st of stmts) await st.run(); } catch {}
     got = Object.fromEntries(shards.map((v, i) => [IDX + i, v])); built = true;
   }
-  return { ids: lookup(Object.fromEntries(need.map(n => [n, got[IDX + n]])), words), built };
+  const shardJson = Object.fromEntries(need.map(n => [n, got[IDX + n]])), ids = new Set();
+  for (const v of vs) { const x = lookup(shardJson, v); if (x == null) return { ids: null }; x.forEach(n => ids.add(n)); }
+  return { ids: [...ids].sort((a, b) => a - b), built };
 }
 
 // When a cable or lead is searched for, a product that is really a hub, a dock or a drive copier with a cable built in, or a
@@ -104,7 +113,9 @@ export const otherThing = (name, words) => {
 // was searched: the 06:17 "air fryer" trial on 10 Dec put "Air Fryer Cleaner 500ml" (£9.16 with delivery) first, ahead of real
 // air fryers from £49.99, with silicone moulds and cookbooks among the 18 results. A cleaner that is itself a machine (vacuum,
 // steam, carpet, window, floor) still counts as the item.
-const GOES_WITH = /\b(cleaners?|cleaning|cookbooks?|recipes?|moulds?|molds?|bungs?|skewers?)\b/g;
+// Likewise an attachment, nozzle, diffuser or concentrator made for the item: the 10:17 "hair dryer" trial on 10 Dec put a £4.99
+// "Wahl Professional Afro One Pik Hair Dryer Attachment" (£8.98 with delivery) first, ahead of real hair dryers from £13.99.
+const GOES_WITH = /\b(cleaners?|cleaning|cookbooks?|recipes?|moulds?|molds?|bungs?|skewers?|attachments?|nozzles?|diffusers?|concentrators?)\b/g;
 const MACHINE_CLEANER = /\b(vacuum|steam|carpet|window|floor|pool)\s+cleaners?\b/;
 export const goesWith = (name, words) => {
   const n = String(name || '').toLowerCase();
@@ -125,11 +136,11 @@ export const vatFix = (shop, price) => {
 // Rank tracked rows for a search. Pure, so it can be tested on its own.
 export function rank(rows, q, now = londonNow()) {
   const words = searchWords(q); if (!words.length) return [];
-  const out = [];
+  const vs = variantsOf(words), out = [];
   for (const raw of rows) {
     const k = vatFix(raw.shop, raw.price), up = v => (v > 0 ? Math.round(v * k * 100) / 100 : v);
     const r = k === 1 ? raw : { ...raw, price: up(raw.price), was: up(raw.was), prev: up(raw.prev) };
-    if (!words.every(w => hasWord(r.name, w))) continue;
+    if (!vs.some(v => v.every(w => hasWord(r.name, w)))) continue;
     if (otherThing(r.name, words) || goesWith(r.name, words)) continue;
     // A "charging cable" is the cable itself, not an accessory, when a cable or lead is what was searched for.
     if (isAccessory(words.some(w => /^(cable|lead)s?$/.test(w)) ? String(r.name || '').replace(/\bcharging\b/gi, '') : r.name, words)) continue;

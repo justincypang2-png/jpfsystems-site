@@ -1,6 +1,6 @@
 // Tests for the Sandbox's "own engine" search over the tracker's products.
 import { DatabaseSync } from 'node:sqlite'; import { readFileSync } from 'node:fs';
-import own, { rank, joinPlugs, buildIndex, lookup, keysOf, otherThing, goesWith, vatFix } from '../../lab/experiments/own-engine.js';
+import own, { rank, joinPlugs, buildIndex, lookup, keysOf, otherThing, goesWith, vatFix, variantsOf } from '../../lab/experiments/own-engine.js';
 let pass = 0, fail = 0; const ok = (c, m) => { if (c) { pass++; console.log('ok   ' + m); } else { fail++; console.log('FAIL ' + m); } };
 const db = new DatabaseSync(':memory:');
 for (const s of readFileSync(new URL('../../schema.sql', import.meta.url), 'utf8').split(';').map(x => x.trim()).filter(Boolean)) db.exec(s);
@@ -89,4 +89,13 @@ ok(!goesWith('Robot Vacuum Cleaner', ['robot', 'vacuum']) && !goesWith('Karcher 
 ok(vatFix('lakeland', 20.83) === 1.2 && vatFix('lakeland', 41.66) === 1.2 && vatFix('lakeland', 24.99) === 1 && vatFix('uh', 20.83) === 1 && vatFix('lakeland', 12.34) === 1, 'a Lakeland price that only looks like a shop price with VAT added gets VAT added; others are left alone');
 const kettles = rank([{ shop: 'lakeland', name: 'Lakeland 1.7L Kettle', price: 20.83, was: 25, delivery: 'next_day', cutoff: '23:59', fee: '' }, { shop: 'lakeland', name: 'Simply Lakeland Black Kettle', price: 24.99, delivery: 'next_day', cutoff: '23:59', fee: '' }], 'kettle');
 ok(kettles[0].name === 'Simply Lakeland Black Kettle' && kettles[1].total === 25 && kettles[1].vatAdded && kettles[1].was === 30 && !kettles[0].vatAdded, 'the £20.83 kettle shows as £25.00 with VAT, its old price too, and ranks after the £24.99 one');
+// 10 Dec 10:17 "hair dryer" trial: a dryer attachment came first, and "Hairdryer" names were missed
+const dryers = rank([{ name: 'Wahl Professional Afro One Pik Hair Dryer Attachment', price: 4.99 }, { name: 'ghd Helios Wide Styling Hair Dryer Nozzle', price: 17.99 }, { name: 'Remington On The Go 2000W Compact Travel Hairdryer D1500', price: 13.99 }, { name: 'Wahl Power Shine Hair Dryer 2000W Black', price: 18.99 }, { name: 'Hair bobbles', price: 2 }], 'hair dryer').map(i => i.name);
+ok(JSON.stringify(dryers) === '["Remington On The Go 2000W Compact Travel Hairdryer D1500","Wahl Power Shine Hair Dryer 2000W Black"]', 'a hair dryer search finds "Hairdryer" names and leaves out attachments and nozzles');
+ok(!goesWith('Hair Dryer Diffuser', ['hair', 'dryer', 'diffuser']) && JSON.stringify(variantsOf(['hair', 'dryer'])) === '[["hair","dryer"],["hairdryer"]]' && variantsOf(['a1', 'b1', 'c1', 'd1', 'e1']).length === 4, 'a diffuser that was searched for still shows, and joined pairs are capped at 3');
+add('uh:9', 'uh', 'Compact Travel Hairdryer', 14); add('uh:10', 'uh', 'Salon Hair Dryer', 20);
+db.prepare("INSERT INTO tracker_runs (ts, shop, method, status, found) VALUES (?, 'uh', 'shopify', 'ok', 9)").run(new Date(Date.now() + 2000).toISOString());
+const hd = await own.run({ env: { DB: D1 }, q: 'hair dryer' });
+const hd2 = await own.run({ env: { DB: D1 }, q: 'hair dryer' });
+ok(hd.summary.indexed && hd.items.map(i => i.name).sort().join() === 'Compact Travel Hairdryer,Salon Hair Dryer' && hd2.items.length === 2 && !hd2.summary.indexBuilt, 'the word index finds both "Hair Dryer" and "Hairdryer" products');
 console.log(`\n${pass} passed, ${fail} failed`); if (fail) process.exit(1);
