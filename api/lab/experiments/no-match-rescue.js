@@ -92,7 +92,15 @@ const COMMON = new Set(['set', 'pack', 'gift', 'gifts', 'the', 'and', 'for', 'wi
   // baby item, through the kind of thing searched for.
   'kid', 'kids', 'child', 'children', 'childrens', 'toddler', 'men', 'mens', 'women', 'womens', 'ladies', 'boys', 'girls', 'adult', 'adults']);
 
-export function pickShops(q, kinds, routes) {
+// Added 10 Dec: Shopify shops all answer the same search address, the shop's own site plus /search?q=... (Shopify's storefront
+// search page: https://shopify.dev/docs/storefronts/themes/navigation-search/search). A shop counts as Shopify only when NoLag's own
+// daily tracker read it successfully through its Shopify product list in the last 7 days, so it is known, not guessed. The 02:17
+// "baby wipes" trial on 10 Dec sent shoppers to 2 home pages; 16 checked shops (Baby Nest, Little Mouse, Lakeland, Borough Kitchen,
+// Cloud Nine...) now open straight on their own search page. Still links only: nothing is read from the shop.
+export const shopifySearch = (site, q) => { const u = httpsUrl(String(site || '').trim()); if (!u) return null;
+  try { const x = new URL(u); return httpsUrl(x.origin + '/search?q=' + encodeURIComponent(q)); } catch { return null; } };
+
+export function pickShops(q, kinds, routes, shopify = new Set()) {
   const byId = new Map((routes || []).filter(r => !r.hidden).map(r => [r.id, r]));
   const shops = UK_SHOPS.map(s => ({ id: s.id, name: s.name, url: s.url(q), sells: (byId.get(s.id)?.sells || BUILT_IN_SELLS[s.id] || '').split(',') }));
   // Shops the source finder found that have a confirmed search page (search_url with {q} in it), UK only.
@@ -106,9 +114,11 @@ export function pickShops(q, kinds, routes) {
   // after the shops whose own search page opens, and clearly marked as a home page. Still links only: nothing is read from the shop.
   for (const r of byId.values()) {
     if (shops.some(s => s.id === r.id) || r.market !== 'GB' || r.status !== 'checked' || !['next_day', 'same_day'].includes(r.delivery)) continue;
+    const named = !specialistFits(r.id, q) ? 0 : namesSearchWord(String(r.name || '') + ' ' + firstSentence(r.notes), q);
+    const found = shopify.has(r.id) ? shopifySearch(r.site, q) : null;
+    if (found) { shops.push({ id: r.id, name: String(r.name || r.id).slice(0, 40), url: found, sells: String(r.sells || '').split(','), shopifySearch: true, named }); continue; }
     const url = httpsUrl(String(r.site || '').trim());
-    if (url) shops.push({ id: r.id, name: String(r.name || r.id).slice(0, 40), url, sells: String(r.sells || '').split(','), homeOnly: true,
-      named: !specialistFits(r.id, q) ? 0 : namesSearchWord(String(r.name || '') + ' ' + firstSentence(r.notes), q) });
+    if (url) shops.push({ id: r.id, name: String(r.name || r.id).slice(0, 40), url, sells: String(r.sells || '').split(','), homeOnly: true, named });
   }
   // The delivery facts the source finder wrote down (order-by time, fee), so a shopper can see if it will come tomorrow.
   const deliveryNote = id => {
@@ -126,20 +136,23 @@ export function pickShops(q, kinds, routes) {
   // for "umbrella", Leisure Games for "board game", Cloud Nine for "hair dryer"). It counts even if its kind list doesn't match, and it
   // comes before the everything shops (1.5). When a specialist exists, broad home, gift and food shops that don't mention the item
   // are dropped, so an umbrella search no longer offers a candle shop. At most 2 home pages, so search pages stay the main links.
-  const anyNamed = shops.some(s => s.homeOnly && s.named && kinds.length);
+  const anyNamed = shops.some(s => (s.homeOnly || s.shopifySearch) && s.named && kinds.length);
   const broadOnly = s => fitKinds(s).every(k => BROAD_KINDS.has(k));
+  // A Shopify shop's search page ranks like any confirmed search page (2 when it sells that kind), and a specialist one comes
+  // first (2.5 and up); broad home, gift and food shops still give way when a specialist exists.
   const score = s => s.homeOnly ? (s.named && kinds.length ? 1.5 + Math.min(s.named, 4) / 10 : fits(s) && !(anyNamed && broadOnly(s)) ? 0.5 : 0)
+    : s.shopifySearch ? (s.named && kinds.length ? 2.5 + Math.min(s.named, 4) / 10 : fits(s) && !(anyNamed && broadOnly(s)) ? 2 : 0)
     : (fits(s) ? 2 : 0) + (s.sells.includes('everything') ? 1 : 0);
   const ranked = shops.map((s, i) => ({ ...s, i, score: score(s), matched: fitKinds(s) })).sort((a, b) => b.score - a.score || a.i - b.i);
   // With no idea what it is, only the everything shops make sense; otherwise shops that sell that kind of thing, then everything shops.
   let homes = 0;
   return ranked.filter(s => kinds.length ? s.score > 0 : s.sells.includes('everything') && !s.homeOnly)
     .filter(s => !s.homeOnly || ++homes <= MAX_HOME_PAGES).slice(0, MAX_LINKS)
-    .map(({ id, name, url, score, homeOnly, matched, named }) => {
+    .map(({ id, name, url, score, homeOnly, shopifySearch: viaShopify, matched, named }) => {
       const what = named && kinds.length ? 'Specialises in what you searched for' : 'Sells ' + kindText(matched);
-      const why = homeOnly ? what + ' (opens its home page: its search page isn’t confirmed yet)' : score >= 2 ? 'Sells ' + kindText(matched) : 'Sells almost everything';
+      const why = homeOnly ? what + ' (opens its home page: its search page isn’t confirmed yet)' : viaShopify ? what : score >= 2 ? 'Sells ' + kindText(matched) : 'Sells almost everything';
       const delivery = deliveryNote(id);
-      return { id, name, url, why, ...(homeOnly ? { homeOnly: true } : {}), ...(delivery ? { delivery } : {}) };
+      return { id, name, url, why, ...(homeOnly ? { homeOnly: true } : {}), ...(viaShopify ? { shopifySearch: true } : {}), ...(delivery ? { delivery } : {}) };
     });
 }
 
@@ -171,11 +184,14 @@ export default {
       return { ok: false, error: `The live search found nothing because every source failed (${failed.join(', ')}), so the lab couldn’t tell whether anything really matched.`, summary: { liveResults: 0, liveFailed: failed.length, retried, failReason: why } };
     let routes = [];
     try { routes = (await env.DB.prepare('SELECT id, name, market, sells, search_url, hidden, status, delivery, site, cutoff, fee, notes FROM shop_routes').all()).results || []; } catch { /* table not there */ }
-    const kinds = kindsOf(q), links = pickShops(q, kinds, routes);
-    const wouldShow = liveResults === 0, homePages = links.filter(l => l.homeOnly).length;
+    // Shops NoLag's tracker read through their Shopify product list in the last 7 days (one small database read).
+    let shopify = new Set();
+    try { shopify = new Set(((await env.DB.prepare("SELECT DISTINCT shop FROM tracker_runs WHERE status = 'ok' AND method = 'shopify' AND ts >= ?").bind(new Date(Date.now() - 7 * 864e5).toISOString()).all()).results || []).map(r => r.shop).filter(Boolean)); } catch { /* table not there */ }
+    const kinds = kindsOf(q), links = pickShops(q, kinds, routes, shopify);
+    const wouldShow = liveResults === 0, homePages = links.filter(l => l.homeOnly).length, shopifyPages = links.filter(l => l.shopifySearch).length;
     return {
       ok: links.length > 0, links, liveResults, kinds,
-      summary: { found: links.length, liveResults, wouldShow: wouldShow ? 1 : 0, guessedKind: kinds.length ? 1 : 0, liveFailed: failed.length, retried, ...(why ? { failReason: why } : {}), homePages, withDelivery: links.filter(l => l.delivery).length },
+      summary: { found: links.length, liveResults, wouldShow: wouldShow ? 1 : 0, guessedKind: kinds.length ? 1 : 0, liveFailed: failed.length, retried, ...(why ? { failReason: why } : {}), homePages, shopifyPages, withDelivery: links.filter(l => l.delivery).length },
       verdict: (wouldShow ? `The live search found nothing for “${q}”, so shoppers would see ` : `The live search found ${liveResults} result${liveResults === 1 ? '' : 's'}, so nothing extra would show; if it had found nothing, shoppers would see `) +
         `${links.length} shop link${links.length === 1 ? '' : 's'} (${links.map(l => l.name).join(', ')})` + (kinds.length ? `, chosen for ${kindText(kinds)}.` : ', the shops that sell almost everything (the kind of item wasn’t clear).') +
         (homePages ? ` ${homePages} of them open${homePages === 1 ? 's' : ''} the shop’s home page, because its search page isn’t confirmed yet.` : '') +

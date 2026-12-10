@@ -175,3 +175,26 @@ ok(calls === 1 && r.summary.retried === 0, 'a plain “nothing matched” is not
 calls = 0;
 r = await exp.run({ env: { DB }, q: 'kettle', area: 'SE1', live: async () => { calls++; return { products: [{}], trace: { sources: [{ id: 'ebay', name: 'eBay', on: true, found: 0, error: 'timeout' }, { id: 'amazon', name: 'Amazon', on: true, found: 1 }] } }; } });
 ok(calls === 1, 'when something was found, it is not asked again even if a source failed');
+
+// Added 10 Dec: a checked next-day shop the tracker reads through Shopify opens on its own search page, not its home page.
+const { shopifySearch } = await import('../../lab/experiments/no-match-rescue.js?t=' + Date.now());
+ok(shopifySearch('https://baby-nest.co.uk/', 'baby wipes') === 'https://baby-nest.co.uk/search?q=baby%20wipes', 'a Shopify shop’s search page is its site plus /search?q=');
+ok(shopifySearch('https://www.lakeland.co.uk/some/page', 'kettle') === 'https://www.lakeland.co.uk/search?q=kettle', 'only the site’s own address is kept');
+ok(shopifySearch('javascript:alert(1)', 'x') === null && shopifySearch('', 'x') === null, 'unsafe or missing addresses give no link');
+const babies = [
+  { id: 'babynest', name: 'Baby Nest', market: 'GB', sells: 'baby', search_url: null, hidden: 0, status: 'checked', delivery: 'next_day', site: 'https://baby-nest.co.uk/', notes: 'Baby shop. DPD' },
+  { id: 'babygo', name: 'BABYGO', market: 'GB', sells: 'baby', search_url: null, hidden: 0, status: 'checked', delivery: 'next_day', site: 'https://babygo.example/', notes: 'Baby shop. DPD' },
+  { id: 'slowbaby', name: 'Slow Baby', market: 'GB', sells: 'baby', search_url: null, hidden: 0, status: 'checked', delivery: 'standard', site: 'https://slow.example/', notes: 'Baby shop.' },
+];
+links = pickShops('baby wipes', kindsOf('baby wipes'), babies, new Set(['babynest', 'slowbaby']));
+const nest = links.find(l => l.id === 'babynest');
+ok(nest && nest.url === 'https://baby-nest.co.uk/search?q=baby%20wipes' && nest.shopifySearch && !nest.homeOnly && !/home page/.test(nest.why), 'a Shopify shop opens its search page and isn’t called a home page');
+ok(links.find(l => l.id === 'babygo')?.homeOnly, 'a shop not known to be Shopify still opens its home page');
+ok(!links.some(l => l.id === 'slowbaby'), 'a Shopify shop without next-day delivery is still left out');
+ok(links.findIndex(l => l.id === 'babynest') < links.findIndex(l => l.id === 'babygo'), 'the search page comes before the home page');
+links = pickShops('baby wipes', kindsOf('baby wipes'), babies);
+ok(links.find(l => l.id === 'babynest')?.homeOnly, 'without the tracker’s word, nothing is assumed to be Shopify');
+const DB3 = { prepare: sql => ({ bind: () => ({ all: async () => ({ results: /tracker_runs/.test(sql) ? [{ shop: 'babynest' }] : babies }) }), all: async () => ({ results: babies }) }) };
+r = await exp.run({ env: { DB: DB3 }, q: 'baby wipes', area: 'SE1', live: async () => ({ products: [] }) });
+ok(r.summary.shopifyPages === 1 && r.summary.homePages === 1 && r.links.some(l => l.id === 'babynest' && l.shopifySearch), 'the trial counts Shopify search pages separately from home pages');
+ok(fetched === 0, 'nothing was fetched from any shop');
