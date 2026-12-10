@@ -1,6 +1,6 @@
 // Tests for the Sandbox's "own engine" search over the tracker's products.
 import { DatabaseSync } from 'node:sqlite'; import { readFileSync } from 'node:fs';
-import own, { rank, joinPlugs, buildIndex, lookup, keysOf, otherThing, goesWith } from '../../lab/experiments/own-engine.js';
+import own, { rank, joinPlugs, buildIndex, lookup, keysOf, otherThing, goesWith, vatFix } from '../../lab/experiments/own-engine.js';
 let pass = 0, fail = 0; const ok = (c, m) => { if (c) { pass++; console.log('ok   ' + m); } else { fail++; console.log('FAIL ' + m); } };
 const db = new DatabaseSync(':memory:');
 for (const s of readFileSync(new URL('../../schema.sql', import.meta.url), 'utf8').split(';').map(x => x.trim()).filter(Boolean)) db.exec(s);
@@ -86,4 +86,7 @@ const afNames = rank(['Air Fryer Cleaner 500ml', '2 Lakeland Air Fryer Silicone 
 ok(afNames.length === 2 && afNames.includes('Lakeland 5.7L Air Fryer') && afNames.includes('Lakeland 12-in-1 Air Fryer Grill'), 'an air fryer search leaves out cleaners, moulds, cookbooks and spare bungs');
 ok(otherThing('Lithe Audio 6.5" Bluetooth 5 Ceiling Speaker (SINGLE)', ['bluetooth', 'speaker']) && otherThing('Polk In-Wall Speakers', ['speakers']) && !otherThing('Lithe Audio Ceiling Speaker', ['ceiling', 'speaker']) && !otherThing('Roberts Reunion Portable Waterproof Bluetooth Speaker', ['bluetooth', 'speaker']) && !otherThing('Ceiling Speaker', ['bluetooth']), 'a ceiling or in-wall speaker is left out of a plain speaker search, but shows when ceiling was searched');
 ok(!goesWith('Robot Vacuum Cleaner', ['robot', 'vacuum']) && !goesWith('Karcher Window Cleaner', ['window']) && !goesWith('Air Fryer Cookbook', ['air', 'fryer', 'cookbook']) && !goesWith('Silicone muffin moulds', ['muffin', 'mould']) && goesWith('Kettle descaler and cleaner', ['kettle']), 'a cleaning machine, or a cookbook or mould that was searched for, still shows');
+ok(vatFix('lakeland', 20.83) === 1.2 && vatFix('lakeland', 41.66) === 1.2 && vatFix('lakeland', 24.99) === 1 && vatFix('uh', 20.83) === 1 && vatFix('lakeland', 12.34) === 1, 'a Lakeland price that only looks like a shop price with VAT added gets VAT added; others are left alone');
+const kettles = rank([{ shop: 'lakeland', name: 'Lakeland 1.7L Kettle', price: 20.83, was: 25, delivery: 'next_day', cutoff: '23:59', fee: '' }, { shop: 'lakeland', name: 'Simply Lakeland Black Kettle', price: 24.99, delivery: 'next_day', cutoff: '23:59', fee: '' }], 'kettle');
+ok(kettles[0].name === 'Simply Lakeland Black Kettle' && kettles[1].total === 25 && kettles[1].vatAdded && kettles[1].was === 30 && !kettles[0].vatAdded, 'the £20.83 kettle shows as £25.00 with VAT, its old price too, and ranks after the £24.99 one');
 console.log(`\n${pass} passed, ${fail} failed`); if (fail) process.exit(1);

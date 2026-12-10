@@ -111,11 +111,24 @@ export const goesWith = (name, words) => {
   return (n.match(GOES_WITH) || []).some(t => !words.some(w => stem(w) === stem(t)) && !(/^cleaner/.test(t) && MACHINE_CLEANER.test(n)));
 };
 
+// Lakeland's product pages give the tracker its price before VAT: on 10 Dec, 2,406 of its 2,934 in-stock prices became an ordinary
+// shop price (.99, .95, .50 or .00) once 20% VAT was added, against 440 as read (other shops: well under half). A kettle read as
+// £20.83 is £25.00 at the till, so for these shops a price that only looks right with VAT added is shown with VAT added.
+const BEFORE_VAT = new Set(['lakeland']);
+const RETAIL_PENCE = [99, 95, 50, 0];
+export const vatFix = (shop, price) => {
+  if (!BEFORE_VAT.has(shop) || !(price > 0)) return 1;
+  const inc = Math.round(price * 120) / 100;
+  return RETAIL_PENCE.includes(Math.round(inc * 100) % 100) && !RETAIL_PENCE.includes(Math.round(price * 100) % 100) ? 1.2 : 1;
+};
+
 // Rank tracked rows for a search. Pure, so it can be tested on its own.
 export function rank(rows, q, now = londonNow()) {
   const words = searchWords(q); if (!words.length) return [];
   const out = [];
-  for (const r of rows) {
+  for (const raw of rows) {
+    const k = vatFix(raw.shop, raw.price), up = v => (v > 0 ? Math.round(v * k * 100) / 100 : v);
+    const r = k === 1 ? raw : { ...raw, price: up(raw.price), was: up(raw.was), prev: up(raw.prev) };
     if (!words.every(w => hasWord(r.name, w))) continue;
     if (otherThing(r.name, words) || goesWith(r.name, words)) continue;
     // A "charging cable" is the cable itself, not an accessory, when a cable or lead is what was searched for.
@@ -126,7 +139,7 @@ export function rank(rows, q, now = londonNow()) {
     const feeFrom = fee > 0 && /\bfrom\b|\bto\b|-|–/i.test(String(r.fee || '').split(/,|;/)[0]);
     out.push({ shop: cleanText(r.shop_name, 60), shopId: r.shop, name: cleanText(r.name, 140), price: r.price, fee, total: Math.round((r.price + (fee ?? 0)) * 100) / 100, feeKnown: fee != null, feeFrom,
       arrives: a ? a.date : null, arrivesLabel: a ? (r.cutoff ? '' : 'probably ') + dayName(a.date) : 'Delivery time not known', days: a ? a.days : 99, url: r.url,
-      was: r.was && r.was > r.price ? r.was : (r.prev && r.prev > r.price ? r.prev : null), seen: r.last_seen });
+      was: r.was && r.was > r.price ? r.was : (r.prev && r.prev > r.price ? r.prev : null), seen: r.last_seen, vatAdded: k !== 1 });
   }
   return out.sort((x, y) => x.days - y.days || x.total - y.total);
 }
@@ -155,14 +168,16 @@ export default {
     } catch (e) { return { ok: false, error: 'The tracker’s tables aren’t there yet: run the daily tracker first.' }; }
     const items = rank(rows, q);
     const best = items[0], fast = items.filter(i => i.arrives);
-    const priceOf = i => `${i.feeFrom ? 'from ' : ''}£${i.total.toFixed(2)}${i.feeKnown ? ' with delivery' : ' plus delivery'}`;
+    const priceOf = i => `£${i.total.toFixed(2)}${i.feeKnown ? ' with delivery' : ' plus delivery'}`;
+    const forPrice = i => `${i.feeFrom ? 'from' : 'for'} ${priceOf(i)}`;
+    const vatNote = items.some(i => i.vatAdded) ? ' Lakeland prices include the 20% VAT its pages leave out.' : '';
     return {
       ok: shops > 0, items: items.slice(0, 15), tracked: shops,
-      summary: { indexed, indexBuilt: built, candidates: candidates ? candidates.length : null, found: items.length, nextDay: fast.length, shops: new Set(items.map(i => i.shopId)).size, trackedShops: shops, cheapest: best ? best.total : null, arrives: best ? best.arrives : null },
+      summary: { indexed, indexBuilt: built, candidates: candidates ? candidates.length : null, found: items.length, nextDay: fast.length, shops: new Set(items.map(i => i.shopId)).size, trackedShops: shops, cheapest: best ? best.total : null, arrives: best ? best.arrives : null, vatAdded: items.filter(i => i.vatAdded).length },
       verdict: !shops ? 'NoLag’s own tracker hasn’t read any shop yet.'
-        : items.length ? `${items.length} products from ${new Set(items.map(i => i.shopId)).size} of the ${shops} shops NoLag tracks itself; ${fast.length
-          ? `the best arrives ${best.arrivesLabel} for ${priceOf(best)}, from ${best.shop}.`
-          : `none of them says when it would arrive, because NoLag doesn’t know these shops’ delivery times yet (cheapest: ${priceOf(best)} from ${best.shop}).`}`
+        : items.length ? `${items.length} product${items.length === 1 ? '' : 's'} from ${new Set(items.map(i => i.shopId)).size} of the ${shops} shops NoLag tracks itself; ${fast.length
+          ? `the best arrives ${best.arrivesLabel} ${forPrice(best)}, from ${best.shop}.`
+          : `none of them says when it would arrive, because NoLag doesn’t know these shops’ delivery times yet (cheapest: ${best.feeFrom ? 'from ' : ''}${priceOf(best)} from ${best.shop}).`}${vatNote}`
         : `None of the ${shops} shops NoLag tracks itself sells “${cleanText(q, 60)}” right now.`,
     };
   },
