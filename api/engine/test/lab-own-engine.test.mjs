@@ -101,6 +101,10 @@ ok(!goesWith('Hair Dryer Diffuser',['hair', 'dryer', 'diffuser']) && JSON.string
 const phones = rank([{ name: 'FiiO GIGAS 1 Desktop Headphone Amplifier - Black', price: 49 }, { name: 'HifiMan Goldenwave Serenade DAC & Headphone Amp - Black', price: 1149 }, { name: 'FiiO EH11 Wireless Semi-open Headphones - Transparent', price: 24 }], 'headphones').map(i => i.name);
 ok(JSON.stringify(phones) === '["FiiO EH11 Wireless Semi-open Headphones - Transparent"]', 'a headphones search leaves out headphone amplifiers and DACs');
 ok(!goesWith('Marantz PM6007 Integrated Amplifier', ['amplifier']) && !goesWith('Chord Hugo TT 2 DAC', ['dac']) && !goesWith('AMP 500S Front Bike Light', ['bike', 'light']), 'an amplifier or DAC that was searched for still shows, and an AMP bike light is not taken for one');
+// 10 Dec 16:17 "phone case" trial: iPhone cases were missed because their names say "iPhone"
+const cases = rank([{ name: 'MAG Case - iPhone 17', price: 26.95 }, { name: 'Ocarina Mobile Phone Case in Black (18cm)', price: 55 }, { name: 'Samsung Galaxy Smartphone Case', price: 9 }, { name: 'TMA-2 Modular Headphones Hard Case, Large', price: 33.99 }, { name: 'iPhone 17 Screen Protector', price: 5 }], 'phone case').map(i => i.name).sort();
+ok(JSON.stringify(cases) === '["MAG Case - iPhone 17","Ocarina Mobile Phone Case in Black (18cm)","Samsung Galaxy Smartphone Case"]', 'a phone case search finds iPhone and smartphone cases, not a headphones case');
+ok(variantsOf(['headphones']).length === 1 && variantsOf(['phone', 'case']).length === 4, 'only "phone" gets the iPhone and smartphone ways, not "headphones"');
 add('uh:9', 'uh', 'Compact Travel Hairdryer', 14); add('uh:10', 'uh', 'Salon Hair Dryer', 20);
 db.prepare("INSERT INTO tracker_runs (ts, shop, method, status, found) VALUES (?, 'uh', 'shopify', 'ok', 9)").run(new Date(Date.now() + 2000).toISOString());
 const hd = await own.run({ env: { DB: D1 }, q: 'hair dryer' });

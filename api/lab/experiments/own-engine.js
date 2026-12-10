@@ -32,6 +32,11 @@ export const hasWord = (name, w) => joinPlugs(name).split(/[^\p{L}\p{N}]+/u).som
 // because their names say "Hairdryer". So a search also tries each pair of neighbouring words joined ("hairdryer"), at most 3 ways.
 export const variantsOf = words => { const out = [words];
   for (let i = 0; i + 1 < words.length && out.length < 4; i++) { const j = words[i] + words[i + 1]; if (j.length <= 24) out.push([...words.slice(0, i), j, ...words.slice(i + 2)]); }
+  // A phone named by its kind counts too: the 16:17 "phone case" trial on 10 Dec found only a £55 pouch from 1 shop and missed
+  // Biketart's 47 in-stock "MAG Case - iPhone 17" style cases, because their names say "iPhone", not "phone". So "phone" also
+  // tries "iphone" and "smartphone" (at most 2 more ways). "headphones" is a different word and is not touched.
+  const p = words.findIndex(w => stem(w) === 'phone');
+  if (p >= 0) for (const alt of ['iphone', 'smartphone']) out.push(words.map((w, i) => i === p ? alt : w));
   return out; };
 const likeOf = w => /^usb[abc]$/.test(w) ? null : '%' + stem(w) + '%';
 
