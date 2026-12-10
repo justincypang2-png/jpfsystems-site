@@ -114,4 +114,14 @@ db.prepare("INSERT INTO tracker_runs (ts, shop, method, status, found) VALUES (?
 const hd = await own.run({ env: { DB: D1 }, q: 'hair dryer' });
 const hd2 = await own.run({ env: { DB: D1 }, q: 'hair dryer' });
 ok(hd.summary.indexed && hd.items.map(i => i.name).sort().join() === 'Compact Travel Hairdryer,Salon Hair Dryer' && hd2.items.length === 2 && !hd2.summary.indexBuilt, 'the word index finds both "Hair Dryer" and "Hairdryer" products');
+// 10 Dec 19:35: the trial says how many allowed shops are still waiting to be read, using the tracker's own rules
+db.prepare("UPDATE shop_routes SET direct_fit = 1 WHERE id IN ('uh', 'zz', 'hd')").run();
+db.prepare("INSERT INTO shop_routes (id, name, site, direct_fit) VALUES ('nf', 'Not A Fit', 'https://nf.test', 0)").run();
+const scan = (id, overall, checked = now) => db.prepare('INSERT OR REPLACE INTO lab_cache (k, ts, v) VALUES (?, ?, ?)').run('permscan|' + id, now, JSON.stringify({ id, overall, checked }));
+scan('uh', 'green'); scan('zz', 'green'); scan('hd', 'green'); scan('nf', 'green'); scan('gw', 'red'); scan('summary', 'green');
+const wq = await own.run({ env: { DB: D1 }, q: 'garden gnome statue' });
+ok(wq.summary.waitingShops === 1 && /1 more shop that allows reading is still waiting/.test(wq.verdict), 'only the allowed, fitting, visible shop not read lately counts as waiting: ' + wq.verdict);
+scan('zz', 'green', new Date(Date.now() - 10 * 864e5).toISOString());
+const wq2 = await own.run({ env: { DB: D1 }, q: 'garden gnome statue' });
+ok(wq2.summary.waitingShops === 0 && !/waiting/.test(wq2.verdict), 'a scan older than 9 days doesn’t count, and nothing is added to the verdict');
 console.log(`\n${pass} passed, ${fail} failed`); if (fail) process.exit(1);

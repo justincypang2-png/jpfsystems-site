@@ -176,13 +176,24 @@ export default {
   async run({ env, q }) {
     const words = searchWords(q);
     if (!words.length) return { ok: false, error: 'Type what you’re looking for.' };
-    let rows = [], shops = 0, indexed = false, built = false, candidates = null;
+    let rows = [], shops = 0, waiting = null, indexed = false, built = false, candidates = null;
     try {
       const plug = words.some(w => /^usb[abc]$/.test(w));
       const like = words.map(likeOf).filter(Boolean).slice(0, 4);
       const since = new Date(Date.now() - FRESH_MS).toISOString(), seen = new Date(Date.now() - SEEN_MS).toISOString();
       const st = ((await env.DB.prepare("SELECT COUNT(DISTINCT CASE WHEN r.status = 'ok' AND r.ts >= ? AND s.id IS NOT NULL AND COALESCE(s.hidden, 0) = 0 THEN r.shop END) AS n, MAX(r.ts) AS last FROM tracker_runs r LEFT JOIN shop_routes s ON s.id = r.shop").bind(since).all()).results || [])[0] || {};
       shops = Number(st.n) || 0;
+      // 10 Dec 19:35: the tracker's log said it "read 126 shops" while only 33 were read that run (23 with products), because
+      // the daily database allowance ran out and the rest wait for the next run. So the trial also counts the shops the
+      // permission scan allows (same rules as the tracker: green, scanned in the last 9 days, a Direct fit, not hidden) that
+      // haven't been read in the last 3 days. One read of about 1,000 small rows.
+      try {
+        const w = ((await env.DB.prepare(`SELECT COUNT(*) AS n FROM lab_cache c JOIN shop_routes s ON s.id = json_extract(c.v, '$.id')
+          WHERE c.k LIKE 'permscan|%' AND c.k != 'permscan|summary' AND json_extract(c.v, '$.overall') = 'green' AND COALESCE(s.site, '') != ''
+            AND COALESCE(s.hidden, 0) = 0 AND COALESCE(s.direct_fit, 0) != 0 AND COALESCE(json_extract(c.v, '$.checked'), c.ts) >= ?
+            AND s.id NOT IN (SELECT shop FROM tracker_runs WHERE status = 'ok' AND ts >= ?)`).bind(new Date(Date.now() - 9 * 864e5).toISOString(), since).all()).results || [])[0];
+        waiting = Number(w?.n) || 0;
+      } catch { waiting = null; }
       try { const x = await indexedIds(env, words, st.last || ''); if (x.ids) { candidates = x.ids.slice(0, 300); indexed = true; built = !!x.built; } } catch { /* fall back to the full read */ }
       const base = `SELECT t.id, t.shop, t.name, t.price, t.was, t.url, t.last_seen, s.name AS shop_name, s.delivery, s.cutoff, s.fee,
           (SELECT p.price FROM tracked_prices p WHERE p.pid = t.id AND p.price > t.price ORDER BY p.ts DESC LIMIT 1) AS prev
@@ -198,14 +209,16 @@ export default {
     const priceOf = i => `£${i.total.toFixed(2)}${i.feeKnown ? ' with delivery' : ' plus delivery'}`;
     const forPrice = i => `${i.feeFrom ? 'from' : 'for'} ${priceOf(i)}`;
     const vatNote = items.some(i => i.vatAdded) ? ' Lakeland prices include the 20% VAT its pages leave out.' : '';
-    return {
+    const out = {
       ok: shops > 0, items: items.slice(0, 15), tracked: shops,
-      summary: { indexed, indexBuilt: built, candidates: candidates ? candidates.length : null, found: items.length, nextDay: fast.length, shops: new Set(items.map(i => i.shopId)).size, trackedShops: shops, cheapest: best ? best.total : null, arrives: best ? best.arrives : null, vatAdded: items.filter(i => i.vatAdded).length },
+      summary: { indexed, indexBuilt: built, candidates: candidates ? candidates.length : null, found: items.length, nextDay: fast.length, shops: new Set(items.map(i => i.shopId)).size, trackedShops: shops, waitingShops: waiting, cheapest: best ? best.total : null, arrives: best ? best.arrives : null, vatAdded: items.filter(i => i.vatAdded).length },
       verdict: !shops ? 'NoLag’s own tracker hasn’t read any shop yet.'
         : items.length ? `${items.length} product${items.length === 1 ? '' : 's'} from ${new Set(items.map(i => i.shopId)).size} of the ${shops} shops NoLag tracks itself; ${fast.length
           ? `the best arrives ${best.arrivesLabel} ${forPrice(best)}, from ${best.shop}.`
           : `none of them says when it would arrive, because NoLag doesn’t know these shops’ delivery times yet (cheapest: ${best.feeFrom ? 'from ' : ''}${priceOf(best)} from ${best.shop}).`}${vatNote}`
         : `None of the ${shops} shops NoLag tracks itself sells “${cleanText(q, 60)}” right now.`,
     };
+    const queued = waiting ? ` ${waiting} more shop${waiting === 1 ? '' : 's'} that allow${waiting === 1 ? 's' : ''} reading ${waiting === 1 ? 'is' : 'are'} still waiting to be read (the tracker stops each day when its database allowance runs out).` : '';
+    return { ...out, verdict: out.verdict + queued };
   },
 };
