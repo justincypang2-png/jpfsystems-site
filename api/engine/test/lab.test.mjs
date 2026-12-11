@@ -16,8 +16,8 @@ const item = (title, price, from, ship = 3, cur = 'GBP') => ({ title, price: { v
 const EBAY = {
   GB: [item('Tower air fryer 4L', 45, 'GB', 0), item('Ninja air fryer AF100', 79, 'GB', 0)],
   WORLDWIDE: [item('Tower air fryer 4L', 44, 'GB', 0), item('Air fryer 5L uk stock', 50, 'GB', 0)],  // what eBay really does: UK sellers first
-  JP: [item('Air fryer compact 3L Japan', 30, 'JP', 9), item('Air fryer silicone case', 5, 'JP', 2), item('Rice cooker', 20, 'JP', 5)],
-  CN: [item('Tower air fryer 4L digital', 25, 'CN', 8), item('Air fryer no postage price', 10, 'CN', null), item('Air fryer USD', 9, 'CN', 2, 'USD')],
+  JP: [item('Air fryer compact 3L Japan UK plug', 30, 'JP', 9), item('Air fryer silicone case', 5, 'JP', 2), item('Rice cooker', 20, 'JP', 5)],
+  CN: [item('Tower air fryer 4L digital UK plug', 25, 'CN', 8), item('Air fryer no postage price', 10, 'CN', null), item('Air fryer USD', 9, 'CN', 2, 'USD')],
   HK: [], KR: [item('Air fryer premium 6L', 90, 'KR', 20)], TW: 'error',
 };
 let ebayCalls = [], claudeCalls = [], claudeAnswer = null, robotsCalls = 0;
@@ -83,10 +83,16 @@ ok(sz.modelKeys('Sony WH-1000XM5 Wireless Headphones BT5.3 2024').join() === 'wh
 ok(sz.modelKeys('HDMI 2.1 cable 8K 96Gbps 48Gbps 120Hz 2m').length === 0 && sz.modelKeys('Ugreen HD140 cable 96Gbps').join() === 'hd140', 'speeds like 96Gbps and 48Gbps are specs, not model numbers; a real model (HD140) still counts');
 ok(sz.modelKeys('Lattafa 4PIECE Perfume Gift Set 2pairs 3ply 12oz 6colours').length === 0 && sz.modelKeys('Dior J101 4-piece set').join() === 'j101', 'piece, pair, ply, oz and colour counts like 4PIECE are not model numbers; a real model (J101) still counts');
 ok(sz.modelKeys('PS5 Controller GTA6 Edition FC25 FIFA23 NBA2K25 Switch2').length === 0 && sz.modelKeys('Sony CFI-ZCT1W DualSense GTA6').join() === 'cfizct1w', 'game and console names like GTA6, FC25 and Switch2 are not model numbers; a real model (CFI-ZCT1W) still counts');
+ok(!sz.ukPlugOK('extension lead', 'Extension lead 4 way 2m EU plug') && sz.ukPlugOK('extension lead', '4 Gang extension lead 2m UK plug') && sz.ukPlugOK('extension lead', 'Extension socket 3-pin 13A') && !sz.ukPlugOK('', 'Electric kettle 1.7L') && sz.ukPlugOK('', 'Electric kettle 1.7L BS1363') && sz.ukPlugOK('matcha', 'Japanese matcha 500g') && sz.ukPlugOK('socket set', 'Socket set 40 piece'), 'mains items from abroad need a UK plug in the title (UK plug, 3-pin, BS1363); matcha and a tool socket set are not mains items');
 ok(!sz.worthIt({ save: 0.61, uk: { total: 5 } }) && !sz.worthIt({ save: 3.5, uk: { total: 60 } }) && sz.worthIt({ save: 5.03, uk: { total: 30 } }), 'worth it needs at least £3 and 10%: 61p no, £3.50 off £60 no, £5.03 off £30 yes');
 EBAY.CN.push(item('Air fryer rubber feet set of 4', 3, 'CN', 1), item('Air fryer 2L mini', 8, 'CN', 1));
 r = await call('/try/ebay-asia?q=air%20fryer&area=SE1');
 ok(!r.j.methods.perCountry.sample.some(o => /feet/.test(o.name)), 'spare parts (rubber feet) are not counted as the product');
+EBAY.CN.push(item('Air fryer 4L EU plug', 40, 'CN', 1));
+r = await call('/try/ebay-asia?q=air%20fryer&area=SE1');
+ok(r.j.summary.noUkPlug === 2 && !r.j.methods.perCountry.sample.some(o => /EU plug/.test(o.name)) && /UK plug/.test(r.j.verdict) && !r.j.sameSize.sample.some(p => /EU plug/.test(p.abroad.name)), 'a 4L air fryer from China with an EU plug is left out of the savings and counted as no UK plug (with the 6L Korean one, whose title names no plug)');
+EBAY.CN.pop();
+r = await call('/try/ebay-asia?q=air%20fryer&area=SE1');
 ok(r.j.summary.tooCheapToBeTheProduct === 1 && !r.j.methods.perCountry.sample.some(o => o.total < 20), 'an offer under a third of the typical UK price is left out as too cheap to be the product');
 EBAY.CN.splice(-2, 2);
 

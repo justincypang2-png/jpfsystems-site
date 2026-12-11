@@ -85,6 +85,15 @@ export function sameSizePairs(abroad, uk, q = '') {
 export const WORTH_IT = { pounds: 3, share: 0.1 };
 export const worthIt = p => p.save >= WORTH_IT.pounds && p.save >= p.uk.total * WORTH_IT.share;
 
+// UK plug (added 11 Dec after the 13:17 "extension lead" trial): a 2m extension lead from China was counted as £3.31 cheaper than
+// a UK one, but a lead, kettle or charger sold overseas often has a foreign plug and can't be used here without an adapter (and may
+// not meet UK safety rules). For mains items, an overseas offer only counts when its title says it has a UK plug (UK plug, 3-pin,
+// BS1363, Type G); the rest are counted as "no UK plug" and left out of the savings.
+const MAINS = /\b(extension (lead|cable|socket)s?|power (strip|bar)s?|\d+ ?(way|gang)\b|kettles?|toasters?|hair ?dryers?|hairdryers?|straighteners?|curling (iron|wand)s?|heaters?|air ?fryers?|microwaves?|slow cookers?|blenders?|irons?|vacuums?|hoovers?|plug[- ]?in|mains|wall chargers?|plug chargers?|power adapters?)\b/i;
+const UK_PLUG = /\b(uk ?plug|uk[- ]?3[- ]?pin|3[- ]?pin|bs ?1363|type[- ]?g|uk mains|uk socket|uk version|uk standard)\b/i;
+export const needsUkPlug = (q, name) => MAINS.test(q) || MAINS.test(name);
+export const ukPlugOK = (q, name) => !needsUkPlug(q, name) || UK_PLUG.test(name);
+
 export default {
   id: 'ebay-asia',
   async run({ env, q, area }) {
@@ -106,7 +115,8 @@ export default {
     // Like with like: an overseas offer under a third of the typical (median) UK price is almost always a part, not the product.
     const ukMedian = ukOffers.length ? ukOffers[Math.floor(ukOffers.length / 2)].total : null;
     const comparable = o => ukMedian == null || o.total >= ukMedian / 3;
-    const beatsUK = o => comparable(o) && (ukCheapest == null || o.total < ukCheapest);
+    const plugOK = o => ukPlugOK(q, o.name);
+    const beatsUK = o => comparable(o) && plugOK(o) && (ukCheapest == null || o.total < ukCheapest);
 
     const today = offers(world, o => o.from !== 'GB'), todayShown = today.filter(beatsUK);
     const byCountry = codes.map((c, i) => {
@@ -115,7 +125,8 @@ export default {
     });
     const all = codes.flatMap((c, i) => offers(per[i], o => o.from === c)).sort((a, b) => a.total - b.total), allShown = all.filter(beatsUK);
     const from = [...new Set(allShown.map(o => COUNTRIES[o.from]))];
-    const pairs = sameSizePairs(all.filter(comparable), ukOffers, q), cheaperPairs = pairs.filter(p => p.save > 0), worthPairs = cheaperPairs.filter(worthIt);
+    const noPlug = all.filter(o => comparable(o) && !plugOK(o)).length;
+    const pairs = sameSizePairs(all.filter(o => comparable(o) && plugOK(o)), ukOffers, q), cheaperPairs = pairs.filter(p => p.save > 0), worthPairs = cheaperPairs.filter(worthIt);
     const failed = byCountry.filter(c => !c.ok).map(c => c.name);
     // What the lab counts as "found" (changed 6 Dec): overseas offers worth a shopper's look, either cheaper than the cheapest UK
     // offer or a same-size saving worth the wait. Before, only the first counted, so 22 trials in a row read "0 found" even when
@@ -130,11 +141,12 @@ export default {
       },
       sameSize: { label: 'Same size, pack or model as a UK offer', paired: pairs.length, byModel: pairs.filter(p => p.by === 'model').length, cheaper: cheaperPairs.length, worthIt: worthPairs.length, sample: pairs.slice(0, 4) },
       summary: { found: worthLook.size, cheaperThanCheapestUK: allShown.length, todayShown: todayShown.length, newFound: all.length, todayFound: today.length, tooCheapToBeTheProduct: all.filter(o => !comparable(o)).length, ebayCalls: 2 + codes.length, sameSizePaired: pairs.length, sameModelPaired: pairs.filter(p => p.by === 'model').length, sameSizeCheaper: cheaperPairs.length,
-        bestSameSizeSave: cheaperPairs.length ? cheaperPairs[0].save : 0, sameSizeWorthIt: worthPairs.length },
+        bestSameSizeSave: cheaperPairs.length ? cheaperPairs[0].save : 0, sameSizeWorthIt: worthPairs.length, noUkPlug: noPlug },
       verdict: `One search per country found ${allShown.length} overseas offer${allShown.length === 1 ? '' : 's'} cheaper than the cheapest UK eBay offer` +
         (from.length ? ` (from ${from.join(', ')})` : '') + `; today's worldwide search found ${todayShown.length}.` +
         (ukCheapest == null ? ' No UK eBay offer matched, so every overseas offer counts.' : '') +
         (all.some(o => !comparable(o)) ? ` ${all.filter(o => !comparable(o)).length} left out as far too cheap to be the product (under a third of the typical UK price).` : '') +
+        (noPlug ? ` ${noPlug} left out because the listing doesn't say it has a UK plug.` : '') +
         (pairs.length ? ` Like for like, ${pairs.length} overseas offer${pairs.length === 1 ? '' : 's'} had a UK offer of the same size, pack or model number, and ${cheaperPairs.length} ${cheaperPairs.length === 1 ? 'was' : 'were'} cheaper` +
           (cheaperPairs.length ? ` (best: £${cheaperPairs[0].save.toFixed(2)} less for ${cheaperPairs[0].size}).` : '.') +
           (cheaperPairs.length ? ` ${worthPairs.length} of those saved enough to be worth the overseas wait (at least £3 and 10%).` : '') : ' No overseas offer had a UK offer of the same size, pack or model number to compare with.') +
