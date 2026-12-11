@@ -68,12 +68,25 @@ const PHONES = ['phone', 'iphone', 'samsung', 'pixel', 'android', 'tablet', 'ipa
   'charger', 'case', 'airpods', 'earbud', 'refurbished'];
 const GAMES = ['ps5', 'ps4', 'playstation', 'xbox', 'nintendo', 'switch', 'console', 'controller', 'dualsense', 'gaming', 'video'];
 const INK = ['ink', 'toner', 'cartridge', 'printer', 'paper', 'label'];
+// Added 11 Dec (12:35): the hi-fi shop and the computer shop came up for a drill, printer ink, batteries and a graphics card.
+const HIFI = ['hifi', 'speaker', 'speakers', 'amplifier', 'amp', 'turntable', 'record', 'vinyl', 'headphone', 'earbud', 'soundbar', 'stereo',
+  'audio', 'dac', 'receiver', 'cinema', 'projector', 'tv', 'television', 'subwoofer', 'bluetooth', 'hdmi', 'cable', 'cables'];
+const COMPUTERS = ['laptop', 'notebook', 'computer', 'pc', 'gpu', 'graphics', 'gtx', 'rtx', 'monitor', 'keyboard', 'mouse', 'ssd', 'ram', 'memory',
+  'router', 'wifi', 'printer', 'webcam', 'motherboard', 'processor', 'cpu', 'chromebook', 'desktop', 'usb', 'hdmi'];
+const POND = ['pond', 'aquarium', 'fish', 'koi', 'tank', 'pump', 'filter', 'uv', 'reptile', 'terrarium', 'waterfall', 'fountain', 'pet', 'dog', 'cat'];
 const CASES = ['phone', 'iphone', 'samsung', 'pixel', 'case', 'cover', 'protector', 'wallet', 'ipad', 'tablet'];
 export const HOME_SPECIALISTS = { procook: KITCHEN, boroughkitchen: KITCHEN, lakeland: KITCHEN, heatershop: HEATING, electricradiatorshop: HEATING,
   biketart: CYCLING, justhorseriders: EQUESTRIAN,
   reboxed: PHONES, techmarket: PHONES, imfixed: PHONES, simplygames: GAMES, electricgames: GAMES, game: GAMES, thegamecollection: GAMES,
-  cartridgesave: INK, stinkyinkshop: INK, tonergiant: INK, gadgetwear: CASES, mediadevil: CASES, skinnydip: CASES, snakehive: CASES };
-const LIMITED_KINDS = new Set(['home', 'sports', 'electronics', 'toys']);
+  cartridgesave: INK, stinkyinkshop: INK, tonergiant: INK, gadgetwear: CASES, mediadevil: CASES, skinnydip: CASES, snakehive: CASES,
+  dougbradyhifi: HIFI, directcomputers: COMPUTERS, allpondsolutions: POND };
+// Added 11 Dec (12:35): DIY now counts as a limited kind too, so a pond shop listed as "DIY" no longer comes up for a drill.
+const LIMITED_KINDS = new Set(['home', 'sports', 'electronics', 'toys', 'diy']);
+// Added 11 Dec (12:35): "food" and "sports" each cover very different trades (a tea shop, a fishmonger, a bakery; a darts shop, a
+// golf shop, a running shop). The real search "beef regular hamburger" (2 searches this week) would have offered Biscuiteers, Izzy Bee
+// and The Tea Makers, and "football boots" offered a darts shop. For these two kinds, a shop the source finder found now only counts
+// when its own name or notes mention the searched item, or it is a specialist listed above whose words match (Biketart for a helmet).
+const NAMED_ONLY_KINDS = new Set(['food', 'sports']);
 export const specialistFits = (id, q) => !HOME_SPECIALISTS[id] || HOME_SPECIALISTS[id].some(w => hasWord(q, w));
 // Added 11 Dec: the 01:17 "kettle" and 05:17 "desk lamp" trials offered Doug Brady HiFi (a hi-fi shop) and Direct Computers (a
 // computer shop), only because kettles and lamps count as "electronics" and both shops open on their own search page. When the only
@@ -148,6 +161,7 @@ export function pickShops(q, kinds, routes, shopify = new Set()) {
   const fitKinds = s => s.sells.map(x => x.trim())
     .filter(x => !(x === 'home' && APPLIANCE_ONLY.has(s.id) && !kinds.includes('electronics')))
     .filter(x => !(LIMITED_KINDS.has(x) && !specialistFits(s.id, q)))
+    .filter(x => !(NAMED_ONLY_KINDS.has(x) && !BUILT_IN_SELLS[s.id] && !s.named && !(HOME_SPECIALISTS[s.id] && specialistFits(s.id, q))))
     .filter(x => !(x === 'electronics' && appliances && !BUILT_IN_SELLS[s.id] && !s.sells.map(y => y.trim()).includes('home') && !s.named))
     .filter(x => kinds.includes(x));
   const fits = s => fitKinds(s).length > 0;

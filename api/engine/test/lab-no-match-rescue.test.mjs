@@ -253,3 +253,25 @@ ok(fetched === 0, 'nothing was fetched from any shop');
   ok(!pickShops('desk lamp', kindsOf('desk lamp'), tech, shopify).some(l => ['dougbradyhifi', 'directcomputers'].includes(l.id)), 'a desk lamp search no longer offers a hi-fi or computer shop');
   ok(pickShops('hdmi cable', kindsOf('hdmi cable'), tech, shopify).some(l => l.id === 'dougbradyhifi'), 'an hdmi cable search still offers the hi-fi shop');
 }
+
+// Added 11 Dec (12:35): food and sports shops only count when they name the item; hi-fi, computer and pond shops only for their own things.
+{
+  const r = (id, name, sells, notes, extra = {}) => ({ id, name, market: 'GB', sells, status: 'checked', delivery: 'next_day', site: 'https://' + id + '.example.co.uk', notes, ...extra });
+  const rows = [r('biscuiteers', 'Biscuiteers', 'gifts,food', 'Iced biscuit gifts. Next day.'), r('theteamakers', 'The Tea Makers', 'food,gifts', 'London tea company, loose tea and matcha.'),
+    r('wrightbrothers', 'Wright Brothers', 'food,gifts', 'Founder-led fishmonger.'), r('doubletopdarts', 'Double Top Dart Shop', 'sports,gifts', 'Darts shop.'),
+    r('biketart', 'Biketart', 'sports', 'Bike shop.'), r('dougbradyhifi', 'Doug Brady HiFi', 'electronics', 'Independent hi-fi and home cinema shop.'),
+    r('directcomputers', 'Direct Computers', 'electronics', 'Independent UK computer shop.'), r('allpondsolutions', 'All Pond Solutions', 'pets,diy', 'Aquarium, pond and pet supplies shop.'),
+    r('screwfix', 'Screwfix', 'diy', 'Trade DIY, tools, electrical and plumbing.')];
+  const shopify = new Set(['biscuiteers', 'theteamakers', 'doubletopdarts', 'biketart', 'dougbradyhifi', 'directcomputers', 'allpondsolutions']);
+  const ids = q => pickShops(q, kindsOf(q), rows, shopify).map(l => l.id);
+  const beef = ids('beef regular hamburger');
+  ok(!beef.some(i => ['biscuiteers', 'theteamakers', 'wrightbrothers'].includes(i)) && beef.includes('amazon'), 'a hamburger search no longer offers a biscuit, tea or fish shop, only the everything shops');
+  ok(ids('matcha').includes('theteamakers') && !ids('matcha').includes('biscuiteers'), 'a matcha search still offers the tea shop that names matcha, not the biscuit shop');
+  ok(!ids('football boots').includes('doubletopdarts'), 'football boots no longer offer a darts shop');
+  ok(ids('bike helmet').includes('biketart'), 'a bike helmet still offers the bike shop');
+  const drill = ids('drill');
+  ok(!drill.some(i => ['dougbradyhifi', 'allpondsolutions'].includes(i)) && drill.includes('argos'), 'a drill search no longer offers a hi-fi or pond shop, and still offers Argos');
+  ok(!ids('batteries').includes('dougbradyhifi') && !ids('printer ink').includes('dougbradyhifi'), 'batteries and printer ink no longer offer the hi-fi shop');
+  ok(ids('gtx1050').includes('directcomputers') && !ids('gtx1050').includes('dougbradyhifi'), 'a graphics card offers the computer shop, not the hi-fi shop');
+  ok(ids('bluetooth speaker').includes('dougbradyhifi') && ids('pond pump').length >= 2, 'a speaker still offers the hi-fi shop');
+}
