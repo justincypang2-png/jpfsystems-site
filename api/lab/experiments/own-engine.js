@@ -123,9 +123,18 @@ const FITTED = /\b(?:in[\s-]*)?(ceiling|wall)[\s-]*(?:mount(?:ed)?\s+)?speakers?
 const TOY_WORDS = /^(toys?|kids?|childs?|children|play|wooden|pretend)$/;
 export const isToyOf = (n, words) => !words.some(w => TOY_WORDS.test(w))
   && (/\ble toy van\b/.test(n) || [...n.matchAll(/\btoy\s+([\p{L}\p{N}]+)/gu)].some(m => words.some(w => stem(w) === stem(m[1]))));
+// When a candle is searched for, "Candle" in a brand name (Yankee Candle, "... Candle Company") doesn't make a product a candle:
+// the 14:17 "scented candle" trial on 11 Dec could match Yankee Candle car air fresheners, scent plug refills and wax melts, and
+// 75 of the 231 Yankee Candle products the tracker holds are reed diffusers, car jars, plug-ins or advent calendars. Tea lights and
+// votives still count. Sulphur candles (for fumigating stables) are a different thing unless "sulphur" was searched.
+const CANDLE_BRAND = /\byankee\s+candles?\b|\b[\p{L}'&]+(?:\s+[\p{L}'&]+)?\s+candles?\s+(?:company|co\.?)(?=\s|$)/gu;
+const CANDLE_KIND = /\b(candles?|tea[\s-]*lights?|tealights?|votives?)\b/;
+export const notACandle = (n, words) => words.some(w => /^candles?$/.test(w))
+  && ((/\bsulph?ur\s+candles?\b/.test(n) && !words.some(w => /^sulph?ur$/.test(w))) || !CANDLE_KIND.test(n.replace(CANDLE_BRAND, ' ')));
 export const otherThing = (name, words) => {
   const n = String(name || '').toLowerCase();
   if (isToyOf(n, words)) return true;
+  if (notACandle(n, words)) return true;
   if (words.some(w => /^bottles?$/.test(w)) && !words.includes('hot') && HOT_BOTTLE.test(n)) return true;
   if (words.some(w => /^speakers?$/.test(w)) && [...n.matchAll(FITTED)].some(m => !words.some(w => stem(w) === m[1]))) return true;
   return words.some(w => /^(cable|lead)s?$/.test(w))

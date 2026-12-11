@@ -1,6 +1,6 @@
 // Tests for the Sandbox's "own engine" search over the tracker's products.
 import { DatabaseSync } from 'node:sqlite'; import { readFileSync } from 'node:fs';
-import own, { rank, joinPlugs, buildIndex, lookup, keysOf, otherThing, goesWith, vatFix, variantsOf } from '../../lab/experiments/own-engine.js';
+import own, { rank, joinPlugs, buildIndex, lookup, keysOf, otherThing, goesWith, vatFix, variantsOf, notACandle } from '../../lab/experiments/own-engine.js';
 let pass = 0, fail = 0; const ok = (c, m) => { if (c) { pass++; console.log('ok   ' + m); } else { fail++; console.log('FAIL ' + m); } };
 const db = new DatabaseSync(':memory:');
 for (const s of readFileSync(new URL('../../schema.sql', import.meta.url), 'utf8').split(';').map(x => x.trim()).filter(Boolean)) db.exec(s);
@@ -132,4 +132,15 @@ ok(wq.summary.waitingShops === 1 && /1 more shop that allows reading is still wa
 scan('zz', 'green', new Date(Date.now() - 10 * 864e5).toISOString());
 const wq2 = await own.run({ env: { DB: D1 }, q: 'garden gnome statue' });
 ok(wq2.summary.waitingShops === 0 && !/waiting/.test(wq2.verdict), 'a scan older than 9 days doesn’t count, and nothing is added to the verdict');
+// 11 Dec 14:17 "scented candle": "Candle" in a brand name doesn't make an air freshener or wax melt a candle.
+{ const c = ['scented', 'candle'];
+  ok(otherThing('Yankee Candle Midsummer\'s Night Ultimate Car Jar Air Freshener', c) && otherThing('Yankee Candle Wild Orchid Scent Plug Refills 2 x 18.5ml', ['candle'])
+    && otherThing('Ironbridge Candle Company Lavender Wax Melts', ['candles']), 'Yankee Candle air fresheners, plug refills and a candle company’s wax melts are left out of a candle search');
+  ok(!otherThing('Yankee Candle Large Jar Scented Candle', c) && !otherThing('Supreme Products Christmasspice Scented Soy Candle', c)
+    && !otherThing('Yankee Candle Magical Christmas Moments Collection 3 Tea Light & Holder Gift Set', ['candle']) && !otherThing('Ironbridge Candle Company Lavender Candle', ['candle']), 'real candles and tea lights still show, including Yankee Candle’s own candles');
+  ok(otherThing('Battles Sulphur Candles', ['candles']) && !notACandle('battles sulphur candles', ['sulphur', 'candles']), 'stable sulphur candles only show when sulphur is searched');
+  ok(!notACandle('yankee candle car jar air freshener', ['air', 'freshener']) && !notACandle('yankee candle car jar air freshener', ['yankee']), 'a Yankee Candle air freshener still shows for an air freshener search');
+  const r = rank([{ id: 1, shop: 'x', shop_name: 'X', name: 'Yankee Candle Car Jar Air Freshener', price: 3, delivery: 'next_day', cutoff: '12:00', fee: '' },
+    { id: 2, shop: 'x', shop_name: 'X', name: 'Supreme Products Scented Soy Candle', price: 9.3, delivery: 'next_day', cutoff: '12:00', fee: '' }], 'scented candle');
+  ok(r.length === 1 && r[0].price === 9.3, 'the scented candle trial ranks the real candle, not the cheaper air freshener'); }
 console.log(`\n${pass} passed, ${fail} failed`); if (fail) process.exit(1);
