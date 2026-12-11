@@ -74,12 +74,29 @@ const HIFI = ['hifi', 'speaker', 'speakers', 'amplifier', 'amp', 'turntable', 'r
 const COMPUTERS = ['laptop', 'notebook', 'computer', 'pc', 'gpu', 'graphics', 'gtx', 'rtx', 'monitor', 'keyboard', 'mouse', 'ssd', 'ram', 'memory',
   'router', 'wifi', 'printer', 'webcam', 'motherboard', 'processor', 'cpu', 'chromebook', 'desktop', 'usb', 'hdmi'];
 const POND = ['pond', 'aquarium', 'fish', 'koi', 'tank', 'pump', 'filter', 'uv', 'reptile', 'terrarium', 'waterfall', 'fountain', 'pet', 'dog', 'cat'];
+// Added 11 Dec (17:35): Pimoroni and The Pi Hut (Raspberry Pi maker shops) filled 1 or 2 of the 5 links for "nintendo switch game",
+// "printer ink", "tv", "monitor", "router", "batteries" and "extension lead", only because they are listed as "electronics" and open on
+// their own search page. Maker, CNC and drone shops now only count for the things they actually sell.
+const MAKER = ['raspberry', 'pi', 'pico', 'arduino', 'microbit', 'esp32', 'sensor', 'breadboard', 'soldering', 'solder', 'servo', 'gpio',
+  'neopixel', 'led', 'robot', 'robotics', 'jumper', 'lipo', 'maker'];
+const CNC = ['cnc', 'stepper', 'extrusion', 'workbee', 'duet', 'linear', 'rail', 'spindle', 'arduino', 'sensor'];
+const DRONE = ['drone', 'fpv', 'quadcopter', 'rc', 'propeller', 'propellers', 'lipo', 'goggles', 'arduino', 'raspberry'];
+// Same run: once those two gave way, a commercial audio shop (Audio Volt) took their place for printer ink, a TV and a router, and
+// a garden shop (Gardener's Dream) for an extension lead, so the other audio specialists, an AV cable shop (Screen Moove, which then came up for printer ink and batteries) and that
+// garden shop follow the same rule.
+const HEADPHONES = ['headphone', 'headphones', 'earbud', 'earbuds', 'earphones', 'headset', 'silent', 'disco', 'transmitter'];
+const GARDEN = ['garden', 'plant', 'plants', 'bulb', 'bulbs', 'compost', 'seed', 'seeds', 'bird', 'feeder', 'trowel', 'spade', 'hose', 'pot',
+  'planter', 'fertiliser', 'lawn', 'grass', 'shed', 'secateurs', 'gardening'];
 const CASES = ['phone', 'iphone', 'samsung', 'pixel', 'case', 'cover', 'protector', 'wallet', 'ipad', 'tablet'];
 export const HOME_SPECIALISTS = { procook: KITCHEN, boroughkitchen: KITCHEN, lakeland: KITCHEN, heatershop: HEATING, electricradiatorshop: HEATING,
   biketart: CYCLING, justhorseriders: EQUESTRIAN,
   reboxed: PHONES, techmarket: PHONES, imfixed: PHONES, simplygames: GAMES, electricgames: GAMES, game: GAMES, thegamecollection: GAMES,
   cartridgesave: INK, stinkyinkshop: INK, tonergiant: INK, gadgetwear: CASES, mediadevil: CASES, skinnydip: CASES, snakehive: CASES,
-  dougbradyhifi: HIFI, directcomputers: COMPUTERS, allpondsolutions: POND };
+  dougbradyhifi: HIFI, directcomputers: COMPUTERS, allpondsolutions: POND,
+  pimoroni: MAKER, thepihut: MAKER, ooznest: CNC, unmannedtech: DRONE,
+  audiovolt: HIFI, simplysoundandlighting: HIFI, hifigear: HIFI, petertyson: HIFI, richersounds: HIFI, smarthomesounds: [...HIFI, ...GAMES],
+  hifiheadphones: HEADPHONES, silentdiscoking: HEADPHONES, gardenersdream: GARDEN,
+  screenmoove: [...HIFI, 'usb', 'adapter', 'adaptor', 'mount', 'bracket', 'monitor', 'displayport', 'ethernet'] };
 // Added 11 Dec (12:35): DIY now counts as a limited kind too, so a pond shop listed as "DIY" no longer comes up for a drill.
 const LIMITED_KINDS = new Set(['home', 'sports', 'electronics', 'toys', 'diy']);
 // Added 11 Dec (12:35): "food" and "sports" each cover very different trades (a tea shop, a fishmonger, a bakery; a darts shop, a

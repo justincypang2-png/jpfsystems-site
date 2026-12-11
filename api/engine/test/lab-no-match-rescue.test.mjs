@@ -275,3 +275,19 @@ ok(fetched === 0, 'nothing was fetched from any shop');
   ok(ids('gtx1050').includes('directcomputers') && !ids('gtx1050').includes('dougbradyhifi'), 'a graphics card offers the computer shop, not the hi-fi shop');
   ok(ids('bluetooth speaker').includes('dougbradyhifi') && ids('pond pump').length >= 2, 'a speaker still offers the hi-fi shop');
 }
+
+// Added 11 Dec (17:35): maker, CNC and drone shops only for their own things.
+{
+  const r = (id, name, sells, notes) => ({ id, name, market: 'GB', sells, status: 'checked', delivery: 'next_day', site: 'https://' + id + '.example.co.uk', notes });
+  const rows = [r('pimoroni', 'Pimoroni', 'electronics', 'Independent Sheffield maker shop (Raspberry Pi, electronics, cables and accessories) on Shopify.'),
+    r('thepihut', 'The Pi Hut', 'electronics', 'Maker electronics shop (Raspberry Pi, micro:bit, Arduino).'), r('ooznest', 'Ooznest', 'diy,electronics', 'Maker shop (aluminium extrusion, CNC).'),
+    r('unmannedtech', 'Unmanned Tech', 'electronics,toys', 'FPV drone parts, R/C and maker electronics shop.'), r('simplygames', 'Simply Games', 'electronics,toys', 'Video games and consoles retailer.')];
+  const shopify = new Set(rows.map(x => x.id));
+  const ids = q => pickShops(q, kindsOf(q), rows, shopify).map(l => l.id);
+  for (const q of ['nintendo switch game', 'printer ink', 'tv', 'monitor', 'batteries', 'extension lead'])
+    ok(!ids(q).some(i => ['pimoroni', 'thepihut', 'ooznest', 'unmannedtech'].includes(i)), q + ' no longer offers a maker, CNC or drone shop');
+  ok(ids('nintendo switch game').includes('simplygames'), 'a Switch game still offers the games shop');
+  ok(specialistFits('smarthomesounds', 'nintendo switch game') && !specialistFits('audiovolt', 'printer ink') && specialistFits('audiovolt', 'bluetooth speaker'), 'Smart Home Sounds still fits games; Audio Volt only audio');
+  ok(!specialistFits('gardenersdream', 'extension lead') && specialistFits('gardenersdream', 'bird feeder'), 'the garden shop fits garden things only');
+  ok(specialistFits('pimoroni', 'raspberry pi 5') && specialistFits('thepihut', 'arduino sensor kit') && specialistFits('unmannedtech', 'fpv drone') && specialistFits('ooznest', 'cnc stepper motor'), 'maker, CNC and drone shops still fit their own things');
+}
