@@ -26,7 +26,10 @@ export function sizeKey(name) {
 // cables for a £17.17 "saving". Gbps, Mbps, GHz, fps, nits, rpm and similar are specs, not models.
 // Counts (added 10 Dec after the 07:17 "perfume gift set" trial): "4PIECE" was read as a model number and counted £28.74 saved
 // between two different gift sets. Piece, pair, set, count, layer, ply, seater and oz counts are not models.
-const SPEC = [/^(bt|v|ipx?|usb|wifi|type|gen|ddr|pcie|hdmi|qi|cat|rgb|ver)\d/, /^\d+(k|p|g|hz|th|nd|rd|st|x|in1|mp|hrs?|h|mins?|ft|v|a|w|db|mm|cm|m|kg|ml|l|gb|tb|mah|pcs|pack|gbps|mbps|kbps|ghz|mhz|khz|fps|nits?|rpm|lm|kw|wh|ah|awg|pieces?|pc|pairs?|sets?|packs?|pk|count|ct|layers?|ply|seaters?|oz|tiers?|colou?rs|sheets|tablets|capsules)$/, /^(19|20)\d\d$/];
+// Game and console names (added 11 Dec after the 06:17 "ps5 controller" trial): "GTA6" was read as a model number and paired two
+// different controllers (a game-themed one and a bundle) for a £56.12 "saving". Names of games and consoles (GTA6, FC25, FIFA23,
+// NBA2K25, COD, PS4/PS5, Xbox, Switch 2) say what a product goes with, not which product it is.
+const SPEC = [/^(gta|fc|fifa|nba2k|madden|mw|bo|cod|ps|xbox|switch|wii|ds|ff|re|mk|sf)\d{1,2}$/, /^(bt|v|ipx?|usb|wifi|type|gen|ddr|pcie|hdmi|qi|cat|rgb|ver)\d/, /^\d+(k|p|g|hz|th|nd|rd|st|x|in1|mp|hrs?|h|mins?|ft|v|a|w|db|mm|cm|m|kg|ml|l|gb|tb|mah|pcs|pack|gbps|mbps|kbps|ghz|mhz|khz|fps|nits?|rpm|lm|kw|wh|ah|awg|pieces?|pc|pairs?|sets?|packs?|pk|count|ct|layers?|ply|seaters?|oz|tiers?|colou?rs|sheets|tablets|capsules)$/, /^(19|20)\d\d$/];
 export function modelKeys(name) {
   const out = new Set();
   for (const t of String(name || '').toLowerCase().split(/[^a-z0-9-]+/)) {

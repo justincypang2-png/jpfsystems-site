@@ -82,6 +82,7 @@ ok(sz.modelKeys('Sony WH-1000XM5 Wireless Headphones BT5.3 2024').join() === 'wh
   ok(ps.length === 1 && ps[0].abroad.name.startsWith('DIOR') && ps[0].uk.name.startsWith('Dior') && ps[0].save === 30, 'a £6.80 15ml perfume is not paired with a £95 15ml Chanel (under a third of its price, no shared brand); the same-brand Dior pair still counts (£30 less)'); }
 ok(sz.modelKeys('HDMI 2.1 cable 8K 96Gbps 48Gbps 120Hz 2m').length === 0 && sz.modelKeys('Ugreen HD140 cable 96Gbps').join() === 'hd140', 'speeds like 96Gbps and 48Gbps are specs, not model numbers; a real model (HD140) still counts');
 ok(sz.modelKeys('Lattafa 4PIECE Perfume Gift Set 2pairs 3ply 12oz 6colours').length === 0 && sz.modelKeys('Dior J101 4-piece set').join() === 'j101', 'piece, pair, ply, oz and colour counts like 4PIECE are not model numbers; a real model (J101) still counts');
+ok(sz.modelKeys('PS5 Controller GTA6 Edition FC25 FIFA23 NBA2K25 Switch2').length === 0 && sz.modelKeys('Sony CFI-ZCT1W DualSense GTA6').join() === 'cfizct1w', 'game and console names like GTA6, FC25 and Switch2 are not model numbers; a real model (CFI-ZCT1W) still counts');
 ok(!sz.worthIt({ save: 0.61, uk: { total: 5 } }) && !sz.worthIt({ save: 3.5, uk: { total: 60 } }) && sz.worthIt({ save: 5.03, uk: { total: 30 } }), 'worth it needs at least £3 and 10%: 61p no, £3.50 off £60 no, £5.03 off £30 yes');
 EBAY.CN.push(item('Air fryer rubber feet set of 4', 3, 'CN', 1), item('Air fryer 2L mini', 8, 'CN', 1));
 r = await call('/try/ebay-asia?q=air%20fryer&area=SE1');
