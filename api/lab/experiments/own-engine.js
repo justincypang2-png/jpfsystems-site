@@ -193,6 +193,9 @@ export function rank(rows, q, now = londonNow()) {
   return out.sort((x, y) => x.days - y.days || x.total - y.total);
 }
 
+// How many index matches a search considers before keeping each shop's cheapest 300.
+const MAX_CANDIDATES = 3000;
+
 export default {
   id: 'own-engine',
   async run({ env, q }) {
@@ -216,13 +219,18 @@ export default {
             AND s.id NOT IN (SELECT shop FROM tracker_runs WHERE status = 'ok' AND ts >= ?)`).bind(new Date(Date.now() - 9 * 864e5).toISOString(), since).all()).results || [])[0];
         waiting = Number(w?.n) || 0;
       } catch { waiting = null; }
-      try { const x = await indexedIds(env, words, st.last || ''); if (x.ids) { candidates = x.ids.slice(0, 300); indexed = true; built = !!x.built; } } catch { /* fall back to the full read */ }
+      try { const x = await indexedIds(env, words, st.last || ''); if (x.ids) { candidates = x.ids.slice(0, MAX_CANDIDATES); indexed = true; built = !!x.built; } } catch { /* fall back to the full read */ }
       const base = `SELECT t.id, t.shop, t.name, t.price, t.was, t.url, t.last_seen, s.name AS shop_name, s.delivery, s.cutoff, s.fee,
           (SELECT p.price FROM tracked_prices p WHERE p.pid = t.id AND p.price > t.price ORDER BY p.ts DESC LIMIT 1) AS prev
         FROM tracked_products t JOIN shop_routes s ON s.id = t.shop
         WHERE t.stock = 'in' AND COALESCE(s.hidden, 0) = 0 AND t.shop IN (SELECT shop FROM tracker_runs WHERE status = 'ok' AND ts >= ?)
           AND (t.last_seen >= ? OR t.shop IN (SELECT shop FROM tracker_runs WHERE status = 'ok' AND method = 'shopify' AND ts >= ?))`;
-      if (indexed) rows = candidates.length ? (await env.DB.prepare(base + ' AND t.rowid IN (SELECT value FROM json_each(?)) LIMIT 300').bind(since, seen, since, JSON.stringify(candidates)).all()).results || [] : [];
+      // 11 Dec 22:17: "running shoes" matched 665 Run4It shoes but the trial only looked at the first 300 by row number, so its
+      // cheapest was £35 while £30 pairs were in stock. Now up to 3,000 matches are considered, and the 300 kept are each shop's
+      // cheapest first, taken in turn, so one big shop can't crowd out a cheaper one (or its own cheaper products).
+      if (indexed) rows = candidates.length ? (await env.DB.prepare(base + ` AND t.rowid IN (SELECT rid FROM (SELECT t2.rowid AS rid,
+          ROW_NUMBER() OVER (PARTITION BY t2.shop ORDER BY t2.price) AS n FROM tracked_products t2 WHERE t2.stock = 'in'
+          AND t2.rowid IN (SELECT value FROM json_each(?))) ORDER BY n, rid LIMIT 300) LIMIT 300`).bind(since, seen, since, JSON.stringify(candidates)).all()).results || [] : [];
       else rows = (await env.DB.prepare(base + ` ${like.map(() => 'AND LOWER(t.name) LIKE ?').join(' ')} ${plug ? "AND (LOWER(t.name) LIKE '%usb%' OR LOWER(t.name) LIKE '%type%c%')" : ''} LIMIT 300`)
         .bind(since, seen, since, ...like).all()).results || [];
     } catch (e) { return { ok: false, error: 'The tracker’s tables aren’t there yet: run the daily tracker first.' }; }

@@ -143,4 +143,10 @@ ok(wq2.summary.waitingShops === 0 && !/waiting/.test(wq2.verdict), 'a scan older
   const r = rank([{ id: 1, shop: 'x', shop_name: 'X', name: 'Yankee Candle Car Jar Air Freshener', price: 3, delivery: 'next_day', cutoff: '12:00', fee: '' },
     { id: 2, shop: 'x', shop_name: 'X', name: 'Supreme Products Scented Soy Candle', price: 9.3, delivery: 'next_day', cutoff: '12:00', fee: '' }], 'scented candle');
   ok(r.length === 1 && r[0].price === 9.3, 'the scented candle trial ranks the real candle, not the cheaper air freshener'); }
+{ // A big shop can't crowd out cheaper products past the first 300 matches (11 Dec "running shoes": £35 shown, £30 in stock).
+  for (let i = 0; i < 340; i++) add('uh:ts' + i, 'uh', 'Trail Sock Model ' + i, 40 + i);
+  add('uh:tscheap', 'uh', 'Trail Sock Budget', 9.5); add('gw:ts1', 'gw', 'Garden Trail Sock', 12);
+  db.prepare("INSERT INTO tracker_runs (ts, shop, method, status, found) VALUES (?, 'uh', 'shopify', 'ok', 342)").run(new Date(Date.now() + 2500).toISOString());
+  const ts = await own.run({ env: { DB: D1 }, q: 'trail sock' });
+  ok(ts.summary.found === 300 && ts.summary.shops === 2 && ts.items.some(i => i.name === 'Trail Sock Budget') && ts.items.some(i => i.shop === 'Garden Things' || i.shopId === 'gw'), 'with over 300 matches, the cheapest product and the smaller shop still make the cut: ' + JSON.stringify(ts.summary)); }
 console.log(`\n${pass} passed, ${fail} failed`); if (fail) process.exit(1);
