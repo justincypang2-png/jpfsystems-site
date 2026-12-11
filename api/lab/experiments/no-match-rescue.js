@@ -88,6 +88,14 @@ const HEADPHONES = ['headphone', 'headphones', 'earbud', 'earbuds', 'earphones',
 const GARDEN = ['garden', 'plant', 'plants', 'bulb', 'bulbs', 'compost', 'seed', 'seeds', 'bird', 'feeder', 'trowel', 'spade', 'hose', 'pot',
   'planter', 'fertiliser', 'lawn', 'grass', 'shed', 'secateurs', 'gardening'];
 const CASES = ['phone', 'iphone', 'samsung', 'pixel', 'case', 'cover', 'protector', 'wallet', 'ipad', 'tablet'];
+// Added 11 Dec (18:35): the 18:17 "face moisturiser" trial offered Cloud Nine (a hair straightener and dryer brand) and Izzy Bee (a gift
+// hamper shop) as 2 of its 5 links, only because both are listed as "beauty" and open on their own search page. Hair-tool, perfume and
+// hamper shops now only count for beauty when the search names something they sell; skincare and general beauty shops are unaffected.
+const HAIR = ['hair', 'hairdryer', 'dryer', 'straightener', 'straighteners', 'curler', 'curlers', 'curling', 'tong', 'tongs', 'wand', 'styler',
+  'brush', 'shampoo', 'conditioner', 'salon'];
+const FRAGRANCE = ['perfume', 'fragrance', 'aftershave', 'cologne', 'scent', 'scented', 'parfum', 'toilette', 'eau', 'diffuser', 'candle',
+  'body', 'lotion', 'bath', 'gift', 'set'];
+const HAMPERS = ['hamper', 'gift', 'present', 'birthday', 'christmas', 'pamper', 'chocolate', 'biscuit', 'sweets', 'tea', 'treat', 'box'];
 export const HOME_SPECIALISTS = { procook: KITCHEN, boroughkitchen: KITCHEN, lakeland: KITCHEN, heatershop: HEATING, electricradiatorshop: HEATING,
   biketart: CYCLING, justhorseriders: EQUESTRIAN,
   reboxed: PHONES, techmarket: PHONES, imfixed: PHONES, simplygames: GAMES, electricgames: GAMES, game: GAMES, thegamecollection: GAMES,
@@ -96,9 +104,12 @@ export const HOME_SPECIALISTS = { procook: KITCHEN, boroughkitchen: KITCHEN, lak
   pimoroni: MAKER, thepihut: MAKER, ooznest: CNC, unmannedtech: DRONE,
   audiovolt: HIFI, simplysoundandlighting: HIFI, hifigear: HIFI, petertyson: HIFI, richersounds: HIFI, smarthomesounds: [...HIFI, ...GAMES],
   hifiheadphones: HEADPHONES, silentdiscoking: HEADPHONES, gardenersdream: GARDEN,
-  screenmoove: [...HIFI, 'usb', 'adapter', 'adaptor', 'mount', 'bracket', 'monitor', 'displayport', 'ethernet'] };
+  screenmoove: [...HIFI, 'usb', 'adapter', 'adaptor', 'mount', 'bracket', 'monitor', 'displayport', 'ethernet'],
+  cloudnine: HAIR, northlainehairco: HAIR, izzybee: HAMPERS,
+  theperfumeshop: FRAGRANCE, thefragranceshop: FRAGRANCE, florislondon: FRAGRANCE, floralstreet: FRAGRANCE, pairfum: FRAGRANCE, bloomperfume: FRAGRANCE };
 // Added 11 Dec (12:35): DIY now counts as a limited kind too, so a pond shop listed as "DIY" no longer comes up for a drill.
-const LIMITED_KINDS = new Set(['home', 'sports', 'electronics', 'toys', 'diy']);
+// Added 11 Dec (18:35): beauty too, so the hair-tool, perfume and hamper shops above only come up for beauty searches they fit.
+const LIMITED_KINDS = new Set(['home', 'sports', 'electronics', 'toys', 'diy', 'beauty']);
 // Added 11 Dec (12:35): "food" and "sports" each cover very different trades (a tea shop, a fishmonger, a bakery; a darts shop, a
 // golf shop, a running shop). The real search "beef regular hamburger" (2 searches this week) would have offered Biscuiteers, Izzy Bee
 // and The Tea Makers, and "football boots" offered a darts shop. For these two kinds, a shop the source finder found now only counts

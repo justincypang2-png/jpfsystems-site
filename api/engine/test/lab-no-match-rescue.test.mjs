@@ -291,3 +291,19 @@ ok(fetched === 0, 'nothing was fetched from any shop');
   ok(!specialistFits('gardenersdream', 'extension lead') && specialistFits('gardenersdream', 'bird feeder'), 'the garden shop fits garden things only');
   ok(specialistFits('pimoroni', 'raspberry pi 5') && specialistFits('thepihut', 'arduino sensor kit') && specialistFits('unmannedtech', 'fpv drone') && specialistFits('ooznest', 'cnc stepper motor'), 'maker, CNC and drone shops still fit their own things');
 }
+
+// Added 11 Dec (18:35): hair-tool, perfume and hamper shops only for beauty searches they fit.
+{
+  const r = (id, name, sells, notes) => ({ id, name, market: 'GB', sells, status: 'checked', delivery: 'next_day', site: 'https://' + id + '.example.co.uk', notes });
+  const rows = [r('cloudnine', 'Cloud Nine', 'beauty', 'Harrogate hair-tool brand (straighteners, dryers) selling direct.'),
+    r('izzybee', 'Izzy Bee', 'gifts,food,beauty', 'Small independent UK gift hamper shop.'), r('theperfumeshop', 'The Perfume Shop', 'beauty,gifts', 'National fragrance chain.'),
+    r('justmylook', 'Justmylook', 'beauty,health,home', 'UK beauty, haircare, fragrance and wellbeing shop (fits perfume, face moisturiser and scented candle searches).'),
+    r('escentual', 'Escentual', 'beauty', 'UK beauty and fragrance retailer on Shopify.')];
+  const shopify = new Set(rows.map(x => x.id));
+  const ids = q => pickShops(q, kindsOf(q), rows, shopify).map(l => l.id);
+  const face = ids('face moisturiser');
+  ok(!face.some(i => ['cloudnine', 'izzybee', 'theperfumeshop'].includes(i)) && face.includes('justmylook') && face.includes('escentual'), 'a face moisturiser search no longer offers a hair-tool, hamper or perfume shop, and still offers the beauty shops');
+  ok(ids('hair dryer').includes('cloudnine') && ids('hair straighteners').includes('cloudnine'), 'hair dryers and straighteners still offer Cloud Nine');
+  ok(ids('perfume gift set').includes('theperfumeshop') && ids('aftershave').includes('theperfumeshop'), 'perfume and aftershave still offer the perfume shop');
+  ok(ids('gift hamper').includes('izzybee') && !ids('sunscreen').includes('izzybee'), 'a gift hamper still offers Izzy Bee; sunscreen does not');
+}
