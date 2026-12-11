@@ -41,7 +41,7 @@ export async function runExperiment(env, id, q, pc, source) {
   const exp = EXPERIMENTS[id];
   if (!exp) return { ok: false, error: 'No experiment called ' + id };
   const ctx = {
-    env, q, area: area(pc),
+    env, q, area: area(pc), source,
     live: async path => { const r = await live.fetch(new Request('https://nolag-api.lab' + path), env, { waitUntil() {} }); return r.json(); },
     cacheGet: async (k, maxAgeMs) => {
       try { const row = ((await env.DB.prepare('SELECT ts, v FROM lab_cache WHERE k = ?').bind(k).all()).results || [])[0];

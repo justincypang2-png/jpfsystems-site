@@ -288,3 +288,32 @@ ok(ps5 && /Never showed more than 1 result and 1 of 2 times it found nothing/.te
   const j = await r.json();
   ok(r.status === 500 && j.ok === false && /midnight/.test(j.error) && r.headers.get('Access-Control-Allow-Origin') === 'https://www.jpfsystems.co', 'a refused save answers with the real reason and CORS headers: ' + (j.error || '').slice(0, 80));
 }
+
+// 8) Added 11 Dec: when the Claude API says the account has no credit, the lab's own trials stop calling it for 20 hours,
+// while JP's Try in HQ always checks again (so a top-up shows at once) and clears the pause when it works.
+{
+  const cws = (await import('../../lab/experiments/claude-web-search.js')).default;
+  const store = new Map();
+  const ctx = (source, q) => ({ env: { ANTHROPIC_API_KEY: 'sk-test' }, q, source, paidToday: async () => 0,
+    cacheGet: async k => store.has(k) ? store.get(k) : null, cachePut: async (k, v) => { store.set(k, v); } });
+  const realFetch = globalThis.fetch; let calls = 0, broke = true;
+  globalThis.fetch = async () => { calls++; return broke
+    ? new Response(JSON.stringify({ type: 'error', error: { type: 'invalid_request_error', message: 'Your credit balance is too low to access the Anthropic API.' } }), { status: 400 })
+    : new Response(JSON.stringify({ content: [{ type: 'text', text: '{"shops":[]}' }], usage: {} })); };
+  try {
+    let x = await cws.run(ctx('auto', 'nc kettle'));
+    ok(!x.ok && calls === 1 && store.get('cws|nocredit')?.at, 'no credit: the first refusal is remembered');
+    x = await cws.run(ctx('auto', 'nc toaster'));
+    ok(!x.ok && calls === 1 && x.skipped === 'no-credit' && x.paid === 0 && /Try in HQ/.test(x.error), 'no credit: later lab trials don’t call the API');
+    x = await cws.run(ctx('hq', 'nc toaster'));
+    ok(!x.ok && calls === 2, 'no credit: JP’s Try still checks again');
+    broke = false;
+    x = await cws.run(ctx('hq', 'nc lamp'));
+    ok(x.ok && calls === 3 && !store.get('cws|nocredit')?.at, 'credit back: JP’s Try works and clears the pause');
+    x = await cws.run(ctx('auto', 'nc fan'));
+    ok(x.ok && calls === 4, 'credit back: lab trials call again');
+    store.set('cws|nocredit', { at: new Date().toISOString() }); calls = 0;
+    x = await cws.run({ ...ctx('auto', 'nc lamp') });
+    ok(x.cached && calls === 0, 'a cached answer is still served while paused');
+  } finally { globalThis.fetch = realFetch; }
+}
