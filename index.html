@@ -2023,7 +2023,6 @@
       {shop:'Argos',name:label,price:r(b),was:r(b*1.15),stock:'in',speed:'today',cutoff:17,arrive:'by 10pm',fee:'£5.95 to £7.95 delivery'},
       {shop:'Argos',name:label+', bundle',price:r(b*1.4),stock:'low',speed:'today',cutoff:17,arrive:'by 10pm',fee:'£5.95 to £7.95 delivery'},
       {shop:'Currys',name:label,price:r(b*0.95),stock:'in',speed:'tomorrow',arrive:'next day',fee:'£5.99 next-day delivery'},
-      {shop:'Your shop here',local:true,shopId:'example',name:label,price:r(b*1.05),stock:'in',speed:'today',cutoff:18,arrive:'Delivered by the shop',fee:'Delivery charge set by the shop'},
       {shop:'Amazon',live:true,prime:true,name:label,price:r(b*0.92),stock:'in',speed:'tomorrow',arrive:'Prime delivery: Amazon shows your exact date before you pay',fee:'Free delivery with Prime'},
       {shop:'eBay',seller:'example-seller',live:true,name:label+', new',price:r(b*0.9),stock:'in',speed:'tomorrow',arrive:'seller’s estimate',fee:'Free delivery'},
       {shop:'eBay',seller:'another-seller',live:true,name:label+', new',price:r(b*0.7),stock:'in',speed:'later',arriveDate:new Intl.DateTimeFormat('en-CA',{timeZone:'Europe/London'}).format(new Date(Date.now()+2*864e5)),arrive:'seller’s estimate',fee:'£3.49 delivery'},
@@ -2718,9 +2717,8 @@
     const now=londonHours();
     let list=d ? shops.filter(s=>covers(s.areas,d) && (!cats.length || (s.cats||[]).some(c=>cats.includes(c)))) : [];
     list.sort((a,b)=> (b.cutoff>now)-(a.cutoff>now) || b.cutoff-a.cutoff);
-    let sample=false;
-    if(!list.length && d && CONFIG.SAMPLE_PRODUCTS){ sample=true;
-      list=[{id:'example',name:'Your shop here',sells:'An independent shop near you',how:['own','collect'],cutoff:18,fee:'set by the shop',url:'#shops'}]; }
+    // Idea 6: no made-up "Your shop here" row in search results; with no local shops, only the "Run a local shop near …?" link shows
+    const sample=false;
     if(list.length){
       $('localpc').textContent=d; $('locallist').innerHTML=list.slice(0,4).map(s=>localRow(s,now,sample)).join(''); sec.hidden=false;
       $('locallist').querySelectorAll('a[href="#shops"]').forEach(a=>a.removeAttribute('target'));
