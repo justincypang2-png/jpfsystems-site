@@ -1,6 +1,6 @@
 // Tests for the Sandbox's "own engine" search over the tracker's products.
 import { DatabaseSync } from 'node:sqlite'; import { readFileSync } from 'node:fs';
-import own, { rank, joinPlugs, buildIndex, lookup, keysOf, otherThing, goesWith, vatFix, variantsOf, notACandle } from '../../lab/experiments/own-engine.js';
+import own, { rank, joinPlugs, buildIndex, lookup, keysOf, otherThing, goesWith, vatFix, variantsOf, notACandle, flavourOnly } from '../../lab/experiments/own-engine.js';
 let pass = 0, fail = 0; const ok = (c, m) => { if (c) { pass++; console.log('ok   ' + m); } else { fail++; console.log('FAIL ' + m); } };
 const db = new DatabaseSync(':memory:');
 for (const s of readFileSync(new URL('../../schema.sql', import.meta.url), 'utf8').split(';').map(x => x.trim()).filter(Boolean)) db.exec(s);
@@ -143,6 +143,18 @@ ok(wq2.summary.waitingShops === 0 && !/waiting/.test(wq2.verdict), 'a scan older
   const r = rank([{ id: 1, shop: 'x', shop_name: 'X', name: 'Yankee Candle Car Jar Air Freshener', price: 3, delivery: 'next_day', cutoff: '12:00', fee: '' },
     { id: 2, shop: 'x', shop_name: 'X', name: 'Supreme Products Scented Soy Candle', price: 9.3, delivery: 'next_day', cutoff: '12:00', fee: '' }], 'scented candle');
   ok(r.length === 1 && r[0].price === 9.3, 'the scented candle trial ranks the real candle, not the cheaper air freshener'); }
+{ // A flavour word searched alone means the thing, not a face mask or candle that smells of it (11 Dec 23:17 "matcha").
+  const m = ['matcha'];
+  ok(otherThing('Some By Mi Real Super Matcha Pore Care Mask 20g', m) && otherThing('Dr. PawPaw Charm Balm Matcha Lip Balm 10ml', m) && otherThing('Ceremonial Matcha Candle', m)
+    && otherThing("Levi's Girls Matcha Oversized T-Shirt in White", m) && otherThing('SnuzStudio Bedside Crib with mattress - Tokyo Matcha', m) && otherThing('Moya Matcha Chasen Bamboo Matcha Whisk / Dark', m)
+    && otherThing('Goli Nutrition Matcha Mind Cognitive Gummies x60', m) && otherThing('Lattafa Matcha Swirl Eau De Parfum 75ml', m), 'masks, balms, candles, T-shirts, a crib, whisks, gummies and perfume are left out of a matcha search');
+  ok(!otherThing('Ceremonial Matcha Powder Sachet', m) && !otherThing('Sencha Iri Matcha - Loose Leaf Tea', m) && !otherThing('The Complete Matcha Gift Set', m) && !otherThing('Creamy Matcha Latte Powder', m), 'real matcha (powder, tea, gift sets, "creamy" latte powder) still shows');
+  ok(!otherThing('Moya Matcha Whisk Holder', ['matcha', 'whisk', 'holder']) && !otherThing('Bamboo Matcha Whisk', ['matcha', 'whisk']) && !otherThing('WoodWick Vanilla Candle', ['vanilla', 'candle']) && !otherThing('Matcha Oversized T-Shirt', ['matcha', 't-shirt']), 'a matcha whisk or vanilla candle that was searched for still shows');
+  ok(!flavourOnly('facial moisturiser cream 50ml', ['face', 'moisturiser']) && !flavourOnly('anti-dandruff shampoo', ['shampoo']) && !flavourOnly('ceramic cereal bowl', ['bowl']), 'searches without a flavour word are not touched');
+  const r = rank([{ id: 1, shop: 'j', shop_name: 'J', name: 'Some By Mi Real Super Matcha Pore Care Mask 20g', price: 1.5, delivery: 'next_day', cutoff: '12:00', fee: '' },
+    { id: 2, shop: 't', shop_name: 'T', name: 'Ceremonial Matcha Powder Sachet', price: 2.95, delivery: 'next_day', cutoff: '12:00', fee: '' }], 'matcha');
+  ok(r.length === 1 && r[0].price === 2.95, 'the matcha trial ranks matcha powder, not the cheaper face mask');
+  ok(!goesWith('Ceremonial Matcha Powder Sachet', m) && goesWith('3 Quickshine Kettle Limescale Descaler Sachets', ['kettle']), 'a matcha sachet is the thing itself, while kettle descaler sachets are still left out'); }
 { // A big shop can't crowd out cheaper products past the first 300 matches (11 Dec "running shoes": £35 shown, £30 in stock).
   for (let i = 0; i < 340; i++) add('uh:ts' + i, 'uh', 'Trail Sock Model ' + i, 40 + i);
   add('uh:tscheap', 'uh', 'Trail Sock Budget', 9.5); add('gw:ts1', 'gw', 'Garden Trail Sock', 12);

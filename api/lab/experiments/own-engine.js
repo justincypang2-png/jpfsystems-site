@@ -131,9 +131,19 @@ const CANDLE_BRAND = /\byankee\s+candles?\b|\b[\p{L}'&]+(?:\s+[\p{L}'&]+)?\s+can
 const CANDLE_KIND = /\b(candles?|tea[\s-]*lights?|tealights?|votives?)\b/;
 export const notACandle = (n, words) => words.some(w => /^candles?$/.test(w))
   && ((/\bsulph?ur\s+candles?\b/.test(n) && !words.some(w => /^sulph?ur$/.test(w))) || !CANDLE_KIND.test(n.replace(CANDLE_BRAND, ' ')));
+// A flavour or scent word searched on its own means the thing itself, not something else that tastes, smells or looks like it:
+// the 23:17 "matcha" trial on 11 Dec put a £1.50 "Super Matcha Pore Care Mask" (£5.49 with delivery) first, and 21 of the 46
+// in-stock "matcha" products were face masks, toners, lip balm, a lubricant, candles, a perfume, gummies, T-shirts, a crib or
+// whisks and bowls, while The Tea Makers had matcha powder from £2.95. So when a flavour word is searched, a product whose name
+// also names one of these other kinds is left out unless that kind was searched too ("matcha whisk", "vanilla candle").
+const FLAVOUR = /^(matcha|vanilla|coconut|strawberr(?:y|ies)|lavender|mint|peppermint|chocolate|coffee|caramel|lemon|cherr(?:y|ies)|mango|honey|aloe|avocado|cinnamon|ginger|peach|raspberr(?:y|ies)|watermelon|pistachio|hazelnut)$/;
+const OTHER_KIND = /\b(masks?|toners?|balms?|lubricants?|gels?|creams?|serums?|cleansers?|cleansing|foams?|polish|parfum|perfumes?|toilette|candles?|t-shirts?|tees?|hoodies?|socks?|cribs?|gummies|macarons?|supplements?|sun|shampoos?|conditioners?|soaps?|wash|lotions?|scrubs?|wax|melts?|whisks?|spoons?|bowls?|holders?|chashaku|chasen|mugs?)\b/g;
+export const flavourOnly = (n, words) => words.some(w => FLAVOUR.test(w))
+  && (n.match(OTHER_KIND) || []).some(t => !words.some(w => stem(w) === stem(t.replace(/-/g, '')) || stem(w.replace(/-/g, '')) === stem(t.replace(/-/g, ''))));
 export const otherThing = (name, words) => {
   const n = String(name || '').toLowerCase();
   if (isToyOf(n, words)) return true;
+  if (flavourOnly(n, words)) return true;
   if (notACandle(n, words)) return true;
   if (words.some(w => /^bottles?$/.test(w)) && !words.includes('hot') && HOT_BOTTLE.test(n)) return true;
   if (words.some(w => /^speakers?$/.test(w)) && [...n.matchAll(FITTED)].some(m => !words.some(w => stem(w) === m[1]))) return true;
@@ -152,8 +162,9 @@ export const otherThing = (name, words) => {
 // And an amplifier or DAC made for it: the 15:17 "headphones" trial on 10 Dec counted 5 of Peter Tyson's "Headphone Amplifier" and
 // "DAC & Headphone Amp" boxes (£49 to £1,299) among the headphones. "amp" alone is left alone: it is also a bike light and a dart name.
 // And descaler sachets made for it: the 01:17 "kettle" trial on 11 Dec put Lakeland's "3 Quickshine Kettle Limescale Descaler
-// Sachets" (£9.99 with delivery) first, ahead of real kettles from £25.00.
-const GOES_WITH = /\b(cleaners?|cleaning|cookbooks?|recipes?|moulds?|molds?|bungs?|skewers?|attachments?|nozzles?|diffusers?|concentrators?|brush|brushes|cages?|bolts?|amplifiers?|dacs?|descalers?|descaling|sachets?)\b/g;
+// Sachets" (£9.99 with delivery) first, ahead of real kettles from £25.00. ("Sachets" alone is not a sign: the 23:17 "matcha" trial
+// on 11 Dec showed it hid The Tea Makers' £2.95 "Ceremonial Matcha Powder Sachet"; "descaler" already catches the kettle case.)
+const GOES_WITH = /\b(cleaners?|cleaning|cookbooks?|recipes?|moulds?|molds?|bungs?|skewers?|attachments?|nozzles?|diffusers?|concentrators?|brush|brushes|cages?|bolts?|amplifiers?|dacs?|descalers?|descaling)\b/g;
 const MACHINE_CLEANER = /\b(vacuum|steam|carpet|window|floor|pool)\s+cleaners?\b/;
 export const goesWith = (name, words) => {
   const n = String(name || '').toLowerCase();
