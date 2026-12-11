@@ -118,8 +118,14 @@ const OTHER_THING = /\b(hubs?|docks?|docking|duplicators?|cloners?|displayport|h
 // A hot water bottle is a different thing from a water bottle unless "hot" was searched: the same trial listed two.
 const HOT_BOTTLE = /\bhot[\s-]*water[\s-]*bottles?\b/;
 const FITTED = /\b(?:in[\s-]*)?(ceiling|wall)[\s-]*(?:mount(?:ed)?\s+)?speakers?\b/g;
+// A toy version is a different thing unless a toy was searched: the same "kettle" trial listed Le Toy Van's wooden toy kettles
+// (£14.21 and £15) among the kettles. It counts as a toy when the name says "toy <searched word>" or comes from Le Toy Van.
+const TOY_WORDS = /^(toys?|kids?|childs?|children|play|wooden|pretend)$/;
+export const isToyOf = (n, words) => !words.some(w => TOY_WORDS.test(w))
+  && (/\ble toy van\b/.test(n) || [...n.matchAll(/\btoy\s+([\p{L}\p{N}]+)/gu)].some(m => words.some(w => stem(w) === stem(m[1]))));
 export const otherThing = (name, words) => {
   const n = String(name || '').toLowerCase();
+  if (isToyOf(n, words)) return true;
   if (words.some(w => /^bottles?$/.test(w)) && !words.includes('hot') && HOT_BOTTLE.test(n)) return true;
   if (words.some(w => /^speakers?$/.test(w)) && [...n.matchAll(FITTED)].some(m => !words.some(w => stem(w) === m[1]))) return true;
   return words.some(w => /^(cable|lead)s?$/.test(w))
@@ -136,7 +142,9 @@ export const otherThing = (name, words) => {
 // Biketart's "Water Bottle Cage Bolts" among the bottles.
 // And an amplifier or DAC made for it: the 15:17 "headphones" trial on 10 Dec counted 5 of Peter Tyson's "Headphone Amplifier" and
 // "DAC & Headphone Amp" boxes (£49 to £1,299) among the headphones. "amp" alone is left alone: it is also a bike light and a dart name.
-const GOES_WITH = /\b(cleaners?|cleaning|cookbooks?|recipes?|moulds?|molds?|bungs?|skewers?|attachments?|nozzles?|diffusers?|concentrators?|brush|brushes|cages?|bolts?|amplifiers?|dacs?)\b/g;
+// And descaler sachets made for it: the 01:17 "kettle" trial on 11 Dec put Lakeland's "3 Quickshine Kettle Limescale Descaler
+// Sachets" (£9.99 with delivery) first, ahead of real kettles from £25.00.
+const GOES_WITH = /\b(cleaners?|cleaning|cookbooks?|recipes?|moulds?|molds?|bungs?|skewers?|attachments?|nozzles?|diffusers?|concentrators?|brush|brushes|cages?|bolts?|amplifiers?|dacs?|descalers?|descaling|sachets?)\b/g;
 const MACHINE_CLEANER = /\b(vacuum|steam|carpet|window|floor|pool)\s+cleaners?\b/;
 export const goesWith = (name, words) => {
   const n = String(name || '').toLowerCase();
