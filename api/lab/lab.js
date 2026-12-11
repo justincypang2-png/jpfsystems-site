@@ -91,7 +91,9 @@ export async function trialStep(env, step, at = new Date(), since = trialStart(a
   for (const row of rows) {
     const exp = EXPERIMENTS[row.id];
     if (!exp) continue;
-    if (exp.paid && !env.ANTHROPIC_API_KEY) { if (step === 0) await logLine(env, row.id, 'Lab', 'Morning trial skipped: waiting for the Claude API key.'); continue; }
+    // Changed 11 Dec: experiments that cost money per search never run on their own, not even in the morning trial
+    // (only JP's Try in HQ, with his control key, runs them), so adding credit can never start spending by itself.
+    if (exp.paid) { if (step === 0) await logLine(env, row.id, 'Lab', 'Morning trial skipped: it costs money per search, so only your Try in HQ runs it.'); continue; }
     if (waitingFor(exp, env)) { if (step === 0) await logLine(env, row.id, 'Lab', 'Morning trial skipped: waiting for ' + waitingFor(exp, env) + '.'); continue; }
     await runExperiment(env, row.id, TRIAL_QUERIES[step], 'SE1', 'auto');
     if (step === TRIAL_QUERIES.length - 1) await saveTrial(env, row.id, since);

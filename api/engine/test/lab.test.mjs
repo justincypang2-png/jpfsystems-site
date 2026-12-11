@@ -178,6 +178,12 @@ await trials(base);
 const auto = db.prepare("SELECT experiment, COUNT(*) AS n FROM lab_runs WHERE source = 'auto' GROUP BY experiment").all();
 ok(runsBefore === 0 && auto.find(a => a.experiment === 'ebay-asia').n === TRIAL_QUERIES.length && auto.find(a => a.experiment === 'open-every-shop').n === TRIAL_QUERIES.length, 'morning trial runs each tested experiment on 5 searches');
 ok(!auto.some(a => a.experiment === 'claude-web-search'), 'paid experiment skipped when the lab has no Claude key');
+{ const cBefore = claudeCalls.length, pBefore = db.prepare("SELECT COUNT(*) AS n FROM lab_runs WHERE experiment = 'claude-web-search' AND source = 'auto'").get().n;
+  const maxId = db.prepare('SELECT MAX(id) AS m FROM lab_runs').get().m || 0;
+  await trialStep({ ...base, ANTHROPIC_API_KEY: 'sk-test' }, 1);
+  const pAfter = db.prepare("SELECT COUNT(*) AS n FROM lab_runs WHERE experiment = 'claude-web-search' AND source = 'auto'").get().n;
+  ok(claudeCalls.length === cBefore && pAfter === pBefore, 'morning trial: the paid experiment never runs on its own, even with its key');
+  db.prepare('DELETE FROM lab_runs WHERE id > ?').run(maxId); }
 const res = JSON.parse(db.prepare("SELECT results FROM experiments WHERE id = 'ebay-asia'").get().results);
 ok(res.searches === 5 && res.perQuery.length === 5 && 'found' in res.averages, 'results saved per experiment');
 ok(db.prepare("SELECT COUNT(*) AS n FROM experiments WHERE id = 'old-idea' AND results IS NULL").get().n === 1, 'ideas that aren’t built yet are not run');
