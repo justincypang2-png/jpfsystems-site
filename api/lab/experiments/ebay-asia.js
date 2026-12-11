@@ -12,8 +12,15 @@ const BASE = 'buyingOptions:{FIXED_PRICE},conditions:{NEW},deliveryCountry:GB';
 // or pack (4L with 4L, 50ml with 50ml, pack of 3 with pack of 3), read from the listing titles. Titles without a size aren't paired.
 const UNITS = { ml: 'ml', l: 'l', ltr: 'l', litre: 'l', litres: 'l', liter: 'l', liters: 'l', g: 'g', kg: 'kg', mm: 'mm', cm: 'cm', m: 'm', inch: 'in', in: 'in',
   gb: 'gb', tb: 'tb', w: 'w', mah: 'mah', pcs: 'pcs', pc: 'pcs', pieces: 'pcs', pack: 'pack', pk: 'pack', sheets: 'sheets', tablets: 'tablets', capsules: 'capsules' };
+// Plug sizes (added 11 Dec after the 15:17 "headphones" trial): "3.5mm" paired two different pairs of headphones for a £9.65
+// "saving". 2.5mm, 3.5mm and 6.35mm are the size of the headphone jack, which nearly every wired pair shares, not the size of the
+// product, so in audio titles they are no longer read as a size (a 3.5mm drill bit keeps its size). Words that only say what kind of item it is (wired, earphones, stereo, gaming)
+// are also no longer taken for a brand.
+const AUDIO = /jack|\baux\b|audio|\bear|earphone|earbud|in-ear|headphone|headset|stereo|microphone|\bmic\b/;
+const JACK = /\b(?:2\.5|3\.5|6\.35)\s?mm\b/g;
 export function sizeKey(name) {
-  const n = String(name || '').toLowerCase().replace(/(\d),(\d)/g, '$1.$2'), out = new Set();
+  let n = String(name || '').toLowerCase().replace(/(\d),(\d)/g, '$1.$2'), out = new Set();
+  if (AUDIO.test(n)) n = n.replace(JACK, ' ');
   for (const m of n.matchAll(/(\d+(?:\.\d+)?)\s?(ml|ltr|litres?|liters?|l|kg|g|mm|cm|m|inch|in|gb|tb|mah|w|pcs|pc|pieces|pack|pk|sheets|tablets|capsules)(?![a-z])/g)) out.add(Number(m[1]) + UNITS[m[2]]);
   for (const m of n.matchAll(/\b(?:pack|set|box) of (\d+)\b/g)) out.add(Number(m[1]) + 'pack');
   for (const m of n.matchAll(/\b(\d+)\s?x\b(?!\s?\d)/g)) out.add(Number(m[1]) + 'pack');
@@ -47,7 +54,7 @@ export function modelKeys(name) {
 // is, so they now also need a shared brand word. Weights, ml and pack counts (500g matcha, 90ml sunscreen, pack of 3) still pair alone.
 const SPEC_ONLY = /^\d+(?:\.\d+)?(w|mah|in|gb|tb|l|m|cm|mm)$/;
 export const specOnly = k => !!k && k.split(' ').every(x => SPEC_ONLY.test(x));
-const FILLER = new Set(['new', 'the', 'and', 'for', 'with', 'brand', 'original', 'genuine', 'official', 'free', 'fast', 'hot', 'sale', 'black', 'white', 'pink', 'blue', 'red', 'grey', 'gray', 'silver', 'gold', 'professional', 'pro', 'mini', 'portable', 'electric', 'wireless', 'plug', 'uk', 'eu', 'us', 'ship', 'shipping', 'post', 'delivery', 'stock', 'best', 'quality', 'high', 'power', 'powerful', 'smart', 'digital', 'household', 'home', 'travel', 'women', 'men', 'kids', 'large', 'small']);
+const FILLER = new Set(['new', 'the', 'and', 'for', 'with', 'brand', 'original', 'genuine', 'official', 'free', 'fast', 'hot', 'sale', 'black', 'white', 'pink', 'blue', 'red', 'grey', 'gray', 'silver', 'gold', 'professional', 'pro', 'mini', 'portable', 'electric', 'wireless', 'plug', 'uk', 'eu', 'us', 'ship', 'shipping', 'post', 'delivery', 'stock', 'best', 'quality', 'high', 'power', 'powerful', 'smart', 'digital', 'household', 'home', 'travel', 'women', 'men', 'kids', 'large', 'small', 'wired', 'earphones', 'earphone', 'earbuds', 'earbud', 'headphones', 'headphone', 'headset', 'headsets', 'stereo', 'bass', 'ear', 'over', 'noise', 'cancelling', 'bluetooth', 'sports', 'sport', 'gaming', 'jack', 'aux', 'cable', 'lead', 'charger', 'adapter', 'universal', 'compatible', 'replacement', 'set', 'kit']);
 export function brandWords(name, q = '') {
   const skip = new Set(String(q).toLowerCase().split(/[^a-z]+/).filter(Boolean).flatMap(w => [w, w.replace(/s$/, ''), w + 's']));
   return String(name || '').toLowerCase().split(/[^a-z0-9]+/).filter(Boolean).slice(0, 4).filter(w => /^[a-z]{3,}$/.test(w) && !FILLER.has(w) && !skip.has(w));
