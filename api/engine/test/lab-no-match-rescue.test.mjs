@@ -235,3 +235,21 @@ ok(fetched === 0, 'nothing was fetched from any shop');
   const r2 = await exp.run({ env: { DB }, q: 'lego', area: 'SE1', live: async () => ({ products: [], trace: { sources: [{ id: 'ebay', name: 'eBay UK', on: true, found: 0, error: lim }, { id: 'amazon', name: 'Amazon', on: true, found: 0 }] } }) });
   ok(r2.ok === false && r2.summary.labLimit === 1 && /lab limit/.test(r2.error) && !/eBay UK failed/.test(r2.error), 'a Sandbox call-allowance failure is named as a lab limit, not counted as a working trial');
 }
+
+// Added 11 Dec: a kettle or desk lamp search no longer offers hi-fi or computer shops just because kettles count as electronics.
+{
+  const { applianceOnly } = await import('../../lab/experiments/no-match-rescue.js?t=' + Date.now());
+  const tech = [
+    { id: 'dougbradyhifi', name: 'Doug Brady HiFi', market: 'GB', sells: 'electronics', search_url: '', hidden: 0, status: 'checked', delivery: 'next_day', site: 'https://dougbradyhifi.example/', notes: 'Independent hi-fi and home cinema shop, Warrington (Shopify). Shipping policy.' },
+    { id: 'directcomputers', name: 'Direct Computers', market: 'GB', sells: 'electronics', search_url: '', hidden: 0, status: 'checked', delivery: 'next_day', site: 'https://directcomputers.example/', notes: 'Independent UK computer shop, Shopify. Next working day.' },
+    { id: 'geepas', name: 'Geepas UK', market: 'GB', sells: 'home,electronics', search_url: '', hidden: 0, status: 'checked', delivery: 'next_day', site: 'https://geepas.example/', notes: 'Small kitchen and home appliance brand shop (kettles, air fryers etc.), Shopify. Wolverhampton.' },
+    { id: 'kettleco', name: 'Kettle Co', market: 'GB', sells: 'electronics', search_url: '', hidden: 0, status: 'checked', delivery: 'next_day', site: 'https://kettleco.example/', notes: 'Kettles and toasters. Shopify.' },
+  ];
+  const shopify = new Set(['dougbradyhifi', 'directcomputers', 'geepas', 'kettleco']);
+  ok(applianceOnly('kettle') && applianceOnly('desk lamp') && !applianceOnly('usb fan') && !applianceOnly('hdmi cable'), 'kettles and lamps count as appliance searches, a usb fan does not');
+  const k = pickShops('kettle', kindsOf('kettle'), tech, shopify);
+  ok(!k.some(l => ['dougbradyhifi', 'directcomputers'].includes(l.id)), 'a kettle search no longer offers a hi-fi or computer shop');
+  ok(k.some(l => l.id === 'geepas') && k.some(l => l.id === 'kettleco') && k.some(l => l.id === 'argos'), 'a kettle search still offers appliance shops, a shop naming kettles, and Argos');
+  ok(!pickShops('desk lamp', kindsOf('desk lamp'), tech, shopify).some(l => ['dougbradyhifi', 'directcomputers'].includes(l.id)), 'a desk lamp search no longer offers a hi-fi or computer shop');
+  ok(pickShops('hdmi cable', kindsOf('hdmi cable'), tech, shopify).some(l => l.id === 'dougbradyhifi'), 'an hdmi cable search still offers the hi-fi shop');
+}

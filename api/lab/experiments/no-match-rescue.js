@@ -75,6 +75,12 @@ export const HOME_SPECIALISTS = { procook: KITCHEN, boroughkitchen: KITCHEN, lak
   cartridgesave: INK, stinkyinkshop: INK, tonergiant: INK, gadgetwear: CASES, mediadevil: CASES, skinnydip: CASES, snakehive: CASES };
 const LIMITED_KINDS = new Set(['home', 'sports', 'electronics', 'toys']);
 export const specialistFits = (id, q) => !HOME_SPECIALISTS[id] || HOME_SPECIALISTS[id].some(w => hasWord(q, w));
+// Added 11 Dec: the 01:17 "kettle" and 05:17 "desk lamp" trials offered Doug Brady HiFi (a hi-fi shop) and Direct Computers (a
+// computer shop), only because kettles and lamps count as "electronics" and both shops open on their own search page. When the only
+// electronics words in a search are household appliances, a shop the source finder lists as selling electronics but not home goods
+// now only counts if its own name or notes mention the item (a kettle brand shop still does). Argos, Currys and John Lewis are unaffected.
+const APPLIANCES = ['kettle', 'toaster', 'fryer', 'hoover', 'vacuum', 'lamp', 'radiator', 'heater', 'fan', 'dryer', 'toothbrush'];
+export const applianceOnly = q => APPLIANCES.some(w => hasWord(q, w)) && !KINDS.electronics.some(w => !APPLIANCES.includes(w) && hasWord(q, w));
 // What each of the built-in shops sells (the source finder's own rows win when they exist).
 const BUILT_IN_SELLS = { argos: 'electronics,home,toys', amazon: 'everything', currys: 'electronics,home', johnlewis: 'home,electronics,toys,beauty',
   boots: 'health,beauty,baby', ebay: 'everything' };
@@ -137,10 +143,12 @@ export function pickShops(q, kinds, routes, shopify = new Set()) {
     const when = r.delivery === 'same_day' ? 'Same-day delivery' : 'Next-day delivery';
     return when + (/^\d\d:\d\d$/.test(r.cutoff || '') ? ' if ordered by ' + r.cutoff : '') + (r.fee ? ', ' + String(r.fee).slice(0, 60) : '');
   };
+  const appliances = applianceOnly(q);
   // Which of the searched-for kinds this shop sells (so "why" names only those: Argos sells electronics, not DIY, for a drill).
   const fitKinds = s => s.sells.map(x => x.trim())
     .filter(x => !(x === 'home' && APPLIANCE_ONLY.has(s.id) && !kinds.includes('electronics')))
     .filter(x => !(LIMITED_KINDS.has(x) && !specialistFits(s.id, q)))
+    .filter(x => !(x === 'electronics' && appliances && !BUILT_IN_SELLS[s.id] && !s.sells.map(y => y.trim()).includes('home') && !s.named))
     .filter(x => kinds.includes(x));
   const fits = s => fitKinds(s).length > 0;
   // Added 6 Dec: a home-page shop whose own name or source-finder notes mention a searched word is a specialist for it (Umbrella Heaven
