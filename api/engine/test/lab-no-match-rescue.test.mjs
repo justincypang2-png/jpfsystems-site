@@ -228,3 +228,10 @@ ok(r.summary.shopifyPages === 1 && r.summary.homePages === 1 && r.links.some(l =
   ok(!pickShops('hdmi cable', kindsOf('hdmi cable'), tech).some(l => l.id === 'reboxed'), 'an hdmi cable search no longer offers the refurbished-phone shop');
 }
 ok(fetched === 0, 'nothing was fetched from any shop');
+
+// Added 11 Dec: when the Sandbox itself runs out of outside calls ("Too many subrequests"), the run says so and doesn't count as working.
+{
+  const lim = 'Too many subrequests by single Worker invocation. To configure this limit, refer';
+  const r2 = await exp.run({ env: { DB }, q: 'lego', area: 'SE1', live: async () => ({ products: [], trace: { sources: [{ id: 'ebay', name: 'eBay UK', on: true, found: 0, error: lim }, { id: 'amazon', name: 'Amazon', on: true, found: 0 }] } }) });
+  ok(r2.ok === false && r2.summary.labLimit === 1 && /lab limit/.test(r2.error) && !/eBay UK failed/.test(r2.error), 'a Sandbox call-allowance failure is named as a lab limit, not counted as a working trial');
+}

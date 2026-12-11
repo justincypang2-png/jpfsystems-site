@@ -1,7 +1,8 @@
 // NoLag Lab: the sandbox, a Cloudflare Worker ("nolag-lab") separate from the live search engine ("nolag-api").
-// All the logic is in lab.js; this file only connects it to Cloudflare: web requests, the full morning trial at 06:17 UTC,
-// and, at 17 minutes past each of the other 23 hours, one extra search per free experiment.
-import { app, trials, hourlyTry } from './lab.js';
+// All the logic is in lab.js; this file only connects it to Cloudflare: web requests, the morning trial (one of its five sample
+// searches each hour from 06:17 to 10:17 UTC, so no run goes over the free plan's 50 outside calls), and, at 17 minutes past
+// each of the other 19 hours, one extra search per free experiment.
+import { app, trialStep, hourlyTry, TRIAL_QUERIES } from './lab.js';
 
 // A failed save (for example Cloudflare's free daily write limit) must answer politely, with CORS headers:
 // without them the browser can only say "Failed to fetch" and HQ can't show the real reason.
@@ -19,6 +20,7 @@ export default {
   },
   scheduled: (event, env, ctx) => {
     const at = new Date(event.scheduledTime || Date.now());
-    ctx.waitUntil(at.getUTCHours() === 6 ? trials(env) : hourlyTry(env, at));
+    const step = at.getUTCHours() - 6;
+    ctx.waitUntil(step >= 0 && step < TRIAL_QUERIES.length ? trialStep(env, step, at) : hourlyTry(env, at));
   },
 };

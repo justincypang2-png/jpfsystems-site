@@ -196,6 +196,11 @@ export default {
     const failed = on.filter(s => s.error).map(s => String(s.name || s.id).slice(0, 30));
     // The first failure's own reason is kept (short), so the next morning shows why eBay failed (too many calls, a timeout, ...).
     const why = failedIn(res).map(s => String(s.error).slice(0, 80))[0] || '';
+    // Added 11 Dec: every morning-trial failure since 6 Dec was "Too many subrequests": the Sandbox itself running out of its
+    // free allowance of 50 outside calls per run (other experiments had used it up), not eBay or the live site failing.
+    // Such a run can't show anything, so it no longer counts as a working trial.
+    if (!liveResults && /too many subrequests/i.test(why))
+      return { ok: false, error: 'The Sandbox ran out of its own allowance of outside calls during this run (a lab limit, not a problem with eBay or the live site), so the live search couldn’t be tested.', summary: { liveResults: 0, liveFailed: failed.length, retried, labLimit: 1, failReason: why } };
     if (!liveResults && on.length && failed.length === on.length)
       return { ok: false, error: `The live search found nothing because every source failed (${failed.join(', ')}), so the lab couldn’t tell whether anything really matched.`, summary: { liveResults: 0, liveFailed: failed.length, retried, failReason: why } };
     let routes = [];

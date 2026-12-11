@@ -8,14 +8,14 @@
 //   POST /decide {key,id,decision,note} : JP's decision: approve (publish), not-now (set aside) or reject. Control key only.
 //   POST /suggest {key,title,why}     : JP adds an experiment idea. Control key only.
 // Once the control key (REPORT_KEY) exists, /experiments and /try need ?key=. Claude web search always needs it, because it costs money.
-// Every morning (06:17 UTC) it tries each experiment being tested on five sample searches and saves the results.
+// Every morning it tries each experiment being tested on five sample searches, one per hour from 06:17 to 10:17 UTC, and saves the results.
 import live from '../worker.js';
 import { EXPERIMENTS } from './experiments/index.js';
 import { cleanText } from './experiments/lib.js';
 
 const ALLOWED_ORIGINS = ['https://www.jpfsystems.co', 'https://jpfsystems.co'];
 export const TRIAL_QUERIES = ['air fryer', 'phone charger', 'ps5 controller', 'sunscreen', 'lego'];
-// One extra search per experiment every hour (except 06:17, the full morning trial), a different everyday item each time, so the hourly research run always has fresh
+// One extra search per experiment every other hour (06:17 to 10:17 are the morning trial), a different everyday item each time, so the hourly research run always has fresh
 // results to read (it doesn't have the control key, so it can't press Try itself). Free experiments only; nothing paid runs here.
 export const HOURLY_QUERIES = ['hdmi cable', 'kettle', 'baby wipes', 'umbrella', 'usb c cable', 'desk lamp', 'yoga mat', 'perfume gift set',
   'bluetooth speaker', 'electric toothbrush', 'hair dryer', 'board game', 'water bottle', 'extension lead', 'scented candle', 'headphones',
@@ -65,23 +65,43 @@ export async function runExperiment(env, id, q, pc, source) {
 // A connector waits for its key: needs is one setting name, or a list where any one being set is enough.
 export const waitingFor = (exp, env) => { if (!exp.needs) return null; const n = [].concat(exp.needs); return n.some(k => env[k]) ? null : n.join(' or '); };
 
-export async function trials(env) {
+// Changed 11 Dec: the whole trial used to run in one go at 06:17, but the free Cloudflare plan allows only 50 outside calls per run,
+// so the experiments tried last (no-match-rescue, own engine) ran out every morning ("Too many subrequests"). Now the morning
+// trial is spread over five runs, 06:17 to 10:17 UTC: one of the five sample searches per experiment each hour, the same load
+// as the hourly search that has always worked. The 10:17 run saves the summary from the five results.
+const trialStart = at => new Date(Date.UTC(at.getUTCFullYear(), at.getUTCMonth(), at.getUTCDate(), 6)).toISOString();
+
+async function saveTrial(env, id, since) {
+  let rows = [];
+  try { rows = (await env.DB.prepare("SELECT q, ok, ms, found, summary FROM lab_runs WHERE experiment = ? AND source = 'auto' AND ts >= ? ORDER BY ts, id").bind(id, since).all()).results || []; } catch { return; }
+  if (!rows.length) return;
+  const per = rows.map(r => { const s = parse(r.summary) || {}; const { verdict, ...summary } = s; return { q: r.q, ok: !!r.ok, found: r.found, ms: r.ms, verdict: verdict || '', summary }; });
+  const worked = per.filter(p => p.ok), avg = k => worked.length ? Math.round(10 * worked.reduce((s, p) => s + (Number(p.summary?.[k]) || 0), 0) / worked.length) / 10 : null;
+  const keys = [...new Set(worked.flatMap(p => Object.keys(p.summary || {})))];
+  const results = { at: nowIso(), searches: per.length, worked: worked.length, avgMs: worked.length ? Math.round(worked.reduce((s, p) => s + p.ms, 0) / worked.length) : null,
+    averages: Object.fromEntries(keys.map(k => [k, avg(k)])), perQuery: per.map(({ summary, ...p }) => p) };
+  try { await env.DB.prepare('UPDATE experiments SET results = ?, updated = ? WHERE id = ?').bind(JSON.stringify(results), nowIso(), id).run(); } catch {}
+  await logLine(env, id, 'Lab', `Morning trial on ${per.length} searches: ${worked.length} worked, on average ${results.averages.found ?? 0} found, ${results.avgMs ?? '–'} ms.`);
+}
+
+// One step of the morning trial: sample search number `step` (0 to 4) for every experiment being built, tested or waiting for JP.
+export async function trialStep(env, step, at = new Date(), since = trialStart(at)) {
   let rows = [];
   try { rows = (await env.DB.prepare("SELECT id, title FROM experiments WHERE status IN ('building', 'testing', 'ready')").all()).results || []; } catch { return; }
   for (const row of rows) {
     const exp = EXPERIMENTS[row.id];
     if (!exp) continue;
-    if (exp.paid && !env.ANTHROPIC_API_KEY) { await logLine(env, row.id, 'Lab', 'Morning trial skipped: waiting for the Claude API key.'); continue; }
-    if (waitingFor(exp, env)) { await logLine(env, row.id, 'Lab', 'Morning trial skipped: waiting for ' + waitingFor(exp, env) + '.'); continue; }
-    const per = [];
-    for (const q of TRIAL_QUERIES) { const r = await runExperiment(env, row.id, q, 'SE1', 'auto'); per.push({ q, ok: !!r.ok, found: r.summary?.found ?? null, ms: r.ms, verdict: r.verdict || r.error || '', summary: r.summary || null }); }
-    const worked = per.filter(p => p.ok), avg = k => worked.length ? Math.round(10 * worked.reduce((s, p) => s + (Number(p.summary?.[k]) || 0), 0) / worked.length) / 10 : null;
-    const keys = [...new Set(worked.flatMap(p => Object.keys(p.summary || {})))];
-    const results = { at: nowIso(), searches: per.length, worked: worked.length, avgMs: worked.length ? Math.round(worked.reduce((s, p) => s + p.ms, 0) / worked.length) : null,
-      averages: Object.fromEntries(keys.map(k => [k, avg(k)])), perQuery: per.map(({ summary, ...p }) => p) };
-    try { await env.DB.prepare('UPDATE experiments SET results = ?, updated = ? WHERE id = ?').bind(JSON.stringify(results), nowIso(), row.id).run(); } catch {}
-    await logLine(env, row.id, 'Lab', `Morning trial on ${per.length} searches: ${worked.length} worked, on average ${results.averages.found ?? 0} found, ${results.avgMs ?? '–'} ms.`);
+    if (exp.paid && !env.ANTHROPIC_API_KEY) { if (step === 0) await logLine(env, row.id, 'Lab', 'Morning trial skipped: waiting for the Claude API key.'); continue; }
+    if (waitingFor(exp, env)) { if (step === 0) await logLine(env, row.id, 'Lab', 'Morning trial skipped: waiting for ' + waitingFor(exp, env) + '.'); continue; }
+    await runExperiment(env, row.id, TRIAL_QUERIES[step], 'SE1', 'auto');
+    if (step === TRIAL_QUERIES.length - 1) await saveTrial(env, row.id, since);
   }
+}
+
+// The whole morning trial at once (used by the tests; the Worker runs it one step per hour).
+export async function trials(env) {
+  const since = nowIso();
+  for (let i = 0; i < TRIAL_QUERIES.length; i++) await trialStep(env, i, new Date(), since);
 }
 
 export async function hourlyTry(env, at = new Date()) {

@@ -15,7 +15,7 @@ database_id = "41be4cd8-59f5-4518-9196-1639c5fcd78c"
 [ai]
 binding = "AI"
 
-# At 17 minutes past every hour: the full morning trial at 06:17 UTC (five sample searches per experiment);
-# at the other 23 hours, one extra search per free experiment, for the hourly research run.
+# At 17 minutes past every hour: the morning trial from 06:17 to 10:17 UTC (one of the five sample searches per experiment each hour);
+# at the other 19 hours, one extra search per free experiment, for the hourly research run.
 [triggers]
 crons = ["17 * * * *"]

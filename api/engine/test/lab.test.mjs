@@ -1,7 +1,7 @@
 // NoLag Lab (sandbox): experiments run here, never on the live engine; JP's decisions need the control key; Claude web search is
 // capped, cached, only links to shops that appeared in the search results, and never to Amazon or eBay. eBay and Claude are mocked.
 import { DatabaseSync } from 'node:sqlite'; import { readFileSync } from 'node:fs';
-const { app, trials, hourlyTry, TRIAL_QUERIES, HOURLY_QUERIES } = await import('../../lab/lab.js?t=' + Date.now());
+const { app, trials, trialStep, hourlyTry, TRIAL_QUERIES, HOURLY_QUERIES } = await import('../../lab/lab.js?t=' + Date.now());
 const ok = (c, m) => { if (!c) { console.error('FAIL', m); process.exitCode = 1; } else console.log('ok  ', m); };
 const db = new DatabaseSync(':memory:');
 readFileSync(new URL('../../schema.sql', import.meta.url), 'utf8').split(';').map(s => s.trim()).filter(Boolean).forEach(s => db.exec(s));
@@ -194,6 +194,29 @@ await hourlyTry(base, new Date('2026-12-05T23:17:00Z'));
 await trials(base);
 ok(db.prepare("SELECT COUNT(*) AS n FROM lab_runs WHERE experiment = 'webgains-box-feed'").get().n === 0, 'a connector waiting for its key is skipped by the hourly search and the morning trial');
 db.prepare("DELETE FROM experiments WHERE id = 'webgains-box-feed'").run();
+
+// 5b2) Added 11 Dec: the morning trial is spread over 06:17 to 10:17 UTC, one sample search per experiment each hour, so no single
+// run goes over the free plan's 50 outside calls; the last step saves the summary from all five.
+db.prepare("DELETE FROM lab_runs WHERE source = 'auto'").run();
+db.prepare("UPDATE experiments SET results = NULL WHERE id = 'ebay-asia'").run();
+ebayCalls = [];
+await trialStep(base, 0, new Date('2026-12-06T06:17:00Z'));
+const step0 = db.prepare("SELECT experiment, q FROM lab_runs WHERE source = 'auto'").all();
+ok(step0.length > 0 && step0.every(x => x.q === TRIAL_QUERIES[0]) && new Set(step0.map(x => x.experiment)).size === step0.length, 'morning step 1: one search per experiment, the first sample item');
+ok(ebayCalls.length <= 8, 'morning step 1 stays well inside the 50-call allowance (' + ebayCalls.length + ' eBay calls)');
+ok(db.prepare("SELECT results FROM experiments WHERE id = 'ebay-asia'").get().results === null, 'no summary until the last step');
+for (let i = 1; i < TRIAL_QUERIES.length; i++) await trialStep(base, i, new Date('2026-12-06T' + String(6 + i).padStart(2, '0') + ':17:00Z'));
+const res2 = JSON.parse(db.prepare("SELECT results FROM experiments WHERE id = 'ebay-asia'").get().results || 'null');
+ok(res2 && res2.searches === 5 && res2.perQuery.map(p => p.q).join() === TRIAL_QUERIES.join(), 'after the fifth step the summary covers all five sample searches');
+{
+  const w = (await import('../../lab/worker.js?t=' + Date.now())).default;
+  const before = db.prepare("SELECT COUNT(*) AS n FROM lab_runs").get().n; let p;
+  w.scheduled({ scheduledTime: Date.parse('2026-12-06T08:17:00Z') }, base, { waitUntil(x) { p = x; } }); await p;
+  const last = db.prepare("SELECT q, source FROM lab_runs ORDER BY id DESC LIMIT 1").get();
+  ok(db.prepare("SELECT COUNT(*) AS n FROM lab_runs").get().n > before && last.source === 'auto' && last.q === TRIAL_QUERIES[2], 'the 08:17 run is the third morning step');
+  w.scheduled({ scheduledTime: Date.parse('2026-12-06T11:17:00Z') }, base, { waitUntil(x) { p = x; } }); await p;
+  ok(db.prepare("SELECT source FROM lab_runs ORDER BY id DESC LIMIT 1").get().source === 'auto-hourly', 'the 11:17 run is an hourly search again');
+}
 
 // 5c) Which shops allow automated price reading: robots.txt read live (and only robots.txt), combined with the shop's terms
 const { rulesFor, allowed } = await import('../../lab/experiments/shop-permissions.js');
