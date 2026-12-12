@@ -1,6 +1,6 @@
 // Tests for the Sandbox's "own engine" search over the tracker's products.
 import { DatabaseSync } from 'node:sqlite'; import { readFileSync } from 'node:fs';
-import own, { rank, joinPlugs, buildIndex, lookup, keysOf, otherThing, goesWith, vatFix, variantsOf, notACandle, flavourOnly, notPlainHdmi, searchWords } from '../../lab/experiments/own-engine.js';
+import own, { rank, joinPlugs, buildIndex, lookup, keysOf, otherThing, goesWith, vatFix, variantsOf, notACandle, flavourOnly, notPlainHdmi, notPlainUsbC, searchWords } from '../../lab/experiments/own-engine.js';
 let pass = 0, fail = 0; const ok = (c, m) => { if (c) { pass++; console.log('ok   ' + m); } else { fail++; console.log('FAIL ' + m); } };
 const db = new DatabaseSync(':memory:');
 for (const s of readFileSync(new URL('../../schema.sql', import.meta.url), 'utf8').split(';').map(x => x.trim()).filter(Boolean)) db.exec(s);
@@ -164,6 +164,14 @@ ok(wq2.summary.waitingShops === 0 && !/waiting/.test(wq2.verdict), 'a scan older
   ok(!notPlainHdmi('manhattan usb-c to hdmi cable', searchWords('usb c to hdmi cable')) && !notPlainHdmi('manhattan usb-c to hdmi cable', searchWords('usb-c hdmi cable'))
     && !notPlainHdmi('panasonic mini hdmi cable', searchWords('mini hdmi cable')) && !notPlainHdmi('startech hdmi extension cable', searchWords('hdmi extension cable')), 'each kind still shows when its own word is searched');
   ok(!notPlainHdmi('usb-c charging cable', ['usb', 'cable']) && !notPlainHdmi('micro usb cable', ['usb', 'cable']), 'searches without hdmi are not touched'); }
+{ // A USB-C cable search means a charging or data cable (12 Dec 04:17 "usb c cable": audio, parallel printer and Ethernet listed).
+  const u = searchWords('usb c cable');
+  ok(otherThing('Belkin RockStar™ 3.5mm with USB-C™ Connector audio cable USB C Black', u) && otherThing('StarTech.com USB-C to Parallel Printer Cable', u)
+    && otherThing('StarTech.com USB-C to Ethernet Adapter, USB 3.0 to Gigabit Ethernet Network Adapter, 12in Attached Cable', u), 'audio, parallel and Ethernet cables are left out of a plain usb c cable search');
+  ok(!otherThing('USB-C 30 cm Cable', u) && !otherThing('StarTech.com USB-C to USB-B Printer Cable - M/M - 1 m', u) && !otherThing('Samsung EP-DN975 USB cable USB 2.0 1 m USB C Black', u), 'ordinary USB-C cables, including a USB-C printer cable, still show');
+  ok(!notPlainUsbC('belkin 3.5mm usb-c audio cable', searchWords('usb c audio cable')) && !notPlainUsbC('belkin 3.5mm usb-c audio cable', searchWords('usb c aux cable'))
+    && !notPlainUsbC('startech usb-c to ethernet cable', searchWords('usb c ethernet cable')) && !notPlainUsbC('usb-c to parallel printer cable', searchWords('usb c parallel cable')), 'each kind still shows when its own word is searched');
+  ok(!notPlainUsbC('3.5mm audio cable', searchWords('audio cable')), 'searches without usb c are not touched'); }
 { // A big shop can't crowd out cheaper products past the first 300 matches (11 Dec "running shoes": £35 shown, £30 in stock).
   for (let i = 0; i < 340; i++) add('uh:ts' + i, 'uh', 'Trail Sock Model ' + i, 40 + i);
   add('uh:tscheap', 'uh', 'Trail Sock Budget', 9.5); add('gw:ts1', 'gw', 'Garden Trail Sock', 12);

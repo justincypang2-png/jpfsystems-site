@@ -167,11 +167,20 @@ export const partFor = (n, words) => {
   return !key.some(w => has(before, w))
     && key.some(w => new RegExp(`^for\\s+(?:[\\p{L}\\p{N}]+\\s+){0,2}${esc(w)}(?:e?s)?(?![\\p{L}\\p{N}])`, 'u').test(after));
 };
+// A USB-C cable search means a cable for charging or data: the 04:17 "usb c cable" trial on 12 Dec could list a Belkin 3.5mm
+// audio cable (£36.99), a StarTech USB-C to Parallel Printer Cable (£48.10) and a USB-C to Ethernet adapter among 36 results, none of
+// which charge a phone or laptop. Each still shows when its own word is searched ("usb c audio cable", "usb c ethernet").
+const USBC_OTHER = /\b(audio|aux|3\.5\s?mm|headphones?|parallel|serial|rs-?232|ethernet|rj-?45|gigabit)\b/g;
+export const notPlainUsbC = (n, words) => words.includes('usbc') && words.some(w => /^(cable|lead)s?$/.test(w))
+  && (n.match(USBC_OTHER) || []).some(t => { const k = t.replace(/[\s.-]+/g, '');
+    const group = /^(audio|aux|35mm|headphones?)$/.test(k) ? /^(audio|aux|3\.?5\s?mm|35mm|jack|headphones?)$/ : /^(ethernet|rj45|gigabit)$/.test(k) ? /^(ethernet|rj-?45|gigabit|network|lan)$/ : /^(parallel|serial|rs-?232)$/;
+    return !words.some(w => group.test(w)); });
 export const otherThing = (name, words) => {
   const n = String(name || '').toLowerCase();
   if (isToyOf(n, words)) return true;
   if (partFor(n, words)) return true;
   if (notPlainHdmi(n, words)) return true;
+  if (notPlainUsbC(n, words)) return true;
   if (flavourOnly(n, words)) return true;
   if (notACandle(n, words)) return true;
   if (words.some(w => /^bottles?$/.test(w)) && !words.includes('hot') && HOT_BOTTLE.test(n)) return true;
