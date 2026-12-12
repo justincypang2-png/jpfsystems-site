@@ -1,6 +1,6 @@
 // Tests for the Sandbox's "own engine" search over the tracker's products.
 import { DatabaseSync } from 'node:sqlite'; import { readFileSync } from 'node:fs';
-import own, { rank, joinPlugs, buildIndex, lookup, keysOf, otherThing, goesWith, vatFix, variantsOf, notACandle, flavourOnly } from '../../lab/experiments/own-engine.js';
+import own, { rank, joinPlugs, buildIndex, lookup, keysOf, otherThing, goesWith, vatFix, variantsOf, notACandle, flavourOnly, notPlainHdmi, searchWords } from '../../lab/experiments/own-engine.js';
 let pass = 0, fail = 0; const ok = (c, m) => { if (c) { pass++; console.log('ok   ' + m); } else { fail++; console.log('FAIL ' + m); } };
 const db = new DatabaseSync(':memory:');
 for (const s of readFileSync(new URL('../../schema.sql', import.meta.url), 'utf8').split(';').map(x => x.trim()).filter(Boolean)) db.exec(s);
@@ -155,6 +155,15 @@ ok(wq2.summary.waitingShops === 0 && !/waiting/.test(wq2.verdict), 'a scan older
     { id: 2, shop: 't', shop_name: 'T', name: 'Ceremonial Matcha Powder Sachet', price: 2.95, delivery: 'next_day', cutoff: '12:00', fee: '' }], 'matcha');
   ok(r.length === 1 && r[0].price === 2.95, 'the matcha trial ranks matcha powder, not the cheaper face mask');
   ok(!goesWith('Ceremonial Matcha Powder Sachet', m) && goesWith('3 Quickshine Kettle Limescale Descaler Sachets', ['kettle']), 'a matcha sachet is the thing itself, while kettle descaler sachets are still left out'); }
+{ // An HDMI cable search means a plain HDMI to HDMI cable (12 Dec 00:17 "hdmi cable": USB-C, Mini/Micro HDMI and extensions listed).
+  const h = ['hdmi', 'cable'];
+  ok(otherThing('Manhattan USB-C to HDMI Cable, 4K@60Hz, 1m, Black', h) && otherThing('StarTech.com 6ft (2m) USB C to HDMI Cable - 4K 60Hz USB Type C to HDMI 2.0', h)
+    && otherThing('StarTech.com 1m Micro HDMI to HDMI Cable with Ethernet', h) && otherThing('Panasonic RP-CHEM15E-K 1.5m Mini HDMI Cable', h)
+    && otherThing('StarTech.com 2m (6ft) HDMI Extension Cable - HDMI Male to Female Cable', h), 'USB-C, Mini and Micro HDMI cables and extensions are left out of a plain hdmi cable search');
+  ok(!otherThing('HDMI 1.4 (M) to HDMI 1.4 (M) 1m High Speed HDMI Cable With Ethernet, Black', h) && !otherThing('AudioQuest Pearl 48 10K 48Gbps HDMI Cable', h) && !otherThing('Panasonic RP-CDHX50E-K 5m HDMI Cable - Black', h), 'plain HDMI cables still show');
+  ok(!notPlainHdmi('manhattan usb-c to hdmi cable', searchWords('usb c to hdmi cable')) && !notPlainHdmi('manhattan usb-c to hdmi cable', searchWords('usb-c hdmi cable'))
+    && !notPlainHdmi('panasonic mini hdmi cable', searchWords('mini hdmi cable')) && !notPlainHdmi('startech hdmi extension cable', searchWords('hdmi extension cable')), 'each kind still shows when its own word is searched');
+  ok(!notPlainHdmi('usb-c charging cable', ['usb', 'cable']) && !notPlainHdmi('micro usb cable', ['usb', 'cable']), 'searches without hdmi are not touched'); }
 { // A big shop can't crowd out cheaper products past the first 300 matches (11 Dec "running shoes": £35 shown, £30 in stock).
   for (let i = 0; i < 340; i++) add('uh:ts' + i, 'uh', 'Trail Sock Model ' + i, 40 + i);
   add('uh:tscheap', 'uh', 'Trail Sock Budget', 9.5); add('gw:ts1', 'gw', 'Garden Trail Sock', 12);

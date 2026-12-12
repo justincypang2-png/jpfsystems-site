@@ -140,9 +140,19 @@ const FLAVOUR = /^(matcha|vanilla|coconut|strawberr(?:y|ies)|lavender|mint|peppe
 const OTHER_KIND = /\b(masks?|toners?|balms?|lubricants?|gels?|creams?|serums?|cleansers?|cleansing|foams?|polish|parfum|perfumes?|toilette|candles?|t-shirts?|tees?|hoodies?|socks?|cribs?|gummies|macarons?|supplements?|sun|shampoos?|conditioners?|soaps?|wash|lotions?|scrubs?|wax|melts?|whisks?|spoons?|bowls?|holders?|chashaku|chasen|mugs?)\b/g;
 export const flavourOnly = (n, words) => words.some(w => FLAVOUR.test(w))
   && (n.match(OTHER_KIND) || []).some(t => !words.some(w => stem(w) === stem(t.replace(/-/g, '')) || stem(w.replace(/-/g, '')) === stem(t.replace(/-/g, ''))));
+// An HDMI cable search means a plain full-size HDMI to HDMI cable: the 00:17 "hdmi cable" trial on 12 Dec could list "Manhattan
+// USB-C to HDMI Cable" (£25.46) and a StarTech "USB C to HDMI" adapter cable (£37.82), Mini and Micro HDMI camera cables (£13.48 to
+// £24.99) and a male-to-female HDMI extension among the 30, none of which fit a TV and a games console. Each stays when its own
+// word is searched too ("usb c to hdmi cable", "mini hdmi cable", "hdmi extension cable").
+const HDMI_OTHER = /\b(usb[\s-]*c|type[\s-]*c|thunderbolt|lightning|mini|micro|extension|extender)\b/g;
+export const notPlainHdmi = (n, words) => words.includes('hdmi') && words.some(w => /^(cable|lead)s?$/.test(w))
+  && (n.match(HDMI_OTHER) || []).some(t => { const k = t.replace(/[\s-]+/g, ''); const ws = words.map(w => w.replace(/-/g, ''));
+    return k === 'usbc' || k === 'typec' ? !(ws.includes('usbc') || ws.includes('typec') || (ws.includes('usb') && (ws.includes('c') || ws.includes('typec'))))
+      : k === 'extender' ? !ws.some(w => /^exten/.test(w)) : !ws.some(w => stem(w) === stem(k)); });
 export const otherThing = (name, words) => {
   const n = String(name || '').toLowerCase();
   if (isToyOf(n, words)) return true;
+  if (notPlainHdmi(n, words)) return true;
   if (flavourOnly(n, words)) return true;
   if (notACandle(n, words)) return true;
   if (words.some(w => /^bottles?$/.test(w)) && !words.includes('hot') && HOT_BOTTLE.test(n)) return true;
