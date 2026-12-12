@@ -220,6 +220,21 @@ export const vatFix = (shop, price) => {
   return RETAIL_PENCE.includes(Math.round(inc * 100) % 100) && !RETAIL_PENCE.includes(Math.round(price * 100) % 100) ? 1.2 : 1;
 };
 
+// A basket, tray, lid or handle named just before the searched words describes the item, not a spare: the 06:17 "air fryer" trial on
+// 12 Dec missed Lakeland's "Adjustable Basket 9L Air Fryer" (£109.99 with VAT) because "basket" counts as an accessory word. So when
+// the name ends with the searched words (a " - code" or colour after a dash aside), its only accessory words are basket, tray, lid
+// or handle, and it says nothing like spare, replacement or "for", it is the item. "Lakeland Non-Stick Air Fryer Basket" still goes.
+const DESCRIBES = /^(baskets?|trays?|lids?|handles?)$/;
+export const describedItem = (name, words) => {
+  const n = String(name || '').toLowerCase().split(/\s+[-–]\s+/)[0].replace(/[^\p{L}\p{N}]+$/u, '');
+  if (!words.length || /\b(for|spare|spares|replacement|part|parts|accessory|accessories)\b/.test(n)) return false;
+  const tail = words.map(w => `${esc(w)}(?:e?s)?`).join('[\\s-]+');
+  if (!new RegExp(`(?<![\\p{L}\\p{N}])${tail}$`, 'u').test(n)) return false;
+  const acc = (n.match(/\b(case|cases|cover|covers|cable|cables|lead|leads|charger|chargers|charging|controller|strap|protector|skin|stand|mount|adapter|refill|sleeve|holder|bag|grip|dock|tips|decal|sticker|compatible|feet|foot|rack|racks|liner|liners|paper|tray|trays|basket|baskets|mat|mats|pad|pads|lid|lids|knob|knobs|handle|handles|seal|gasket|filter|filters|insert|inserts)\b/g) || [])
+    .filter(w => !words.some(q => q === w || q + 's' === w || q === w + 's'));
+  return acc.length > 0 && acc.every(w => DESCRIBES.test(w));
+};
+
 // Rank tracked rows for a search. Pure, so it can be tested on its own.
 export function rank(rows, q, now = londonNow()) {
   const words = searchWords(q); if (!words.length) return [];
@@ -230,7 +245,7 @@ export function rank(rows, q, now = londonNow()) {
     if (!vs.some(v => v.every(w => hasWord(r.name, w)))) continue;
     if (otherThing(r.name, words) || goesWith(r.name, words)) continue;
     // A "charging cable" is the cable itself, not an accessory, when a cable or lead is what was searched for.
-    if (isAccessory(words.some(w => /^(cable|lead)s?$/.test(w)) ? String(r.name || '').replace(/\bcharging\b/gi, '') : r.name, words)) continue;
+    if (!describedItem(r.name, words) && isAccessory(words.some(w => /^(cable|lead)s?$/.test(w)) ? String(r.name || '').replace(/\bcharging\b/gi, '') : r.name, words)) continue;
     // A shop with no stated cut-off is assumed to dispatch orders placed by noon, and the day is marked "probably".
     // A delivery charge given as a range ("from £2.99", "£4.59 to £7.99") makes the total a "from" total.
     const fee = feeOf(r.fee, r.price), a = r.delivery === 'next_day' || r.delivery === 'same_day' ? arrival(r.delivery, r.cutoff || '12:00', '1,2,3,4,5', now) : null;

@@ -1,6 +1,6 @@
 // Tests for the Sandbox's "own engine" search over the tracker's products.
 import { DatabaseSync } from 'node:sqlite'; import { readFileSync } from 'node:fs';
-import own, { rank, joinPlugs, buildIndex, lookup, keysOf, otherThing, goesWith, vatFix, variantsOf, notACandle, flavourOnly, notPlainHdmi, notPlainUsbC, searchWords } from '../../lab/experiments/own-engine.js';
+import own, { rank, joinPlugs, buildIndex, lookup, keysOf, otherThing, goesWith, vatFix, variantsOf, notACandle, flavourOnly, notPlainHdmi, notPlainUsbC, searchWords, describedItem } from '../../lab/experiments/own-engine.js';
 let pass = 0, fail = 0; const ok = (c, m) => { if (c) { pass++; console.log('ok   ' + m); } else { fail++; console.log('FAIL ' + m); } };
 const db = new DatabaseSync(':memory:');
 for (const s of readFileSync(new URL('../../schema.sql', import.meta.url), 'utf8').split(';').map(x => x.trim()).filter(Boolean)) db.exec(s);
@@ -189,4 +189,14 @@ ok(wq2.summary.waitingShops === 0 && !/waiting/.test(wq2.verdict), 'a scan older
     && !otherThing('Gift for Him - Whisky Glasses', ['whisky', 'glasses']) && !otherThing('Dog Lead', ['lead']), 'a lead or part that was searched for still shows, and things only named before "for" are untouched');
   ok(rank([{ id: 1, shop: 'm', shop_name: 'M', name: 'Smeg KLF03 Spout Mesh Grill Filter for KLF03 Kettle', price: 11.95, delivery: 'next_day', cutoff: '12:00', fee: '' },
     { id: 2, shop: 'l', shop_name: 'L', name: 'Simply Lakeland Black Kettle', price: 24.99, delivery: 'next_day', cutoff: '12:00', fee: '' }], 'kettle').length === 1, 'the kettle trial ranks the kettle, not the cheaper spare filter'); }
+{ // A basket or tray named before the searched words describes the item (12 Dec 06:17 "air fryer": Lakeland's 9L basket fryer was missed).
+  const a = ['air', 'fryer'];
+  ok(describedItem('Lakeland Adjustable Basket 9L Air Fryer', a) && describedItem('Tower Dual Basket Air Fryer - Black', a) && describedItem('Russell Hobbs Glass Lid Kettle', ['kettle']),
+    'a basket fryer or a glass lid kettle is the item itself');
+  ok(!describedItem('Lakeland Non-Stick Air Fryer Basket', a) && !describedItem('Small Spare Base Tray for Lakeland Dual Basket Air Fryer', a) && !describedItem('Lakeland Heat Resistant Air Fryer Mat', a)
+    && !describedItem('Silicone Liner Basket Air Fryer', a) && !describedItem('Replacement Basket Air Fryer', a), 'a basket, spare tray, mat or liner made for an air fryer still goes');
+  const rows = ['Lakeland Adjustable Basket 9L Air Fryer', 'Lakeland Non-Stick Air Fryer Basket', 'Lakeland Air Fryer Rack With Skewers', 'Lakeland 5.7L Air Fryer']
+    .map((name, i) => ({ id: i, shop: 'x', shop_name: 'X', name, price: 10 + i, delivery: 'next_day', cutoff: '12:00', fee: '' }));
+  const got = rank(rows, 'air fryer').map(r => r.name);
+  ok(got.length === 2 && got.includes('Lakeland Adjustable Basket 9L Air Fryer') && got.includes('Lakeland 5.7L Air Fryer'), 'the air fryer trial keeps both fryers and drops the basket and rack: ' + JSON.stringify(got)); }
 console.log(`\n${pass} passed, ${fail} failed`); if (fail) process.exit(1);
