@@ -223,7 +223,10 @@ export const goesWith = (name, words) => {
 // Lakeland's product pages give the tracker its price before VAT: on 10 Dec, 2,406 of its 2,934 in-stock prices became an ordinary
 // shop price (.99, .95, .50 or .00) once 20% VAT was added, against 440 as read (other shops: well under half). A kettle read as
 // £20.83 is £25.00 at the till, so for these shops a price that only looks right with VAT added is shown with VAT added.
-const BEFORE_VAT = new Set(['lakeland']);
+// 12 Dec 15:35: the 15:17 "headphones" trial's best was Hifi Headphones at £10.83, which is £13.00 at the till. Of in-stock prices,
+// Hifi Headphones has 357 of 409 that look like a shop price only once VAT is added (115 as read), and Double Top Darts 1,169 of
+// 2,541 (291 as read); every other tracked shop with 20+ products looks right as read. So both are treated like Lakeland.
+const BEFORE_VAT = new Set(['lakeland', 'hifiheadphones', 'doubletopdarts']);
 const RETAIL_PENCE = [99, 95, 50, 0];
 export const vatFix = (shop, price) => {
   if (!BEFORE_VAT.has(shop) || !(price > 0)) return 1;
@@ -317,7 +320,8 @@ export default {
     const best = items[0], fast = items.filter(i => i.arrives);
     const priceOf = i => `£${i.total.toFixed(2)}${i.feeKnown ? ' with delivery' : ' plus delivery'}`;
     const forPrice = i => `${i.feeFrom ? 'from' : 'for'} ${priceOf(i)}`;
-    const vatNote = items.some(i => i.vatAdded) ? ' Lakeland prices include the 20% VAT its pages leave out.' : '';
+    const vatShops = [...new Set(items.filter(i => i.vatAdded).map(i => i.shop))];
+    const vatNote = vatShops.length ? ` ${vatShops.join(' and ')} prices include the 20% VAT ${vatShops.length === 1 ? 'its' : 'their'} pages leave out.` : '';
     const out = {
       ok: shops > 0, items: items.slice(0, 15), tracked: shops,
       summary: { indexed, indexBuilt: built, candidates: candidates ? candidates.length : null, found: items.length, nextDay: fast.length, shops: new Set(items.map(i => i.shopId)).size, trackedShops: shops, waitingShops: waiting, cheapest: best ? best.total : null, arrives: best ? best.arrives : null, vatAdded: items.filter(i => i.vatAdded).length },
