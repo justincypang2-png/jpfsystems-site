@@ -170,4 +170,15 @@ ok(wq2.summary.waitingShops === 0 && !/waiting/.test(wq2.verdict), 'a scan older
   db.prepare("INSERT INTO tracker_runs (ts, shop, method, status, found) VALUES (?, 'uh', 'shopify', 'ok', 342)").run(new Date(Date.now() + 2500).toISOString());
   const ts = await own.run({ env: { DB: D1 }, q: 'trail sock' });
   ok(ts.summary.found === 300 && ts.summary.shops === 2 && ts.items.some(i => i.name === 'Trail Sock Budget') && ts.items.some(i => i.shop === 'Garden Things' || i.shopId === 'gw'), 'with over 300 matches, the cheapest product and the smaller shop still make the cut: ' + JSON.stringify(ts.summary)); }
+{ // Spare parts and leads made for the searched item (12 Dec 01:17 "kettle": Smeg filter and base plates, kettle leads).
+  const k = ['kettle'];
+  ok(otherThing('Smeg KLF03 Spout Mesh Grill Filter for KLF03 Kettle', k) && otherThing('Smeg KLF04 Variable Temperature Power Base Plate for KLF04 Kettle', k)
+    && otherThing('Lindy 2m Mains UK 3 Pin Plug to Hot Conditioned IEC C15 Power Cable  Kettle Lead', k)
+    && otherThing('StarTech.com 6ft (2m) UK Computer Power Cable Y Splitter, 18AWG, BS 1363 to 2x C13, 10A 250V, Black Replacement AC Power Cord, Kettle Lead / Dual UK P', k), 'kettle spare parts and kettle leads are left out of a kettle search');
+  ok(!otherThing('Smeg KLF05 MINI Kettle 0.8L – Compact 3 Cup Small Size', k) && !otherThing('Smeg Bundle Set KLF03 Kettle & TSF01 2 Slice Toaster', k) && !otherThing('Lakeland Dual Voltage Portable Travel Kettle 0.5L', k)
+    && !otherThing('Smeg Mini Kettle for travel', k) && !otherThing('Fellow Stagg EKG Pro Pour-Over Electric Kettle / Matte Black', k), 'real kettles, bundles and a kettle "for travel" still show');
+  ok(!otherThing('Lindy Kettle Lead 2m', ['kettle', 'lead']) && !otherThing('Base Plate for KLF03 Kettle', ['kettle', 'base', 'plate']) && !otherThing('Running shoes for women', ['running', 'shoes'])
+    && !otherThing('Gift for Him - Whisky Glasses', ['whisky', 'glasses']) && !otherThing('Dog Lead', ['lead']), 'a lead or part that was searched for still shows, and things only named before "for" are untouched');
+  ok(rank([{ id: 1, shop: 'm', shop_name: 'M', name: 'Smeg KLF03 Spout Mesh Grill Filter for KLF03 Kettle', price: 11.95, delivery: 'next_day', cutoff: '12:00', fee: '' },
+    { id: 2, shop: 'l', shop_name: 'L', name: 'Simply Lakeland Black Kettle', price: 24.99, delivery: 'next_day', cutoff: '12:00', fee: '' }], 'kettle').length === 1, 'the kettle trial ranks the kettle, not the cheaper spare filter'); }
 console.log(`\n${pass} passed, ${fail} failed`); if (fail) process.exit(1);

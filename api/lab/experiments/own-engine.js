@@ -149,9 +149,28 @@ export const notPlainHdmi = (n, words) => words.includes('hdmi') && words.some(w
   && (n.match(HDMI_OTHER) || []).some(t => { const k = t.replace(/[\s-]+/g, ''); const ws = words.map(w => w.replace(/-/g, ''));
     return k === 'usbc' || k === 'typec' ? !(ws.includes('usbc') || ws.includes('typec') || (ws.includes('usb') && (ws.includes('c') || ws.includes('typec'))))
       : k === 'extender' ? !ws.some(w => /^exten/.test(w)) : !ws.some(w => stem(w) === stem(k)); });
+// A spare part or lead made for the searched item is not the item: the 01:17 "kettle" trial on 12 Dec could match Magic Vision's
+// "Smeg KLF03 Spout Mesh Grill Filter for KLF03 Kettle" (£11.95) and "Power Base Plate for KLF03 Kettle" (£49.95 to £59.95), and
+// "Kettle Lead" computer power cables from Direct Computers (£12.99) and Buy Kingston (£15.42). So a product whose name only names
+// the searched word just after "for" (with at most two words between), and never before it, is left out; so is "<searched word>
+// lead / cable / cord / plug" unless a lead, cable, cord or plug was searched too. "Smeg Mini Kettle for travel" still shows.
+const LEADS = /^(leads?|cables?|cords?|plugs?)$/;
+const esc = s => s.replace(/[.*+?^${}()|[\]\\]/g, '\\$&');
+export const partFor = (n, words) => {
+  const key = words.filter(w => w.length > 2 && !/^(for|the|and|with)$/.test(w));
+  if (!key.length) return false;
+  const has = (s, w) => new RegExp(`(?<![\\p{L}\\p{N}])${esc(w)}(?:e?s)?(?![\\p{L}\\p{N}])`, 'u').test(s);
+  if (!words.some(w => LEADS.test(w)) && key.some(w => new RegExp(`(?<![\\p{L}\\p{N}])${esc(w)}(?:e?s)?\\s+(?:leads?|cables?|cords?|plugs?)\\b`, 'u').test(n))) return true;
+  const f = n.search(/\bfor\b/);
+  if (f < 0) return false;
+  const before = n.slice(0, f), after = n.slice(f);
+  return !key.some(w => has(before, w))
+    && key.some(w => new RegExp(`^for\\s+(?:[\\p{L}\\p{N}]+\\s+){0,2}${esc(w)}(?:e?s)?(?![\\p{L}\\p{N}])`, 'u').test(after));
+};
 export const otherThing = (name, words) => {
   const n = String(name || '').toLowerCase();
   if (isToyOf(n, words)) return true;
+  if (partFor(n, words)) return true;
   if (notPlainHdmi(n, words)) return true;
   if (flavourOnly(n, words)) return true;
   if (notACandle(n, words)) return true;
