@@ -37,6 +37,11 @@ export const variantsOf = words => { const out = [words];
   // tries "iphone" and "smartphone" (at most 2 more ways). "headphones" is a different word and is not touched.
   const p = words.findIndex(w => stem(w) === 'phone');
   if (p >= 0) for (const alt of ['iphone', 'smartphone']) out.push(words.map((w, i) => i === p ? alt : w));
+  // A bike-mount "Ridecase" is a phone case written as one word: the 16:17 "phone case" trial on 12 Dec showed Biketart's cheapest as
+  // a £25.95 MAG Case (£32.95 with delivery) and missed its in-stock "iPhone 11 Ridecase" (£2.95) and "iPhone 11 Pro Max Ridecase"
+  // (£3.95). So "phone case" also tries "iphone ridecase" (1 more way); a "Ridecase ... Mount" still goes as a mount.
+  const c = words.findIndex(w => stem(w) === 'case');
+  if (p >= 0 && c >= 0) out.push(words.map((w, i) => i === p ? 'iphone' : i === c ? 'ridecase' : w));
   // "face" also tries "facial": the 18:17 "face moisturiser" trial on 10 Dec found 18 products, best £10.54, and missed
   // Justmylook's 18 in-stock "Facial Moisturiser" items, the cheapest £4.99 (Biovene) and £6.80 (Palmer's). At most 1 more way.
   const f = words.indexOf('face');

@@ -111,7 +111,7 @@ ok(!goesWith('Marantz PM6007 Integrated Amplifier', ['amplifier']) && !goesWith(
 // 10 Dec 16:17 "phone case" trial: iPhone cases were missed because their names say "iPhone"
 const cases = rank([{ name: 'MAG Case - iPhone 17', price: 26.95 }, { name: 'Ocarina Mobile Phone Case in Black (18cm)', price: 55 }, { name: 'Samsung Galaxy Smartphone Case', price: 9 }, { name: 'TMA-2 Modular Headphones Hard Case, Large', price: 33.99 }, { name: 'iPhone 17 Screen Protector', price: 5 }], 'phone case').map(i => i.name).sort();
 ok(JSON.stringify(cases) === '["MAG Case - iPhone 17","Ocarina Mobile Phone Case in Black (18cm)","Samsung Galaxy Smartphone Case"]', 'a phone case search finds iPhone and smartphone cases, not a headphones case');
-ok(variantsOf(['headphones']).length === 1 && variantsOf(['phone', 'case']).length === 4, 'only "phone" gets the iPhone and smartphone ways, not "headphones"');
+ok(variantsOf(['headphones']).length === 1 && variantsOf(['phone', 'case']).length === 5, 'only "phone" gets the iPhone and smartphone ways, not "headphones"');
 // 10 Dec 18:17 "face moisturiser" trial: "Facial Moisturiser" items were missed because their names say "Facial"
 const faces = rank([{ name: 'Biovene Blemish Control Clear Complexion Facial Moisturiser Lotion 50ml', price: 4.99 }, { name: 'Face Moisturiser SPF15 50ml', price: 10.54 }, { name: 'Keratex Hoof Moisturiser', price: 8 }, { name: 'Cetraben Moisture Protect Facial Cleanser 200ml', price: 9.85 }], 'face moisturiser').map(i => i.name).sort();
 ok(JSON.stringify(faces) === '["Biovene Blemish Control Clear Complexion Facial Moisturiser Lotion 50ml","Face Moisturiser SPF15 50ml"]', 'a face moisturiser search finds facial moisturisers, not a hoof moisturiser or a facial cleanser');
@@ -222,4 +222,8 @@ ok(wq2.summary.waitingShops === 0 && !/waiting/.test(wq2.verdict), 'a scan older
     .map((name, i) => ({ id: i, shop: 'x', shop_name: 'X', name, price: 10 + i, delivery: 'next_day', cutoff: '12:00', fee: '' }));
   const got = rank(rows, 'phone charger').map(r => r.name);
   ok(got.length === 2 && got.every(n => n.startsWith('Belkin')), 'a phone charger search keeps wireless chargers and drops a charging cable, a charging case and a spare plug: ' + JSON.stringify(got)); }
+// 12 Dec 16:17 "phone case" trial: Biketart's £2.95 "iPhone 11 Ridecase" was missed because "Ridecase" is one word
+const rideCases = rank([{ name: 'iPhone 11 Ridecase', price: 2.95 }, { name: 'MAG Case - iPhone 15 Pro', price: 25.95 }, { name: 'Ridecase II Stemcap Mount', price: 25.75 }, { name: 'Leather Briefcase', price: 40 }], 'phone case').map(i => i.name);
+ok(rideCases.includes('iPhone 11 Ridecase') && rideCases.includes('MAG Case - iPhone 15 Pro') && !rideCases.includes('Ridecase II Stemcap Mount') && !rideCases.includes('Leather Briefcase'), 'a phone case search finds an iPhone Ridecase, not a Ridecase mount or a briefcase');
+ok(!variantsOf(['phone', 'charger']).some(v => v.includes('ridecase')) && !variantsOf(['pencil', 'case']).some(v => v.includes('ridecase')), 'only "phone" with "case" also tries "iphone ridecase"');
 console.log(`\n${pass} passed, ${fail} failed`); if (fail) process.exit(1);
