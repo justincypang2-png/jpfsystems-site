@@ -251,11 +251,27 @@ export async function shopsToTrack() {
   return out.sort((a, b) => a.id.localeCompare(b.id));
 }
 
+// Which shops go first. Each run stops when the daily database allowance is used up (about 25-35 shops a day), and until
+// 12 Dec the order was a pure daily shuffle, so 20 shops already tracked (Little Price Tags with its LEGO sets, Maplin,
+// Cloud Nine...) went unread for over 3 days and dropped out of search: the 12 Dec 10:17 "lego" trial found nothing.
+// Now: (1) shops read before whose last good read is over 2 days old, oldest first; (2) shops never read, in the daily
+// shuffle; (3) the rest, oldest read first. Ties keep the daily shuffle, so a run that stops early still varies.
+export function trackOrder(shops, lastRead = {}, now = Date.now()) {
+  const day = Math.floor(now / 864e5), STALE = 2 * 864e5;
+  const key = s => {
+    const t = Date.parse(lastRead[s.id] || '');
+    const group = !Number.isFinite(t) ? 1 : now - t > STALE ? 0 : 2;
+    return [group, Number.isFinite(t) ? t : 0, spread(s.id + day)];
+  };
+  return shops.map(s => [key(s), s]).sort((a, b) => a[0][0] - b[0][0] || a[0][1] - b[0][1] || a[0][2] - b[0][2]).map(x => x[1]);
+}
+
 export async function main() {
   let shops = env.TRACK_ONLY ? (await shopsToTrack()).filter(s => env.TRACK_ONLY.split(',').includes(s.id)) : await shopsToTrack();
-  // The order rotates with the day, so if a run ever runs out of time, a different set of shops goes first tomorrow.
-  const day = Math.floor(Date.now() / 864e5);
-  shops = shops.map((s, i) => [spread(s.id + day), s]).sort((a, b) => a[0] - b[0]).map(x => x[1]);
+  // Shops already tracked whose last good read is getting old go first, so they don't drop out of search (see trackOrder).
+  let lastRead = {};
+  try { lastRead = Object.fromEntries((await d1("SELECT shop, MAX(ts) AS last FROM tracker_runs WHERE status = 'ok' GROUP BY shop")).map(r => [r.shop, r.last])); } catch {}
+  shops = trackOrder(shops, lastRead);
   const now = new Date().toISOString(), lines = []; let total = 0, refused = 0, used = 0, stop = false, spent = false;
   const start = written, left = () => WRITE_BUDGET - Math.max(used, written - start);
   console.log(`Tracking ${shops.length} shops whose rules allow it (database allowance this run: ${WRITE_BUDGET} rows)`);

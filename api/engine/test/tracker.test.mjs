@@ -176,4 +176,17 @@ db.prepare("INSERT OR REPLACE INTO lab_cache (k, ts, v) VALUES ('permscan|summar
 const list = await T.shopsToTrack();
 ok(list.length === 1 && list[0].id === 'green1', 'only green, recently checked, small shops JP hasn’t hidden are read (not red, amber, stale, big or hidden ones)');
 
+
+// ---------- reading order ----------
+{
+  const now = Date.parse('2026-12-12T10:00:00Z'), h = 36e5;
+  const shops = ['fresh', 'never1', 'stale4d', 'stale3d', 'never2', 'day1'].map(id => ({ id }));
+  const last = { fresh: new Date(now - 5 * h).toISOString(), stale4d: new Date(now - 96 * h).toISOString(), stale3d: new Date(now - 72 * h).toISOString(), day1: new Date(now - 24 * h).toISOString() };
+  const o = T.trackOrder(shops, last, now).map(s => s.id);
+  ok(o[0] === 'stale4d' && o[1] === 'stale3d', 'order: tracked shops not read for over 2 days go first, oldest first');
+  ok(new Set(o.slice(2, 4)).size === 2 && o.slice(2, 4).every(x => x.startsWith('never')), 'order: then shops never read');
+  ok(o[4] === 'day1' && o[5] === 'fresh', 'order: shops read recently go last, oldest first');
+  ok(T.trackOrder(shops, {}, now).length === 6, 'order: works with no history and keeps every shop');
+}
+
 console.log(`\n${pass} passed, ${fail} failed`); try { rmSync(DBFILE); } catch {} if (fail) process.exit(1);
