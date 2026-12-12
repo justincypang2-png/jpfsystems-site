@@ -117,6 +117,12 @@ ok(variantsOf(['face', 'moisturiser']).some(v => v[0] === 'facial') && !variants
 const inks = rank([{ name: 'Canon PGI-35BK Black Ink Cartridge', price: 14.54 }, { name: 'Brother LC3211C ink cartridge 1 pc(s) Original Standard Yield Cyan', price: 15.99 }, { name: 'Printer Cable USB 2m', price: 4 }, { name: 'Brother Toner Cartridge TN2420', price: 40 }], 'printer ink').map(i => i.name).sort();
 ok(JSON.stringify(inks) === '["Brother LC3211C ink cartridge 1 pc(s) Original Standard Yield Cyan","Canon PGI-35BK Black Ink Cartridge"]', 'a printer ink search finds ink cartridges, not a printer cable or a toner cartridge');
 ok(variantsOf(['printer', 'ink']).some(v => v.join(' ') === 'cartridge ink') && !variantsOf(['printer', 'paper']).some(v => v.includes('cartridge')), 'only "printer" with "ink" also tries "cartridge"');
+// 12 Dec 13:17 "extension lead" trial: an in-stock 8-way Belkin surge protector was missed because its name never says "extension lead"
+const leads = rank([{ name: 'Belkin BSV804AF2M surge protector White 8 AC outlet(s) 2 m', price: 45.99 }, { name: 'Lindy 2m USB 2.0 Type A Extension Cable, Anthra Line, Grey', price: 6 }, { name: 'SilentPower HDMI iSilencer - HDMI Noise Filter with Surge Protection', price: 99 }, { name: 'Screen Protector for iPhone 17', price: 5 }], 'extension lead').map(i => i.name);
+ok(JSON.stringify(leads) === '["Belkin BSV804AF2M surge protector White 8 AC outlet(s) 2 m"]', 'an extension lead search finds a mains surge protector, not a USB extension cable, an HDMI filter or a screen protector');
+ok(variantsOf(['extension', 'lead']).some(v => v.join(' ') === 'surge protector') && !variantsOf(['extension', 'cable']).some(v => v.includes('surge')) && !variantsOf(['screen', 'protector']).some(v => v.includes('surge')), 'only "extension" with "lead" or "socket" also tries "surge protector"');
+const screens = rank([{ name: 'Screen Protector for iPhone 17', price: 5 }, { name: 'Phone Case with Screen Protector', price: 9 }], 'screen protector').map(i => i.name);
+ok(screens.includes('Screen Protector for iPhone 17'), 'a plain search still works as before');
 add('uh:9', 'uh', 'Compact Travel Hairdryer', 14); add('uh:10', 'uh', 'Salon Hair Dryer', 20);
 db.prepare("INSERT INTO tracker_runs (ts, shop, method, status, found) VALUES (?, 'uh', 'shopify', 'ok', 9)").run(new Date(Date.now() + 2000).toISOString());
 const hd = await own.run({ env: { DB: D1 }, q: 'hair dryer' });

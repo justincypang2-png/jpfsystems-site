@@ -46,6 +46,10 @@ export const variantsOf = words => { const out = [words];
   // because the names never say "printer". At most 1 more way, and only when "ink" is searched too.
   const pr = words.indexOf('printer');
   if (pr >= 0 && words.includes('ink') && !words.some(w => stem(w) === 'cartridge')) out.push(words.map((w, i) => i === pr ? 'cartridge' : w));
+  // An "extension lead" (or extension socket) also tries "surge protector": the 13:17 "extension lead" trial on 12 Dec found
+  // nothing, yet Direct Computers had an in-stock "Belkin BSV804AF2M surge protector White 8 AC outlet(s) 2 m" (£45.99), a mains
+  // extension lead by another name. At most 1 more way, and only when "extension" comes with "lead" or "socket".
+  if (words.includes('extension') && words.some(w => /^(lead|socket)s?$/.test(w))) out.push(['surge', 'protector']);
   return out; };
 const likeOf = w => /^usb[abc]$/.test(w) ? null : '%' + stem(w) + '%';
 
@@ -249,12 +253,14 @@ export function rank(rows, q, now = londonNow()) {
   for (const raw of rows) {
     const k = vatFix(raw.shop, raw.price), up = v => (v > 0 ? Math.round(v * k * 100) / 100 : v);
     const r = k === 1 ? raw : { ...raw, price: up(raw.price), was: up(raw.was), prev: up(raw.prev) };
-    if (!vs.some(v => v.every(w => hasWord(r.name, w)))) continue;
+    const mv = vs.find(v => v.every(w => hasWord(r.name, w))); if (!mv) continue;
     if (otherThing(r.name, words) || goesWith(r.name, words)) continue;
+    // A word that only a tried way brings in (the "protector" of "surge protector") is what was asked for, not an accessory.
+    const aw = mv === words ? words : [...words, ...mv.filter(w => !words.includes(w))];
     // A "charging cable" is the cable itself, not an accessory, when a cable or lead is what was searched for. Likewise "Wireless
     // charging" describes a charger when a charger is searched: the 07:17 "phone charger" trial on 12 Dec showed 3 of 8 real chargers
     // from Direct Computers and left out 5 Belkin and HYPER wireless phone chargers (£33.99 to £152.99) for the word "charging".
-    if (!describedItem(r.name, words) && isAccessory(words.some(w => /^(cable|lead|charger)s?$/.test(w)) ? String(r.name || '').replace(/\bcharging\b/gi, '') : r.name, words)) continue;
+    if (!describedItem(r.name, aw) && isAccessory(words.some(w => /^(cable|lead|charger)s?$/.test(w)) ? String(r.name || '').replace(/\bcharging\b/gi, '') : r.name, aw)) continue;
     // A shop with no stated cut-off is assumed to dispatch orders placed by noon, and the day is marked "probably".
     // A delivery charge given as a range ("from £2.99", "£4.59 to £7.99") makes the total a "from" total.
     const fee = feeOf(r.fee, r.price), a = r.delivery === 'next_day' || r.delivery === 'same_day' ? arrival(r.delivery, r.cutoff || '12:00', '1,2,3,4,5', now) : null;
