@@ -39,8 +39,16 @@ db.prepare("INSERT INTO checks (ts, run, name, status) VALUES (?, 'old', 'databa
 await tick();
 let h = await health(), C = byName(h);
 console.log(h.checks.map(c => `${c.status.padEnd(4)} ${c.label}: ${c.detail}${c.fixed ? ' [fixed: ' + c.fixed + ']' : ''} (${c.ms} ms)`).join('\n'));
-ok(h.checks.length === 13 && h.checks.find(c => c.name === 'suppliers').detail === 'No suppliers yet' && /0 live shops/.test(h.checks.find(c => c.name === 'direct').detail), 'thirteen checks recorded per run, including the supplier research and NoLag Direct');
+ok(h.checks.length === 14 && h.checks.find(c => c.name === 'suppliers').detail === 'No suppliers yet' && /0 live shops/.test(h.checks.find(c => c.name === 'direct').detail), 'fourteen checks recorded per run, including the supplier research, NoLag Direct and next-day gaps');
 ok(h.overall === 'ok', 'everything working: overall "ok"');
+ok(C.nextday.status === 'info' && /^(No searches checked|0 of \d+ searches \(0%\))/.test(C.nextday.detail), 'next-day gaps: information only, and the canary search (UK items by tomorrow) never counts as missing');
+{ const t = new Date().toISOString(), ins = db.prepare('INSERT INTO gaps (ts, q, uk_min, uk_fast_min, abroad_min, origin, n_abroad) VALUES (?, ?, ?, ?, ?, ?, ?)');
+  ins.run(t, 'kettle', 20, null, 6, 'CN', 9); ins.run(t, 'kettle', 20, null, 6, 'CN', 9); ins.run(t, 'umbrella', 10, null, 7, 'CN', 9);
+  ins.run(new Date(Date.now() - 2 * 864e5).toISOString(), 'lamp', 5, null, 3, 'CN', 9);
+  const { default: w3 } = await import('../../worker.js?nd=' + Date.now()); const j = []; await w3.scheduled({}, env, { waitUntil: p => j.push(p) }); await Promise.all(j);
+  const d = byName(await health()).nextday.detail, m = d.match(/^(\d+) of (\d+) searches/);
+  ok(m && Number(m[1]) === 3 && /most often: "kettle" \(2\), "umbrella" \(1\)$/.test(d) && !/lamp/.test(d), 'next-day gaps: counts only the last 24 hours and names the searches most often missing (' + d + ')'); }
+
 ok(C.ebay.status === 'ok' && /3 live listings/.test(C.ebay.detail) && C.abroad.status === 'ok' && C.search.status === 'ok', 'eBay UK, eBay abroad and the full search all work');
 ok(C.ai.status === 'ok' && /phone charger/.test(C.ai.detail), 'the assistant turns Cantonese 充電器 into English shop words');
 ok(C.feeds.status === 'info' && C.activity.status === 'info', 'feeds (not connected yet) and visitors are information, not problems');
@@ -86,5 +94,5 @@ ok(await post({ action: 'add', title: '<script>x</script>', key: 'k3y' }) === 20
 // 6) The nightly deep test's row shows alongside the 30-minute checks, not instead of them
 db.prepare("INSERT INTO checks (ts, run, name, status, detail) VALUES (?, 'deep-x', 'deep', 'ok', '163 engine checks passed')").run(new Date(Date.now() + 1000).toISOString());
 h = await health();
-ok(h.checks.length === 14 && h.checks.find(c => c.name === 'deep').label === 'Nightly deep test', 'nightly deep test appears alongside the 13 regular checks');
+ok(h.checks.length === 15 && h.checks.find(c => c.name === 'deep').label === 'Nightly deep test', 'nightly deep test appears alongside the 14 regular checks');
 ok(h.lastRun && h.lastRun < new Date(Date.now() + 1000).toISOString(), 'last run time is the 30-minute watchdog, not the nightly test');

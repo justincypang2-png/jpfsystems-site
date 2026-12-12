@@ -477,7 +477,7 @@ const SITE = 'https://www.jpfsystems.co';
 const LANGS = ['ar', 'de', 'es', 'fr', 'hi', 'it', 'ja', 'pl', 'pt', 'yue', 'zh'];
 const CHECK_LABELS = { database: 'Database', registry: 'Shop rules file', ebay: 'eBay UK (live products)', abroad: 'eBay sellers abroad',
   search: 'Search, end to end', ai: 'Search assistant (AI)', website: 'Website', languages: 'Translations', pages: 'Engine view and NoLag HQ',
-  feeds: 'Nightly shop feeds', direct: 'Sell on NoLag shops', activity: 'Visitors (last 24 hours)', suppliers: 'Overseas supplier research (private)', deep: 'Nightly deep test' };
+  feeds: 'Nightly shop feeds', direct: 'Sell on NoLag shops', activity: 'Visitors (last 24 hours)', suppliers: 'Overseas supplier research (private)', nextday: 'Searches with nothing from the UK by tomorrow', deep: 'Nightly deep test' };
 async function timed(name, fn) {
   const t = Date.now();
   try { const r = await fn(); return { name, label: CHECK_LABELS[name] || name, ms: Date.now() - t, ...r }; }
@@ -566,6 +566,19 @@ async function runChecks(env, ctx, app) {
       if (stale > 10) return { status: 'warn', detail: `The product run hasn’t read NoLag’s test shop for ${Math.round(stale)} hours: check the "Product feeds" workflow on GitHub` };
       const detail = `${n('live')} live shop${n('live') === 1 ? '' : 's'} with ${n('products')} products; ${n('waiting')} application${n('waiting') === 1 ? '' : 's'} waiting for you`;
       return n('failing') ? { status: 'warn', detail: detail + `; ${n('failing')} shop file${n('failing') === 1 ? '' : 's'} not read for over a day` } : { status: 'info', detail };
+    }),
+    // How often NoLag's core promise is missing: of the searches checked in the last 24 hours (every search with overseas
+    // listings, the watchdog's own included), how many had no UK option arriving today or tomorrow. Shows which shops to connect first.
+    timed('nextday', async () => {
+      let r, top = [];
+      try {
+        const day = new Date(Date.now() - 864e5).toISOString();
+        r = (await env.DB.prepare('SELECT COUNT(*) AS n, SUM(uk_fast_min IS NULL) AS slow FROM gaps WHERE ts >= ?').bind(day).all()).results[0];
+        top = (await env.DB.prepare('SELECT q, COUNT(*) AS n FROM gaps WHERE ts >= ? AND uk_fast_min IS NULL GROUP BY q ORDER BY n DESC, q LIMIT 3').bind(day).all()).results || [];
+      } catch { return { status: 'info', detail: 'Price-gap log not set up yet' }; }
+      const n = Number(r.n) || 0, slow = Number(r.slow) || 0;
+      if (!n) return { status: 'info', detail: 'No searches checked in the last 24 hours' };
+      return { status: 'info', detail: `${slow} of ${n} searches (${Math.round((100 * slow) / n)}%) had nothing from a UK shop by tomorrow` + (top.length ? '; most often: ' + top.map(t => `"${t.q}" (${t.n})`).join(', ') : '') };
     }),
     timed('suppliers', async () => {
       let r; try { r = (await env.DB.prepare("SELECT COUNT(*) AS n, SUM(status = 'verified') AS v, MAX(updated) AS u FROM suppliers").all()).results[0]; }
