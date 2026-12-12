@@ -307,3 +307,16 @@ ok(fetched === 0, 'nothing was fetched from any shop');
   ok(ids('perfume gift set').includes('theperfumeshop') && ids('aftershave').includes('theperfumeshop'), 'perfume and aftershave still offer the perfume shop');
   ok(ids('gift hamper').includes('izzybee') && !ids('sunscreen').includes('izzybee'), 'a gift hamper still offers Izzy Bee; sunscreen does not');
 }
+
+// Added 12 Dec (17:35): when five shops of the right kind fill the links, Amazon still takes the last place.
+{
+  const r = (id, name) => ({ id, name, market: 'GB', sells: 'electronics', status: 'checked', delivery: 'next_day', site: 'https://' + id + '.example.co.uk', search_url: 'https://' + id + '.example.co.uk/s?q={q}', hidden: 0, notes: 'Video games and consoles shop.' });
+  const rows = [r('simplygames', 'Simply Games'), r('smarthomesounds', 'Smart Home Sounds'), r('game', 'GAME')];
+  const ids = pickShops('nintendo switch game', kindsOf('nintendo switch game'), rows).map(l => l.id);
+  ok(ids.length === 5 && ids[4] === 'amazon' && ids.filter(i => i === 'amazon').length === 1, 'a Switch game search keeps Amazon as the 5th link');
+  ok(ids.includes('argos') && ids.includes('currys'), 'the right kind of shop still comes first');
+  const none = pickShops('qwerty zorb', [], rows).map(l => l.id);
+  ok(none.filter(i => i === 'amazon').length === 1, 'with no kind guessed, Amazon appears once as before');
+  const few = pickShops('running shoes', kindsOf('running shoes'), []).map(l => l.id);
+  ok(few.filter(i => i === 'amazon').length <= 1, 'Amazon is never listed twice');
+}

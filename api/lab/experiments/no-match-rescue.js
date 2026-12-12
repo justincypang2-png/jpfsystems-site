@@ -212,8 +212,19 @@ export function pickShops(q, kinds, routes, shopify = new Set()) {
   const ranked = shops.map((s, i) => ({ ...s, i, score: score(s), matched: fitKinds(s) })).sort((a, b) => b.score - a.score || a.i - b.i);
   // With no idea what it is, only the everything shops make sense; otherwise shops that sell that kind of thing, then everything shops.
   let homes = 0;
-  return ranked.filter(s => kinds.length ? s.score > 0 : s.sells.includes('everything') && !s.homeOnly)
-    .filter(s => !s.homeOnly || ++homes <= MAX_HOME_PAGES).slice(0, MAX_LINKS)
+  let picked = ranked.filter(s => kinds.length ? s.score > 0 : s.sells.includes('everything') && !s.homeOnly)
+    .filter(s => !s.homeOnly || ++homes <= MAX_HOME_PAGES);
+  // Added 12 Dec (17:35): in 17 of the 24 hourly trials from 17:17 on 11 Dec to 17:17 on 12 Dec (nintendo switch game, phone case,
+  // headphones, kettle...), five shops of the right kind filled every link and Amazon was left out, although it sells almost
+  // everything, often delivers next day and is the only link that carries NoLag's tag. When the kind is known and Amazon would be
+  // squeezed out, it now takes the place of the lowest-ranked shop that doesn't specialise in the searched item (a specialist such
+  // as Umbrella Heaven for "umbrella" is never pushed out for it). Still links only.
+  const amazon = ranked.find(s => s.id === 'amazon'), top = picked.filter(s => s.id !== 'amazon').slice(0, MAX_LINKS);
+  if (kinds.length && amazon && top.length >= MAX_LINKS && !picked.slice(0, MAX_LINKS).some(s => s.id === 'amazon')) {
+    let drop = -1; for (let i = top.length - 1; i >= 0; i--) if (!(top[i].named > 0)) { drop = i; break; }
+    if (drop >= 0) picked = [...top.filter((_, i) => i !== drop), amazon];
+  }
+  return picked.slice(0, MAX_LINKS)
     .map(({ id, name, url, score, homeOnly, shopifySearch: viaShopify, matched, named }) => {
       const what = named && kinds.length ? 'Specialises in what you searched for' : 'Sells ' + kindText(matched);
       const why = homeOnly ? what + ' (opens its home page: its search page isn’t confirmed yet)' : viaShopify ? what : score >= 2 ? 'Sells ' + kindText(matched) : 'Sells almost everything';
