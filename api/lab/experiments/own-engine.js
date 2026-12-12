@@ -175,8 +175,15 @@ export const notPlainUsbC = (n, words) => words.includes('usbc') && words.some(w
   && (n.match(USBC_OTHER) || []).some(t => { const k = t.replace(/[\s.-]+/g, '');
     const group = /^(audio|aux|35mm|headphones?)$/.test(k) ? /^(audio|aux|3\.?5\s?mm|35mm|jack|headphones?)$/ : /^(ethernet|rj45|gigabit)$/.test(k) ? /^(ethernet|rj-?45|gigabit|network|lan)$/ : /^(parallel|serial|rs-?232)$/;
     return !words.some(w => group.test(w)); });
+// A sunscreen search means sun protection for skin, not a lip balm with an SPF: the 09:17 "sunscreen" trial on 12 Dec put Sun Bum's
+// "Original Sunscreen Lip Balm SPF30 4.25g" (£3.95, £7.94 with delivery) first, ahead of real sunscreens such as Altruist SPF50
+// 100ml (£4.75). So when sunscreen, sun cream, sun lotion or SPF is searched, a lip product is left out unless "lip" was searched.
+const SUNCARE = /^(sunscreens?|suncreams?|sunblocks?|spf\d*)$/;
+export const lipNotSun = (n, words) => (words.some(w => SUNCARE.test(w)) || (words.includes('sun') && words.some(w => /^(creams?|lotions?|blocks?)$/.test(w))))
+  && !words.some(w => /^lips?$/.test(w)) && /\blips?\b/.test(n);
 export const otherThing = (name, words) => {
   const n = String(name || '').toLowerCase();
+  if (lipNotSun(n, words)) return true;
   if (isToyOf(n, words)) return true;
   if (partFor(n, words)) return true;
   if (notPlainHdmi(n, words)) return true;

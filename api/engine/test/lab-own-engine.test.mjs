@@ -1,6 +1,6 @@
 // Tests for the Sandbox's "own engine" search over the tracker's products.
 import { DatabaseSync } from 'node:sqlite'; import { readFileSync } from 'node:fs';
-import own, { rank, joinPlugs, buildIndex, lookup, keysOf, otherThing, goesWith, vatFix, variantsOf, notACandle, flavourOnly, notPlainHdmi, notPlainUsbC, searchWords, describedItem } from '../../lab/experiments/own-engine.js';
+import own, { rank, joinPlugs, buildIndex, lookup, keysOf, otherThing, goesWith, vatFix, variantsOf, notACandle, flavourOnly, lipNotSun, notPlainHdmi, notPlainUsbC, searchWords, describedItem } from '../../lab/experiments/own-engine.js';
 let pass = 0, fail = 0; const ok = (c, m) => { if (c) { pass++; console.log('ok   ' + m); } else { fail++; console.log('FAIL ' + m); } };
 const db = new DatabaseSync(':memory:');
 for (const s of readFileSync(new URL('../../schema.sql', import.meta.url), 'utf8').split(';').map(x => x.trim()).filter(Boolean)) db.exec(s);
@@ -155,6 +155,14 @@ ok(wq2.summary.waitingShops === 0 && !/waiting/.test(wq2.verdict), 'a scan older
     { id: 2, shop: 't', shop_name: 'T', name: 'Ceremonial Matcha Powder Sachet', price: 2.95, delivery: 'next_day', cutoff: '12:00', fee: '' }], 'matcha');
   ok(r.length === 1 && r[0].price === 2.95, 'the matcha trial ranks matcha powder, not the cheaper face mask');
   ok(!goesWith('Ceremonial Matcha Powder Sachet', m) && goesWith('3 Quickshine Kettle Limescale Descaler Sachets', ['kettle']), 'a matcha sachet is the thing itself, while kettle descaler sachets are still left out'); }
+{ // A sunscreen search means skin sun protection, not an SPF lip balm (12 Dec 09:17 "sunscreen": a £3.95 lip balm came first).
+  const s = ['sunscreen'];
+  ok(otherThing('Sun Bum Original Sunscreen Lip Balm SPF30 4.25g', s) && otherThing('Elizabeth Arden Eight Hour Cream Lip Protectant Sunscreen Balm SPF15 15ml', ['sun', 'cream']), 'an SPF lip balm is left out of a sunscreen or sun cream search');
+  ok(!otherThing('Altruist Dermatologist Sunscreen SPF50 100ml', s) && !otherThing('Sun Bum Original Sunscreen Face Stick SPF30 13g', s) && !otherThing('Childs Farm Sunscreen Roll On SPF50+ 50ml', ['spf50']), 'real sunscreens, face sticks and roll-ons still show');
+  ok(!otherThing('Sun Bum Original Sunscreen Lip Balm SPF30 4.25g', ['spf', 'lip', 'balm']) && !lipNotSun('burt\'s bees lip balm', ['lip', 'balm']) && !lipNotSun('lip balm spf15', ['lip', 'balm']), 'a lip balm still shows when lips are searched');
+  const r = rank([{ id: 1, shop: 'j', shop_name: 'J', name: 'Sun Bum Original Sunscreen Lip Balm SPF30 4.25g', price: 3.95, delivery: 'next_day', cutoff: '12:00', fee: '' },
+    { id: 2, shop: 'j', shop_name: 'J', name: 'Altruist Dermatologist Sunscreen SPF50 100ml', price: 4.75, delivery: 'next_day', cutoff: '12:00', fee: '' }], 'sunscreen');
+  ok(r.length === 1 && r[0].price === 4.75, 'the sunscreen trial ranks a real sunscreen, not the cheaper lip balm'); }
 { // An HDMI cable search means a plain HDMI to HDMI cable (12 Dec 00:17 "hdmi cable": USB-C, Mini/Micro HDMI and extensions listed).
   const h = ['hdmi', 'cable'];
   ok(otherThing('Manhattan USB-C to HDMI Cable, 4K@60Hz, 1m, Black', h) && otherThing('StarTech.com 6ft (2m) USB C to HDMI Cable - 4K 60Hz USB Type C to HDMI 2.0', h)
