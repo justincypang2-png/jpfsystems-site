@@ -98,7 +98,14 @@ export const worthIt = p => p.save >= WORTH_IT.pounds && p.save >= p.uk.total * 
 // BS1363, Type G); the rest are counted as "no UK plug" and left out of the savings.
 const MAINS = /\b(extension (lead|cable|socket)s?|power (strip|bar)s?|\d+ ?(way|gang)\b|kettles?|toasters?|hair ?dryers?|hairdryers?|straighteners?|curling (iron|wand)s?|heaters?|air ?fryers?|microwaves?|slow cookers?|blenders?|irons?|vacuums?|hoovers?|plug[- ]?in|mains|wall chargers?|plug chargers?|power adapters?)\b/i;
 const UK_PLUG = /\b(uk ?plug|uk[- ]?3[- ]?pin|3[- ]?pin|bs ?1363|type[- ]?g|uk mains|uk socket|uk version|uk standard)\b/i;
-export const needsUkPlug = (q, name) => MAINS.test(q) || MAINS.test(name);
+// In a listing's title (12 Dec, after the 10:17 "lego" and 11:17 "board game" trials each left 3 overseas offers out as "no UK
+// plug"): "Iron" in "Iron Man" or "Iron Throne", or "4 way" in a game, doesn't make a toy a mains item. So in a title, an iron only
+// counts as a steam, clothes, travel, garment, hair, flat or curling iron, and "N way" only next to socket, extension, adapter,
+// plug or power. What was searched is still read the broad way, so a search for "iron" or "4 way" still needs a UK plug.
+const MAINS_TITLE = new RegExp(MAINS.source
+  .replace('\\d+ ?(way|gang)\\b', '\\d+ ?gang\\b|\\d+ ?way (?:sockets?|extensions?|adapt[eo]rs?|plugs?|power)')
+  .replace('|irons?|', '|(?:steam|clothes|travel|garment|hair|flat|curling) irons?|'), 'i');
+export const needsUkPlug = (q, name) => MAINS.test(q) || MAINS_TITLE.test(name);
 export const ukPlugOK = (q, name) => !needsUkPlug(q, name) || UK_PLUG.test(name);
 
 export default {
