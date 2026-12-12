@@ -104,7 +104,12 @@ const UK_PLUG = /\b(uk ?plug|uk[- ]?3[- ]?pin|3[- ]?pin|bs ?1363|type[- ]?g|uk m
 // plug or power. What was searched is still read the broad way, so a search for "iron" or "4 way" still needs a UK plug.
 const MAINS_TITLE = new RegExp(MAINS.source
   .replace('\\d+ ?(way|gang)\\b', '\\d+ ?gang\\b|\\d+ ?way (?:sockets?|extensions?|adapt[eo]rs?|plugs?|power)')
-  .replace('|irons?|', '|(?:steam|clothes|travel|garment|hair|flat|curling) irons?|'), 'i');
+  .replace('|irons?|', '|(?:steam|clothes|travel|garment|hair|flat|curling) irons?|')
+  // 12 Dec, after the 12:17 "water bottle" trial left 9 overseas offers out as "no UK plug": "vacuum insulated" bottles and flasks,
+  // and shaker bottles with a "blender ball", are not mains items. So in a title, vacuum and blender don't count when the next word
+  // says it's a flask, bottle, cup, seal, storage bag or the like.
+  .replace('|blenders?|', '|blenders?(?![- ]?(?:bottles?|balls?|cups?|shakers?)\\b)|')
+  .replace('|vacuums?|', '|vacuums?(?![- ]?(?:insulat\\w*|flasks?|bottles?|cups?|mugs?|tumblers?|jugs?|seal\\w*|storage|bags?|lids?|containers?|food|packs?|pumps?|jars?|stainless|double)\\b)|'), 'i');
 export const needsUkPlug = (q, name) => MAINS.test(q) || MAINS_TITLE.test(name);
 export const ukPlugOK = (q, name) => !needsUkPlug(q, name) || UK_PLUG.test(name);
 
