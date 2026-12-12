@@ -199,4 +199,10 @@ ok(wq2.summary.waitingShops === 0 && !/waiting/.test(wq2.verdict), 'a scan older
     .map((name, i) => ({ id: i, shop: 'x', shop_name: 'X', name, price: 10 + i, delivery: 'next_day', cutoff: '12:00', fee: '' }));
   const got = rank(rows, 'air fryer').map(r => r.name);
   ok(got.length === 2 && got.includes('Lakeland Adjustable Basket 9L Air Fryer') && got.includes('Lakeland 5.7L Air Fryer'), 'the air fryer trial keeps both fryers and drops the basket and rack: ' + JSON.stringify(got)); }
+{ // "Wireless charging" describes a charger (12 Dec 07:17 "phone charger": 5 Belkin and HYPER wireless chargers were left out).
+  const rows = ['Belkin WIA011HQBK mobile device charger Headset, Smartphone Black USB Wireless charging Fast charging Indoor', 'Belkin WCB002VFWH mobile device charger Smartphone, Tablet White AC Indoor',
+    'Apple iPhone Charging Cable 1m', 'Smartphone Charging Case Black', 'Phone Charger Replacement Plug']
+    .map((name, i) => ({ id: i, shop: 'x', shop_name: 'X', name, price: 10 + i, delivery: 'next_day', cutoff: '12:00', fee: '' }));
+  const got = rank(rows, 'phone charger').map(r => r.name);
+  ok(got.length === 2 && got.every(n => n.startsWith('Belkin')), 'a phone charger search keeps wireless chargers and drops a charging cable, a charging case and a spare plug: ' + JSON.stringify(got)); }
 console.log(`\n${pass} passed, ${fail} failed`); if (fail) process.exit(1);
