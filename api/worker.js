@@ -421,8 +421,8 @@ const app = {
       // What each machine produced lately, read from the rows it writes anyway. Any query that fails just leaves the line out.
       const row = async (sql) => { try { return (((await env.DB.prepare(sql).all()).results) || [])[0] || null; } catch { return null; } };
       const byId = Object.fromEntries(mods.map(m => [m.id, m]));
-      const wd = await row("SELECT SUM(status = 'ok') AS ok, COUNT(*) AS n, SUM(COALESCE(fixed, 0)) AS fixed FROM checks WHERE run = (SELECT MAX(run) FROM checks)");
-      if (wd && wd.n) byId.watchdog.made = `last sweep: ${wd.ok} of ${wd.n} checks fine${wd.fixed ? `, ${wd.fixed} fixed by itself` : ''}`;
+      const wd = await row("SELECT COUNT(DISTINCT name) AS n, COUNT(DISTINCT CASE WHEN status != 'ok' THEN name END) AS bad, SUM(CASE WHEN COALESCE(fixed, '') != '' THEN 1 ELSE 0 END) AS fixed FROM checks WHERE ts >= datetime('now', '-35 minutes')");
+      if (wd && wd.n) byId.watchdog.made = `last half hour: ${wd.n - (wd.bad || 0)} of ${wd.n} checks fine${wd.bad ? `, ${wd.bad} with warnings` : ''}${wd.fixed ? `, ${wd.fixed} fixed by itself` : ''}`;
       const fe = await row('SELECT COUNT(*) AS n, COUNT(DISTINCT shop) AS s FROM products');
       if (fe) byId.feeds.made = fe.n ? `${fe.n} products live from ${fe.s} signed-up shop${fe.s === 1 ? '' : 's'}` : 'nothing to load yet: no signed-up shops and no network feed';
       const tr = await row("SELECT COUNT(*) AS shops, SUM(found) AS found, SUM(added) AS added, SUM(changed) AS changed FROM tracker_runs WHERE ts >= datetime('now', '-1 day')");
