@@ -750,6 +750,11 @@
     <div id="pgroups"></div>
     <p class="pnote">Every search checks all the shops at once. Photos, prices and stock come from each shop: product lists are updated every night, Amazon and eBay are live. Delivery dates on eBay are the seller's estimate. The shop's site shows the final price before you pay. We may earn a commission when you buy, which never changes the price or our pick.</p>
   </section>
+  <section class="moreshops rescue" id="rescue" aria-labelledby="rescuehead" hidden>
+    <h3 class="shopshead" id="rescuehead">Nothing matched in the shops NoLag reads. Try these shops</h3>
+    <p class="morenote">Each link opens the shop’s own search for “<span class="notr" id="rescueq"></span>”, so check the price and delivery to your address there.</p>
+    <ul class="morelist" id="rescuelist"></ul>
+  </section>
   <section class="local" id="local" aria-labelledby="localhead" hidden>
     <h3 class="shopshead" id="localhead">Local shops near <span class="notr" id="localpc"></span></h3>
     <ol class="rlist" id="locallist"></ol>
@@ -2040,7 +2045,7 @@
   }
   async function loadProducts(spec){
     const seq=++pSeq, label=spec.l, area=(((current&&current.pc)||'').toUpperCase().replace(/\s/g,'').match(/^[A-Z]{1,2}\d[A-Z\d]?/)||[''])[0], key=norm(label)+'|'+area;
-    prodList=null; calSel=null; $('prods').hidden=true; $('shopshead').hidden=true; $('pgroups').innerHTML=''; $('pcalwrap').hidden=true;
+    prodList=null; calSel=null; $('prods').hidden=true; $('rescue').hidden=true; $('shopshead').hidden=true; $('pgroups').innerHTML=''; $('pcalwrap').hidden=true;
     if(BANNED.test(spec.q)){ $('moreshops').hidden=true; $('openall').hidden=true; return; }
     loadMoreShops(label,area,seq);
     let list=PCACHE[key];
@@ -2048,15 +2053,32 @@
       if(DEMO) list=spec.w ? sampleProducts(label) : [];
       else if(CONFIG.API_URL){ showSkeleton(); try{ const ac=new AbortController(), t=setTimeout(()=>ac.abort(),3500);
           const r=await fetch(CONFIG.API_URL.replace(/\/$/,'')+'/search?q='+encodeURIComponent(label)+(area?'&area='+area:'')+(TESTSHOPS?'&test=1':''),{signal:ac.signal}); clearTimeout(t);
-          list=r.ok ? ((await r.json()).products||[]) : []; }catch(e){ list=[]; } }
+          const j=r.ok ? await r.json() : null; list=(j&&j.products)||[]; RESCUE[key]=(j&&j.rescue)||[]; }catch(e){ list=[]; } }
       else list=[];
       if(!list.length && !DEMO && CONFIG.SAMPLE_PRODUCTS && spec.w) list=sampleProducts(label);
       PCACHE[key]=list;
     }
     if(seq!==pSeq) return;
-    if(!list.length){ $('prods').hidden=true; return; }
+    if(!list.length){ $('prods').hidden=true; drawRescue(label,RESCUE[key]||[]); return; }
     prodList=list; drawProducts();
     if($('results').classList.contains('unknown')){ $('results').classList.remove('unknown'); $('r-title').textContent=`Products for “${label}”`; }
+  }
+  // ---------- nothing matched: "Try these shops" (from the Sandbox experiment no-match-rescue, approved by JP in HQ on 13 Dec 2026) ----------
+  // The live engine sends up to 5 links to UK shops' own search pages, chosen for the kind of item, only when it found nothing.
+  // Links only: nothing is read from the shops. The Amazon link carries NoLag's tag.
+  const RESCUE={};
+  /*RESCUE-START*/
+  function rescueItems(list){
+    return (list||[]).filter(s=>s&&/^https:\/\/[^\s"'<>]+$/.test(String(s.url||''))).slice(0,5).map(s=>({id:String(s.id||'shop').slice(0,40),name:String(s.name||s.id||'Shop').slice(0,40),url:String(s.url),
+      facts:[String(s.delivery||'').slice(0,90),s.homeOnly?'opens its home page: search there':''].filter(Boolean).join('; ')}));
+  }
+  /*RESCUE-END*/
+  function drawRescue(label,list){
+    const box=$('rescue'), items=rescueItems(list); if(!box) return;
+    if(!items.length){ box.hidden=true; return; }
+    $('rescueq').textContent=label;
+    $('rescuelist').innerHTML=items.map((s,i)=>`<li><a class="moreshop rescueshop" href="${esc(s.url)}" target="_blank" rel="noopener" data-shop="${esc(s.id)}" data-pos="${i+1}">${esc(s.name)}</a>${s.facts?`<span class="mfacts">${esc(s.facts)}</span>`:''}</li>`).join('');
+    box.hidden=false; if(typeof trTree==='function' && I18N.lang!=='en') trTree(box);
   }
   // ---------- more shops: shops NoLag's background research found and checked (same-day or next-day), linking to their own search ----------
   const MCACHE={};
@@ -2522,8 +2544,8 @@
   document.addEventListener('click',e=>{
     const pb=e.target.closest('a.pbuy');
     if(pb){ if(pb.classList.contains('sample')){ e.preventDefault(); toast('This is a sample product. Real products open the shop so you can pay.'); return; } track('click',{shop:pb.dataset.shop, understood:lastSearch&&lastSearch.q, area:lastSearch&&lastSearch.pc||null, position:+pb.dataset.pos, sort:'product'}); }
-    const ms=e.target.closest('a.moreshop');
-    if(ms && lastSearch) track('click',{shop:'more:'+ms.dataset.shop, understood:lastSearch.q, area:lastSearch.pc||null, position:+ms.dataset.pos, sort:'more'});
+    const ms=e.target.closest('a.moreshop'), rs=ms&&ms.classList.contains('rescueshop');
+    if(ms && lastSearch) track('click',{shop:(rs?'rescue:':'more:')+ms.dataset.shop, understood:lastSearch.q, area:lastSearch.pc||null, position:+ms.dataset.pos, sort:rs?'rescue':'more'});
     const a=e.target.closest('a.shop');
     if(a && lastSearch){ const li=a.closest('li'), pos=[...$('rlist').children].indexOf(li)+1; track('click',{shop:a.dataset.shop, understood:lastSearch.q, area:lastSearch.pc||null, position:pos, sort:lastSearch.sort}); }
     if(e.target.closest('#toask')){ e.preventDefault(); openAsk(); }

@@ -228,10 +228,13 @@ const app = {
       if (abroadAll.length) logGap(env, ctx, q, uk, abroad, abroadAll.length);
       TR.abroad.matched = abroadAll.length;
       const products = [...uk, ...abroad.items.map(p => ({ ...p, src: 'abroad' }))];
-      if (!trace) return out({ products: products.map(({ src, ...p }) => p) });
+      // Nothing matched: up to 5 links to UK shops' own search pages for this kind of item (approved by JP in HQ on 13 Dec 2026,
+      // from the Sandbox experiment no-match-rescue). Links only: nothing is read from the shops. Not added when anything was found.
+      const rescue = products.length ? null : await rescueLinks(env, q).catch(() => []);
+      if (!trace) return out({ products: products.map(({ src, ...p }) => p), ...(rescue ? { rescue } : {}) });
       const kept = {}; products.forEach(p => { kept[p.src] = (kept[p.src] || 0) + 1; });
       const sources = SOURCES.map(([id, name, kind]) => ({ id, name, kind, on: sourceOn(env, id), ...TR[id], kept: kept[id] || 0 }));
-      return out({ products, trace: { q, words, area, ms: Date.now() - T0, sources,
+      return out({ products, ...(rescue ? { rescue } : {}), trace: { q, words, area, ms: Date.now() - T0, sources,
         groups: { today: groups.today.length, tomorrow: groups.tomorrow.length, unknown: groups.unknown.length, later: groups.later.length, abroad: abroad.items.length },
         accessoriesMovedDown: products.filter(p => p.accessory).length, ukCheapest: uk.filter(p => !p.accessory).length ? r2(Math.min(...uk.filter(p => !p.accessory).map(ukTotal))) : null } });
     }
@@ -470,6 +473,7 @@ const app = {
 };
 import { checkFeed, googleRows, fromRow, parseCSV, sheetLink, fileType, hostOf, onSite, arrival, cutoffHour, dayList, feeOf, publicLink } from './engine/direct.mjs';
 import { noClickReport } from './engine/noclick.mjs';
+import { rescueLinks } from './engine/rescue.mjs';
 import ownEngine from './lab/experiments/own-engine.js';
 
 // A failed save (for example Cloudflare's free daily write limit) must answer politely, with CORS headers:

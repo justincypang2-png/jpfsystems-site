@@ -55,6 +55,10 @@ ok(!ap.some(p=>p.name.includes('AirPods 4')),'out-of-stock AirPods 4 not shown')
 ok((await s('wine')).length===0,'wine never imported');
 const ctrl=await s('ps5 controller'); ok(ctrl[0].name.includes('Controller'),'asking for a controller puts the controller first');
 ok((await s('')).length===0 && (await s('benz')).length===0,'empty and unknown searches return nothing');
+{ const full=async q=>(await (await worker.fetch(new Request('https://api.test/search?q='+encodeURIComponent(q)),env)).json());
+  const none=await full('wine'), some=await full('ps5');
+  ok(Array.isArray(none.rescue) && none.rescue.length>=2 && none.rescue.every(l=>l.url.startsWith('https://')) && none.rescue.some(l=>l.id==='amazon' && l.url.includes('tag=jpfsystems-21')),'a search that finds nothing gets "Try these shops" links, Amazon with the NoLag tag ('+(none.rescue||[]).map(l=>l.name).join(', ')+')');
+  ok(!('rescue' in some),'a search that finds products gets no extra shop links'); }
 const p5=await s('ps5'); console.log('ps5 (after synonyms) ->', p5.map(p=>`${p.speed} | ${p.shop} | ${p.name}`).join('\n        '));
 ok(/Console/.test(p5[0].name),'ps5 now finds the consoles first');
 const pc=await s('PS5 console'); ok(/Console/.test(pc[0].name) && pc.length>=2,'"PS5 console" (what the site sends) finds both consoles');
