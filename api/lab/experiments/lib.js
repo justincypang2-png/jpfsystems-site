@@ -8,7 +8,9 @@ export const hasWords = (name, words) => { const n = String(name || '').toLowerC
 export const cleanText = (v, max) => String(v ?? '').replace(/[<>]/g, '').replace(/\s+/g, ' ').trim().slice(0, max);
 // Accessories and spare parts (a case or a rack for the thing, not the thing): the live engine's words plus spare-part words found in the
 // lab's first real trial (5 Dec: the cheapest "air fryers" from China were rubber feet and racks). A word counts unless it was searched for.
-const ACC = /\b(case|cases|cover|covers|cable|cables|lead|leads|charger|chargers|charging|controller|strap|protector|skin|stand|mount|adapter|replacement|refill|sleeve|holder|bag|grip|dock|tips|decal|sticker|compatible|feet|foot|rack|racks|liner|liners|paper|tray|trays|basket|baskets|mat|mats|pad|pads|lid|lids|knob|knobs|handle|handles|seal|gasket|filter|filters|spare|spares|part|parts|accessory|accessories|insert|inserts)\b/g;
+// 13 Dec: JP's live "laptop" search returned laptop backpacks, a riser and a lock among the results, so the carrier words the
+// list was missing are added here and in the live engine's copy: backpack, rucksack, riser, lock, pouch, satchel, docking.
+const ACC = /\b(case|cases|cover|covers|cable|cables|lead|leads|charger|chargers|charging|controller|strap|protector|skin|stand|mount|adapter|replacement|refill|sleeve|holder|bag|grip|dock|docking|tips|decal|sticker|compatible|feet|foot|rack|racks|liner|liners|paper|tray|trays|basket|baskets|mat|mats|pad|pads|lid|lids|knob|knobs|handle|handles|seal|gasket|filter|filters|spare|spares|part|parts|accessory|accessories|insert|inserts|backpack|backpacks|rucksack|rucksacks|riser|risers|lock|locks|pouch|pouches|satchel|satchels)\b/g;
 export const isAccessory = (name, words) => (String(name || '').toLowerCase().match(ACC) || []).some(w => !words.some(q => q === w || q + 's' === w || q === w + 's'));
 // Waits at most ms for a slow call; gives back null (and calls onLate) instead of making the shopper wait.
 export const withTimeout = (p, ms, onLate) => {

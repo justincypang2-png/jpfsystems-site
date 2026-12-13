@@ -249,4 +249,14 @@ ok(wq2.summary.waitingShops === 0 && !/waiting/.test(wq2.verdict), 'a scan older
 const rideCases = rank([{ name: 'iPhone 11 Ridecase', price: 2.95 }, { name: 'MAG Case - iPhone 15 Pro', price: 25.95 }, { name: 'Ridecase II Stemcap Mount', price: 25.75 }, { name: 'Leather Briefcase', price: 40 }], 'phone case').map(i => i.name);
 ok(rideCases.includes('iPhone 11 Ridecase') && rideCases.includes('MAG Case - iPhone 15 Pro') && !rideCases.includes('Ridecase II Stemcap Mount') && !rideCases.includes('Leather Briefcase'), 'a phone case search finds an iPhone Ridecase, not a Ridecase mount or a briefcase');
 ok(!variantsOf(['phone', 'charger']).some(v => v.includes('ridecase')) && !variantsOf(['pencil', 'case']).some(v => v.includes('ridecase')), 'only "phone" with "case" also tries "iphone ridecase"');
+{ // 13 Dec 23:52, JP's live "laptop" search: 8 of 16 results were laptop backpacks, a riser and a lock — no permitted shop sells laptops.
+  const rows = ['HP Everyday 16.1 laptop backpack', 'Kensington universal tabletop laptop riser', 'Kensington Slim N17 laptop lock', 'Dell Latitude 5440 14 Laptop', 'Grey felt laptop sleeve 13 inch', 'Lenovo laptop docking station']
+    .map((name, i) => ({ id: i, shop: 'x', shop_name: 'X', name, price: 20 + i, delivery: 'next_day', cutoff: '12:00', fee: '' }));
+  const got = rank(rows, 'laptop').map(r => r.name);
+  ok(got.length === 1 && got[0] === 'Dell Latitude 5440 14 Laptop', 'a laptop search keeps the laptop and drops backpacks, risers, locks, sleeves and docking stations: ' + JSON.stringify(got)); }
+{ // Searching for the carrier itself still finds it.
+  const got = rank([{ id: 1, shop: 'x', shop_name: 'X', name: 'Targus laptop bag 15.6 inch', price: 24, delivery: 'next_day', cutoff: '12:00', fee: '' }], 'laptop bag').map(r => r.name);
+  ok(got.length === 1, 'a laptop bag search still finds laptop bags: ' + JSON.stringify(got));
+  const ruck = rank([{ id: 2, shop: 'x', shop_name: 'X', name: 'Osprey 30L hiking backpack', price: 89, delivery: 'next_day', cutoff: '12:00', fee: '' }], 'backpack').map(r => r.name);
+  ok(ruck.length === 1, 'a backpack search still finds backpacks: ' + JSON.stringify(ruck)); }
 console.log(`\n${pass} passed, ${fail} failed`); if (fail) process.exit(1);
