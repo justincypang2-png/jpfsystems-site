@@ -10,3 +10,10 @@ ok(t('Advent Calendar 2026 Completely Sold Out!!') === 'Advent Calendar 2026 Com
 ok(t('HDMI 2.1 CABLE 2M 8K 4K 120HZ - - FAST & FREE P&P') === 'HDMI 2.1 Cable 2M 8K 4K 120HZ', 'promo tail and dangling dashes removed');
 ok(t('🔥🔥🔥') === '🔥🔥🔥' && t('') === '', 'never empties a title completely');
 ok(t('Kettle 1.7L Brand New in Box') === 'Kettle 1.7L', 'new in box removed');
+
+// Idea 10: eBay listings whose title says they are sold out are left out of results.
+const { soldOutTitle } = await import('../../worker.js');
+ok(soldOutTitle('Advent Calendar 2026 Completely Sold Out!!'), 'sold out title is left out (the 6 Dec advent calendar case)');
+ok(soldOutTitle('LEGO Star Wars Advent Calendar - OUT OF STOCK') && soldOutTitle('Kettle SOLD-OUT') && soldOutTitle('Air fryer currently unavailable'), 'out of stock / sold-out / currently unavailable are left out');
+ok(!soldOutTitle('Lego Advent Calendar - Back in stock, sold out last year') && !soldOutTitle('Restocked! Sold out everywhere air fryer'), 'a title that says back in stock or restocked is kept');
+ok(!soldOutTitle('Sony WH-1000XM5 Headphones') && !soldOutTitle('Outdoor stockpot 10L') && !soldOutTitle(''), 'ordinary titles are kept (stockpot is not "no stock")');

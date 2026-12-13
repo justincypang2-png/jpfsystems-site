@@ -768,6 +768,14 @@ export function tidyTitle(t) {
   return s.length >= 4 ? s : orig.trim(); // never leave a title empty or near-empty
 }
 
+// Idea 10 (approved by JP): leave out eBay listings whose own title says they can't be bought ("Completely Sold Out!!" was the
+// top "advent calendar" result on 6 Dec, shown as in stock). A title that also says it is back in stock or restocked is kept.
+export function soldOutTitle(t) {
+  const s = String(t || '');
+  if (/\b(?:back|now)\s+in\s+stock\b|\bre-?stocked\b/i.test(s)) return false;
+  return /\bsold[\s-]*out\b|\bout\s+of\s+stock\b|\bno\s+stock\b|\bcurrently\s+unavailable\b/i.test(s);
+}
+
 // ---------- live listings from eBay's free Browse API ----------
 // Items people can pay for straight away, with the seller's own delivery estimate to the searcher's area.
 // Switched on by three Worker secrets: EBAY_CLIENT_ID, EBAY_CLIENT_SECRET, and optionally EPN_CAMPAIGN_ID (eBay Partner Network, for commission).
@@ -800,7 +808,7 @@ async function ebayLive(env, q, area) {
   });
   if (!r.ok) return [];
   const j = await r.json(), today = londonDate(new Date()), tomorrow = londonDate(new Date(Date.now() + 864e5));
-  const v = (j.itemSummaries || []).map(it => {
+  const v = (j.itemSummaries || []).filter(it => !soldOutTitle(it.title)).map(it => {
     const opts = (it.shippingOptions || []).filter(o => o.maxEstimatedDeliveryDate).sort((a, b) => a.maxEstimatedDeliveryDate.localeCompare(b.maxEstimatedDeliveryDate));
     const so = opts[0] || (it.shippingOptions || [])[0] || {};
     const maxD = so.maxEstimatedDeliveryDate ? new Date(so.maxEstimatedDeliveryDate) : null, max = maxD ? londonDate(maxD) : null;
@@ -854,7 +862,7 @@ async function ebayAbroad(env, q, area) {
   const answers = await Promise.all(['itemLocationRegion:WORLDWIDE', ...ABROAD_COUNTRIES.map(c => 'itemLocationCountry:' + c)].map(one));
   if (!answers.some(Boolean)) return [];
   const seen = new Set(), summaries = answers.flatMap(x => (x && x.itemSummaries) || [])
-    .filter(it => { const k = it.itemId || it.itemWebUrl; if (!k || seen.has(k)) return false; seen.add(k); return true; });
+    .filter(it => { const k = it.itemId || it.itemWebUrl; if (!k || seen.has(k) || soldOutTitle(it.title)) return false; seen.add(k); return true; });
   const today = londonDate(new Date()), tomorrow = londonDate(new Date(Date.now() + 864e5));
   const v = summaries.map(it => {
     const from = String(it.itemLocation?.country || '').toUpperCase();
