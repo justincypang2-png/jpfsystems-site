@@ -5,6 +5,10 @@
 // Chemist 4 U (datafeed yes, about 3,284 products): https://webgains.com/public/en/directory/chemist-4-u-affiliate-programme
 // ValueLights (lighting, next day; added 8 Dec after the source finder found its listing says "daily datafeed", about 1,800 products,
 // comparison shopping only if the brand permits): https://www.webgains.com/public/en/directory/value-lights-affiliate-programme
+// Anglia Tool Centre (tools, next working day before 5pm; added 13 Dec): its own affiliate page says the scheme runs on Webgains
+// (programid 2128) with a regularly updated product feed: https://www.angliatoolcentre.co.uk/affiliate-scheme-pgid6.html
+// Lyco (lighting and electrical, next day; added 13 Dec): Webgains directory lists a datafeed of about 3,900 products:
+// https://webgains.com/public/en/directory/lyco-affiliate-programme (both as recorded by the source finder in shop_routes).
 // How Webgains feeds work (https://knowledgehub.webgains.com/home/product-feeds-for-publishers and
 // https://knowledgehub.webgains.com/home/what-are-the-product-feed-specifications): once a publisher has JOINED a programme, it opens
 // "Product Feeds" in its account, picks the programme, chooses CSV and copies the feed's download address. Feeds use the Google
@@ -18,7 +22,10 @@ export const FEEDS = [
   { shop: 'appliancesdirect', name: 'Appliances Direct', key: 'WEBGAINS_APPLIANCESDIRECT_FEED_URL' },
   { shop: 'chemist4u', name: 'Chemist4U', key: 'WEBGAINS_CHEMIST4U_FEED_URL' },
   { shop: 'valuelights', name: 'ValueLights', key: 'WEBGAINS_VALUELIGHTS_FEED_URL' },
+  { shop: 'angliatoolcentre', name: 'Anglia Tool Centre', key: 'WEBGAINS_ANGLIATOOLCENTRE_FEED_URL' },
+  { shop: 'lyco', name: 'Lyco', key: 'WEBGAINS_LYCO_FEED_URL' },
 ];
+export const SHOP_NAMES = FEEDS.map(f => f.name).join(', ').replace(/, ([^,]*)$/, ' or $1');
 export const NEEDS = FEEDS.map(f => f.key);
 const MAX_BYTES = 40e6; // a feed bigger than this is cut short (18,000 products is usually well under 20 MB)
 
@@ -121,7 +128,7 @@ export default {
   needs: NEEDS,
   async run({ env, q }) {
     const ready = FEEDS.map(f => ({ f, url: httpsUrl(env[f.key]) })).filter(x => x.url);
-    if (!ready.length) return { ok: false, needs: NEEDS.join(' or '), products: [], error: 'Waiting for a Webgains feed: JP joins the Box, Appliances Direct, Chemist4U or ValueLights programme on Webgains, copies its CSV feed address from Product Feeds and saves it as ' + NEEDS.join(', ') + '.' };
+    if (!ready.length) return { ok: false, needs: NEEDS.join(' or '), products: [], error: 'Waiting for a Webgains feed: JP joins the ' + SHOP_NAMES + ' programme on Webgains, copies its CSV feed address from Product Feeds and saves it as ' + NEEDS.join(', ') + '.' };
     const shops = await Promise.all(ready.map(x => readShop(x.f, x.url, q)));
     const good = shops.filter(s => s.ok);
     if (!good.length) return { ok: false, products: [], error: shops.map(s => s.error).join(' ') };

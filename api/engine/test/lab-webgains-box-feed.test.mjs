@@ -52,7 +52,7 @@ ok(r.ok === false && /expected columns/.test(r.error), 'a feed without title, pr
 globalThis.fetch = async () => ({ ok: false, status: 401, body: null });
 r = await exp.run({ env: { WEBGAINS_BOX_FEED_URL: 'https://feeds.webgains.example/box.csv' }, q: 'laptop' });
 ok(r.ok === false && /401/.test(r.error), 'a refused feed is reported, not hidden');
-ok(EXPERIMENTS['webgains-box-feed']?.id === exp.id && EXPERIMENTS['webgains-box-feed'].needs.includes('WEBGAINS_BOX_FEED_URL') && EXPERIMENTS['webgains-box-feed'].needs.length === 4 && EXPERIMENTS['webgains-box-feed'].needs.includes('WEBGAINS_VALUELIGHTS_FEED_URL'), 'listed in the lab, marked as waiting for its four feed addresses (ValueLights added)');
+ok(EXPERIMENTS['webgains-box-feed']?.id === exp.id && EXPERIMENTS['webgains-box-feed'].needs.includes('WEBGAINS_BOX_FEED_URL') && EXPERIMENTS['webgains-box-feed'].needs.length === 6 && EXPERIMENTS['webgains-box-feed'].needs.includes('WEBGAINS_VALUELIGHTS_FEED_URL'), 'listed in the lab, marked as waiting for its six feed addresses (ValueLights, Anglia Tool Centre and Lyco added)');
 
 // Several shops at once
 const CHEM = ['id,title,link,availability,price,shipping', '9,Paracetamol 500mg Tablets 32,https://track.webgains.com/click.html?product=9,in stock,1.49 GBP,GB::Standard:3.99 GBP',
@@ -77,3 +77,15 @@ r = await exp.run({ env: all, q: 'laptop' });
 ok(r.ok === false && /couldn’t be read/.test(r.error), 'a network failure on every feed is reported, not thrown');
 const { waitingFor } = await import('../../lab/lab.js?t=' + Date.now());
 ok(waitingFor(exp, {}) && !waitingFor(exp, { WEBGAINS_CHEMIST4U_FEED_URL: 'x' }) && waitingFor({ needs: 'K' }, {}) === 'K' && !waitingFor({}, {}), 'the lab tries it once any one feed address is saved');
+
+// 13 Dec: Anglia Tool Centre and Lyco added; one saved feed is enough, and only that feed is fetched.
+{
+  const TOOLS = ['id,title,link,availability,price,shipping', '30,Makita 18V Cordless Drill Body,https://track.webgains.com/click.html?product=30,in stock,79.95 GBP,GB::Express:6.95 GBP',
+    '31,HSS Drill Bit Set 19pc,https://track.webgains.com/click.html?product=31,in stock,29.95 GBP,'].join('\n') + '\n';
+  const seen = [];
+  globalThis.fetch = async u => { seen.push(String(u)); return { ok: true, status: 200, body: bodyOf(TOOLS) }; };
+  const t1 = await exp.run({ env: { WEBGAINS_ANGLIATOOLCENTRE_FEED_URL: 'https://feeds.webgains.example/anglia.csv' }, q: 'cordless drill' });
+  ok(t1.ok && t1.products[0]?.shop === 'Anglia Tool Centre' && t1.products[0].total === 86.9 && seen.length === 1 && seen[0] === 'https://feeds.webgains.example/anglia.csv', 'Anglia Tool Centre feed alone works, with delivery added, and only its feed is fetched');
+  const none = await exp.run({ env: {}, q: 'desk lamp' });
+  ok(!none.ok && /Anglia Tool Centre/.test(none.error) && /Lyco/.test(none.error) && /WEBGAINS_LYCO_FEED_URL/.test(none.error), 'without any feed it names all six shops and their setting names');
+}
