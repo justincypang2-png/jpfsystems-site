@@ -189,4 +189,10 @@ ok(list.length === 1 && list[0].id === 'green1', 'only green, recently checked, 
   ok(T.trackOrder(shops, {}, now).length === 6, 'order: works with no history and keeps every shop');
 }
 
+// ---------- the allowance is per day, not per run (12 Dec: two runs spent ~80,000 rows and the database refused writes) ----------
+ok(T.spentToday([]) === 0, 'daily allowance: nothing spent before the first run');
+ok(T.spentToday([{ method: 'shopify', found: 900, added: 100, changed: 10, removed: 5 }]) === T.COST.run + 100 * T.COST.fresh + 10 * T.COST.change + 5 * T.COST.gone, 'daily allowance: an earlier Shopify run counts its new, changed and gone items');
+ok(T.spentToday([{ method: 'sitemap', found: 200, added: 20, changed: 0, removed: 0 }]) === T.COST.run + 20 * T.COST.fresh + 180 * T.COST.refresh, 'daily allowance: an earlier sitemap run also counts its refreshed items');
+ok(T.spentToday([{ method: 'shopify', found: 34389, added: 7176, changed: 613 }, { method: 'shopify', found: 39879, added: 9694, changed: 1275 }]) > 40000, 'daily allowance: 12 Dec\'s two runs together are over a 40,000 allowance, so a third run would not start');
+
 console.log(`\n${pass} passed, ${fail} failed`); try { rmSync(DBFILE); } catch {} if (fail) process.exit(1);

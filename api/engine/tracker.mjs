@@ -200,6 +200,15 @@ export async function trackShop(shop, { now = new Date().toISOString() } = {}) {
 // a refresh (last_seen moves, so its index entry moves) is 2; marking an item gone is 1; the run row is 1.
 export const COST = { fresh: 5, change: 4, refresh: 2, gone: 1, run: 1 };
 export const WRITE_BUDGET = Number(env.TRACKER_WRITE_BUDGET || 6000);
+// The allowance is for the whole UTC day (Cloudflare's limit resets at midnight UTC), not for each run: on 12 Dec the tracker
+// ran twice (18:07 and 20:02), each spent up to 40,000 rows, and by 21:07 the database refused all writes, so the nightly
+// Product feeds run and the permission scan failed. A run now first adds up what today's earlier runs wrote (from tracker_runs,
+// at the costs above; sitemap products not added or changed were refreshed) and only uses what is left.
+export function spentToday(rows) {
+  return (rows || []).reduce((t, r) => t + COST.run + (Number(r.added) || 0) * COST.fresh + (Number(r.changed) || 0) * COST.change
+    + (Number(r.removed) || 0) * COST.gone
+    + (r.method === 'sitemap' ? Math.max(0, (Number(r.found) || 0) - (Number(r.added) || 0) - (Number(r.changed) || 0)) * COST.refresh : 0), 0);
+}
 export async function save(shop, res, now, budget = WRITE_BUDGET) {
   const have = new Map((await d1(`SELECT id, name, url, price, stock FROM tracked_products WHERE shop = ${lit(shop.id)}`)).map(r => [r.id, r]));
   const changes = [], refresh = [], fresh = [], seen = new Set();
@@ -273,8 +282,12 @@ export async function main() {
   try { lastRead = Object.fromEntries((await d1("SELECT shop, MAX(ts) AS last FROM tracker_runs WHERE status = 'ok' GROUP BY shop")).map(r => [r.shop, r.last])); } catch {}
   shops = trackOrder(shops, lastRead);
   const now = new Date().toISOString(), lines = []; let total = 0, refused = 0, used = 0, stop = false, spent = false;
-  const start = written, left = () => WRITE_BUDGET - Math.max(used, written - start);
-  console.log(`Tracking ${shops.length} shops whose rules allow it (database allowance this run: ${WRITE_BUDGET} rows)`);
+  let earlier = 0;
+  try { earlier = spentToday(await d1(`SELECT method, found, added, changed, removed FROM tracker_runs WHERE ts >= ${lit(now.slice(0, 10) + 'T00:00:00')}`)); } catch {}
+  const budget = Math.max(0, WRITE_BUDGET - earlier);
+  const start = written, left = () => budget - Math.max(used, written - start);
+  console.log(`Tracking ${shops.length} shops whose rules allow it (database allowance today: ${WRITE_BUDGET} rows; earlier runs today used about ${earlier}, so this run may use ${budget})`);
+  if (budget <= 0) { console.log('Today\'s allowance is already used; the shops follow after midnight UTC.'); return; }
   // Four shops are read at a time. Each shop still gets one request every 1.5 seconds, from its own reader.
   let i = 0;
   const worker = async () => {
@@ -298,7 +311,7 @@ export async function main() {
   // Stopping because Cloudflare's daily write limit is reached is expected behaviour, not a failure:
   // the run ends cleanly (green in Actions) and the remaining shops follow after midnight UTC.
   if (stop) { console.log('Stopped cleanly at the daily database limit; the remaining shops follow after midnight UTC.'); return; }
-  console.log(`Rows written this run: about ${Math.max(used, written - start)} (allowance ${WRITE_BUDGET})`);
+  console.log(`Rows written this run: about ${Math.max(used, written - start)} (left for this run: ${budget}; daily allowance ${WRITE_BUDGET})`);
   await run([`INSERT INTO lab_log (ts, experiment, who, text) VALUES (${lit(new Date().toISOString())}, 'own-engine', 'Tracker', ${lit(`Daily tracker read ${shops.length} shops whose rules allow it: ${total} products tracked${refused ? `, ${refused} shops turned NoLag away and were left alone` : ''}.`)})`]);
 }
 
