@@ -418,6 +418,25 @@ const app = {
       const now = Date.now();
       for (const m of mods) { const age = m.t ? Math.round((now - Date.parse(m.t)) / 60000) : null;
         m.ageMin = age; m.status = age == null ? 'never' : age <= m.everyMin ? 'ok' : age <= m.everyMin * 2 ? 'late' : 'overdue'; delete m.everyMin; }
+      // What each machine produced lately, read from the rows it writes anyway. Any query that fails just leaves the line out.
+      const row = async (sql) => { try { return (((await env.DB.prepare(sql).all()).results) || [])[0] || null; } catch { return null; } };
+      const byId = Object.fromEntries(mods.map(m => [m.id, m]));
+      const wd = await row("SELECT SUM(status = 'ok') AS ok, COUNT(*) AS n, SUM(COALESCE(fixed, 0)) AS fixed FROM checks WHERE run = (SELECT MAX(run) FROM checks)");
+      if (wd && wd.n) byId.watchdog.made = `last sweep: ${wd.ok} of ${wd.n} checks fine${wd.fixed ? `, ${wd.fixed} fixed by itself` : ''}`;
+      const fe = await row('SELECT COUNT(*) AS n, COUNT(DISTINCT shop) AS s FROM products');
+      if (fe) byId.feeds.made = fe.n ? `${fe.n} products live from ${fe.s} signed-up shop${fe.s === 1 ? '' : 's'}` : 'nothing to load yet: no signed-up shops and no network feed';
+      const tr = await row("SELECT COUNT(*) AS shops, SUM(found) AS found, SUM(added) AS added, SUM(changed) AS changed FROM tracker_runs WHERE ts >= datetime('now', '-1 day')");
+      if (tr && tr.shops) byId.tracker.made = `last 24h: read ${tr.shops} shops, saw ${tr.found || 0} products, ${tr.added || 0} new, ${tr.changed || 0} price changes`;
+      const ps = await row("SELECT SUM(json_extract(v, '$.overall') = 'green') AS g, SUM(json_extract(v, '$.overall') = 'amber') AS a, SUM(json_extract(v, '$.overall') = 'red') AS r FROM lab_cache WHERE k LIKE 'permscan|%' AND k != 'permscan|summary'");
+      if (ps && (ps.g || ps.a || ps.r)) byId.permscan.made = `${ps.g || 0} green, ${ps.a || 0} amber, ${ps.r || 0} red`;
+      const sf = await row("SELECT SUM(added >= datetime('now', '-1 day')) AS a, SUM(checked >= datetime('now', '-1 day')) AS c, COUNT(*) AS n FROM shop_routes");
+      if (sf) byId.sourcefinder.made = `last 24h: ${sf.a || 0} shops added, ${sf.c || 0} fact-checked (${sf.n} in the book)`;
+      const tl = await row("SELECT COUNT(*) AS n, COUNT(DISTINCT experiment) AS e FROM lab_runs WHERE ts >= datetime('now', '-1 day')");
+      if (tl && tl.n) byId.trials.made = `last 24h: ${tl.n} trial searches across ${tl.e} experiment${tl.e === 1 ? '' : 's'}`;
+      const ex = await row("SELECT SUM(status = 'ready') AS r, SUM(status = 'testing' OR status = 'building') AS t, SUM(status = 'idea') AS i FROM experiments");
+      if (ex) byId.rnd.made = `${ex.r || 0} waiting for your Approve, ${ex.t || 0} in work, ${ex.i || 0} ideas queued`;
+      const su = await row("SELECT (SELECT COUNT(*) FROM suppliers) AS n, COUNT(*) AS ch, COUNT(DISTINCT supplier) AS s FROM supplier_changes WHERE ts >= datetime('now', '-1 day')");
+      if (su) byId.suppliers.made = su.ch ? `last 24h: ${su.ch} facts updated on ${su.s} supplier${su.s === 1 ? '' : 's'} (${su.n} listed)` : `${su.n} suppliers listed; nothing new in 24h`;
       return reply({ ts: new Date(now).toISOString(), note: 'Times show when each machine last left a mark in the database. On a day when the free plan refuses saves, machines run but cannot leave marks, so they read late until midnight.', modules: mods });
     }
 
