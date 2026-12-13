@@ -1,6 +1,6 @@
 // Tests for the Sandbox's "own engine" search over the tracker's products.
 import { DatabaseSync } from 'node:sqlite'; import { readFileSync } from 'node:fs';
-import own, { rank, joinPlugs, buildIndex, lookup, keysOf, otherThing, goesWith, vatFix, variantsOf, notACandle, flavourOnly, lipNotSun, notPlainHdmi, notPlainUsbC, searchWords, describedItem } from '../../lab/experiments/own-engine.js';
+import own, { rank, joinPlugs, buildIndex, lookup, addLayers, keysOf, otherThing, goesWith, vatFix, variantsOf, notACandle, flavourOnly, lipNotSun, notPlainHdmi, notPlainUsbC, searchWords, describedItem } from '../../lab/experiments/own-engine.js';
 let pass = 0, fail = 0; const ok = (c, m) => { if (c) { pass++; console.log('ok   ' + m); } else { fail++; console.log('FAIL ' + m); } };
 const db = new DatabaseSync(':memory:');
 for (const s of readFileSync(new URL('../../schema.sql', import.meta.url), 'utf8').split(';').map(x => x.trim()).filter(Boolean)) db.exec(s);
@@ -76,6 +76,29 @@ db.prepare("DELETE FROM lab_cache WHERE k LIKE 'own-index:%'").run();
 const failingDB = { prepare: D1.prepare, batch() { throw new Error('exceeded daily row write limit'); } };
 const rCap = await own.run({ env: { DB: failingDB }, q: 'umbrella' });
 ok(rCap.ok && rCap.items.length >= 2, 'when the database refuses saves, search still answers from a fresh unsaved index');
+// 13 Dec: rebuilding the whole index from 103,234 products stopped the hourly run. Now the big index stays and new products
+// go into small extra layers; only the newest layer is rebuilt.
+db.prepare("DELETE FROM lab_cache WHERE k LIKE 'own-index:%'").run();
+await own.run({ env: { DB: D1 }, q: 'umbrella' });
+const mainBefore = db.prepare("SELECT v FROM lab_cache WHERE k = 'own-index:0'").get().v;
+add('uh:s1', 'uh', 'Storm umbrella, green', 16);
+const lay1 = await own.run({ env: { DB: D1 }, q: 'storm umbrella' });
+const layersOf = () => JSON.parse(db.prepare("SELECT v FROM lab_cache WHERE k = 'own-index:layers'").get()?.v || '[]');
+ok(lay1.summary.indexBuilt && lay1.items.map(i => i.name).join() === 'Storm umbrella, green' && layersOf().length === 1 && db.prepare("SELECT v FROM lab_cache WHERE k = 'own-index:0'").get().v === mainBefore, 'a new product goes into a small extra layer and is found, without rebuilding the big index');
+add('uh:s2', 'uh', 'Storm umbrella, yellow', 17);
+const lay2 = await own.run({ env: { DB: D1 }, q: 'storm umbrella' });
+ok(lay2.items.length === 2 && layersOf().length === 1 && layersOf()[0].products === 2, 'the next new product is added to the same unfinished layer');
+const lay3 = await own.run({ env: { DB: D1 }, q: 'umbrella' });
+ok(!lay3.summary.indexBuilt && lay3.items.some(i => i.name === 'Golf umbrella, black') && lay3.items.some(i => i.name === 'Storm umbrella, yellow'), 'with nothing new, a search reuses the big index and the layer together');
+const big = Array.from({ length: 45000 }, (_, i) => ({ rid: 1001 + i, name: 'thing ' + (i % 7 ? 'lamp' : 'kettle') }));
+const ls = addLayers([], big, 1000, 50000, false);
+ok(ls.length === 3 && ls[0].products === 20000 && ls[0].from === 1000 && ls[1].from === ls[0].to && ls[2].to === 46000 && JSON.parse(ls[2].data).lamp, 'many new products are split into layers of at most 20,000, and a partial read ends at the last product read');
+const lsDone = addLayers([{ from: 0, to: 1000, products: 20000 }, { from: 1000, to: 1500, products: 5 }], big.slice(0, 10), 1000, 9999, true);
+ok(lsDone.length === 2 && lsDone[0].to === 1000 && lsDone[1].to === 9999 && lsDone[1].products === 10, 'the unfinished layer is replaced, finished ones are kept');
+const bigDB = { prepare(sql) { const p = D1.prepare(sql); return /COUNT\(\*\) AS n FROM tracked_products WHERE stock/.test(sql) ? { bind() { return this; }, async all() { return { results: [{ n: 70000 }] }; } } : p; } };
+db.prepare("DELETE FROM lab_cache WHERE k LIKE 'own-index:%'").run();
+const noIdx = await own.run({ env: { DB: bigDB }, q: 'umbrella' });
+ok(noIdx.ok && !noIdx.summary.indexed && noIdx.items.length >= 2 && !db.prepare("SELECT v FROM lab_cache WHERE k = 'own-index:meta'").get(), 'with no index and over 60,000 products in stock, the search uses the plain database read instead of building one huge index');
 // 10 Dec: a "usb c cable" search listed a USB-C hub and a USB-C to DisplayPort cable; those are different things unless searched for
 const cab = n => ({ shop: 's', shop_name: 'S', name: n, price: 5, fee: '', delivery: 'next_day', cutoff: '14:00', url: 'https://s.test' });
 const cabNames = rank(['USB-C 30 cm Cable', '3-Port USB-C Hub with Ethernet - USB Type-C Host Cable', 'USB-C to DisplayPort 1.2 Cable', 'USB C to HDMI Cable', 'Manhattan USB-C to USB-C Cable, 5m'].map(cab), 'usb c cable').map(i => i.name);

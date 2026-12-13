@@ -62,7 +62,7 @@ const likeOf = w => /^usb[abc]$/.test(w) ? null : '%' + stem(w) + '%';
 // hourly trial alone. After each tracker run the lab reads the in-stock names once and saves, in 4 lab_cache rows, which
 // products contain each word (the database's own row numbers, gaps written in base 36 to keep the rows small). A search then
 // reads 1 cache query plus only the products that have every searched word. If the index can't be built, the old full read is used.
-const IDX = 'own-index:', SHARDS = 4, MAX_SHARD = 1_800_000, MAX_IDX_AGE = 26 * 36e5;
+const IDX = 'own-index:', SHARDS = 4, MAX_SHARD = 1_800_000;
 export const keysOf = name => { const ks = new Set();
   for (const t of joinPlugs(name).split(/[^\p{L}\p{N}]+/u)) { if (t.length < 3) continue; ks.add(stem(t)); if (/^usb[abc]$/.test(t)) ks.add('usb'); }
   return ks; };
@@ -77,44 +77,90 @@ export function buildIndex(rows) {
   for (const [k, ids] of map) shards[shardOf(k)][k] = encode(ids.sort((a, b) => a - b));
   return shards.map(o => JSON.stringify(o));
 }
-// Row numbers of products containing every searched word, from the saved shards ({ shardNo: json }). Pure.
-export function lookup(shardJson, words) {
+// Row numbers of products containing every searched word. get(key) gives a word's encoded row numbers (or undefined). Pure.
+export function lookupWith(get, words) {
   let out = null;
   for (const w of words) {
-    const k = stem(w), sh = shardJson[shardOf(k)]; if (sh == null) return null;
-    const ids = decode(JSON.parse(sh)[k]);
+    const ids = decode(get(stem(w)));
     out = out ? ids.filter(Set.prototype.has, new Set(out)) : ids;
     if (!out.length) break;
   }
   return out || [];
 }
-async function indexedIds(env, words, lastRun) {
+// The same, from the saved shards ({ shardNo: json }); null when a shard is missing. Pure.
+export function lookup(shardJson, words) {
+  const parsed = {};
+  for (const w of words) if (shardJson[shardOf(stem(w))] == null) return null;
+  return lookupWith(k => { const n = shardOf(k); return (parsed[n] ??= JSON.parse(shardJson[n]))[k]; }, words);
+}
+// 13 Dec: the 18:17 and 19:17 hourly searches left no result at all. The tracker's 17:36 run added products, so the index had
+// to be rebuilt, and rebuilding it from all 103,234 in-stock products in one go (about 6,000 more than the last rebuild, on
+// 12 Dec at 20:17) was more than the free plan lets one hourly run do, so Cloudflare stopped the run before it could save
+// anything, and the next run tried again. Now the big index is kept as it is, and products added after it go into small
+// extra "layers" of at most 20,000 products each (own-index:L0, L1, …, listed in own-index:layers). Only the newest, unfinished
+// layer is rebuilt when new products appear, so a rebuild reads at most 40,000 rows. Products that sell out stay in the index
+// but are left out by the search itself (it only shows products in stock). The whole index is built in one go only when
+// there is none yet and at most 60,000 products are in stock; otherwise the search falls back to the plain database read.
+const LAYER_MAX = 20_000, FULL_MAX = 60_000;
+export function addLayers(layers, rows, start, upTo, complete) {
+  const keep = layers.filter(l => l.from < start), out = [...keep];
+  let from = start;
+  for (let i = 0; i < rows.length || (!rows.length && i === 0); i += LAYER_MAX) {
+    const chunk = rows.slice(i, i + LAYER_MAX), last = i + LAYER_MAX >= rows.length;
+    const to = last ? (complete ? upTo : Number(chunk[chunk.length - 1]?.rid) || from) : Number(chunk[chunk.length - 1].rid);
+    out.push({ from, to, products: chunk.length, data: JSON.stringify(Object.fromEntries(buildIndex(chunk).flatMap(j => Object.entries(JSON.parse(j))))) });
+    from = to;
+  }
+  return out;
+}
+async function indexedIds(env, words) {
   const vs = variantsOf(words);
   const need = [...new Set(vs.flat().map(w => shardOf(stem(w))))];
-  const keys = [IDX + 'meta', ...need.map(n => IDX + n)];
-  let got = Object.fromEntries(((await env.DB.prepare(`SELECT k, v FROM lab_cache WHERE k IN (${keys.map(() => '?').join(',')})`).bind(...keys).all()).results || []).map(r => [r.k, r.v]));
-  let meta = null; try { meta = JSON.parse(got[IDX + 'meta'] || 'null'); } catch {}
-  // 10 Dec: the tracker stamps every shop with the time its run STARTED, but keeps adding products for a while after. The
-  // 9 Dec index was built 8 minutes into a run and held 55,532 of the 64,402 products, so a "kettle" search missed Lakeland's
-  // 13 next-day kettles from £20.83 and showed £135 as the best. So the index also notes the newest product number it saw, and
-  // is rebuilt when a newer product exists (reading the newest row number costs one database read).
-  const maxRid = Number(((await env.DB.prepare('SELECT MAX(rowid) AS m FROM tracked_products').all()).results || [])[0]?.m) || 0;
-  let built = false;
-  if (!meta || meta.from !== lastRun || !(meta.maxRid >= maxRid) || Date.now() - Date.parse(meta.built) > MAX_IDX_AGE) {
-    const rows = (await env.DB.prepare("SELECT rowid AS rid, name FROM tracked_products WHERE stock = 'in'").all()).results || [];
+  const keys = [IDX + 'meta', IDX + 'layers', ...need.map(n => IDX + n)];
+  const q = (sql, ...a) => env.DB.prepare(sql).bind(...a).all().then(r => r.results || []);
+  let got = Object.fromEntries((await q(`SELECT k, v FROM lab_cache WHERE k IN (${keys.map(() => '?').join(',')})`, ...keys)).map(r => [r.k, r.v]));
+  let meta = null, layers = []; try { meta = JSON.parse(got[IDX + 'meta'] || 'null'); layers = JSON.parse(got[IDX + 'layers'] || '[]'); } catch {}
+  if (meta && !(meta.maxRid >= 0)) meta = null;
+  if (!meta) layers = [];
+  // Reading the newest product number costs one database read.
+  const maxRid = Number((await q('SELECT MAX(rowid) AS m FROM tracked_products'))[0]?.m) || 0;
+  const now = new Date().toISOString();
+  const put = (k, v) => env.DB.prepare('INSERT OR REPLACE INTO lab_cache (k, ts, v) VALUES (?, ?, ?)').bind(k, now, v);
+  // If the database is refusing saves (the free plan's daily limit), a fresh index still works from memory for this search;
+  // it just isn't kept, and is rebuilt on the next search until a save succeeds.
+  const save = async stmts => { try { if (env.DB.batch) await env.DB.batch(stmts); else for (const st of stmts) await st.run(); } catch {} };
+  let built = false, layerData = {};
+  if (!meta) {
+    const n = Number((await q("SELECT COUNT(*) AS n FROM tracked_products WHERE stock = 'in'"))[0]?.n) || 0;
+    if (n > FULL_MAX) return { ids: null };
+    const rows = await q("SELECT rowid AS rid, name FROM tracked_products WHERE stock = 'in' AND rowid <= ?", maxRid);
     const shards = buildIndex(rows);
     if (shards.some(s => s.length > MAX_SHARD)) return { ids: null };
-    const now = new Date().toISOString();
-    const put = (k, v) => env.DB.prepare('INSERT OR REPLACE INTO lab_cache (k, ts, v) VALUES (?, ?, ?)').bind(k, now, v);
-    const stmts = [...shards.map((v, i) => put(IDX + i, v)), put(IDX + 'meta', JSON.stringify({ built: now, from: lastRun, maxRid, products: rows.length, bytes: shards.reduce((a, s) => a + s.length, 0) }))];
-    // If the database is refusing saves (the free plan's daily limit), the fresh index still works from memory for this
-    // search; it just isn't kept, and is rebuilt on the next search until a save succeeds.
-    try { if (env.DB.batch) await env.DB.batch(stmts); else for (const st of stmts) await st.run(); } catch {}
-    got = Object.fromEntries(shards.map((v, i) => [IDX + i, v])); built = true;
+    meta = { built: now, maxRid, products: rows.length, bytes: shards.reduce((a, s) => a + s.length, 0) };
+    await save([...shards.map((v, i) => put(IDX + i, v)), put(IDX + 'meta', JSON.stringify(meta)), put(IDX + 'layers', '[]')]);
+    shards.forEach((v, i) => { got[IDX + i] = v; }); built = true;
+  } else {
+    const top = layers.length ? layers[layers.length - 1].to : meta.maxRid;
+    if (maxRid > top) {
+      const open = layers.length && layers[layers.length - 1].products < LAYER_MAX ? layers[layers.length - 1] : null, start = open ? open.from : top;
+      const rows = await q("SELECT rowid AS rid, name FROM tracked_products WHERE stock = 'in' AND rowid > ? AND rowid <= ? ORDER BY rowid LIMIT ?", start, maxRid, 2 * LAYER_MAX);
+      const fresh = addLayers(layers, rows, start, maxRid, rows.length < 2 * LAYER_MAX);
+      const firstNew = layers.filter(l => l.from < start).length;
+      fresh.slice(firstNew).forEach((l, j) => { layerData[firstNew + j] = l.data; });
+      layers = fresh.map(({ data, ...l }) => l);
+      await save([...Object.entries(layerData).map(([i, v]) => put(IDX + 'L' + i, v)), put(IDX + 'layers', JSON.stringify(layers))]);
+      built = true;
+    }
   }
-  const shardJson = Object.fromEntries(need.map(n => [n, got[IDX + n]])), ids = new Set();
-  for (const v of vs) { const x = lookup(shardJson, v); if (x == null) return { ids: null }; x.forEach(n => ids.add(n)); }
-  return { ids: [...ids].sort((a, b) => a - b), built };
+  const missing = layers.map((_, i) => i).filter(i => layerData[i] == null);
+  if (missing.length) for (const r of await q(`SELECT k, v FROM lab_cache WHERE k IN (${missing.map(() => '?').join(',')})`, ...missing.map(i => IDX + 'L' + i))) layerData[Number(r.k.slice(IDX.length + 1))] = r.v;
+  if (missing.some(i => layerData[i] == null)) return { ids: null };
+  const shardJson = Object.fromEntries(need.map(n => [n, got[IDX + n]])), layerObjs = layers.map((_, i) => JSON.parse(layerData[i] || '{}')), ids = new Set();
+  for (const v of vs) {
+    const x = lookup(shardJson, v); if (x == null) return { ids: null }; x.forEach(n => ids.add(n));
+    for (const o of layerObjs) lookupWith(k => o[k], v).forEach(n => ids.add(n));
+  }
+  return { ids: [...ids].sort((a, b) => a - b), built, layers: layers.length };
 }
 
 // When a cable or lead is searched for, a product that is really a hub, a dock or a drive copier with a cable built in, or a
@@ -306,7 +352,7 @@ export default {
             AND s.id NOT IN (SELECT shop FROM tracker_runs WHERE status = 'ok' AND ts >= ?)`).bind(new Date(Date.now() - 9 * 864e5).toISOString(), since).all()).results || [])[0];
         waiting = Number(w?.n) || 0;
       } catch { waiting = null; }
-      try { const x = await indexedIds(env, words, st.last || ''); if (x.ids) { candidates = x.ids.slice(0, MAX_CANDIDATES); indexed = true; built = !!x.built; } } catch { /* fall back to the full read */ }
+      try { const x = await indexedIds(env, words); if (x.ids) { candidates = x.ids.slice(0, MAX_CANDIDATES); indexed = true; built = !!x.built; } } catch { /* fall back to the full read */ }
       const base = `SELECT t.id, t.shop, t.name, t.price, t.was, t.url, t.last_seen, s.name AS shop_name, s.delivery, s.cutoff, s.fee,
           (SELECT p.price FROM tracked_prices p WHERE p.pid = t.id AND p.price > t.price ORDER BY p.ts DESC LIMIT 1) AS prev
         FROM tracked_products t JOIN shop_routes s ON s.id = t.shop
