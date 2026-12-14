@@ -1,6 +1,6 @@
 // Tests for the Sandbox's price-history badges on NoLag Direct results.
 import { DatabaseSync } from 'node:sqlite'; import { readFileSync } from 'node:fs';
-import exp, { badgeFor } from '../../lab/experiments/price-history-badges.js';
+import exp, { badgeFor, PROBES } from '../../lab/experiments/price-history-badges.js';
 import { EXPERIMENTS } from '../../lab/experiments/index.js';
 let pass = 0, fail = 0; const ok = (c, m) => { if (c) { pass++; console.log('ok   ' + m); } else { fail++; console.log('FAIL ' + m); } };
 const D = 864e5, now = Date.now(), at = d => new Date(now - d * D).toISOString();
@@ -38,4 +38,14 @@ ok(r.summary.checked === 3 && r.summary.withHistory === 3 && r.summary.badged ==
 const none = await exp.run({ env: { DB: D1 }, q: 'kettle' });
 ok(none.ok && none.items.length === 0 && /nothing to badge/.test(none.verdict), 'no results: says there was nothing to badge');
 ok(EXPERIMENTS['price-history-badges'] === exp, 'the lab lists the experiment');
+
+// The probe (06:35 R&D run, 14 Dec): one search where real price falls exist, reported next to the main one.
+const pr = await exp.run({ env: { DB: D1 }, q: 'kettle', probe: 'umbrella' });
+ok(pr.ok && pr.items.length === 0 && pr.summary.probe === 'umbrella' && pr.summary.probeChecked === 3 && pr.summary.probeBadged === 1 && /Golf umbrella at Umbrella Heaven, £29\.99: £5\.00 less than on /.test(pr.summary.probeBadges), 'the probe search is badged and its badges reported — ' + JSON.stringify(pr.summary));
+ok(/Probe "umbrella": 1 of 3 results earned a badge/.test(pr.verdict), 'the verdict says what the probe found — ' + pr.verdict);
+const same = await exp.run({ env: { DB: D1 }, q: 'umbrella', probe: 'umbrella' });
+ok(same.summary.probe === null && !/Probe/.test(same.verdict) && same.summary.badged === 1, 'no probe when it is the same search as the trial');
+const off = await exp.run({ env: { DB: D1 }, q: 'umbrella', probe: '' });
+ok(off.summary.badged === 1 && off.summary.probe === null, 'the main result is unchanged without a probe');
+ok(PROBES.length >= 6 && PROBES.every(x => typeof x === 'string' && x), 'there is a list of probe searches');
 console.log(`${pass} passed, ${fail} failed`); if (fail) process.exit(1);

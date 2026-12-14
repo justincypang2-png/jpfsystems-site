@@ -44,41 +44,71 @@ export function badgeFor(item, hist, firstSeen, now = Date.now(), variants = 1) 
   return null;
 }
 
+// Probe searches (added 14 Dec, 06:35 R&D run). The first 6 trials (paint, wrapping paper, slippers, gloves, power bank, air fryer;
+// 76 results) showed no badge at all, which says nothing about whether the badges come out right when a price really falls.
+// Yet a check that run found 2,219 one-version tracked products whose saved price fell at least £1 and 5% since 7 Dec, e.g.
+// Stokke Flexi Bath at babynest £43 -> £39 (10 Dec), Lakeland Duo 2-in-1 Steam Mop, Peugeot salt mills at Borough Kitchen,
+// FIFINE microphones at magicvision, cashmere shawls at The Wool Company. So each trial also runs one everyday search from this
+// list, picked by the hour, where such falls exist, and reports its badges next to the main search. A fixed list costs nothing:
+// picking a fallen product from the database each hour would read about 300,000 rows a time (measured), too much for D1's free plan.
+export const PROBES = ['baby bath', 'steam mop', 'salt mill', 'microphone', 'cashmere shawl', 'sunscreen', 'network switch', 'advent calendar', 'bike light', 'pie maker', 'muslin', 'darts'];
+
+// One search: NoLag Direct's results with the badge each would get.
+async function badgeSearch(env, q) {
+  const res = await own.run({ env, q });
+  if (!res.ok) return { res };
+  const items = (res.items || []).slice(0, 15);
+  if (!items.length) return { res, out: [], withHistory: 0, maxDays: 0, severalOptions: 0 };
+  // Find the tracked product ids: by shop (indexed) and link. One read.
+  const shops = [...new Set(items.map(i => i.shopId))], urls = items.map(i => i.url);
+  const ids = (await env.DB.prepare(`SELECT id, shop, url, first_seen, variants FROM tracked_products WHERE shop IN (SELECT value FROM json_each(?)) AND url IN (SELECT value FROM json_each(?))`)
+    .bind(JSON.stringify(shops), JSON.stringify(urls)).all()).results || [];
+  const byKey = new Map(ids.map(r => [r.shop + '|' + r.url, r]));
+  const pids = ids.map(r => r.id);
+  const rows = pids.length ? (await env.DB.prepare('SELECT pid, ts, price FROM tracked_prices WHERE pid IN (SELECT value FROM json_each(?)) ORDER BY pid, ts')
+    .bind(JSON.stringify(pids)).all()).results || [] : [];
+  const hist = new Map(); for (const r of rows) { if (!hist.has(r.pid)) hist.set(r.pid, []); hist.get(r.pid).push(r); }
+  let withHistory = 0, maxDays = 0, severalOptions = 0;
+  const out = items.map(i => {
+    const t = byKey.get(i.shopId + '|' + i.url); const h = t ? hist.get(t.id) || [] : [];
+    if (h.length) withHistory++;
+    const v = t ? Number(t.variants) || 1 : 1;
+    if (v > 1 && new Set(h.map(x => x.price)).size > 1) severalOptions++; // moved, but maybe only because a size sold out
+    const b = t ? badgeFor(i, h, t.first_seen, Date.now(), v) : null;
+    if (t && t.first_seen) maxDays = Math.max(maxDays, Math.floor((Date.now() - Date.parse(t.first_seen)) / DAY));
+    return { shop: i.shop, name: i.name, price: i.price, total: i.total, arrivesLabel: i.arrivesLabel, url: i.url, priceRows: h.length, badge: b ? b.text : null, badgeKind: b ? b.kind : null };
+  });
+  return { res, out, withHistory, maxDays, severalOptions };
+}
+
 export default {
   id: 'price-history-badges',
-  async run({ env, q }) {
-    const res = await own.run({ env, q });
-    if (!res.ok) return { ...res, verdict: res.error || res.verdict };
-    const items = (res.items || []).slice(0, 15);
-    if (!items.length) return { ok: true, items: [], summary: { checked: 0, withHistory: 0, drops: 0, lowest: 0 }, verdict: `No NoLag Direct results for this search, so there was nothing to badge. ${res.verdict}` };
-    // Find the tracked product ids: by shop (indexed) and link. One read.
-    const shops = [...new Set(items.map(i => i.shopId))], urls = items.map(i => i.url);
-    const ids = (await env.DB.prepare(`SELECT id, shop, url, first_seen, variants FROM tracked_products WHERE shop IN (SELECT value FROM json_each(?)) AND url IN (SELECT value FROM json_each(?))`)
-      .bind(JSON.stringify(shops), JSON.stringify(urls)).all()).results || [];
-    const byKey = new Map(ids.map(r => [r.shop + '|' + r.url, r]));
-    const pids = ids.map(r => r.id);
-    const rows = pids.length ? (await env.DB.prepare('SELECT pid, ts, price FROM tracked_prices WHERE pid IN (SELECT value FROM json_each(?)) ORDER BY pid, ts')
-      .bind(JSON.stringify(pids)).all()).results || [] : [];
-    const hist = new Map(); for (const r of rows) { if (!hist.has(r.pid)) hist.set(r.pid, []); hist.get(r.pid).push(r); }
-    let withHistory = 0, maxDays = 0, severalOptions = 0;
-    const out = items.map(i => {
-      const t = byKey.get(i.shopId + '|' + i.url); const h = t ? hist.get(t.id) || [] : [];
-      if (h.length) withHistory++;
-      const v = t ? Number(t.variants) || 1 : 1;
-      if (v > 1 && new Set(h.map(x => x.price)).size > 1) severalOptions++; // moved, but maybe only because a size sold out
-      const b = t ? badgeFor(i, h, t.first_seen, Date.now(), v) : null;
-      if (t && t.first_seen) maxDays = Math.max(maxDays, Math.floor((Date.now() - Date.parse(t.first_seen)) / DAY));
-      return { shop: i.shop, name: i.name, price: i.price, total: i.total, arrivesLabel: i.arrivesLabel, url: i.url, priceRows: h.length, badge: b ? b.text : null, badgeKind: b ? b.kind : null };
-    });
+  async run({ env, q, probe }) {
+    const m = await badgeSearch(env, q);
+    if (!m.out) return { ...m.res, verdict: m.res.error || m.res.verdict };
+    // The probe: one search where real price falls are known to exist, so trials show the badges themselves.
+    const pq = probe !== undefined ? probe : PROBES[new Date().getUTCHours() % PROBES.length];
+    let p = null;
+    if (pq && pq !== String(q || '').toLowerCase().trim()) {
+      try {
+        const c = await badgeSearch(env, pq);
+        if (c.out) { const b = c.out.filter(o => o.badge); p = { q: pq, checked: c.out.length, badged: b.length, names: b.slice(0, 3).map(o => `${o.name} at ${o.shop}, £${Number(o.price).toFixed(2)}: ${o.badge}`).join('; ') }; }
+      } catch { p = null; } // a probe failing must never fail the trial itself
+    }
+    const probeLine = !p ? '' : !p.checked ? ` Probe "${p.q}": no NoLag Direct results.`
+      : ` Probe "${p.q}": ${p.badged} of ${p.checked} results earned a badge${p.badged ? `: ${p.names}` : ''}.`;
+    const probeSummary = { probe: p ? p.q : null, probeChecked: p ? p.checked : 0, probeBadged: p ? p.badged : 0, probeBadges: p ? p.names : '' };
+    const { res, out, withHistory, maxDays, severalOptions } = m;
+    if (!out.length) return { ok: true, items: [], summary: { checked: 0, withHistory: 0, drops: 0, lowest: 0, ...probeSummary }, verdict: `No NoLag Direct results for this search, so there was nothing to badge. ${res.verdict}${probeLine}` };
     const drops = out.filter(o => o.badgeKind === 'drop'), lowest = out.filter(o => o.badgeKind === 'lowest');
     const best = drops.slice().sort((a, b) => parseFloat(b.badge.slice(1)) - parseFloat(a.badge.slice(1)))[0];
     const n = drops.length + lowest.length;
     return {
       ok: true, items: out,
-      summary: { checked: out.length, withHistory, drops: drops.length, lowest: lowest.length, badged: n, watchedDays: maxDays, skippedSeveralOptions: severalOptions },
-      verdict: n
+      summary: { checked: out.length, withHistory, drops: drops.length, lowest: lowest.length, badged: n, watchedDays: maxDays, skippedSeveralOptions: severalOptions, ...probeSummary },
+      verdict: (n
         ? `${n} of ${out.length} NoLag Direct results earned a badge from their saved prices: ${drops.length} price drop${drops.length === 1 ? '' : 's'} this week and ${lowest.length} at the lowest price seen.${best ? ` Biggest: ${best.name} at ${best.shop}, ${best.badge}.` : ''}`
-        : `None of the ${out.length} NoLag Direct results earned a badge: their prices haven't moved since NoLag started watching${maxDays ? ` (${maxDays} days at most)` : ''}, so there is nothing honest to say yet.${severalOptions ? ` (${severalOptions} with several sizes or colours did change price, but that may only be the cheapest size selling out, so they get no badge.)` : ''}`,
+        : `None of the ${out.length} NoLag Direct results earned a badge: their prices haven't moved since NoLag started watching${maxDays ? ` (${maxDays} days at most)` : ''}, so there is nothing honest to say yet.${severalOptions ? ` (${severalOptions} with several sizes or colours did change price, but that may only be the cheapest size selling out, so they get no badge.)` : ''}`) + probeLine,
     };
   },
 };
