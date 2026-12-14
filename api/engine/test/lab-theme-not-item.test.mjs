@@ -16,6 +16,13 @@ ok(themeOf('Funny Kettle Mug', ['kettle']) === 'mug', 'a kettle mug is a mug');
 ok(themeOf('Smeg Kettle Cream', ['tv']) === null, 'the searched word missing: no opinion');
 ok(themeOf('Monitor Lizard T-Shirt', ['t-shirt']) === null, 'searching t-shirt keeps t-shirts');
 ok(themeOf('Air Fryer Recipe Book', ['air', 'fryer']) === 'book', 'two-word searches work: a recipe book is not an air fryer');
+// Real names from tracked_products that the first version got wrong (checked 14 Dec, 04:00 R&D run).
+ok(themeOf('Cotton Jersey Baby Blanket, Sky Blue Hare Print', ['baby', 'blanket']) === null, '"print" is a pattern, not a poster: the blanket stays');
+ok(themeOf('Hy Liza Dog Print Waterproof Dog Coat', ['dog', 'coat']) === null, 'a dog-print dog coat is a dog coat');
+ok(themeOf('House of Games Card Game', ['board', 'game']) === null, 'a card game is a game: "game" comes again after "card"');
+ok(themeOf('Hannspree HannsNote2 e-book reader Touchscreen 64 GB', ['reader']) === null, 'an e-book reader is not a book');
+ok(themeOf('Hannspree HannsNote2 e-book reader', ['e-book', 'reader']) === null, 'searching e-book reader keeps it');
+ok(themeOf('Bullseye TV Game Show Custom Dart Shirt', ['game']) === 'shirt', 'still catches the shirt when the searched word is before it');
 ok(themeOf('Paperback Dictionary', ['card']) === null, 'whole words only');
 
 // The whole run on a small database.

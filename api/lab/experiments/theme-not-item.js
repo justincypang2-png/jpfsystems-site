@@ -10,10 +10,16 @@
 // BEFORE "dress", so a dress search keeps it; "TV ... Shirt" names it after, so a TV search drops it.
 // How: runs NoLag Direct's search (experiments/own-engine.js, unchanged) and reports which results the rule would leave out, with
 // their names, so the hourly trials show whether it only catches merchandise. Reads only NoLag's own database; costs nothing.
+// Tightened 14 Dec (04:00 R&D run) after checking the rule against real NoLag Direct names in tracked_products:
+// - "print"/"prints" removed: in shop names it is nearly always a pattern ("Baby Blanket, Floral Bunny Print", "Hy Liza Dog
+//   Print Waterproof Dog Coat", "Kids Sun Hat - Navy Leopard Print"), so it would have dropped real blankets, coats and hats.
+// - the theme word must come after the LAST searched word, not the first: "House of Games Card Game" is a game and "Dog Print
+//   Dog Coat" is a dog coat, because the searched word comes again after the theme word.
+// - a theme word glued on with a hyphen is not a theme: "Hannspree HannsNote2 e-book reader" is a reader, not a book.
 // Publishing plan (only if JP approves in HQ): the same rule joins the live NoLag Direct filter (otherThing in own-engine.js).
 import own from './own-engine.js';
 
-export const THEME = /(?<![\p{L}\p{N}])(t-?shirts?|shirts?|tees?|hoodies?|sweatshirts?|jumpers?|sweaters?|socks|pyjamas|pajamas|onesies?|costumes?|mugs?|posters?|prints?|keyrings?|keychains?|magnets?|cards?|ornaments?|baubles?|toppers?|badges?|books?|puzzles?|jigsaws?|cushions?|blankets?|bunting|banners?|wallpapers?|cufflinks|earrings?|necklaces?|pendants?|charms?)(?![\p{L}\p{N}])/gu;
+export const THEME = /(?<![\p{L}\p{N}-])(t-?shirts?|shirts?|tees?|hoodies?|sweatshirts?|jumpers?|sweaters?|socks|pyjamas|pajamas|onesies?|costumes?|mugs?|posters?|keyrings?|keychains?|magnets?|cards?|ornaments?|baubles?|toppers?|badges?|books?|puzzles?|jigsaws?|cushions?|blankets?|bunting|banners?|wallpapers?|cufflinks|earrings?|necklaces?|pendants?|charms?)(?![\p{L}\p{N}])/gu;
 const JOIN = /(?<![\p{L}\p{N}])(with|and|plus|including|inc|incl)(?![\p{L}\p{N}])|[&+]/u;
 const esc = s => s.replace(/[.*+?^${}()|[\]\\]/g, '\\$&');
 const stem = w => w.replace(/-/g, '').replace(/(?:es|s)$/, '');
@@ -24,15 +30,14 @@ export function themeOf(name, words) {
   const key = (words || []).map(w => String(w).toLowerCase()).filter(w => w.length > 1 && !/^(for|the|and|with)$/.test(w));
   if (!key.length) return null;
   const searched = new Set(key.map(stem));
-  let first = -1;
+  let last = -1; // where the last mention of any searched word starts
   for (const w of key) {
-    const m = new RegExp(`(?<![\\p{L}\\p{N}])${esc(w)}(?:e?s)?(?![\\p{L}\\p{N}])`, 'u').exec(n);
-    if (m && (first < 0 || m.index < first)) first = m.index;
+    for (const m of n.matchAll(new RegExp(`(?<![\\p{L}\\p{N}])${esc(w)}(?:e?s)?(?![\\p{L}\\p{N}])`, 'gu'))) last = Math.max(last, m.index);
   }
-  if (first < 0) return null;
+  if (last < 0) return null;
   for (const m of n.matchAll(THEME)) {
-    if (m.index <= first || searched.has(stem(m[1]))) continue;
-    if (JOIN.test(n.slice(first, m.index))) continue;
+    if (m.index <= last || searched.has(stem(m[1]))) continue;
+    if (JOIN.test(n.slice(last, m.index))) continue;
     return m[1];
   }
   return null;
