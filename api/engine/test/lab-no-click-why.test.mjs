@@ -1,0 +1,45 @@
+// Tests for the Sandbox's "why did nobody click?" check (one no-click search re-run through the live search each hour).
+import { DatabaseSync } from 'node:sqlite'; import { readFileSync } from 'node:fs';
+import exp, { look, reasonFor } from '../../lab/experiments/no-click-why.js';
+import { EXPERIMENTS } from '../../lab/experiments/index.js';
+let pass = 0, fail = 0; const ok = (c, m) => { if (c) { pass++; console.log('ok   ' + m); } else { fail++; console.log('FAIL ' + m); } };
+
+// What a shopper sees: real things versus parts, and what arrives by tomorrow.
+const P = (name, price, speed, extra = {}) => ({ name, price, speed, shop: 'Shop ' + name.length, ...extra });
+const s1 = look('ps5 dualsense controller', [P('Sony PS5 DualSense Wireless Controller White', 54.99, 'tomorrow'), P('DualSense Charging Station', 24.99, 'tomorrow'), P('Controller Silicone Skin Case', 6.99, 'later')]);
+ok(s1.results === 3 && s1.real === 1 && s1.parts === 2 && s1.fast === 1 && s1.cheapest === 54.99, 'a charging station and a skin are parts, the controller is real (searched word "controller" is not a part word) — ' + JSON.stringify(s1));
+ok(/Only 1 real result \(cheapest £54\.99\)/.test(reasonFor(s1, 2)), 'one real result: too little choice');
+ok(look('x', [P('Thing', 5, 'later', { accessory: true })]).real === 0, 'the live search\'s own accessory mark counts');
+ok(/still finds nothing/.test(reasonFor(look('calpol', []), 0)), 'nothing now: says no shop sells it yet');
+ok(/All 2 results are accessories/.test(reasonFor(look('laptop', [P('Laptop Backpack', 20, 'tomorrow'), P('Laptop Riser', 15, 'today')]), 2)), 'only parts: says so');
+ok(/none arrives today or tomorrow/.test(reasonFor(look('hair dryer', [P('Dyson Hair Dryer', 299, 'later')]), 1)), 'nothing fast: says so');
+const many = look('kettle', [P('Kettle A', 30, 'tomorrow'), P('Kettle B', 25, 'today'), P('Kettle C', 40, 'later')]);
+ok(/more than the 1 shown/.test(reasonFor(many, 1)) && /from £25\.00/.test(reasonFor(many, 1)), 'more now than was shown then: says it may already be better');
+ok(/look fine/.test(reasonFor(many, 5)), 'plenty shown then and now: the results look fine');
+
+// The whole run on a small database with a stubbed live search.
+const db = new DatabaseSync(':memory:');
+for (const s of readFileSync(new URL('../../schema.sql', import.meta.url), 'utf8').split(';').map(x => x.trim()).filter(Boolean)) db.exec(s);
+const D1 = { prepare(sql) { const st = db.prepare(sql); let a = []; return { bind(...x) { a = x; return this; }, async all() { return { results: st.all(...a) }; }, async run() { return st.run(...a); } }; } };
+const ago = h => new Date(Date.now() - h * 3600e3).toISOString();
+const ev = (type, q, results) => db.prepare('INSERT INTO events (ts, type, typed, understood, results) VALUES (?, ?, ?, ?, ?)').run(ago(5), type, q, q, results);
+const env = { DB: D1 };
+let r = await exp.run({ env, live: async () => ({ products: [] }) });
+ok(r.ok && r.summary.onList === 0 && /nothing to check/.test(r.verdict), 'empty log: nothing to check, and the live search is not called');
+ev('search', 'PS5 DualSense controller', 2); ev('search', 'ps5 dualsense  controller', 1); ev('search', 'kettle', 6); ev('click', 'kettle', null);
+let asked = [];
+const live = async path => { asked.push(path); return { products: [P('Sony PS5 DualSense Wireless Controller', 54.99, 'tomorrow'), P('PS5 Controller Charging Dock', 19.99, 'today')] }; };
+r = await exp.run({ env, live, at: new Date() });
+ok(r.ok && asked.length === 1 && /q=PS5%20DualSense%20controller/.test(asked[0]), 'asks the live search exactly once, for the no-click search (the clicked kettle is not on the list) — ' + asked[0]);
+ok(r.summary.found === 1 && r.summary.parts === 1 && r.summary.times === 2 && r.summary.shownThen === 2, 'the summary has the numbers — ' + JSON.stringify(r.summary));
+ok(/searched 2× in 7 days/.test(r.verdict) && /Only 1 real result/.test(r.verdict), 'the verdict is plain — ' + r.verdict);
+ev('search', 'calpol', 0);
+const picked = new Set();
+for (let h = 0; h < 4; h++) { const x = await exp.run({ env, live: async () => ({ products: [] }), at: new Date(Date.UTC(2026, 11, 14, h)) }); picked.add(x.summary.search); }
+ok(picked.size === 2 && picked.has('calpol'), 'takes turns by the hour, including searches that found nothing — ' + [...picked].join(', '));
+r = await exp.run({ env, live: async () => { throw new Error('down'); } });
+ok(!r.ok && /didn’t answer/.test(r.error), 'a live search failure is a failed run, not a made-up reason');
+r = await exp.run({ env: { DB: { prepare() { throw new Error('no table'); } } }, live });
+ok(!r.ok && /search log/.test(r.error), 'no search log: says so');
+ok(EXPERIMENTS['no-click-why'] === exp, 'the lab lists the experiment');
+console.log(`${pass} passed, ${fail} failed`); if (fail) process.exit(1);

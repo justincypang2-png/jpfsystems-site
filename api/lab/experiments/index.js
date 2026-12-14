@@ -10,5 +10,6 @@ import noClickList from './no-click-list.js';
 import ownEngine from './own-engine.js';
 import priceHistoryBadges from './price-history-badges.js';
 import themeNotItem from './theme-not-item.js';
+import noClickWhy from './no-click-why.js';
 
-export const EXPERIMENTS = Object.fromEntries([ebayAsia, openEveryShop, claudeWebSearch, shopPermissions, noMatchRescue, webgainsBoxFeed, noClickList, ownEngine, priceHistoryBadges, themeNotItem].map(e => [e.id, e]));
+export const EXPERIMENTS = Object.fromEntries([ebayAsia, openEveryShop, claudeWebSearch, shopPermissions, noMatchRescue, webgainsBoxFeed, noClickList, ownEngine, priceHistoryBadges, themeNotItem, noClickWhy].map(e => [e.id, e]));
