@@ -19,6 +19,10 @@ ok(badgeFor({ price: 20, shopId: 'x' }, [{ ts: at(2), price: 21 }, { ts: at(1), 
 ok(badgeFor({ price: 24, shopId: 'x', vatAdded: true }, [{ ts: at(5), price: 25 }, { ts: at(1), price: 20 }], at(9), now)?.kind === 'drop', 'saved prices get the same VAT the own engine added (25 → £30 with VAT, now £24)');
 ok(badgeFor({ price: 85.95, shopId: 'x' }, [{ ts: at(5), price: 94.5 }, { ts: at(0), price: 85.95 }], at(9), now, 4) === null, 'several sizes or colours: no badge, since the cheapest size may simply have come back in stock');
 ok(badgeFor({ price: 85.95, shopId: 'x' }, [{ ts: at(5), price: 94.5 }, { ts: at(0), price: 85.95 }], at(9), now, 1)?.kind === 'drop', 'the same fall on a one-version product is a real drop');
+// Rows are saved only when a price changes (08:35 R&D run, 14 Dec): a price saved 8 days ago that held until 4 days ago was in force this week.
+const held = badgeFor({ price: 43.75, shopId: 'x' }, [{ ts: at(8), price: 46.95 }, { ts: at(4), price: 43.75 }], at(8), now);
+ok(held && held.kind === 'drop' && held.save === 3.2 && /^£3\.20 less than on /.test(held.text), 'a price saved before the week but still in force during it counts as this week’s — ' + JSON.stringify(held));
+ok(badgeFor({ price: 43.75, shopId: 'x' }, [{ ts: at(12), price: 46.95 }, { ts: at(9), price: 43.75 }], at(12), now)?.kind === 'lowest', 'a fall more than a week ago is still only “lowest”, not a drop');
 
 // The whole run on a small database.
 const db = new DatabaseSync(':memory:');

@@ -30,8 +30,12 @@ export function badgeFor(item, hist, firstSeen, now = Date.now(), variants = 1) 
   if (!(cur > 0) || !prices.length) return null;
   const start = Math.min(Date.parse(firstSeen) || prices[0].t, prices[0].t);
   const days = Math.floor((now - start) / DAY);
-  // A drop in the last 7 days: compare with the highest price saved in that week before today's price.
-  const week = prices.filter(h => h.t >= now - WEEK && h.p > cur);
+  // A drop in the last 7 days: compare with the highest price in force during that week. The tracker saves a row only when the
+  // price changes (api/engine/tracker.mjs, step 4), so a price saved 8 days ago that held until 3 days ago was still the price
+  // this week: the saved row before the week starts counts too, if a later row inside the week replaced it. Found 14 Dec (08:35
+  // R&D run): biketart's AMPP 400S / Nano 60 set went £46.95 (saved 7 Dec) -> £43.75 (10 Dec), and from 14 Dec the old rule no
+  // longer saw the £46.95 at all, so a real £3.20 fall four days ago could never be a "drop".
+  const week = prices.filter((h, i) => (h.t >= now - WEEK || (prices[i + 1] && prices[i + 1].t >= now - WEEK)) && h.p > cur);
   if (week.length) {
     const top = week.reduce((a, b) => (b.p > a.p ? b : a));
     const save = r2(top.p - cur);
