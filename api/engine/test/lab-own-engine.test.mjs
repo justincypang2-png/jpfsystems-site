@@ -217,7 +217,9 @@ ok(wq2.summary.waitingShops === 0 && !/waiting/.test(wq2.verdict), 'a scan older
   add('uh:tscheap', 'uh', 'Trail Sock Budget', 9.5); add('gw:ts1', 'gw', 'Garden Trail Sock', 12);
   db.prepare("INSERT INTO tracker_runs (ts, shop, method, status, found) VALUES (?, 'uh', 'shopify', 'ok', 342)").run(new Date(Date.now() + 2500).toISOString());
   const ts = await own.run({ env: { DB: D1 }, q: 'trail sock' });
-  ok(ts.summary.found === 300 && ts.summary.shops === 2 && ts.items.some(i => i.name === 'Trail Sock Budget') && ts.items.some(i => i.shop === 'Garden Things' || i.shopId === 'gw'), 'with over 300 matches, the cheapest product and the smaller shop still make the cut: ' + JSON.stringify(ts.summary)); }
+  // summary.shops counts all 300 that made the cut; ts.items is only the top 15, and after Garden Things' 13:00 cut-off its sock
+  // arrives a day later and drops out of the top 15, so checking items made this test fail every afternoon (seen 13:35, 14 Dec).
+  ok(ts.summary.found === 300 && ts.summary.shops === 2 && ts.items.some(i => i.name === 'Trail Sock Budget'), 'with over 300 matches, the cheapest product and the smaller shop still make the cut: ' + JSON.stringify(ts.summary)); }
 { // Spare parts and leads made for the searched item (12 Dec 01:17 "kettle": Smeg filter and base plates, kettle leads).
   const k = ['kettle'];
   ok(otherThing('Smeg KLF03 Spout Mesh Grill Filter for KLF03 Kettle', k) && otherThing('Smeg KLF04 Variable Temperature Power Base Plate for KLF04 Kettle', k)

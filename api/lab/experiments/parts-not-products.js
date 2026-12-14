@@ -51,8 +51,12 @@ export function partOf(name, words) {
   return null;
 }
 
-export const PROBES = ['laptop', 'cordless drill', 'electric toothbrush', 'vacuum cleaner', 'watch', 'printer', 'iphone', 'monitor',
-  'ps5', 'power bank', 'smoke alarm', 'bluetooth speaker'];
+// Probes changed in the 13:35 R&D run, 14 Dec: the 13:17 trial's probe "cordless drill" had no NoLag Direct results, so that hour
+// taught nothing. A count of tracked_products names that run found none for "cordless drill", "smoke alarm" or "hoover", and only
+// 4 for "ps5", against 5,669 for "drill", 262 for "headphones" and 165 for "tablet", so those replace them. And if an hour's probe
+// still finds nothing, the next one on the list is tried once (another read of NoLag's own database, still no outside calls).
+export const PROBES = ['laptop', 'drill', 'electric toothbrush', 'vacuum cleaner', 'watch', 'printer', 'iphone', 'monitor',
+  'headphones', 'power bank', 'tablet', 'bluetooth speaker'];
 
 const money = v => (v > 0 ? '£' + Number(v).toFixed(2) : '?');
 const names = list => list.slice(0, 5).map(f => `${f.name} (${f.part}, ${money(f.price)})`).join('; ');
@@ -69,17 +73,23 @@ export default {
     const flagged = notMoved.map(p => ({ name: String(p.name).slice(0, 120), shop: p.shop, price: Number(p.price) || 0, src: p.src, part: partOf(p.name, words) })).filter(p => p.part);
     const topChanges = !!(notMoved[0] && partOf(notMoved[0].name, words));
     // The probe: one part-prone search against NoLag Direct only (NoLag's own database, no outside calls).
-    const pq = probe !== undefined ? probe : PROBES[at.getUTCHours() % PROBES.length];
-    let p = null;
-    if (pq && pq !== String(q || '').toLowerCase().trim()) {
+    const qq = String(q || '').toLowerCase().trim();
+    const tryProbe = async pq => {
+      if (!pq || pq === qq) return null;
       try {
         const r = await own.run({ env, q: pq });
-        if (r.ok) {
-          const items = r.items || [], pw = wordsOf(pq);
-          const pf = items.map(i => ({ name: String(i.name).slice(0, 120), price: Number(i.total) || 0, part: partOf(i.name, pw) })).filter(i => i.part);
-          p = { q: pq, checked: items.length, flagged: pf.length, names: names(pf) };
-        }
-      } catch { p = null; } // a probe failing must never fail the trial itself
+        if (!r.ok) return null;
+        const items = r.items || [], pw = wordsOf(pq);
+        const pf = items.map(i => ({ name: String(i.name).slice(0, 120), price: Number(i.total) || 0, part: partOf(i.name, pw) })).filter(i => i.part);
+        return { q: pq, checked: items.length, flagged: pf.length, names: names(pf) };
+      } catch { return null; } // a probe failing must never fail the trial itself
+    };
+    let p;
+    if (probe !== undefined) p = await tryProbe(probe);
+    else {
+      const h = at.getUTCHours() % PROBES.length;
+      p = await tryProbe(PROBES[h]);
+      if (!p || !p.checked) p = (await tryProbe(PROBES[(h + 1) % PROBES.length])) || p; // one fallback when the hour's probe found nothing
     }
     const probeLine = !p ? '' : !p.checked ? ` Probe "${p.q}": no NoLag Direct results.`
       : ` Probe "${p.q}" (NoLag Direct): ${p.flagged} of ${p.checked} read as spare parts${p.flagged ? `: ${p.names}` : ''}.`;

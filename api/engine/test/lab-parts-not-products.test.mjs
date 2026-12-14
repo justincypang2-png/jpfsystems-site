@@ -56,5 +56,12 @@ ok(!r.ok && /didn’t answer/.test(r.error), 'a live search failure is a failed 
 r = await exp.run({ env, q: 'laptop', live: async () => ({ products: [] }), probe: 'laptop' });
 ok(r.ok && r.summary.probe === null && /found nothing/.test(r.verdict), 'no probe when it is the same search; nothing found says so');
 ok(PROBES.length >= 6 && PROBES.every(x => typeof x === 'string' && x), 'there is a list of probe searches');
+// 13:35 R&D run, 14 Dec: when the hour's probe finds nothing in NoLag Direct, the next probe on the list is tried once.
+{
+  const h = PROBES.indexOf('laptop'), at = new Date(Date.UTC(2026, 11, 14, (h - 1 + PROBES.length) % PROBES.length, 17));
+  r = await exp.run({ env, q: 'kettle', live: async () => ({ products: [] }), at });
+  ok(r.ok && PROBES[(h - 1 + PROBES.length) % PROBES.length] !== 'laptop' && r.summary.probe === 'laptop' && r.summary.probeChecked === 2, 'an empty probe falls back to the next one — ' + JSON.stringify(r.summary));
+}
+ok(!PROBES.includes('cordless drill') && !PROBES.includes('smoke alarm'), 'probes with no NoLag Direct results were replaced');
 ok(EXPERIMENTS['parts-not-products'] === exp, 'the lab lists the experiment');
 console.log(`${pass} passed, ${fail} failed`); if (fail) process.exit(1);
