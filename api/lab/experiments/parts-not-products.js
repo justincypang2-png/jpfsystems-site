@@ -22,7 +22,14 @@ const PART = '(keyboards?|keycaps|batter(?:y|ies)|screens?|fans?|speakers?|memor
 const B = '(?<![\\p{L}\\p{N}])', E = '(?![\\p{L}\\p{N}])';
 // "included"/"incl" added in the 16:35 R&D run, 14 Dec: the 16:17 "hair dryer" trial flagged "2200W Pro Hair Dryer Concentrator
 // Nozzle Included for Home Salon Hair Styling" (£10.99), a hair dryer that comes with a nozzle, not a nozzle.
-const NOT_A_PART_AFTER = /^\s*(pack|packs|powered|operated|backup|life|included|incl|inc)(?![\p{L}\p{N}])/u; // "battery pack", "battery powered", "batteries included"
+const NOT_A_PART_AFTER = /^\s*(powered|operated|backup|life|included|incl|inc)(?![\p{L}\p{N}])/u; // "battery powered", "batteries included"
+// "pack" moved out of that list in the 19:35 R&D run, 14 Dec. A check of real NoLag Direct names that run found camera batteries
+// the rule let through because they say "pack": "Fujifilm NP-W126S Rechargeable Camera Battery Pack" and "PRAKTICA NP-45
+// Rechargeable Battery Pack for WP240 Z250 Z212 & Fuji Cameras". A battery pack is only the thing itself when the searched word
+// before it is about portable power ("Power Bank Battery Pack", "Portable Battery Pack" for "portable charger"), so only then is
+// it kept; a battery pack *for* something (rule b) is always a part.
+const PACK_AFTER = /^\s*packs?(?![\p{L}\p{N}])/u;
+const POWER_WORDS = /^(power|bank|portable|charger|chargers|usb|external|mobile|phone|phones)$/;
 const esc = s => s.replace(/[.*+?^${}()|[\]\\]/g, '\\$&');
 const same = (a, b) => a === b || a + 's' === b || b + 's' === a || a + 'es' === b || b + 'es' === a || a.replace(/y$/, 'ies') === b || b.replace(/y$/, 'ies') === a;
 export const wordsOf = q => String(q || '').toLowerCase().split(/[^\p{L}\p{N}]+/u).filter(w => w.length > 1);
@@ -55,6 +62,7 @@ export function partOf(name, words) {
   for (const k of key) {
     for (const m of n.matchAll(new RegExp(`${B}${esc(k)}(?:e?s)?\\s+${PART}${E}`, 'gu'))) {
       const end = m.index + m[0].length;
+      if (PACK_AFTER.test(n.slice(end)) && POWER_WORDS.test(k)) continue; // "Power Bank Battery Pack" is a power bank
       if (ok(m[1], end) && !namedAgain(n.slice(end))) return m[1];
     }
   }

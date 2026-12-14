@@ -33,6 +33,12 @@ ok(partOf('Hair Dryer Nozzle Attachment Universal for Dyson Hair Dryer', ['hair'
 ok(partOf('Laptop Battery for Dell Latitude Laptop', L) === 'battery', 'a repeat after "for" keeps it a part');
 ok(partOf('Electric Toothbrush Heads Fit For Oral B Electric Toothbrush', ['electric', 'toothbrush']) === 'heads', 'a repeat after "fit for" keeps it a part');
 ok(partOf('AA Batteries Included', ['aa']) === null, '"batteries included" is not a part');
+// Real NoLag Direct names checked in the 19:35 R&D run, 14 Dec: a camera battery that says "pack" is still a battery.
+ok(partOf('Fujifilm NP-W126S Rechargeable Camera Battery Pack', ['camera']) === 'battery', 'a camera battery pack is not a camera');
+ok(partOf('PRAKTICA NP-45 Rechargeable Battery Pack for WP240 Z250 Z212 & Fuji Cameras', ['camera']) === 'battery', 'a battery pack "for" cameras is a part');
+ok(partOf('Anker 10000mAh Portable Battery Pack', ['portable', 'charger']) === null, 'a portable battery pack is the thing for "portable charger"');
+ok(partOf('Panasonic Lumix DC-TZ99 Super Zoom Digital Camera, 4K Ultra HD, 20.3MP, 30x Optical Zoom, Wi-Fi, Bluetooth, 3” LCD Tiltable Touch Screen, Black', ['camera']) === null, 'a camera listing its LCD screen stays');
+ok(partOf('Reolink Go Series 2K Battery 4G LTE Outdoor Security Camera with Solar Panel', ['camera']) === null, 'a battery camera stays');
 ok(partOf('', L) === null && partOf('Laptop Battery', []) === null, 'empty name or search: nothing');
 
 // The whole run with a stubbed live search and a small NoLag Direct database for the probe.
