@@ -683,6 +683,10 @@
      The gap replaces a left margin, which sat on the wrong side in Arabic and jammed the two prices together. */
   .pprice{display:flex;flex-wrap:wrap;align-items:baseline;column-gap:6px}
   .pprice s{margin-left:0}
+  /* Long names stay inside the card: an eBay seller name with no spaces ran out past the card edge and was cut off.
+     On phones the product name gets 4 lines, not 3: in a 2-column card 3 lines showed only about six words ("Russell Hobbs 26051 Honeycomb Rapid Boil…"). */
+  .pname,.pshop,.pbuy,.pick .s,.srow h3{overflow-wrap:anywhere}
+  @media(max-width:520px){ .pname{-webkit-line-clamp:4} }
   @media(prefers-reduced-motion:reduce){html{scroll-behavior:auto}}
 </style>
 </head>
