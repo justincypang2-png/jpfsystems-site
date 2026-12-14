@@ -12,6 +12,11 @@
 // (speed 'later', e.g. an eBay seller's estimate of 3 days) needs faster shops, while a result with NO KNOWN DATE (speed
 // 'unknown', e.g. a feed shop whose delivery NoLag hasn't checked) needs its delivery details checked. So the reason now says
 // which, with counts, and which sources the real results came from (eBay, feeds, NoLag Direct...).
+// Improved in the 15:35 R&D run, 14 Dec: the 15:17 run checked "laptop GTX1050 graphics card" and the live search found
+// nothing, so the reason could only say "no shop NoLag reads sells it yet". That may be wrong: a long, exact search can find
+// nothing while a shorter one finds plenty. So when the search finds nothing and has two or more words, the lab asks the live
+// search ONE more time with its last two words (or last word) — in English the thing itself usually comes last ("graphics
+// card") — and says whether that finds real results. At most two live calls an hour, still costing nothing.
 // Publishing plan: HQ's "Searches nobody clicked" box gets the reason next to each search. Nothing changes on the public site.
 import { cleanText, isAccessory, wordsOf, r2 } from './lib.js';
 import { buildList } from './no-click-list.js';
@@ -46,9 +51,21 @@ export function look(q, products) {
     cheapest: cheapest(real), cheapestFast: cheapest(fast) };
 }
 
+// The shorter search to try when the whole search finds nothing: its last two words (last word if it has only two), or null.
+export function shorterSearch(q) {
+  const w = String(q || '').trim().split(/\s+/).filter(Boolean);
+  if (w.length < 2) return null;
+  return w.slice(w.length >= 3 ? -2 : -1).join(' ');
+}
+
 // One plain likely reason, most serious first. shown = the most results the shopper actually saw that week.
-export function reasonFor(s, shown) {
-  if (!s.results) return 'The live search still finds nothing for it, so no shop NoLag reads sells it yet.';
+// shorter = { q, real, fast } when a shorter search was tried because the whole one found nothing.
+export function reasonFor(s, shown, shorter) {
+  if (!s.results) {
+    if (shorter && shorter.real) return `The live search still finds nothing for it, but the shorter “${shorter.q}” finds ${shorter.real} real result${shorter.real === 1 ? '' : 's'} (${shorter.fast} by tomorrow), so the search is too exact for the shops NoLag reads: matching fewer of the words would help.`;
+    if (shorter) return `The live search still finds nothing for it, nor for the shorter “${shorter.q}”, so no shop NoLag reads sells it yet.`;
+    return 'The live search still finds nothing for it, so no shop NoLag reads sells it yet.';
+  }
   if (!s.real) return `All ${s.results} results are accessories or parts, not the thing itself.`;
   if (!s.fast) {
     const head = `${s.real} real result${s.real === 1 ? '' : 's'}${s.from ? ` (${s.from})` : ''}, but none arrives today or tomorrow, which is what NoLag promises`;
@@ -83,7 +100,17 @@ export default {
     let res = null;
     try { res = live ? await live('/search?q=' + encodeURIComponent(pick.search)) : null; } catch { res = null; }
     if (!res || !Array.isArray(res.products)) return { ok: false, error: `The live search didn’t answer for “${pick.search}”, so the lab couldn’t say why nobody clicked.`, summary: { onList: todo.length } };
-    const seen = look(pick.search, res.products), reason = reasonFor(seen, pick.maxResults);
+    const seen = look(pick.search, res.products);
+    let shorter = null;
+    const sq = !seen.results ? shorterSearch(pick.search) : null;
+    if (sq) {
+      let r2res = null;
+      try { r2res = await live('/search?q=' + encodeURIComponent(sq)); } catch { r2res = null; }
+      // If the second call fails, say nothing about the shorter search rather than guess.
+      if (r2res && Array.isArray(r2res.products)) { const l = look(sq, r2res.products); shorter = { q: cleanText(sq, 40), real: l.real, fast: l.fast }; }
+    }
+    const reason = reasonFor(seen, pick.maxResults, shorter);
+    if (shorter) { seen.shorter = shorter.q; seen.shorterReal = shorter.real; seen.shorterFast = shorter.fast; }
     return {
       ok: true,
       checked: { search: pick.search, times: pick.times, shownThen: pick.maxResults, ...seen, reason },

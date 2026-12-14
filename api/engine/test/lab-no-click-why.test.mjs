@@ -1,6 +1,6 @@
 // Tests for the Sandbox's "why did nobody click?" check (one no-click search re-run through the live search each hour).
 import { DatabaseSync } from 'node:sqlite'; import { readFileSync } from 'node:fs';
-import exp, { look, reasonFor } from '../../lab/experiments/no-click-why.js';
+import exp, { look, reasonFor, shorterSearch } from '../../lab/experiments/no-click-why.js';
 import { EXPERIMENTS } from '../../lab/experiments/index.js';
 let pass = 0, fail = 0; const ok = (c, m) => { if (c) { pass++; console.log('ok   ' + m); } else { fail++; console.log('FAIL ' + m); } };
 
@@ -27,6 +27,10 @@ ok(!/saw at most/.test(reasonFor(mixed, 2)) && !/saw at most/.test(reasonFor(mix
 const many = look('kettle', [P('Kettle A', 30, 'tomorrow'), P('Kettle B', 25, 'today'), P('Kettle C', 40, 'later')]);
 ok(/more than the 1 shown/.test(reasonFor(many, 1)) && /from £25\.00/.test(reasonFor(many, 1)), 'more now than was shown then: says it may already be better');
 ok(/look fine/.test(reasonFor(many, 5)), 'plenty shown then and now: the results look fine');
+// Nothing found for a long search: try its last words once (15:35 run, 14 Dec, "laptop GTX1050 graphics card").
+ok(shorterSearch('laptop GTX1050 graphics card') === 'graphics card' && shorterSearch('hair dryer') === 'dryer' && shorterSearch('calpol') === null, 'the shorter search is the last two words, or the last word');
+ok(/shorter “graphics card” finds 3 real results \(1 by tomorrow\)/.test(reasonFor(look('x', []), 0, { q: 'graphics card', real: 3, fast: 1 })), 'shorter search finds things: says the search is too exact');
+ok(/nor for the shorter “graphics card”/.test(reasonFor(look('x', []), 0, { q: 'graphics card', real: 0, fast: 0 })), 'shorter search finds nothing too: says so');
 
 // The whole run on a small database with a stubbed live search.
 const db = new DatabaseSync(':memory:');
@@ -48,6 +52,13 @@ ev('search', 'calpol', 0);
 const picked = new Set();
 for (let h = 0; h < 4; h++) { const x = await exp.run({ env, live: async () => ({ products: [] }), at: new Date(Date.UTC(2026, 11, 14, h)) }); picked.add(x.summary.search); }
 ok(picked.size === 2 && picked.has('calpol'), 'takes turns by the hour, including searches that found nothing — ' + [...picked].join(', '));
+ev('search', 'laptop GTX1050 graphics card', 0);
+const asked2 = [];
+const liveG = async path => { asked2.push(path); return /GTX1050/.test(path) ? { products: [] } : { products: [P('Nvidia Graphics Card 8GB', 199, 'tomorrow'), P('Graphics Card Riser Cable', 12, 'later')] }; };
+let g = null;
+for (let h = 0; h < 6 && !g; h++) { const x = await exp.run({ env, live: liveG, at: new Date(Date.UTC(2026, 11, 14, h)) }); if (/GTX1050/.test(x.summary.search || '')) g = x; }
+ok(g && g.ok && g.summary.shorter === 'graphics card' && g.summary.shorterReal === 1 && /too exact/.test(g.verdict), 'a long search with nothing found gets one shorter try — ' + (g && g.verdict));
+ok(asked2.filter(a => /q=graphics%20card$/.test(a)).length === 1, 'the shorter search is asked once — ' + asked2.join(' | '));
 r = await exp.run({ env, live: async () => { throw new Error('down'); } });
 ok(!r.ok && /didn’t answer/.test(r.error), 'a live search failure is a failed run, not a made-up reason');
 r = await exp.run({ env: { DB: { prepare() { throw new Error('no table'); } } }, live });
