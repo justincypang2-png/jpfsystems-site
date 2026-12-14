@@ -17,20 +17,24 @@ ok(badgeFor({ price: 20, shopId: 'x' }, [{ ts: at(9), price: 20 }], at(9), now) 
 ok(badgeFor({ price: 20, shopId: 'x' }, [{ ts: at(9), price: 25 }, { ts: at(8), price: 18 }, { ts: at(1), price: 20 }], at(9), now)?.kind !== 'lowest', 'not “lowest” when it was cheaper before');
 ok(badgeFor({ price: 20, shopId: 'x' }, [{ ts: at(2), price: 21 }, { ts: at(1), price: 20 }], at(2), now) === null, 'fewer than 3 days of watching: no “lowest” badge, and a tiny drop is no badge either');
 ok(badgeFor({ price: 24, shopId: 'x', vatAdded: true }, [{ ts: at(5), price: 25 }, { ts: at(1), price: 20 }], at(9), now)?.kind === 'drop', 'saved prices get the same VAT the own engine added (25 → £30 with VAT, now £24)');
+ok(badgeFor({ price: 85.95, shopId: 'x' }, [{ ts: at(5), price: 94.5 }, { ts: at(0), price: 85.95 }], at(9), now, 4) === null, 'several sizes or colours: no badge, since the cheapest size may simply have come back in stock');
+ok(badgeFor({ price: 85.95, shopId: 'x' }, [{ ts: at(5), price: 94.5 }, { ts: at(0), price: 85.95 }], at(9), now, 1)?.kind === 'drop', 'the same fall on a one-version product is a real drop');
 
 // The whole run on a small database.
 const db = new DatabaseSync(':memory:');
 for (const s of readFileSync(new URL('../../schema.sql', import.meta.url), 'utf8').split(';').map(x => x.trim()).filter(Boolean)) db.exec(s);
 const D1 = { prepare(sql) { const st = db.prepare(sql); let a = []; return { bind(...x) { a = x; return this; }, async all() { return { results: st.all(...a) }; }, async run() { return st.run(...a); } }; } };
 db.prepare("INSERT INTO shop_routes (id, name, site, delivery, cutoff, fee) VALUES ('uh', 'Umbrella Heaven', 'https://uh.test', 'next_day', '14:00', '£4.95')").run();
-const add = (id, name, price) => db.prepare('INSERT INTO tracked_products (id, shop, name, price, stock, url, first_seen, last_seen) VALUES (?, ?, ?, ?, ?, ?, ?, ?)').run(id, 'uh', name, price, 'in', 'https://uh.test/p/' + id, at(8), at(0));
-add('uh:1', 'Golf umbrella', 29.99); add('uh:2', 'Compact umbrella', 15);
+const add = (id, name, price, v = 1) => db.prepare('INSERT INTO tracked_products (id, shop, name, price, stock, url, first_seen, last_seen, variants) VALUES (?, ?, ?, ?, ?, ?, ?, ?, ?)').run(id, 'uh', name, price, 'in', 'https://uh.test/p/' + id, at(8), at(0), v);
+add('uh:1', 'Golf umbrella', 29.99); add('uh:2', 'Compact umbrella', 15); add('uh:3', 'Umbrella hat in 3 colours', 9, 3);
 db.prepare("INSERT INTO tracker_runs (ts, shop, method, status, found) VALUES (?, 'uh', 'shopify', 'ok', 2)").run(at(0));
 db.prepare('INSERT INTO tracked_prices (pid, ts, price, stock) VALUES (?, ?, ?, ?), (?, ?, ?, ?), (?, ?, ?, ?)').run('uh:1', at(5), 34.99, 'in', 'uh:1', at(0), 29.99, 'in', 'uh:2', at(8), 15, 'in');
+db.prepare('INSERT INTO tracked_prices (pid, ts, price, stock) VALUES (?, ?, ?, ?), (?, ?, ?, ?)').run('uh:3', at(5), 12, 'in', 'uh:3', at(0), 9, 'in');
 const r = await exp.run({ env: { DB: D1 }, q: 'umbrella' });
-const golf = r.items.find(i => i.name === 'Golf umbrella'), compact = r.items.find(i => i.name === 'Compact umbrella');
+const golf = r.items.find(i => i.name === 'Golf umbrella'), compact = r.items.find(i => i.name === 'Compact umbrella'), hat = r.items.find(i => /hat/.test(i.name));
 ok(r.ok && golf && /^£5\.00 less than on /.test(golf.badge) && compact && compact.badge === null, 'a real run badges the umbrella whose price fell and leaves the unchanged one alone — ' + JSON.stringify(r.summary));
-ok(r.summary.checked === 2 && r.summary.withHistory === 2 && r.summary.badged === 1 && /1 of 2 NoLag Direct results earned a badge/.test(r.verdict), 'the summary counts results, histories and badges plainly');
+ok(hat && hat.badge === null && r.summary.skippedSeveralOptions === 1, 'the umbrella hat in 3 colours fell from £12 to £9 but gets no badge, and is counted as skipped');
+ok(r.summary.checked === 3 && r.summary.withHistory === 3 && r.summary.badged === 1 && /1 of 3 NoLag Direct results earned a badge/.test(r.verdict), 'the summary counts results, histories and badges plainly');
 const none = await exp.run({ env: { DB: D1 }, q: 'kettle' });
 ok(none.ok && none.items.length === 0 && /nothing to badge/.test(none.verdict), 'no results: says there was nothing to badge');
 ok(EXPERIMENTS['price-history-badges'] === exp, 'the lab lists the experiment');

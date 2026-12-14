@@ -7,6 +7,11 @@
 //   - "£X less than on <day>" when the price fell in the last 7 days (at least £1 and 5%, so pennies don't count);
 //   - "Lowest price since <day>" when today's price is the lowest NoLag has seen AND it was higher before, after at least 3 days of
 //     watching (a price that never moved, or moved by pennies, earns no badge: "lowest" would be true but meaningless).
+// Only for products sold in one version (one size, one colour). The tracker saves a product's cheapest option that can be bought
+// (api/engine/tracker.mjs, line 27), so for a jacket in five sizes the saved "price" jumps when the cheapest size sells out and
+// falls back when it returns: no price changed. A check on 14 Dec (05:45 UTC) found 4,928 tracked products whose latest price is
+// at least £1 and 5% under their highest, and 2,709 of them (55%) have several options, e.g. a biketart waterproof jacket going
+// £85.95 -> £94.50 on 10 Dec. Calling those "£X less" could be untrue, so they get no badge until per-option prices are saved.
 // No urgency, no "hurry", no guessing beyond what was saved. It reads only NoLag's own database, so it costs nothing.
 // Publishing plan (only if JP approves in HQ): the same badges show on NoLag Direct results in live search, in small plain text.
 import own from './own-engine.js';
@@ -17,7 +22,8 @@ const dayLabel = iso => new Date(iso).toLocaleDateString('en-GB', { weekday: 'sh
 
 // item: an own-engine result { price, shopId }; hist: [{ ts, price }] oldest first, as saved (before any VAT fix); firstSeen: ISO.
 // Pure, so the rules can be tested on their own.
-export function badgeFor(item, hist, firstSeen, now = Date.now()) {
+export function badgeFor(item, hist, firstSeen, now = Date.now(), variants = 1) {
+  if (variants > 1) return null; // the saved price may be a different size or colour from day to day (see the top of this file)
   const k = item.vatAdded ? 1.2 : 1; // the own engine added the VAT a few shops' pages leave out; saved prices are as read
   const prices = (hist || []).filter(h => h.price > 0).map(h => ({ t: Date.parse(h.ts), p: r2(h.price * k) })).filter(h => h.t <= now);
   const cur = item.price;
@@ -47,18 +53,20 @@ export default {
     if (!items.length) return { ok: true, items: [], summary: { checked: 0, withHistory: 0, drops: 0, lowest: 0 }, verdict: `No NoLag Direct results for this search, so there was nothing to badge. ${res.verdict}` };
     // Find the tracked product ids: by shop (indexed) and link. One read.
     const shops = [...new Set(items.map(i => i.shopId))], urls = items.map(i => i.url);
-    const ids = (await env.DB.prepare(`SELECT id, shop, url, first_seen FROM tracked_products WHERE shop IN (SELECT value FROM json_each(?)) AND url IN (SELECT value FROM json_each(?))`)
+    const ids = (await env.DB.prepare(`SELECT id, shop, url, first_seen, variants FROM tracked_products WHERE shop IN (SELECT value FROM json_each(?)) AND url IN (SELECT value FROM json_each(?))`)
       .bind(JSON.stringify(shops), JSON.stringify(urls)).all()).results || [];
     const byKey = new Map(ids.map(r => [r.shop + '|' + r.url, r]));
     const pids = ids.map(r => r.id);
     const rows = pids.length ? (await env.DB.prepare('SELECT pid, ts, price FROM tracked_prices WHERE pid IN (SELECT value FROM json_each(?)) ORDER BY pid, ts')
       .bind(JSON.stringify(pids)).all()).results || [] : [];
     const hist = new Map(); for (const r of rows) { if (!hist.has(r.pid)) hist.set(r.pid, []); hist.get(r.pid).push(r); }
-    let withHistory = 0, maxDays = 0;
+    let withHistory = 0, maxDays = 0, severalOptions = 0;
     const out = items.map(i => {
       const t = byKey.get(i.shopId + '|' + i.url); const h = t ? hist.get(t.id) || [] : [];
       if (h.length) withHistory++;
-      const b = t ? badgeFor(i, h, t.first_seen) : null;
+      const v = t ? Number(t.variants) || 1 : 1;
+      if (v > 1 && new Set(h.map(x => x.price)).size > 1) severalOptions++; // moved, but maybe only because a size sold out
+      const b = t ? badgeFor(i, h, t.first_seen, Date.now(), v) : null;
       if (t && t.first_seen) maxDays = Math.max(maxDays, Math.floor((Date.now() - Date.parse(t.first_seen)) / DAY));
       return { shop: i.shop, name: i.name, price: i.price, total: i.total, arrivesLabel: i.arrivesLabel, url: i.url, priceRows: h.length, badge: b ? b.text : null, badgeKind: b ? b.kind : null };
     });
@@ -67,10 +75,10 @@ export default {
     const n = drops.length + lowest.length;
     return {
       ok: true, items: out,
-      summary: { checked: out.length, withHistory, drops: drops.length, lowest: lowest.length, badged: n, watchedDays: maxDays },
+      summary: { checked: out.length, withHistory, drops: drops.length, lowest: lowest.length, badged: n, watchedDays: maxDays, skippedSeveralOptions: severalOptions },
       verdict: n
         ? `${n} of ${out.length} NoLag Direct results earned a badge from their saved prices: ${drops.length} price drop${drops.length === 1 ? '' : 's'} this week and ${lowest.length} at the lowest price seen.${best ? ` Biggest: ${best.name} at ${best.shop}, ${best.badge}.` : ''}`
-        : `None of the ${out.length} NoLag Direct results earned a badge: their prices haven't moved since NoLag started watching${maxDays ? ` (${maxDays} days at most)` : ''}, so there is nothing honest to say yet.`,
+        : `None of the ${out.length} NoLag Direct results earned a badge: their prices haven't moved since NoLag started watching${maxDays ? ` (${maxDays} days at most)` : ''}, so there is nothing honest to say yet.${severalOptions ? ` (${severalOptions} with several sizes or colours did change price, but that may only be the cheapest size selling out, so they get no badge.)` : ''}`,
     };
   },
 };
