@@ -8,5 +8,6 @@ import noMatchRescue from './no-match-rescue.js';
 import webgainsBoxFeed from './webgains-box-feed.js';
 import noClickList from './no-click-list.js';
 import ownEngine from './own-engine.js';
+import priceHistoryBadges from './price-history-badges.js';
 
-export const EXPERIMENTS = Object.fromEntries([ebayAsia, openEveryShop, claudeWebSearch, shopPermissions, noMatchRescue, webgainsBoxFeed, noClickList, ownEngine].map(e => [e.id, e]));
+export const EXPERIMENTS = Object.fromEntries([ebayAsia, openEveryShop, claudeWebSearch, shopPermissions, noMatchRescue, webgainsBoxFeed, noClickList, ownEngine, priceHistoryBadges].map(e => [e.id, e]));

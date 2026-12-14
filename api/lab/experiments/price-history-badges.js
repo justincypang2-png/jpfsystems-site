@@ -1,0 +1,76 @@
+// Experiment: price-history badges on NoLag Direct results ("Lowest price since 7 Dec", "£8 less than last week").
+// Why: JP asked on 14 Dec (00:03) to take ideas from price.com.hk and booking.com; price history is their signature feature, and
+// NoLag already holds it: the daily tracker has saved 151,409 price rows since 7 Dec 2026 (tracked_prices, read 14 Dec 00:50 UTC),
+// unused by shoppers so far.
+// How: runs the own engine's search (experiments/own-engine.js, unchanged), finds each result's tracked product by shop and link,
+// reads that product's saved prices, and gives a badge only when the history really shows it:
+//   - "£X less than on <day>" when the price fell in the last 7 days (at least £1 and 5%, so pennies don't count);
+//   - "Lowest price since <day>" when today's price is the lowest NoLag has seen AND it was higher before, after at least 3 days of
+//     watching (a price that never moved, or moved by pennies, earns no badge: "lowest" would be true but meaningless).
+// No urgency, no "hurry", no guessing beyond what was saved. It reads only NoLag's own database, so it costs nothing.
+// Publishing plan (only if JP approves in HQ): the same badges show on NoLag Direct results in live search, in small plain text.
+import own from './own-engine.js';
+import { r2 } from './lib.js';
+
+const DAY = 864e5, WEEK = 7 * DAY, MIN_WATCH_DAYS = 3;
+const dayLabel = iso => new Date(iso).toLocaleDateString('en-GB', { weekday: 'short', day: 'numeric', month: 'short', timeZone: 'Europe/London' });
+
+// item: an own-engine result { price, shopId }; hist: [{ ts, price }] oldest first, as saved (before any VAT fix); firstSeen: ISO.
+// Pure, so the rules can be tested on their own.
+export function badgeFor(item, hist, firstSeen, now = Date.now()) {
+  const k = item.vatAdded ? 1.2 : 1; // the own engine added the VAT a few shops' pages leave out; saved prices are as read
+  const prices = (hist || []).filter(h => h.price > 0).map(h => ({ t: Date.parse(h.ts), p: r2(h.price * k) })).filter(h => h.t <= now);
+  const cur = item.price;
+  if (!(cur > 0) || !prices.length) return null;
+  const start = Math.min(Date.parse(firstSeen) || prices[0].t, prices[0].t);
+  const days = Math.floor((now - start) / DAY);
+  // A drop in the last 7 days: compare with the highest price saved in that week before today's price.
+  const week = prices.filter(h => h.t >= now - WEEK && h.p > cur);
+  if (week.length) {
+    const top = week.reduce((a, b) => (b.p > a.p ? b : a));
+    const save = r2(top.p - cur);
+    if (save >= 1 && save / top.p >= 0.05) return { kind: 'drop', save, from: top.p, text: `£${save.toFixed(2)} less than on ${dayLabel(new Date(top.t).toISOString())}`, days };
+  }
+  // Same materiality as a drop: the highest earlier price must be at least £1 and 5% above today's, or "lowest" says nothing useful.
+  const high = Math.max(...prices.map(h => h.p));
+  if (days >= MIN_WATCH_DAYS && high - cur >= 1 && (high - cur) / high >= 0.05 && prices.every(h => h.p >= cur))
+    return { kind: 'lowest', text: `Lowest price since ${dayLabel(new Date(start).toISOString())}`, days };
+  return null;
+}
+
+export default {
+  id: 'price-history-badges',
+  async run({ env, q }) {
+    const res = await own.run({ env, q });
+    if (!res.ok) return { ...res, verdict: res.error || res.verdict };
+    const items = (res.items || []).slice(0, 15);
+    if (!items.length) return { ok: true, items: [], summary: { checked: 0, withHistory: 0, drops: 0, lowest: 0 }, verdict: `No NoLag Direct results for this search, so there was nothing to badge. ${res.verdict}` };
+    // Find the tracked product ids: by shop (indexed) and link. One read.
+    const shops = [...new Set(items.map(i => i.shopId))], urls = items.map(i => i.url);
+    const ids = (await env.DB.prepare(`SELECT id, shop, url, first_seen FROM tracked_products WHERE shop IN (SELECT value FROM json_each(?)) AND url IN (SELECT value FROM json_each(?))`)
+      .bind(JSON.stringify(shops), JSON.stringify(urls)).all()).results || [];
+    const byKey = new Map(ids.map(r => [r.shop + '|' + r.url, r]));
+    const pids = ids.map(r => r.id);
+    const rows = pids.length ? (await env.DB.prepare('SELECT pid, ts, price FROM tracked_prices WHERE pid IN (SELECT value FROM json_each(?)) ORDER BY pid, ts')
+      .bind(JSON.stringify(pids)).all()).results || [] : [];
+    const hist = new Map(); for (const r of rows) { if (!hist.has(r.pid)) hist.set(r.pid, []); hist.get(r.pid).push(r); }
+    let withHistory = 0, maxDays = 0;
+    const out = items.map(i => {
+      const t = byKey.get(i.shopId + '|' + i.url); const h = t ? hist.get(t.id) || [] : [];
+      if (h.length) withHistory++;
+      const b = t ? badgeFor(i, h, t.first_seen) : null;
+      if (t && t.first_seen) maxDays = Math.max(maxDays, Math.floor((Date.now() - Date.parse(t.first_seen)) / DAY));
+      return { shop: i.shop, name: i.name, price: i.price, total: i.total, arrivesLabel: i.arrivesLabel, url: i.url, priceRows: h.length, badge: b ? b.text : null, badgeKind: b ? b.kind : null };
+    });
+    const drops = out.filter(o => o.badgeKind === 'drop'), lowest = out.filter(o => o.badgeKind === 'lowest');
+    const best = drops.slice().sort((a, b) => parseFloat(b.badge.slice(1)) - parseFloat(a.badge.slice(1)))[0];
+    const n = drops.length + lowest.length;
+    return {
+      ok: true, items: out,
+      summary: { checked: out.length, withHistory, drops: drops.length, lowest: lowest.length, badged: n, watchedDays: maxDays },
+      verdict: n
+        ? `${n} of ${out.length} NoLag Direct results earned a badge from their saved prices: ${drops.length} price drop${drops.length === 1 ? '' : 's'} this week and ${lowest.length} at the lowest price seen.${best ? ` Biggest: ${best.name} at ${best.shop}, ${best.badge}.` : ''}`
+        : `None of the ${out.length} NoLag Direct results earned a badge: their prices haven't moved since NoLag started watching${maxDays ? ` (${maxDays} days at most)` : ''}, so there is nothing honest to say yet.`,
+    };
+  },
+};
