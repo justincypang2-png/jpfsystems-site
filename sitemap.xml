@@ -1,0 +1,6 @@
+<?xml version="1.0" encoding="UTF-8"?>
+<!-- Public pages only. hq.html, engine.html, shop-stats.html, control.html and direct-test.html are private (noindex) and must never be listed here. -->
+<urlset xmlns="http://www.sitemaps.org/schemas/sitemap/0.9">
+  <url><loc>https://www.jpfsystems.co/</loc></url>
+  <url><loc>https://www.jpfsystems.co/jpf/</loc></url>
+</urlset>

@@ -1,0 +1,10 @@
+# NoLag (www.jpfsystems.co)
+# Everything may be crawled. The private pages (hq.html, engine.html, shop-stats.html,
+# control.html, direct-test.html) are kept out of search results by a
+# <meta name="robots" content="noindex, nofollow"> tag in each page. They are deliberately
+# NOT disallowed here: a crawler that is blocked from a page cannot read its noindex tag,
+# and the bare address could then still be listed.
+User-agent: *
+Disallow:
+
+Sitemap: https://www.jpfsystems.co/sitemap.xml
