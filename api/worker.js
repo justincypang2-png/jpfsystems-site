@@ -524,7 +524,10 @@ async function runChecks(env, ctx, app) {
       REG_T = 0; let reg = await registry(env), fixed;
       if (!reg) { REG = null; reg = await registry(env); fixed = reg ? 'Fetched the shop rules again' : undefined; }
       if (!reg || !(reg.services || []).length) return { status: 'fail', detail: 'The shop rules file could not be loaded from the website', fixed };
-      const today = londonNow().date, due = reg.services.filter(x => x.nextCheck && x.nextCheck <= today).map(x => x.retailer + ' ' + x.service);
+      // Due when its own next-check date has come, or when its facts were last checked over 30 days ago
+      // (approved idea #7, "Re-check shop delivery rules every month": a forgotten nextCheck must not hide stale hours).
+      const today = londonNow().date, monthAgo = new Date(Date.parse(today) - 30 * 864e5).toISOString().slice(0, 10);
+      const due = reg.services.filter(x => (x.nextCheck && x.nextCheck <= today) || (x.checked && x.checked < monthAgo)).map(x => x.retailer + ' ' + x.service);
       return due.length ? { status: 'warn', detail: `${due.length} shop rule(s) due for re-checking: ${due.join(', ')}`, fixed } : { status: 'ok', detail: `${reg.services.length} services, updated ${reg.updated}`, fixed };
     }),
     timed('ebay', async () => {

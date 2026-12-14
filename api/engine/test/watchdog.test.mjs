@@ -9,7 +9,7 @@ const D1 = {
   async batch(list) { return list.map(s => s._run()); },
 };
 const REG = JSON.parse(readFileSync(new URL('../../../data/registry.json', import.meta.url), 'utf8'));
-REG.services.forEach(s => (s.nextCheck = '2099-01-01'));
+REG.services.forEach(s => { s.nextCheck = '2099-01-01'; s.checked = new Date().toISOString().slice(0, 10); }); // fresh, so run 1 stays "ok" whatever today's date
 const days = n => new Date(Date.now() + n * 864e5).toISOString();
 const S = { tokenBroken: false, siteDown: false, tokens: 0 };
 globalThis.fetch = async (u, o = {}) => {
@@ -96,3 +96,16 @@ db.prepare("INSERT INTO checks (ts, run, name, status, detail) VALUES (?, 'deep-
 h = await health();
 ok(h.checks.length === 15 && h.checks.find(c => c.name === 'deep').label === 'Nightly deep test', 'nightly deep test appears alongside the 14 regular checks');
 ok(h.lastRun && h.lastRun < new Date(Date.now() + 1000).toISOString(), 'last run time is the 30-minute watchdog, not the nightly test');
+
+// 7) Shop rules: a service whose next-check date has come, or whose facts are over 30 days old, is flagged for re-checking
+{ const [a, b] = REG.services, keepA = { ...a }, keepB = { ...b };
+  a.nextCheck = '2000-01-01';
+  b.checked = new Date(Date.now() - 45 * 864e5).toISOString().slice(0, 10);
+  const { default: w4 } = await import('../../worker.js?reg=' + Date.now()); const j = []; await w4.scheduled({}, env, { waitUntil: p => j.push(p) }); await Promise.all(j);
+  const r = byName(await health()).registry;
+  ok(r.status === 'warn' && /^2 shop rule\(s\) due for re-checking/.test(r.detail) && r.detail.includes(a.retailer + ' ' + a.service) && r.detail.includes(b.retailer + ' ' + b.service),
+    'shop rules: a passed next-check date and a check over 30 days old are both flagged (' + r.detail + ')');
+  b.checked = new Date(Date.now() - 20 * 864e5).toISOString().slice(0, 10); a.nextCheck = '2099-01-01';
+  const { default: w5 } = await import('../../worker.js?reg2=' + Date.now()); const j2 = []; await w5.scheduled({}, env, { waitUntil: p => j2.push(p) }); await Promise.all(j2);
+  ok(byName(await health()).registry.status === 'ok', 'shop rules checked 20 days ago are not flagged');
+  Object.assign(a, keepA); Object.assign(b, keepB); }
