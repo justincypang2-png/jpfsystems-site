@@ -42,6 +42,7 @@ console.log(h.checks.map(c => `${c.status.padEnd(4)} ${c.label}: ${c.detail}${c.
 ok(h.checks.length === 14 && h.checks.find(c => c.name === 'suppliers').detail === 'No suppliers yet' && /0 live shops/.test(h.checks.find(c => c.name === 'direct').detail), 'fourteen checks recorded per run, including the supplier research, NoLag Direct and next-day gaps');
 ok(h.overall === 'ok', 'everything working: overall "ok"');
 ok(C.nextday.status === 'info' && /^(No searches checked|0 of \d+ searches \(0%\))/.test(C.nextday.detail), 'next-day gaps: information only, and the canary search (UK items by tomorrow) never counts as missing');
+ok(db.prepare('SELECT COUNT(*) AS n FROM gaps').get().n === 0, 'the watchdog’s own canary search is not written to the gaps log (it is not a shopper)');
 { const t = new Date().toISOString(), ins = db.prepare('INSERT INTO gaps (ts, q, uk_min, uk_fast_min, abroad_min, origin, n_abroad) VALUES (?, ?, ?, ?, ?, ?, ?)');
   ins.run(t, 'kettle', 20, null, 6, 'CN', 9); ins.run(t, 'kettle', 20, null, 6, 'CN', 9); ins.run(t, 'umbrella', 10, null, 7, 'CN', 9);
   ins.run(new Date(Date.now() - 2 * 864e5).toISOString(), 'lamp', 5, null, 3, 'CN', 9);

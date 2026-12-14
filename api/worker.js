@@ -230,7 +230,9 @@ const app = {
       const uk = [...groups.today, ...groups.tomorrow, ...groups.unknown, ...groups.later];
       const abroadAll = (await abroadPromise).filter(p => words.every(w => has(p.name.toLowerCase(), w)));
       const abroad = pickAbroad(abroadAll, uk, isAcc);
-      if (abroadAll.length) logGap(env, ctx, q, uk, abroad, abroadAll.length);
+      // The 30-minute watchdog's own canary searches are not shoppers: on 14 Dec ~250 of ~350 gap rows since 7 Dec were
+      // "air fryer", "hdmi cable", "kettle" and "phone case" from the watchdog, inflating the "nothing by tomorrow" figure in HQ.
+      if (abroadAll.length && url.hostname !== 'watchdog.internal') logGap(env, ctx, q, uk, abroad, abroadAll.length);
       TR.abroad.matched = abroadAll.length;
       const products = [...uk, ...abroad.items.map(p => ({ ...p, src: 'abroad' }))];
       // Nothing matched: up to 5 links to UK shops' own search pages for this kind of item (approved by JP in HQ on 13 Dec 2026,
@@ -758,7 +760,9 @@ function sourceOn(env, id) {
 let OWN_GATE = { t: 0, on: false };
 async function ownLive(env, q) {
   try {
-    if (Date.now() - OWN_GATE.t > Number(env.OWN_GATE_MS ?? 60e3)) {
+    // ">=" not ">": with OWN_GATE_MS 0 (tests) two searches in the same millisecond reused the stale "off" answer, which —
+    // not the 2.5s race — made merge.test.mjs fail about 1 run in 3 on 14 Dec ("got feeds,ebay"), even on an idle machine.
+    if (Date.now() - OWN_GATE.t >= Number(env.OWN_GATE_MS ?? 60e3)) {
       const r = await env.DB.prepare("SELECT status FROM experiments WHERE id = 'own-engine'").all();
       OWN_GATE = { t: Date.now(), on: ['approved', 'published'].includes(((r.results || [])[0] || {}).status) };
     }
