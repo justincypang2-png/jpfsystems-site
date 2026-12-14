@@ -1,0 +1,96 @@
+// Experiment: a spare part for the thing is not the thing ("Laptop Battery", "Keyboard for Lenovo laptop").
+// Why: JP's first live test (13 Dec, 23:52, "laptop") showed eBay spare parts among real laptops. The carrier words were added
+// to the accessory list that night, but part words (keyboard, battery, screen, memory...) were left out on purpose, because real
+// laptops name them too: "Acer TravelMate ... 16GB RAM, 512GB SSD", "Dell Latitude 5520 ... 15.6 Inch Full HD 1080p Screen".
+// A check of real NoLag Direct names in the 11:35 R&D run on 14 Dec (tracked_products) found both kinds side by side for "laptop":
+// "DELL 51R71 laptop spare part Battery", "BTI Replacement Laptop Battery for LENOVO T14", "Crucial 32GB DDR5 SODIMM Laptop Memory",
+// "Targus 4Vu Magnetic Privacy Screen for 14” Laptops" and "TECKNET Laptop Cooling Pad", next to real laptops listing RAM and screens.
+// Rule tried here: word ORDER tells them apart, so a part word only counts when
+//   (a) it comes straight after a searched word ("Laptop Battery", "Laptop Memory", "Toothbrush Heads", "Vacuum Cleaner Hose"), or
+//   (b) it comes before "for" and a searched word comes after that ("Privacy Screen for 14” Laptops", "Battery for Makita drill"), or
+//   (c) the name says "spare part" outright.
+// "Laptop, 16GB RAM" or "Laptop ... 1080p Screen" have other words in between, so real laptops stay. A part word that was itself
+// searched never counts ("laptop battery" keeps batteries), and "battery pack" / "battery powered" are products, not parts.
+// How: one live search per trial (the same single call no-click-why makes), and it reports which results the live engine did NOT
+// already move down that this rule would. Each trial also checks one part-prone "probe" search against NoLag Direct only (no
+// outside calls), so the evidence includes searches where parts really turn up. Costs nothing.
+// Publishing plan (only if JP approves in HQ): the same rule joins the live accessory check (isAcc in api/worker.js), so these
+// results move below the real things, like cases and cables do now. Nothing is removed.
+import own from './own-engine.js';
+
+const PART = '(keyboards?|keycaps|batter(?:y|ies)|screens?|fans?|speakers?|memory|ram|ssd|hdd|adhesive|digiti[sz]ers?|lcd|palmrests?|cool(?:er|ers|ing)|heads?|brush(?:es)?|nozzles?|hoses?|belts?|cartridges?|bulbs?|privacy)';
+const B = '(?<![\\p{L}\\p{N}])', E = '(?![\\p{L}\\p{N}])';
+const NOT_A_PART_AFTER = /^\s*(pack|packs|powered|operated|backup|life)(?![\p{L}\p{N}])/u; // "battery pack", "battery powered"
+const esc = s => s.replace(/[.*+?^${}()|[\]\\]/g, '\\$&');
+const same = (a, b) => a === b || a + 's' === b || b + 's' === a || a + 'es' === b || b + 'es' === a || a.replace(/y$/, 'ies') === b || b.replace(/y$/, 'ies') === a;
+export const wordsOf = q => String(q || '').toLowerCase().split(/[^\p{L}\p{N}]+/u).filter(w => w.length > 1);
+
+// Pure, so the rule can be tested on its own. Returns the part word ("battery") when the name reads as a part, otherwise null.
+export function partOf(name, words) {
+  const n = String(name || '').toLowerCase();
+  const key = (words || []).map(w => String(w).toLowerCase()).filter(w => w.length > 1 && !/^(for|the|and|with)$/.test(w));
+  if (!key.length) return null;
+  const searched = w => key.some(k => same(k, w));
+  const ok = (word, end) => !searched(word) && !NOT_A_PART_AFTER.test(n.slice(end));
+  // (c) said outright
+  if (/(?<![\p{L}\p{N}])spare parts?(?![\p{L}\p{N}])/u.test(n) && !key.some(k => k === 'spare' || k === 'part' || k === 'parts')) return 'spare part';
+  // (a) straight after a searched word
+  for (const k of key) {
+    for (const m of n.matchAll(new RegExp(`${B}${esc(k)}(?:e?s)?\\s+${PART}${E}`, 'gu'))) {
+      if (ok(m[1], m.index + m[0].length)) return m[1];
+    }
+  }
+  // (b) part word, then "for", then a searched word somewhere after
+  for (const m of n.matchAll(new RegExp(`${B}${PART}${E}`, 'gu'))) {
+    const end = m.index + m[0].length, rest = n.slice(end);
+    const f = rest.match(/^[^,;|]{0,40}?(?<![\p{L}\p{N}])for(?![\p{L}\p{N}])/u);
+    if (!f || !ok(m[1], end)) continue;
+    const after = rest.slice(f[0].length);
+    if (key.some(k => new RegExp(`${B}${esc(k)}(?:e?s)?${E}`, 'u').test(after))) return m[1];
+  }
+  return null;
+}
+
+export const PROBES = ['laptop', 'cordless drill', 'electric toothbrush', 'vacuum cleaner', 'watch', 'printer', 'iphone', 'monitor',
+  'ps5', 'power bank', 'smoke alarm', 'bluetooth speaker'];
+
+const money = v => (v > 0 ? '£' + Number(v).toFixed(2) : '?');
+const names = list => list.slice(0, 5).map(f => `${f.name} (${f.part}, ${money(f.price)})`).join('; ');
+
+export default {
+  id: 'parts-not-products',
+  async run({ env, q, live, probe, at = new Date() }) {
+    const words = wordsOf(q);
+    let res = null;
+    try { res = live ? await live('/search?q=' + encodeURIComponent(q)) : null; } catch { res = null; }
+    if (!res || !Array.isArray(res.products)) return { ok: false, error: `The live search didn’t answer for “${q}”, so the lab couldn’t check it for spare parts.` };
+    const all = res.products.filter(p => p && p.name);
+    const notMoved = all.filter(p => !p.accessory);
+    const flagged = notMoved.map(p => ({ name: String(p.name).slice(0, 120), shop: p.shop, price: Number(p.price) || 0, src: p.src, part: partOf(p.name, words) })).filter(p => p.part);
+    const topChanges = !!(notMoved[0] && partOf(notMoved[0].name, words));
+    // The probe: one part-prone search against NoLag Direct only (NoLag's own database, no outside calls).
+    const pq = probe !== undefined ? probe : PROBES[at.getUTCHours() % PROBES.length];
+    let p = null;
+    if (pq && pq !== String(q || '').toLowerCase().trim()) {
+      try {
+        const r = await own.run({ env, q: pq });
+        if (r.ok) {
+          const items = r.items || [], pw = wordsOf(pq);
+          const pf = items.map(i => ({ name: String(i.name).slice(0, 120), price: Number(i.total) || 0, part: partOf(i.name, pw) })).filter(i => i.part);
+          p = { q: pq, checked: items.length, flagged: pf.length, names: names(pf) };
+        }
+      } catch { p = null; } // a probe failing must never fail the trial itself
+    }
+    const probeLine = !p ? '' : !p.checked ? ` Probe "${p.q}": no NoLag Direct results.`
+      : ` Probe "${p.q}" (NoLag Direct): ${p.flagged} of ${p.checked} read as spare parts${p.flagged ? `: ${p.names}` : ''}.`;
+    return {
+      ok: true, flagged,
+      summary: { found: flagged.length, results: all.length, alreadyMovedDown: all.length - notMoved.length, checked: notMoved.length,
+        flagged: flagged.length, topChanges, flaggedNames: names(flagged),
+        probe: p ? p.q : null, probeChecked: p ? p.checked : 0, probeFlagged: p ? p.flagged : 0, probeNames: p ? p.names : '' },
+      verdict: (!all.length ? 'The live search found nothing for this search, so there was nothing to check.'
+        : !flagged.length ? `Of ${all.length} live results (${all.length - notMoved.length} already moved down as accessories), none read as a spare part for the thing; nothing would change.`
+        : `${flagged.length} of ${notMoved.length} live results the engine shows as the real thing read as spare parts${topChanges ? ', including the first one' : ''}: ${flagged.slice(0, 3).map(f => `"${f.name}" (${f.part})`).join(', ')}. They would move below the real things. Check these names: if any is the real thing, the rule is too strict.`) + probeLine,
+    };
+  },
+};

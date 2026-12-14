@@ -1,0 +1,60 @@
+// Tests for the Sandbox's "a spare part is not the thing" rule (laptop batteries, keyboards and memory in a laptop search).
+import { DatabaseSync } from 'node:sqlite'; import { readFileSync } from 'node:fs';
+import exp, { partOf, PROBES } from '../../lab/experiments/parts-not-products.js';
+import { EXPERIMENTS } from '../../lab/experiments/index.js';
+let pass = 0, fail = 0; const ok = (c, m) => { if (c) { pass++; console.log('ok   ' + m); } else { fail++; console.log('FAIL ' + m); } };
+const L = ['laptop'];
+
+// Parts, with real NoLag Direct names read from tracked_products in the 11:35 R&D run on 14 Dec.
+ok(partOf('DELL 51R71 laptop spare part Battery', L) === 'spare part', 'a "spare part" says so outright');
+ok(partOf('BTI Replacement Laptop Battery for LENOVO T14 Gen3 AMD (39Wh)', L) === 'battery', 'a laptop battery is a part');
+ok(partOf('Crucial 32GB DDR5 5600MT/s CL46 SODIMM Laptop Memory - CT32G56C46S5', L) === 'memory', 'laptop memory is a part');
+ok(partOf('Targus 4Vu Magnetic Privacy Screen for 14” Laptops (16:10)', L) === 'privacy', 'a privacy screen for laptops is a part ("for", then the searched word, plural)');
+ok(partOf('TECKNET Laptop Cooling Pad, Laptop Cooler with 9 Quiet Fans at 2600RPM', L) === 'cooling', 'a cooling pad is not a laptop');
+ok(partOf('UK Keyboard for Lenovo IdeaPad 5 Laptop', L) === 'keyboard', 'a keyboard for a laptop is a part');
+ok(partOf('Makita 18V Battery for Cordless Drill', ['cordless', 'drill']) === 'battery', 'a drill battery is not a drill');
+ok(partOf('Sustainable Toothbrush Heads, Pack of 3', ['electric', 'toothbrush']) === 'heads', 'toothbrush heads are not a toothbrush');
+ok(partOf('Vacuum Cleaner Hose 32mm', ['vacuum', 'cleaner']) === 'hose', 'a hose is not a vacuum cleaner');
+
+// Real things that name their parts, which must stay.
+ok(partOf('Acer TravelMate X X2 14 laptop (TMX214-52) - Intel Core 5, 16GB RAM, 512GB SSD, 14inch 120Hz WUXGA display, Windows 11 Pro', L) === null, 'a laptop listing its RAM and SSD stays');
+ok(partOf('PREMIUM REFURBISHED Dell Latitude 5520 Intel Core i5 1145G7 11th Gen Laptop, 15.6 Inch Full HD 1080p Screen, 16GB RAM, 256GB SSD', L) === null, 'a laptop listing its screen stays');
+ok(partOf('ASUS ProArt P16 Laptop 40.6 cm (16") Touchscreen WQUXGA 128 GB LPDDR5x-SDRAM 2 TB SSD Windows 11 Home Black QWERTY UK English', L) === null, 'touchscreen and SDRAM are not part words');
+ok(partOf('HP 15 Laptop with Backlit Keyboard', L) === null, '"with" a keyboard: still a laptop');
+ok(partOf('Makita DHP482 Cordless Drill with 2 Batteries and Charger', ['cordless', 'drill']) === null, 'a drill that comes with batteries stays');
+ok(partOf('Anker Power Bank Battery Pack 20000mAh', ['power', 'bank']) === null, 'a battery pack is a product, not a part');
+ok(partOf('FireAngel Smoke Alarm Battery Powered', ['smoke', 'alarm']) === null, '"battery powered" describes the product');
+ok(partOf('Laptop Battery 6 Cell', ['laptop', 'battery']) === null, 'a searched part word never counts');
+ok(partOf('JBL Bluetooth Speaker Flip 6', ['bluetooth', 'speaker']) === null, 'a searched speaker is the thing');
+ok(partOf('Philips Sonicare 3100 Electric Toothbrush', ['electric', 'toothbrush']) === null, 'a real toothbrush stays');
+ok(partOf('', L) === null && partOf('Laptop Battery', []) === null, 'empty name or search: nothing');
+
+// The whole run with a stubbed live search and a small NoLag Direct database for the probe.
+const db = new DatabaseSync(':memory:');
+for (const s of readFileSync(new URL('../../schema.sql', import.meta.url), 'utf8').split(';').map(x => x.trim()).filter(Boolean)) db.exec(s);
+const D1 = { prepare(sql) { const st = db.prepare(sql); let a = []; return { bind(...x) { a = x; return this; }, async all() { return { results: st.all(...a) }; }, async run() { return st.run(...a); } }; } };
+const at = d => new Date(Date.now() - d * 864e5).toISOString();
+db.prepare("INSERT INTO shop_routes (id, name, site, delivery, cutoff, fee) VALUES ('ls', 'Laptop Shop', 'https://ls.test', 'next_day', '14:00', '£3.95')").run();
+const add = (id, name, price) => db.prepare('INSERT INTO tracked_products (id, shop, name, price, stock, url, first_seen, last_seen) VALUES (?, ?, ?, ?, ?, ?, ?, ?)').run(id, 'ls', name, price, 'in', 'https://ls.test/p/' + id, at(3), at(0));
+add('ls:1', 'Lenovo IdeaPad Slim 3 Laptop 16GB RAM', 449); add('ls:2', 'BTI Laptop Battery for Dell Latitude', 59.99);
+db.prepare("INSERT INTO tracker_runs (ts, shop, method, status, found) VALUES (?, 'ls', 'shopify', 'ok', 2)").run(at(0));
+const env = { DB: D1 };
+let asked = [];
+const live = async path => { asked.push(path); return { products: [
+  { name: 'HP 15 Laptop, 8GB RAM, 256GB SSD', price: 329, src: 'amazon' },
+  { name: 'Laptop Keyboard UK Layout for HP 15', price: 12.5, src: 'ebay' },
+  { name: 'Laptop Backpack 15.6', price: 20, accessory: true }] }; };
+let r = await exp.run({ env, q: 'laptop', live, probe: '' });
+ok(r.ok && asked.length === 1 && /q=laptop$/.test(asked[0]), 'asks the live search exactly once');
+ok(r.summary.results === 3 && r.summary.alreadyMovedDown === 1 && r.summary.checked === 2 && r.summary.flagged === 1 && !r.summary.topChanges, 'counts only what the engine did not already move down — ' + JSON.stringify(r.summary));
+ok(/Laptop Keyboard UK Layout/.test(r.verdict) && /move below/.test(r.verdict), 'the verdict names the part so JP can check it — ' + r.verdict);
+r = await exp.run({ env, q: 'kettle', live: async () => ({ products: [{ name: 'Russell Hobbs Kettle', price: 30 }] }), probe: 'laptop' });
+ok(r.ok && r.summary.flagged === 0 && r.summary.probe === 'laptop' && r.summary.probeChecked === 2 && r.summary.probeFlagged === 1 && /BTI Laptop Battery/.test(r.summary.probeNames), 'the probe checks NoLag Direct and names the part — ' + JSON.stringify(r.summary));
+ok(/Probe "laptop" \(NoLag Direct\): 1 of 2/.test(r.verdict) && /nothing would change/.test(r.verdict), 'the verdict says what the probe found — ' + r.verdict);
+r = await exp.run({ env, q: 'laptop', live: async () => { throw new Error('down'); } });
+ok(!r.ok && /didn’t answer/.test(r.error), 'a live search failure is a failed run, not a made-up result');
+r = await exp.run({ env, q: 'laptop', live: async () => ({ products: [] }), probe: 'laptop' });
+ok(r.ok && r.summary.probe === null && /found nothing/.test(r.verdict), 'no probe when it is the same search; nothing found says so');
+ok(PROBES.length >= 6 && PROBES.every(x => typeof x === 'string' && x), 'there is a list of probe searches');
+ok(EXPERIMENTS['parts-not-products'] === exp, 'the lab lists the experiment');
+console.log(`${pass} passed, ${fail} failed`); if (fail) process.exit(1);
