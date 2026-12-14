@@ -16,6 +16,12 @@
 // - the theme word must come after the LAST searched word, not the first: "House of Games Card Game" is a game and "Dog Print
 //   Dog Coat" is a dog coat, because the searched word comes again after the theme word.
 // - a theme word glued on with a hyphen is not a theme: "Hannspree HannsNote2 e-book reader" is a reader, not a book.
+// Improved 14 Dec (05:35 R&D run): the hourly trials search everyday items ("slippers" 03:17, "gloves" 04:17) where merchandise
+// almost never turns up, so they could not show whether the rule works. Each trial now also checks one "probe" search from PROBES,
+// words that shops often print on other things (picked by the hour, so every probe comes round about twice a day). A one-off check
+// that run of 1,000+ real NoLag Direct names for christmas, dinosaur, unicorn, football, dog and cat found the rule dropping the
+// right things (dart shirts, cake toppers, snuggle blankets, Christmas cards) but also football socks and shirts for "football" and
+// a dog jumper for "dog": arguably not the thing searched, but borderline, so the probes report them for JP to judge.
 // Publishing plan (only if JP approves in HQ): the same rule joins the live NoLag Direct filter (otherThing in own-engine.js).
 import own from './own-engine.js';
 
@@ -43,24 +49,44 @@ export function themeOf(name, words) {
   return null;
 }
 
+export const PROBES = ['tv', 'watch', 'christmas tree', 'dinosaur', 'unicorn', 'football', 'dog bed', 'cat', 'kettle', 'game', 'air fryer', 'mouse'];
+const wordsOf = q => String(q || '').toLowerCase().split(/[^\p{L}\p{N}-]+/u).filter(Boolean);
+
+// Runs one search and splits its NoLag Direct results into kept and flagged.
+async function check(env, q) {
+  const res = await own.run({ env, q });
+  if (!res.ok) return { res };
+  const words = wordsOf(q);
+  const items = res.items || [];
+  const flagged = items.map(i => ({ name: i.name, shop: i.shop, total: i.total, theme: themeOf(i.name, words) })).filter(i => i.theme);
+  const kept = items.filter(i => !themeOf(i.name, words));
+  return { res, items, flagged, kept, topChanges: !!(items[0] && themeOf(items[0].name, words)) };
+}
+
 export default {
   id: 'theme-not-item',
-  async run({ env, q }) {
-    const res = await own.run({ env, q });
-    if (!res.ok) return { ...res, verdict: res.error || res.verdict };
-    const words = String(q || '').toLowerCase().split(/[^\p{L}\p{N}-]+/u).filter(Boolean);
-    const items = res.items || [];
-    const flagged = items.map(i => ({ name: i.name, shop: i.shop, total: i.total, theme: themeOf(i.name, words) })).filter(i => i.theme);
-    const kept = items.filter(i => !themeOf(i.name, words));
-    const topChanges = !!(items[0] && themeOf(items[0].name, words));
+  async run({ env, q, probe }) {
+    const main = await check(env, q);
+    if (!main.items) return { ...main.res, verdict: main.res.error || main.res.verdict };
+    const { res, items, flagged, kept, topChanges } = main;
     const money = v => (v > 0 ? '£' + Number(v).toFixed(2) : '?');
+    const names = list => list.slice(0, 5).map(f => `${f.name} (${f.theme}, ${money(f.total)})`).join('; ');
+    // The probe: one theme-prone search per trial, so the evidence includes searches where merchandise really turns up.
+    const pq = probe !== undefined ? probe : PROBES[new Date().getUTCHours() % PROBES.length];
+    let p = null;
+    if (pq && pq !== String(q || '').toLowerCase().trim()) {
+      try { const c = await check(env, pq); if (c.items) p = { q: pq, checked: c.items.length, flagged: c.flagged.length, names: names(c.flagged) }; }
+      catch { p = null; } // a probe failing must never fail the trial itself
+    }
+    const probeLine = !p ? '' : !p.checked ? ` Probe "${p.q}": no NoLag Direct results.`
+      : ` Probe "${p.q}": ${p.flagged} of ${p.checked} would be left out${p.flagged ? `: ${p.names}` : ''}.`;
     return {
       ok: true, items: kept, flagged,
-      summary: { checked: items.length, flagged: flagged.length, kept: kept.length, topChanges,
-        flaggedNames: flagged.slice(0, 5).map(f => `${f.name} (${f.theme}, ${money(f.total)})`).join('; ') },
-      verdict: !items.length ? `No NoLag Direct results for this search, so there was nothing to check. ${res.verdict || ''}`.trim()
+      summary: { checked: items.length, flagged: flagged.length, kept: kept.length, topChanges, flaggedNames: names(flagged),
+        probe: p ? p.q : null, probeChecked: p ? p.checked : 0, probeFlagged: p ? p.flagged : 0, probeNames: p ? p.names : '' },
+      verdict: (!items.length ? `No NoLag Direct results for this search, so there was nothing to check. ${res.verdict || ''}`.trim()
         : !flagged.length ? `None of the ${items.length} NoLag Direct results looked like a shirt, mug, poster or similar with the word printed on it; nothing would change.`
-        : `${flagged.length} of ${items.length} NoLag Direct results would be left out as merchandise rather than the thing itself${topChanges ? ', including the first result' : ''}: ${flagged.slice(0, 3).map(f => `"${f.name}" (${f.theme})`).join(', ')}. Check these names: if any is the real thing, the rule is too strict.`,
+        : `${flagged.length} of ${items.length} NoLag Direct results would be left out as merchandise rather than the thing itself${topChanges ? ', including the first result' : ''}: ${flagged.slice(0, 3).map(f => `"${f.name}" (${f.theme})`).join(', ')}. Check these names: if any is the real thing, the rule is too strict.`) + probeLine,
     };
   },
 };

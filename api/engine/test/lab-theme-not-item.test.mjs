@@ -1,6 +1,6 @@
 // Tests for the Sandbox's "theme, not the item" rule (a shirt or mug with the searched word on it is not the thing).
 import { DatabaseSync } from 'node:sqlite'; import { readFileSync } from 'node:fs';
-import exp, { themeOf } from '../../lab/experiments/theme-not-item.js';
+import exp, { themeOf, PROBES } from '../../lab/experiments/theme-not-item.js';
 import { EXPERIMENTS } from '../../lab/experiments/index.js';
 let pass = 0, fail = 0; const ok = (c, m) => { if (c) { pass++; console.log('ok   ' + m); } else { fail++; console.log('FAIL ' + m); } };
 
@@ -39,5 +39,14 @@ ok(r.ok && r.summary.checked === 2 && r.summary.flagged === 1 && r.items.length 
 ok(/1 of 2 NoLag Direct results would be left out/.test(r.verdict) && /Watch Collector Poster/.test(r.verdict), 'the verdict names what would be left out so JP can check it');
 const none = await exp.run({ env: { DB: D1 }, q: 'kettle' });
 ok(none.ok && none.items.length === 0 && /nothing to check/.test(none.verdict), 'no results: says there was nothing to check');
+// The probe (05:35 R&D run, 14 Dec): one theme-prone search per trial, reported next to the main one.
+const pr = await exp.run({ env: { DB: D1 }, q: 'kettle', probe: 'watch' });
+ok(pr.ok && pr.items.length === 0 && pr.summary.probe === 'watch' && pr.summary.probeChecked === 2 && pr.summary.probeFlagged === 1 && /Watch Collector Poster/.test(pr.summary.probeNames), 'the probe search is checked and its left-out names reported — ' + JSON.stringify(pr.summary));
+ok(/Probe "watch": 1 of 2 would be left out/.test(pr.verdict), 'the verdict says what the probe found — ' + pr.verdict);
+const same = await exp.run({ env: { DB: D1 }, q: 'watch', probe: 'watch' });
+ok(same.summary.probe === null && !/Probe/.test(same.verdict), 'no probe when it is the same search as the trial');
+const off = await exp.run({ env: { DB: D1 }, q: 'watch', probe: '' });
+ok(off.summary.flagged === 1 && off.summary.probe === null, 'the main result is unchanged without a probe');
+ok(PROBES.length >= 6 && PROBES.every(x => typeof x === 'string' && x), 'there is a list of probe searches');
 ok(EXPERIMENTS['theme-not-item'] === exp, 'the lab lists the experiment');
 console.log(`${pass} passed, ${fail} failed`); if (fail) process.exit(1);
