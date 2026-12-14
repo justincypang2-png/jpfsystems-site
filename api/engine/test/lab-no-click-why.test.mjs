@@ -13,6 +13,15 @@ ok(look('x', [P('Thing', 5, 'later', { accessory: true })]).real === 0, 'the liv
 ok(/still finds nothing/.test(reasonFor(look('calpol', []), 0)), 'nothing now: says no shop sells it yet');
 ok(/All 2 results are accessories/.test(reasonFor(look('laptop', [P('Laptop Backpack', 20, 'tomorrow'), P('Laptop Riser', 15, 'today')]), 2)), 'only parts: says so');
 ok(/none arrives today or tomorrow/.test(reasonFor(look('hair dryer', [P('Dyson Hair Dryer', 299, 'later')]), 1)), 'nothing fast: says so');
+// Slow versus no known date: two different problems with different fixes (12:35 run, 14 Dec).
+const slowOnly = look('calpol', [P('Calpol Infant 100ml', 4.38, 'later', { shop: 'eBay' }), P('Calpol Six Plus 80ml', 5.2, 'later', { shop: 'eBay' })]);
+ok(slowOnly.slow === 2 && slowOnly.noDate === 0 && slowOnly.from === 'eBay 2', 'counts slow results and where they came from — ' + JSON.stringify(slowOnly));
+ok(/all 2 take longer/.test(reasonFor(slowOnly, 2)) && /\(eBay 2\)/.test(reasonFor(slowOnly, 2)), 'all slow: says it needs a next-day shop');
+const unknown = look('hair dryer', [P('Remington Hair Dryer', 25, 'unknown', { src: 'feeds' }), P('Babyliss Hair Dryer', 30, 'unknown', { src: 'own' })]);
+ok(unknown.noDate === 2 && /doesn't know the delivery date/.test(reasonFor(unknown, 1)) && /all of them/.test(reasonFor(unknown, 1)), 'no known dates: says checking delivery would help more');
+ok(unknown.from === 'shop feeds 1, NoLag Direct 1', 'own engine results are named NoLag Direct — ' + unknown.from);
+const mixed = look('hair dryer', [P('Remington Hair Dryer', 25, 'unknown', { src: 'feeds' }), P('Babyliss Hair Dryer', 30, 'later', { shop: 'eBay seller' })]);
+ok(/1 take longer and for 1 the delivery date is unknown/.test(reasonFor(mixed, 1)) && /eBay 1/.test(mixed.from), 'mixed: says both, eBay found by shop name');
 const many = look('kettle', [P('Kettle A', 30, 'tomorrow'), P('Kettle B', 25, 'today'), P('Kettle C', 40, 'later')]);
 ok(/more than the 1 shown/.test(reasonFor(many, 1)) && /from £25\.00/.test(reasonFor(many, 1)), 'more now than was shown then: says it may already be better');
 ok(/look fine/.test(reasonFor(many, 5)), 'plenty shown then and now: the results look fine');

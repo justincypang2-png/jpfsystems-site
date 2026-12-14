@@ -7,6 +7,11 @@
 // How: reads NoLag's own anonymous search log (no shopper is identified), picks ONE no-click search per run (taking turns by the
 // hour, so every search on the list gets looked at over a day), and asks the live search once — the same single call the
 // no-match rescue already makes, so it stays well inside the Sandbox's allowance of outside calls. It costs nothing.
+// Improved in the 12:35 R&D run, 14 Dec: the first two hourly runs ("PS5 DualSense controller" at 11:17, "Calpol" at 12:17) both
+// said "none arrives today or tomorrow", but that hides two different problems with different fixes: a result that is SLOW
+// (speed 'later', e.g. an eBay seller's estimate of 3 days) needs faster shops, while a result with NO KNOWN DATE (speed
+// 'unknown', e.g. a feed shop whose delivery NoLag hasn't checked) needs its delivery details checked. So the reason now says
+// which, with counts, and which sources the real results came from (eBay, feeds, NoLag Direct...).
 // Publishing plan: HQ's "Searches nobody clicked" box gets the reason next to each search. Nothing changes on the public site.
 import { cleanText, isAccessory, wordsOf, r2 } from './lib.js';
 import { buildList } from './no-click-list.js';
@@ -14,15 +19,30 @@ import { buildList } from './no-click-list.js';
 const WEEK_MS = 7 * 864e5;
 const money = n => '£' + Number(n).toFixed(2);
 
+// Where a result came from, in plain words (the live search marks it with src, or a shop name for eBay/Amazon links).
+// src values as api/worker.js sets them on 14 Dec: 'own' = NoLag's own engine (lines 210-213), 'direct' = Sell on NoLag shops,
+// 'feeds', 'local' (line 204), 'abroad' (line 237); live eBay and Amazon items carry no src, only shop 'eBay' / 'Amazon'.
+const SRC = { own: 'NoLag Direct', direct: 'Sell on NoLag shops', feeds: 'shop feeds', local: 'local shops', abroad: 'from abroad' };
+function srcName(p) {
+  const s = String(p.src || '').toLowerCase(), shop = String(p.shop || '').toLowerCase();
+  if (SRC[s]) return SRC[s];
+  if (/ebay/.test(s + ' ' + shop)) return 'eBay';
+  if (/amazon/.test(s + ' ' + shop)) return 'Amazon';
+  return s ? s : 'other';
+}
+
 // What a shopper sees for this search now. products: the live search's products ({ name, price, speed, shop, accessory }).
 export function look(q, products) {
   const words = wordsOf(q);
   const all = (products || []).filter(p => p && p.name);
   const real = all.filter(p => !p.accessory && !isAccessory(String(p.name).toLowerCase(), words));
   const fast = real.filter(p => p.speed === 'today' || p.speed === 'tomorrow');
+  const slow = real.filter(p => p.speed === 'later').length, noDate = real.length - fast.length - slow;
+  const from = {}; for (const p of real) { const k = srcName(p); from[k] = (from[k] || 0) + 1; }
   const cheapest = list => { const ps = list.map(p => Number(p.price)).filter(n => n > 0); return ps.length ? r2(Math.min(...ps)) : null; };
   const shops = new Set(real.map(p => String(p.shop || '').toLowerCase()).filter(Boolean));
-  return { results: all.length, real: real.length, parts: all.length - real.length, fast: fast.length, shops: shops.size,
+  return { results: all.length, real: real.length, parts: all.length - real.length, fast: fast.length, slow, noDate,
+    from: Object.entries(from).sort((a, b) => b[1] - a[1]).map(([k, n]) => `${k} ${n}`).join(', '), shops: shops.size,
     cheapest: cheapest(real), cheapestFast: cheapest(fast) };
 }
 
@@ -30,7 +50,14 @@ export function look(q, products) {
 export function reasonFor(s, shown) {
   if (!s.results) return 'The live search still finds nothing for it, so no shop NoLag reads sells it yet.';
   if (!s.real) return `All ${s.results} results are accessories or parts, not the thing itself.`;
-  if (!s.fast) return `${s.real} real result${s.real === 1 ? '' : 's'}, but none arrives today or tomorrow, which is what NoLag promises.`;
+  if (!s.fast) {
+    const head = `${s.real} real result${s.real === 1 ? '' : 's'}${s.from ? ` (${s.from})` : ''}, but none arrives today or tomorrow, which is what NoLag promises`;
+    const slow = s.slow || 0, noDate = s.noDate != null ? s.noDate : s.real - slow;
+    if (!slow && noDate) return `${head}: for ${noDate === s.real ? 'all of them' : noDate} NoLag doesn't know the delivery date, so checking those shops' delivery would help more than adding shops.`;
+    if (slow && !noDate) return `${head}: all ${slow} take longer, so it needs a shop that delivers it next day.`;
+    if (slow && noDate) return `${head}: ${slow} take longer and for ${noDate} the delivery date is unknown.`;
+    return head + '.';
+  }
   if (s.real <= 2) return `Only ${s.real} real result${s.real === 1 ? '' : 's'} (cheapest ${money(s.cheapest)}): too little choice to compare.`;
   if (shown != null && shown < s.real) return `Now ${s.real} real results (${s.fast} by tomorrow, from ${money(s.cheapestFast)}), more than the ${shown} shown that week, so it may already be better.`;
   return `${s.real} real results, ${s.fast} by tomorrow from ${money(s.cheapestFast)}: the results look fine, so price or the shops may not have suited.`;
