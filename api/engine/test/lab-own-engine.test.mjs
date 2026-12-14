@@ -260,6 +260,19 @@ ok(!variantsOf(['phone', 'charger']).some(v => v.includes('ridecase')) && !varia
     .map((name, i) => ({ id: i, shop: 'x', shop_name: 'X', name, price: 50 + i, delivery: 'next_day', cutoff: '12:00', fee: '' }));
   const got = rank(rows, 'laptop').map(r => r.name);
   ok(got.length === 1 && /Latitude/.test(got[0]), 'a laptop search drops a Laptop BP, a privacy screen for 14" laptops and a USB hub for laptops: ' + JSON.stringify(got)); }
+{ // 14 Dec 04:50 dawn sweep across tv, iphone, trainers, perfume, pram and dog food: cases passed for iPhones,
+  // socks for trainers, empty atomisers for perfume, hanging toys and an activity book for a pram.
+  const mk = (name, i) => ({ id: i, shop: 'x', shop_name: 'X', name, price: 20 + i, delivery: 'next_day', cutoff: '12:00', fee: '' });
+  const ip = rank(['iPhone 11 Ridecase', 'Apple iPhone Duo Folio with Kickstand', 'iPhone 8 64GB Space Grey, Grade B'].map(mk), 'iphone').map(r => r.name);
+  ok(ip.length === 1 && /Grade B/.test(ip[0]), 'an iphone search keeps the phone, not Ridecases or folios: ' + JSON.stringify(ip));
+  const pc = rank(['iPhone 11 Ridecase'].map(mk), 'phone case').map(r => r.name);
+  ok(pc.length === 1, 'a phone case search still finds a Ridecase: ' + JSON.stringify(pc));
+  const tr = rank(['LeMieux Cushioned Trainer Socks 3 Pack', 'Puma Caven PS Kids Trainers'].map(mk), 'trainers').map(r => r.name);
+  ok(tr.length === 1 && /Puma/.test(tr[0]), 'a trainers search keeps the shoes, not trainer socks: ' + JSON.stringify(tr));
+  const pf = rank(['Perfume Pod Pure Refillable Atomiser Blue 5ml', 'Al-Rehab Spanish Vanilla Concentrated Perfume Oil 6ml'].map(mk), 'perfume').map(r => r.name);
+  ok(pf.length === 1 && /Al-Rehab/.test(pf[0]), 'a perfume search keeps perfume, not empty atomisers: ' + JSON.stringify(pf));
+  const pr = rank(['Knitted Pink Bear Pram Toy', 'Activity Pram Book, The Angry Fox', 'Silver Cross Reef Pram'].map(mk), 'pram').map(r => r.name);
+  ok(pr.length === 1 && /Silver Cross/.test(pr[0]), 'a pram search keeps the pram, not pram toys or pram books: ' + JSON.stringify(pr)); }
 { // Searching for the carrier itself still finds it.
   const got = rank([{ id: 1, shop: 'x', shop_name: 'X', name: 'Targus laptop bag 15.6 inch', price: 24, delivery: 'next_day', cutoff: '12:00', fee: '' }], 'laptop bag').map(r => r.name);
   ok(got.length === 1, 'a laptop bag search still finds laptop bags: ' + JSON.stringify(got));

@@ -222,13 +222,16 @@ export const notPlainHdmi = (n, words) => words.includes('hdmi') && words.some(w
 // 14 Dec overnight sweep: Direct Computers' "Origin Storage Basic Dual Monitor Arm with VESA 75x75 and 100x100" (£38.99)
 // passed for a monitor and would have topped the list. "arm" right after the searched word counts the same way;
 // "monitor arm" searched itself still finds it. ("arm" is not a general accessory word: laptop names say "ARM-based".)
-const LEADS = /^(leads?|cables?|cords?|plugs?|bps?|arms?)$/;
+// 14 Dec 04:50 dawn sweep: "LeMieux Cushioned Trainer Socks" passed for trainers, "Knitted Pink Bear Pram Toy" and an
+// "Activity Pram Book" for a pram, a "Dog Toy" for dog food. Socks, toys and books made FOR the searched thing are not
+// the thing; searching for socks, toys or books still finds them.
+const LEADS = /^(leads?|cables?|cords?|plugs?|bps?|arms?|socks?|toys?|books?)$/;
 const esc = s => s.replace(/[.*+?^${}()|[\]\\]/g, '\\$&');
 export const partFor = (n, words) => {
   const key = words.filter(w => w.length > 1 && !/^(for|the|and|with)$/.test(w));
   if (!key.length) return false;
   const has = (s, w) => new RegExp(`(?<![\\p{L}\\p{N}])${esc(w)}(?:e?s)?(?![\\p{L}\\p{N}])`, 'u').test(s);
-  if (!words.some(w => LEADS.test(w)) && key.some(w => new RegExp(`(?<![\\p{L}\\p{N}])${esc(w)}(?:e?s)?\\s+(?:leads?|cables?|cords?|plugs?|bps?|arms?)\\b`, 'u').test(n))) return true;
+  if (!words.some(w => LEADS.test(w)) && key.some(w => new RegExp(`(?<![\\p{L}\\p{N}])${esc(w.replace(/([^s])s$/, '$1'))}(?:e?s)?\\s+(?:leads?|cables?|cords?|plugs?|bps?|arms?|socks?|toys?|books?)\\b`, 'u').test(n))) return true;
   const f = n.search(/\bfor\b/);
   if (f >= 0) {
     const before = n.slice(0, f), after = n.slice(f);
