@@ -1,6 +1,6 @@
 // Tests for the Sandbox's "why did nobody click?" check (one no-click search re-run through the live search each hour).
 import { DatabaseSync } from 'node:sqlite'; import { readFileSync } from 'node:fs';
-import exp, { look, reasonFor, shorterSearch, nextDayLeads, thingWords } from '../../lab/experiments/no-click-why.js';
+import exp, { look, reasonFor, shorterSearch, nextDayLeads, thingWords, pickNext } from '../../lab/experiments/no-click-why.js';
 import { EXPERIMENTS } from '../../lab/experiments/index.js';
 let pass = 0, fail = 0; const ok = (c, m) => { if (c) { pass++; console.log('ok   ' + m); } else { fail++; console.log('FAIL ' + m); } };
 
@@ -86,6 +86,18 @@ let g2 = null;
 for (let h = 0; h < 6 && !g2; h++) { const x = await exp.run({ env, live: async () => ({ products: [] }), at: new Date(Date.UTC(2026, 11, 14, h)) }); if (/GTX1050/.test(x.summary.search || '')) g2 = x; }
 ok(g2 && g2.summary.leads === 1 && g2.summary.leadNames === 'Overclockers UK' && /Overclockers UK/.test(g2.verdict), 'a whole run reads next-day leads from shop_routes — ' + (g2 && g2.verdict));
 ok(asked2.filter(a => /q=graphics%20card$/.test(a)).length === 1, 'the shorter search is asked once — ' + asked2.join(' | '));
+// Picking: a search never checked in the last day comes before ones already checked; otherwise the longest-ago one.
+const T = s => ({ search: s });
+const rr = (ts, s) => ({ ts, summary: JSON.stringify({ search: s }) });
+const at0 = new Date(Date.UTC(2026, 11, 14, 18));
+ok(pickNext([T('a'), T('b'), T('new one')], [rr('2026-12-14T16:17Z', 'a'), rr('2026-12-14T17:17Z', 'b')], at0).search === 'new one', 'a search not yet checked today goes first');
+ok(pickNext([T('a'), T('b')], [rr('2026-12-14T17:17Z', 'a'), rr('2026-12-14T16:17Z', 'b'), rr('2026-12-14T10:17Z', 'a')], at0).search === 'b', 'all checked: the one checked longest ago');
+ok(pickNext([T('Calpol')], [rr('2026-12-14T17:17Z', 'calpol')], at0).search === 'Calpol', 'case does not matter');
+ok(pickNext([T('a'), T('b')], [{ ts: 'x', summary: 'not json' }], at0), 'a broken summary is ignored');
+db.prepare('INSERT INTO lab_runs (ts, experiment, q, ok, summary, source) VALUES (?, ?, ?, 1, ?, ?)').run(ago(1), 'no-click-why', 'x', JSON.stringify({ search: 'calpol' }), 'auto-hourly');
+const seenNow = new Set();
+for (let h = 0; h < 6; h++) { const x = await exp.run({ env, live: async () => ({ products: [] }), at: new Date(Date.UTC(2026, 11, 14, h)) }); seenNow.add(x.summary.search); }
+ok(!seenNow.has('calpol'), 'a whole run skips the search checked an hour ago while others wait — ' + [...seenNow].join(', '));
 r = await exp.run({ env, live: async () => { throw new Error('down'); } });
 ok(!r.ok && /didn’t answer/.test(r.error), 'a live search failure is a failed run, not a made-up reason');
 r = await exp.run({ env: { DB: { prepare() { throw new Error('no table'); } } }, live });

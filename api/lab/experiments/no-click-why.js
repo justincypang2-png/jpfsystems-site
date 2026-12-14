@@ -27,7 +27,27 @@
 import { cleanText, isAccessory, wordsOf, r2 } from './lib.js';
 import { buildList } from './no-click-list.js';
 
-const WEEK_MS = 7 * 864e5;
+const WEEK_MS = 7 * 864e5, DAY_MS = 864e5;
+
+// Which search to check this hour. Improved in the 18:35 R&D run, 14 Dec: the first 8 hourly runs (11:17-18:17) went round
+// the same 5 searches evenly, because the list hasn't changed today. But "hour number modulo list length" repeats and skips
+// searches as soon as the list grows or shrinks, and a new no-click search could wait up to a whole round before its first
+// check. Now it picks a search not checked in the last 24 hours first (taking turns by the hour among those), and only when
+// every one was checked, the one checked longest ago. recent = this experiment's lab_runs rows { ts, summary } from the last day.
+export function pickNext(todo, recent, at = new Date()) {
+  const key = s => cleanText(s, 60).toLowerCase();
+  const last = new Map();
+  for (const r of recent || []) {
+    let s = null; try { s = JSON.parse(r.summary || '{}').search; } catch { s = null; }
+    if (!s) continue;
+    const k = String(s).toLowerCase();
+    if (!last.has(k) || String(r.ts) > last.get(k)) last.set(k, String(r.ts));
+  }
+  const fresh = todo.filter(t => !last.has(key(t.search)));
+  const hour = Math.floor(at.getTime() / 3600e3);
+  if (fresh.length) return fresh[hour % fresh.length];
+  return todo.slice().sort((a, b) => last.get(key(a.search)).localeCompare(last.get(key(b.search))))[0];
+}
 const money = n => '£' + Number(n).toFixed(2);
 
 // Where a result came from, in plain words (the live search marks it with src, or a shop name for eBay/Amazon links).
@@ -126,7 +146,9 @@ export default {
     // Searches that found nothing are on the list too: "why" is then whether anything matches now.
     const todo = [...list.noClick, ...list.nothingFound];
     if (!todo.length) return { ok: true, summary: { found: 0, onList: 0 }, verdict: 'Every search in the last 7 days led to a click, or there were none, so there was nothing to check.' };
-    const pick = todo[Math.floor(at.getTime() / 3600e3) % todo.length];
+    let recent = [];
+    try { recent = (await env.DB.prepare("SELECT ts, summary FROM lab_runs WHERE experiment = 'no-click-why' AND ts >= ?").bind(new Date(at.getTime() - DAY_MS).toISOString()).all()).results || []; } catch { recent = []; }
+    const pick = pickNext(todo, recent, at);
     let res = null;
     try { res = live ? await live('/search?q=' + encodeURIComponent(pick.search)) : null; } catch { res = null; }
     if (!res || !Array.isArray(res.products)) return { ok: false, error: `The live search didn’t answer for “${pick.search}”, so the lab couldn’t say why nobody clicked.`, summary: { onList: todo.length } };
