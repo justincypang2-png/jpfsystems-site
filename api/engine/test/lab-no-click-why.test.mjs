@@ -22,6 +22,8 @@ ok(unknown.noDate === 2 && /doesn't know the delivery date/.test(reasonFor(unkno
 ok(unknown.from === 'shop feeds 1, NoLag Direct 1', 'own engine results are named NoLag Direct — ' + unknown.from);
 const mixed = look('hair dryer', [P('Remington Hair Dryer', 25, 'unknown', { src: 'feeds' }), P('Babyliss Hair Dryer', 30, 'later', { shop: 'eBay seller' })]);
 ok(/1 take longer and for 1 the delivery date is unknown/.test(reasonFor(mixed, 1)) && /eBay 1/.test(mixed.from), 'mixed: says both, eBay found by shop name');
+ok(/saw at most 1, so the search has changed/.test(reasonFor(mixed, 1)), 'nothing fast, fewer shown then than now: says the search has changed since');
+ok(!/saw at most/.test(reasonFor(mixed, 2)) && !/saw at most/.test(reasonFor(mixed, null)), 'nothing fast, as many shown then: no note');
 const many = look('kettle', [P('Kettle A', 30, 'tomorrow'), P('Kettle B', 25, 'today'), P('Kettle C', 40, 'later')]);
 ok(/more than the 1 shown/.test(reasonFor(many, 1)) && /from £25\.00/.test(reasonFor(many, 1)), 'more now than was shown then: says it may already be better');
 ok(/look fine/.test(reasonFor(many, 5)), 'plenty shown then and now: the results look fine');

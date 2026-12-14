@@ -53,10 +53,13 @@ export function reasonFor(s, shown) {
   if (!s.fast) {
     const head = `${s.real} real result${s.real === 1 ? '' : 's'}${s.from ? ` (${s.from})` : ''}, but none arrives today or tomorrow, which is what NoLag promises`;
     const slow = s.slow || 0, noDate = s.noDate != null ? s.noDate : s.real - slow;
-    if (!slow && noDate) return `${head}: for ${noDate === s.real ? 'all of them' : noDate} NoLag doesn't know the delivery date, so checking those shops' delivery would help more than adding shops.`;
-    if (slow && !noDate) return `${head}: all ${slow} take longer, so it needs a shop that delivers it next day.`;
-    if (slow && noDate) return `${head}: ${slow} take longer and for ${noDate} the delivery date is unknown.`;
-    return head + '.';
+    // Improved in the 14:35 R&D run, 14 Dec: the 13:17 and 14:17 runs found 10 and 13 real results for searches whose shopper
+    // saw at most 1 that week, so the shopper saw a very different page from today's; say so, or the reason reads as the whole story.
+    const then = shown != null && shown < s.real ? ` (That week the shopper saw at most ${shown}, so the search has changed since.)` : '';
+    if (!slow && noDate) return `${head}: for ${noDate === s.real ? 'all of them' : noDate} NoLag doesn't know the delivery date, so checking those shops' delivery would help more than adding shops.${then}`;
+    if (slow && !noDate) return `${head}: all ${slow} take longer, so it needs a shop that delivers it next day.${then}`;
+    if (slow && noDate) return `${head}: ${slow} take longer and for ${noDate} the delivery date is unknown.${then}`;
+    return head + '.' + then;
   }
   if (s.real <= 2) return `Only ${s.real} real result${s.real === 1 ? '' : 's'} (cheapest ${money(s.cheapest)}): too little choice to compare.`;
   if (shown != null && shown < s.real) return `Now ${s.real} real results (${s.fast} by tomorrow, from ${money(s.cheapestFast)}), more than the ${shown} shown that week, so it may already be better.`;
