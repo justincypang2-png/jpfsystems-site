@@ -8,7 +8,7 @@
 // price history. It reads only NoLag's own database: nothing outside NoLag is called and it costs nothing.
 // Publishing plan (only if JP approves in HQ): these products join the live search results with the shop's name, price, delivery
 // and arrival day, and the shop's own link; no photo until the shop shares one through NoLag Direct.
-import { cleanText, wordsOf, isAccessory } from './lib.js';
+import { cleanText, isAccessory } from './lib.js';
 import { feeOf, arrival } from '../../engine/direct.mjs';
 
 // The shop must have been read in the last 3 days. Shopify shops are read in full every day, so their products are current;
@@ -24,7 +24,12 @@ const stem = w => w.replace(/(ss|sh|ch|x|z)es$/, '$1').replace(/([^s])s$/, '$1')
 // Plug types are one word: "USB C", "USB-C" and "Type-C" all become "usbc" (likewise "usba"), because the 04:17 trial on 8 Dec
 // showed "usb c cable" dropping the one-letter "c" and finding Micro USB and Apple cables too.
 export const joinPlugs = s => String(s || '').toLowerCase().replace(/\b(?:usb[\s_-]*(?:type[\s_-]*)?|type[\s_-]*)([abc])\b/g, 'usb$1');
-export const searchWords = q => wordsOf(joinPlugs(q));
+// Two-letter words count: the 14 Dec overnight check found "tv" (an HOURLY_QUERIES search) answered "Type what you're
+// looking for." because wordsOf drops words under 3 letters, while the tracker held 40+ in-stock "TV" products. The live
+// worker already splits on length > 1 (worker.js). Filler words ("of", "to", "in") are still dropped; words too short for
+// the word index (under 3 letters) make the search fall back to the plain database read in indexedIds.
+const FILLER = /^(of|to|in|on|at|an|or|by|up|as|is|it)$/;
+export const searchWords = q => joinPlugs(q).split(/[^\p{L}\p{N}]+/u).filter(w => w.length > 1 && !FILLER.test(w));
 export const hasWord = (name, w) => joinPlugs(name).split(/[^\p{L}\p{N}]+/u).some(t => t === w || stem(t) === stem(w) || (w === 'usb' && /^usb[abc]$/.test(t)));
 // What the database narrows by first (rank() then checks whole words): a plug word only needs "usb" or "type" in the name.
 // Two searched words written as one in a product name count too: the 10:17 "hair dryer" trial on 10 Dec missed Justmylook's
@@ -114,6 +119,9 @@ export function addLayers(layers, rows, start, upTo, complete) {
   return out;
 }
 async function indexedIds(env, words) {
+  // The index only holds words of 3+ letters (keysOf), so a search with a shorter word ("tv") can't use it: fall back
+  // to the plain LIKE read rather than wrongly answering "nothing found" from an index that never held the word (14 Dec).
+  if (words.some(w => stem(w).length < 3)) return { ids: null };
   const vs = variantsOf(words);
   const need = [...new Set(vs.flat().map(w => shardOf(stem(w))))];
   const keys = [IDX + 'meta', IDX + 'layers', ...need.map(n => IDX + n)];
@@ -211,18 +219,30 @@ export const notPlainHdmi = (n, words) => words.includes('hdmi') && words.some(w
 // lead / cable / cord / plug" unless a lead, cable, cord or plug was searched too. "Smeg Mini Kettle for travel" still shows.
 // 14 Dec 01:05 live check: Direct Computers' "Wenger PlayerOne 17 Laptop BP Black" (a backpack, abbreviated BP)
 // passed for a laptop. "bp" right after the searched word counts like "bag"; a search for "bp" itself still finds it.
-const LEADS = /^(leads?|cables?|cords?|plugs?|bps?)$/;
+// 14 Dec overnight sweep: Direct Computers' "Origin Storage Basic Dual Monitor Arm with VESA 75x75 and 100x100" (£38.99)
+// passed for a monitor and would have topped the list. "arm" right after the searched word counts the same way;
+// "monitor arm" searched itself still finds it. ("arm" is not a general accessory word: laptop names say "ARM-based".)
+const LEADS = /^(leads?|cables?|cords?|plugs?|bps?|arms?)$/;
 const esc = s => s.replace(/[.*+?^${}()|[\]\\]/g, '\\$&');
 export const partFor = (n, words) => {
-  const key = words.filter(w => w.length > 2 && !/^(for|the|and|with)$/.test(w));
+  const key = words.filter(w => w.length > 1 && !/^(for|the|and|with)$/.test(w));
   if (!key.length) return false;
   const has = (s, w) => new RegExp(`(?<![\\p{L}\\p{N}])${esc(w)}(?:e?s)?(?![\\p{L}\\p{N}])`, 'u').test(s);
-  if (!words.some(w => LEADS.test(w)) && key.some(w => new RegExp(`(?<![\\p{L}\\p{N}])${esc(w)}(?:e?s)?\\s+(?:leads?|cables?|cords?|plugs?|bps?)\\b`, 'u').test(n))) return true;
+  if (!words.some(w => LEADS.test(w)) && key.some(w => new RegExp(`(?<![\\p{L}\\p{N}])${esc(w)}(?:e?s)?\\s+(?:leads?|cables?|cords?|plugs?|bps?|arms?)\\b`, 'u').test(n))) return true;
   const f = n.search(/\bfor\b/);
-  if (f < 0) return false;
-  const before = n.slice(0, f), after = n.slice(f);
-  return !key.some(w => has(before, w))
-    && key.some(w => new RegExp(`^for\\s+(?:\\S*[\\p{L}\\p{N}]\\S*\\s+){0,2}${esc(w)}(?:e?s)?(?![\\p{L}\\p{N}])`, 'u').test(after));
+  if (f >= 0) {
+    const before = n.slice(0, f), after = n.slice(f);
+    if (!key.some(w => has(before, w))
+      && key.some(w => new RegExp(`^for\\s+(?:\\S*[\\p{L}\\p{N}]\\S*\\s+){0,2}${esc(w)}(?:e?s)?(?![\\p{L}\\p{N}])`, 'u').test(after))) return true;
+  }
+  // A thing used *in* the searched item is not the item: the 14 Dec overnight sweep found "2 Lakeland Toastabags -
+  // Toasted Sandwiches In A Toaster" (£6.66) would have been the cheapest "toaster". A name whose only mention of the
+  // searched word comes just after "in a / in an / in the" is about something that goes in it. "Architect Kettle in
+  // Grey" still shows: "in" there isn't followed by an article, and "Kettle" also comes before it.
+  const g = n.search(/\bin\s+(?:a|an|the)\s/);
+  if (g < 0) return false;
+  return !key.some(w => has(n.slice(0, g), w))
+    && key.some(w => new RegExp(`^in\\s+(?:a|an|the)\\s+(?:\\S*[\\p{L}\\p{N}]\\S*\\s+){0,1}${esc(w)}(?:e?s)?(?![\\p{L}\\p{N}])`, 'u').test(n.slice(g)));
 };
 // A USB-C cable search means a cable for charging or data: the 04:17 "usb c cable" trial on 12 Dec could list a Belkin 3.5mm
 // audio cable (£36.99), a StarTech USB-C to Parallel Printer Cable (£48.10) and a USB-C to Ethernet adapter among 36 results, none of
@@ -238,8 +258,26 @@ export const notPlainUsbC = (n, words) => words.includes('usbc') && words.some(w
 const SUNCARE = /^(sunscreens?|suncreams?|sunblocks?|spf\d*)$/;
 export const lipNotSun = (n, words) => (words.some(w => SUNCARE.test(w)) || (words.includes('sun') && words.some(w => /^(creams?|lotions?|blocks?)$/.test(w))))
   && !words.some(w => /^lips?$/.test(w)) && /\blips?\b/.test(n);
+// A collectible figure of a thing is not the thing: the 14 Dec overnight sweep found "McFarlane Outcast Action Figure TV
+// Sidney" (£2.00) and "Funko POP! TV: Futurama - Zapp Brannigan" (£8.00) would have been the two cheapest results for "tv"
+// once two-letter searches work. They still show when a figure is what was searched ("funko", "action figure", "toy").
+const FIGURE = /\baction\s+figures?\b|\bfunko\b/;
+export const isFigureOf = (n, words) => FIGURE.test(n) && !words.some(w => /^(figures?|funko|pop|toys?)$/.test(w));
+// A slogan uses the searched word as a verb: the same sweep found "Watch Me Grow Photo Blanket, Black/White" (£4.00)
+// would have been the cheapest "watch". A searched word whose every mention in the name comes right before "me" is a
+// verb ("Watch Me Grow"), not the thing. A real watch names itself somewhere else in the name too, so it still shows.
+export const verbNotThing = (n, words) => words.some(w => {
+  const ms = [...n.matchAll(new RegExp(`(?<![\\p{L}\\p{N}])${esc(w)}(?:e?s)?(?![\\p{L}\\p{N}])`, 'gu'))];
+  return ms.length > 0 && ms.every(m => /^\s+me(?![\p{L}\p{N}])/u.test(n.slice(m.index + m[0].length)));
+});
+// A "set up kit" mounts or installs the thing, it isn't the thing: the same sweep found "Maplin Dual Monitor Set Up Kit"
+// (£51.18, two mounting arms) passing for a monitor. It still shows when a kit is what was searched.
+const SETUP_KIT = /\b(?:set[\s-]?up|setup|mounting|installation)\s+kits?\b/;
 export const otherThing = (name, words) => {
   const n = String(name || '').toLowerCase();
+  if (isFigureOf(n, words)) return true;
+  if (verbNotThing(n, words)) return true;
+  if (SETUP_KIT.test(n) && !words.some(w => /^kits?$/.test(w))) return true;
   if (lipNotSun(n, words)) return true;
   if (isToyOf(n, words)) return true;
   if (partFor(n, words)) return true;

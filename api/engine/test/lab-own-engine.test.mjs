@@ -265,4 +265,32 @@ ok(!variantsOf(['phone', 'charger']).some(v => v.includes('ridecase')) && !varia
   ok(got.length === 1, 'a laptop bag search still finds laptop bags: ' + JSON.stringify(got));
   const ruck = rank([{ id: 2, shop: 'x', shop_name: 'X', name: 'Osprey 30L hiking backpack', price: 89, delivery: 'next_day', cutoff: '12:00', fee: '' }], 'backpack').map(r => r.name);
   ok(ruck.length === 1, 'a backpack search still finds backpacks: ' + JSON.stringify(ruck)); }
+{ // 14 Dec overnight sweep: "tv" (an HOURLY_QUERIES search) answered "Type what you\u2019re looking for." because
+  // two-letter words were dropped, and once they count, the tracker's "tv" matches were brackets, figures and headphones.
+  ok(JSON.stringify(searchWords('tv')) === '["tv"]' && JSON.stringify(searchWords('4k tv')) === '["4k","tv"]', 'a two-letter search like "tv" now has words: ' + JSON.stringify(searchWords('tv')));
+  const rows = ['McFarlane Outcast Action Figure TV Sidney (Color) 15 cm Toys Figures', 'Funko POP! TV: Futurama - Zapp Brannigan',
+    'ProperAV Flat TV Wall Bracket (23" - 43" / 25kg Capacity / VESA Max. 200x200) - Black', 'Mixx StreamPort TV Audio Transmitter',
+    'Philips Wireless Over-Ear TV Headphones, Black - SHC5200M2/12', 'Maplin TV Aerial Extension Cable Coaxial RF Male to RF Female',
+    'Samsung 43 Inch Full HD Smart TV']
+    .map((name, i) => ({ id: i, shop: 'x', shop_name: 'X', name, price: 2 + i, delivery: 'next_day', cutoff: '12:00', fee: '' }));
+  const got = rank(rows, 'tv').map(r => r.name);
+  ok(got.length === 1 && /Samsung/.test(got[0]), 'a tv search keeps the TV and drops action figures, Funko figures, wall brackets, a transmitter, TV headphones and aerial cables: ' + JSON.stringify(got));
+  ok(rank(rows.slice(4, 5), 'tv headphones').length === 1, 'a tv headphones search still finds TV headphones'); }
+{ // 14 Dec overnight sweep, "monitor": a \u00a338.99 dual monitor arm and a \u00a351.18 set up kit passed for a monitor.
+  const rows = ['Origin Storage Basic Dual Monitor Arm with VESA 75x75 and 100x100', 'Maplin Dual Monitor Set Up Kit',
+    'FIFINE HD8 Studio Monitor Headphones', 'AOC AM400B computer monitor Black', 'Motorola Nursery VM75 Video Baby Monitor']
+    .map((name, i) => ({ id: i, shop: 'x', shop_name: 'X', name, price: 30 + i, delivery: 'next_day', cutoff: '12:00', fee: '' }));
+  const got = rank(rows, 'monitor').map(r => r.name);
+  ok(got.length === 2 && got.some(n => /AOC/.test(n)) && got.some(n => /Motorola/.test(n)), 'a monitor search keeps the monitors and drops a monitor arm, a set up kit and studio monitor headphones: ' + JSON.stringify(got));
+  ok(rank(rows.slice(0, 1), 'monitor arm').length === 1, 'a monitor arm search still finds monitor arms'); }
+{ // 14 Dec overnight sweep, "toaster": "2 Lakeland Toastabags - Toasted Sandwiches In A Toaster" (\u00a36.66) was the cheapest toaster.
+  const rows = ['2 Lakeland Toastabags - Toasted Sandwiches In A Toaster', 'Simply Lakeland Black 2 Slice Toaster', 'Architect 2-Slot Toaster in Grey']
+    .map((name, i) => ({ id: i, shop: 'x', shop_name: 'X', name, price: 6 + i, delivery: 'next_day', cutoff: '12:00', fee: '' }));
+  const got = rank(rows, 'toaster').map(r => r.name);
+  ok(got.length === 2 && got.every(n => !/Toastabags/.test(n)), 'a toaster search drops bags that go in a toaster but keeps a toaster "in Grey": ' + JSON.stringify(got)); }
+{ // 14 Dec overnight sweep, "watch": "Watch Me Grow Photo Blanket, Black/White" (\u00a34.00) was the cheapest watch.
+  const rows = ['Watch Me Grow Photo Blanket, Black/White', 'Oregon Scientific SE332 Zone Trainer 2.0 ECG Heart Rate Monitor Watch - Black']
+    .map((name, i) => ({ id: i, shop: 'x', shop_name: 'X', name, price: 4 + i, delivery: 'next_day', cutoff: '12:00', fee: '' }));
+  const got = rank(rows, 'watch').map(r => r.name);
+  ok(got.length === 1 && /Oregon/.test(got[0]), 'a watch search drops a "Watch Me Grow" blanket and keeps a real watch: ' + JSON.stringify(got)); }
 console.log(`\n${pass} passed, ${fail} failed`); if (fail) process.exit(1);
