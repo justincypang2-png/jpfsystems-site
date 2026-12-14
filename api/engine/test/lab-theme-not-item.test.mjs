@@ -1,0 +1,36 @@
+// Tests for the Sandbox's "theme, not the item" rule (a shirt or mug with the searched word on it is not the thing).
+import { DatabaseSync } from 'node:sqlite'; import { readFileSync } from 'node:fs';
+import exp, { themeOf } from '../../lab/experiments/theme-not-item.js';
+import { EXPERIMENTS } from '../../lab/experiments/index.js';
+let pass = 0, fail = 0; const ok = (c, m) => { if (c) { pass++; console.log('ok   ' + m); } else { fail++; console.log('FAIL ' + m); } };
+
+// The rule on its own, with the real names from the 14 Dec live check and sweep.
+ok(themeOf('Bullseye TV Game Show Custom Dart Shirt', ['tv']) === 'shirt', 'the dart shirt is not a TV (14 Dec 01:55 live check)');
+ok(themeOf('Watch Me Grow Photo Blanket', ['watch']) === 'blanket', 'the photo blanket is not a watch');
+ok(themeOf('Samsung 43 inch Crystal UHD 4K Smart TV', ['tv']) === null, 'a real TV stays');
+ok(themeOf('Striped Shirt Dress', ['dress']) === null, 'a shirt dress stays in a dress search: "shirt" comes before "dress"');
+ok(themeOf('Linen Dress Shirt', ['shirt']) === null, 'a searched theme word is never a reason to drop');
+ok(themeOf('Casio Classic Watch with Gift Card', ['watch']) === null, '"with" between them means it comes with a card, so it stays');
+ok(themeOf('Kettle and Toaster Set', ['kettle']) === null, 'no theme word: stays');
+ok(themeOf('Funny Kettle Mug', ['kettle']) === 'mug', 'a kettle mug is a mug');
+ok(themeOf('Smeg Kettle Cream', ['tv']) === null, 'the searched word missing: no opinion');
+ok(themeOf('Monitor Lizard T-Shirt', ['t-shirt']) === null, 'searching t-shirt keeps t-shirts');
+ok(themeOf('Air Fryer Recipe Book', ['air', 'fryer']) === 'book', 'two-word searches work: a recipe book is not an air fryer');
+ok(themeOf('Paperback Dictionary', ['card']) === null, 'whole words only');
+
+// The whole run on a small database.
+const db = new DatabaseSync(':memory:');
+for (const s of readFileSync(new URL('../../schema.sql', import.meta.url), 'utf8').split(';').map(x => x.trim()).filter(Boolean)) db.exec(s);
+const D1 = { prepare(sql) { const st = db.prepare(sql); let a = []; return { bind(...x) { a = x; return this; }, async all() { return { results: st.all(...a) }; }, async run() { return st.run(...a); } }; } };
+const at = d => new Date(Date.now() - d * 864e5).toISOString();
+db.prepare("INSERT INTO shop_routes (id, name, site, delivery, cutoff, fee) VALUES ('ws', 'Watch Shop', 'https://ws.test', 'next_day', '14:00', '£3.95')").run();
+const add = (id, name, price) => db.prepare('INSERT INTO tracked_products (id, shop, name, price, stock, url, first_seen, last_seen) VALUES (?, ?, ?, ?, ?, ?, ?, ?)').run(id, 'ws', name, price, 'in', 'https://ws.test/p/' + id, at(3), at(0));
+add('ws:1', 'Casio Digital Watch', 24.99); add('ws:2', 'Watch Collector Poster', 9.99);
+db.prepare("INSERT INTO tracker_runs (ts, shop, method, status, found) VALUES (?, 'ws', 'shopify', 'ok', 2)").run(at(0));
+const r = await exp.run({ env: { DB: D1 }, q: 'watch' });
+ok(r.ok && r.summary.checked === 2 && r.summary.flagged === 1 && r.items.length === 1 && r.items[0].name === 'Casio Digital Watch', 'a real run leaves out the poster and keeps the watch — ' + JSON.stringify(r.summary));
+ok(/1 of 2 NoLag Direct results would be left out/.test(r.verdict) && /Watch Collector Poster/.test(r.verdict), 'the verdict names what would be left out so JP can check it');
+const none = await exp.run({ env: { DB: D1 }, q: 'kettle' });
+ok(none.ok && none.items.length === 0 && /nothing to check/.test(none.verdict), 'no results: says there was nothing to check');
+ok(EXPERIMENTS['theme-not-item'] === exp, 'the lab lists the experiment');
+console.log(`${pass} passed, ${fail} failed`); if (fail) process.exit(1);
