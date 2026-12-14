@@ -209,18 +209,20 @@ export const notPlainHdmi = (n, words) => words.includes('hdmi') && words.some(w
 // "Kettle Lead" computer power cables from Direct Computers (£12.99) and Buy Kingston (£15.42). So a product whose name only names
 // the searched word just after "for" (with at most two words between), and never before it, is left out; so is "<searched word>
 // lead / cable / cord / plug" unless a lead, cable, cord or plug was searched too. "Smeg Mini Kettle for travel" still shows.
-const LEADS = /^(leads?|cables?|cords?|plugs?)$/;
+// 14 Dec 01:05 live check: Direct Computers' "Wenger PlayerOne 17 Laptop BP Black" (a backpack, abbreviated BP)
+// passed for a laptop. "bp" right after the searched word counts like "bag"; a search for "bp" itself still finds it.
+const LEADS = /^(leads?|cables?|cords?|plugs?|bps?)$/;
 const esc = s => s.replace(/[.*+?^${}()|[\]\\]/g, '\\$&');
 export const partFor = (n, words) => {
   const key = words.filter(w => w.length > 2 && !/^(for|the|and|with)$/.test(w));
   if (!key.length) return false;
   const has = (s, w) => new RegExp(`(?<![\\p{L}\\p{N}])${esc(w)}(?:e?s)?(?![\\p{L}\\p{N}])`, 'u').test(s);
-  if (!words.some(w => LEADS.test(w)) && key.some(w => new RegExp(`(?<![\\p{L}\\p{N}])${esc(w)}(?:e?s)?\\s+(?:leads?|cables?|cords?|plugs?)\\b`, 'u').test(n))) return true;
+  if (!words.some(w => LEADS.test(w)) && key.some(w => new RegExp(`(?<![\\p{L}\\p{N}])${esc(w)}(?:e?s)?\\s+(?:leads?|cables?|cords?|plugs?|bps?)\\b`, 'u').test(n))) return true;
   const f = n.search(/\bfor\b/);
   if (f < 0) return false;
   const before = n.slice(0, f), after = n.slice(f);
   return !key.some(w => has(before, w))
-    && key.some(w => new RegExp(`^for\\s+(?:[\\p{L}\\p{N}]+\\s+){0,2}${esc(w)}(?:e?s)?(?![\\p{L}\\p{N}])`, 'u').test(after));
+    && key.some(w => new RegExp(`^for\\s+(?:\\S*[\\p{L}\\p{N}]\\S*\\s+){0,2}${esc(w)}(?:e?s)?(?![\\p{L}\\p{N}])`, 'u').test(after));
 };
 // A USB-C cable search means a cable for charging or data: the 04:17 "usb c cable" trial on 12 Dec could list a Belkin 3.5mm
 // audio cable (£36.99), a StarTech USB-C to Parallel Printer Cable (£48.10) and a USB-C to Ethernet adapter among 36 results, none of

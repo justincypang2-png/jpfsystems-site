@@ -254,6 +254,12 @@ ok(!variantsOf(['phone', 'charger']).some(v => v.includes('ridecase')) && !varia
     .map((name, i) => ({ id: i, shop: 'x', shop_name: 'X', name, price: 20 + i, delivery: 'next_day', cutoff: '12:00', fee: '' }));
   const got = rank(rows, 'laptop').map(r => r.name);
   ok(got.length === 1 && got[0] === 'Dell Latitude 5440 14 Laptop', 'a laptop search keeps the laptop and drops backpacks, risers, locks, sleeves and docking stations: ' + JSON.stringify(got)); }
+{ // 14 Dec 01:05 live check, "laptop": four more leaks with their real full names — a backpack abbreviated "BP",
+  // a privacy screen whose "for 14\" Laptops" broke the for-clause on the quote mark, and a USB hub.
+  const rows = ['Wenger PlayerOne 17 Laptop BP Black', 'Targus 4Vu Magnetic Privacy Screen for 14" Laptops (16:10)', 'StarTech.com 4-Port Portable USB 3.0 Hub for Laptops', 'Refurbished Dell Latitude 5420 Laptop']
+    .map((name, i) => ({ id: i, shop: 'x', shop_name: 'X', name, price: 50 + i, delivery: 'next_day', cutoff: '12:00', fee: '' }));
+  const got = rank(rows, 'laptop').map(r => r.name);
+  ok(got.length === 1 && /Latitude/.test(got[0]), 'a laptop search drops a Laptop BP, a privacy screen for 14" laptops and a USB hub for laptops: ' + JSON.stringify(got)); }
 { // Searching for the carrier itself still finds it.
   const got = rank([{ id: 1, shop: 'x', shop_name: 'X', name: 'Targus laptop bag 15.6 inch', price: 24, delivery: 'next_day', cutoff: '12:00', fee: '' }], 'laptop bag').map(r => r.name);
   ok(got.length === 1, 'a laptop bag search still finds laptop bags: ' + JSON.stringify(got));
