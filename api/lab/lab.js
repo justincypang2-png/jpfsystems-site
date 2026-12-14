@@ -11,15 +11,21 @@
 // Every morning it tries each experiment being tested on five sample searches, one per hour from 06:17 to 10:17 UTC, and saves the results.
 import live from '../worker.js';
 import { EXPERIMENTS } from './experiments/index.js';
-import { cleanText } from './experiments/lib.js';
+import { cleanText, wordsOf, isAccessory } from './experiments/lib.js';
 
 const ALLOWED_ORIGINS = ['https://www.jpfsystems.co', 'https://jpfsystems.co'];
 export const TRIAL_QUERIES = ['air fryer', 'phone charger', 'ps5 controller', 'sunscreen', 'lego'];
 // One extra search per experiment every other hour (06:17 to 10:17 are the morning trial), a different everyday item each time, so the hourly research run always has fresh
 // results to read (it doesn't have the control key, so it can't press Try itself). Free experiments only; nothing paid runs here.
+// 14 Dec (JP, 00:04): the engine should keep testing itself instead of waiting for a human to find problems — his first live
+// search, "laptop", wasn't in this rotation and surfaced 8 accessories among 16 results. The rotation is widened to the
+// mainstream searches real shoppers start with, so the self-trials meet problems before shoppers do.
 export const HOURLY_QUERIES = ['hdmi cable', 'kettle', 'baby wipes', 'umbrella', 'usb c cable', 'desk lamp', 'yoga mat', 'perfume gift set',
   'bluetooth speaker', 'electric toothbrush', 'hair dryer', 'board game', 'water bottle', 'extension lead', 'scented candle', 'headphones',
-  'phone case', 'nintendo switch game', 'face moisturiser', 'cordless drill', 'printer ink', 'kids headphones', 'running shoes', 'matcha'];
+  'phone case', 'nintendo switch game', 'face moisturiser', 'cordless drill', 'printer ink', 'kids headphones', 'running shoes', 'matcha',
+  'laptop', 'tv', 'iphone', 'trainers', 'perfume', 'coffee machine', 'toaster', 'monitor', 'office chair', 'duvet', 'jeans', 'dress',
+  'watch', 'backpack', 'suitcase', 'vacuum cleaner', 'fan heater', 'advent calendar', 'bike light', 'dog food', 'cat litter',
+  'protein powder', 'foundation', 'nappies', 'pram', 'paint', 'wrapping paper', 'slippers', 'gloves', 'power bank'];
 const ORDER = ['ready', 'testing', 'building', 'idea', 'approved', 'published', 'parked', 'rejected'];
 const DECISIONS = { approve: 'approved', 'not-now': 'parked', reject: 'rejected' };
 const nowIso = () => new Date().toISOString();
@@ -54,9 +60,16 @@ export async function runExperiment(env, id, q, pc, source) {
   let res;
   try { res = await exp.run(ctx); } catch (e) { res = { ok: false, error: cleanText(e.message, 200) }; }
   const ms = Date.now() - t0, found = res.summary && Number.isFinite(res.summary.found) ? res.summary.found : null;
+  // Self-check (14 Dec, JP: the engine should find its own problems): when half or more of a trial's results carry an
+  // accessory or part word the search didn't ask for, the run says so, and the hourly research run reads it and acts.
+  let selfCheck;
+  if (Array.isArray(res.items) && res.items.length >= 4) {
+    const words = wordsOf(q), odd = res.items.filter(i => isAccessory(String(i.name || '').toLowerCase(), words)).length;
+    if (odd * 2 >= res.items.length) selfCheck = `${odd} of ${res.items.length} results look like accessories or parts for this search`;
+  }
   try {
     await env.DB.prepare('INSERT INTO lab_runs (ts, experiment, q, ok, ms, found, paid, summary, source) VALUES (?, ?, ?, ?, ?, ?, ?, ?, ?)')
-      .bind(nowIso(), id, q, res.ok ? 1 : 0, ms, found, Number(res.paid) || 0, JSON.stringify({ ...(res.summary || {}), verdict: res.verdict || res.error || '' }).slice(0, 1500), source).run();
+      .bind(nowIso(), id, q, res.ok ? 1 : 0, ms, found, Number(res.paid) || 0, JSON.stringify({ ...(res.summary || {}), ...(selfCheck ? { selfCheck } : {}), verdict: res.verdict || res.error || '' }).slice(0, 1500), source).run();
   } catch { /* tables not set up */ }
   return { id, q, area: ctx.area, ms, ...res };
 }
