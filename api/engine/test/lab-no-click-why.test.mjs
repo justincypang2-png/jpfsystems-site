@@ -1,6 +1,6 @@
 // Tests for the Sandbox's "why did nobody click?" check (one no-click search re-run through the live search each hour).
 import { DatabaseSync } from 'node:sqlite'; import { readFileSync } from 'node:fs';
-import exp, { look, reasonFor, shorterSearch } from '../../lab/experiments/no-click-why.js';
+import exp, { look, reasonFor, shorterSearch, nextDayLeads, thingWords } from '../../lab/experiments/no-click-why.js';
 import { EXPERIMENTS } from '../../lab/experiments/index.js';
 let pass = 0, fail = 0; const ok = (c, m) => { if (c) { pass++; console.log('ok   ' + m); } else { fail++; console.log('FAIL ' + m); } };
 
@@ -32,6 +32,29 @@ ok(shorterSearch('laptop GTX1050 graphics card') === 'graphics card' && shorterS
 ok(/shorter “graphics card” finds 3 real results \(1 by tomorrow\)/.test(reasonFor(look('x', []), 0, { q: 'graphics card', real: 3, fast: 1 })), 'shorter search finds things: says the search is too exact');
 ok(/nor for the shorter “graphics card”/.test(reasonFor(look('x', []), 0, { q: 'graphics card', real: 0, fast: 0 })), 'shorter search finds nothing too: says so');
 
+// Next-day leads from the source finder's list (descriptions as in shop_routes on 14 Dec).
+const R = (name, notes, o = {}) => ({ name, notes, market: 'GB', delivery: 'next_day', status: 'checked', direct_fit: 1, hidden: 0, ...o });
+const routes = [R('Cloud Nine', 'Harrogate hair-tool brand (straighteners, dryers) selling direct; fits the hair dryer gap.'),
+  R('Simply Games', 'Video games and consoles retailer, for the PS5 console and DualSense controller searches.'),
+  R('Gadcet', 'Romford electronics shop; sells phones, chargers, consoles and controllers.'),
+  R('Chemist4U', 'Paracetamol, toothbrush and sunscreen searches. Online pharmacy.', { direct_fit: 0 }),
+  R('Slow Pharmacy', 'Online pharmacy selling paracetamol.', { delivery: '2-3 days' }),
+  R('Hidden Hair', 'Hair dryer shop.', { hidden: 1 }), R('US Hair', 'Hair dryer shop.', { market: 'US' }),
+  R('Zatu Games', 'Board game and gift retailer.'), R('Genki', 'Import video games store.'), R('Cat Shop', 'Pet category leader, cat beds.')];
+ok(thingWords('PS5 DualSense controller').join(' ') === 'dualsense controller' && thingWords('Calpol').join() === 'calpol', 'the thing is the last two words');
+ok(nextDayLeads('Hair dryer', routes).join() === 'Cloud Nine', 'hair dryer: only the next-day UK shop that mentions both words (dryers counts) — ' + nextDayLeads('Hair dryer', routes));
+ok(nextDayLeads('PS5 DualSense controller', routes).join() === 'Simply Games', 'controller: needs "dualsense" too, so the general shop is not named');
+ok(nextDayLeads('Calpol', routes).join() === 'Chemist4U', 'Calpol counts as paracetamol; the slow pharmacy is left out');
+ok(nextDayLeads('board game', routes).join() === 'Zatu Games', 'board game: the video-game shop is not named');
+ok(nextDayLeads('cat', routes).join() === 'Cat Shop' && nextDayLeads('ego', routes).length === 0, 'words match from the start of a word only');
+ok(nextDayLeads('', routes).length === 0 && nextDayLeads('kettle', null).length === 0, 'nothing to match: no leads');
+const slowCal = look('calpol', [P('Calpol Infant 100ml', 4.38, 'later')]);
+ok(/already lists 1 next-day shop whose description mentions it \(Chemist4U\)/.test(reasonFor(slowCal, 1, null, ['Chemist4U'])) && /unknown\)\.$/.test(reasonFor(slowCal, 1, null, ['Chemist4U'])), 'nothing fast: names the leads, honestly');
+ok(!/source finder/.test(reasonFor(slowCal, 1, null, [])), 'no leads: no extra sentence');
+const fastOne = look('kettle', [P('Kettle', 20, 'tomorrow'), P('Kettle 2', 22, 'today'), P('Kettle 3', 25, 'today')]);
+ok(!/source finder/.test(reasonFor(fastOne, 3, null, ['X'])), 'something fast: leads are not mentioned');
+ok(/source finder already lists 4 next-day shops .*A, B, C…/.test(reasonFor(look('x', []), 0, null, ['A', 'B', 'C', 'D'])), 'nothing found: leads shown too, at most three named');
+
 // The whole run on a small database with a stubbed live search.
 const db = new DatabaseSync(':memory:');
 for (const s of readFileSync(new URL('../../schema.sql', import.meta.url), 'utf8').split(';').map(x => x.trim()).filter(Boolean)) db.exec(s);
@@ -58,6 +81,10 @@ const liveG = async path => { asked2.push(path); return /GTX1050/.test(path) ? {
 let g = null;
 for (let h = 0; h < 6 && !g; h++) { const x = await exp.run({ env, live: liveG, at: new Date(Date.UTC(2026, 11, 14, h)) }); if (/GTX1050/.test(x.summary.search || '')) g = x; }
 ok(g && g.ok && g.summary.shorter === 'graphics card' && g.summary.shorterReal === 1 && /too exact/.test(g.verdict), 'a long search with nothing found gets one shorter try — ' + (g && g.verdict));
+db.prepare("INSERT INTO shop_routes (id, name, market, delivery, status, direct_fit, hidden, notes) VALUES ('ocuk', 'Overclockers UK', 'GB', 'next_day', 'checked', 0, 0, 'PC parts retailer: graphics cards, CPUs.')").run();
+let g2 = null;
+for (let h = 0; h < 6 && !g2; h++) { const x = await exp.run({ env, live: async () => ({ products: [] }), at: new Date(Date.UTC(2026, 11, 14, h)) }); if (/GTX1050/.test(x.summary.search || '')) g2 = x; }
+ok(g2 && g2.summary.leads === 1 && g2.summary.leadNames === 'Overclockers UK' && /Overclockers UK/.test(g2.verdict), 'a whole run reads next-day leads from shop_routes — ' + (g2 && g2.verdict));
 ok(asked2.filter(a => /q=graphics%20card$/.test(a)).length === 1, 'the shorter search is asked once — ' + asked2.join(' | '));
 r = await exp.run({ env, live: async () => { throw new Error('down'); } });
 ok(!r.ok && /didn’t answer/.test(r.error), 'a live search failure is a failed run, not a made-up reason');

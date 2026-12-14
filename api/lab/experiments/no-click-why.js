@@ -17,6 +17,12 @@
 // nothing while a shorter one finds plenty. So when the search finds nothing and has two or more words, the lab asks the live
 // search ONE more time with its last two words (or last word) — in English the thing itself usually comes last ("graphics
 // card") — and says whether that finds real results. At most two live calls an hour, still costing nothing.
+// Improved in the 17:35 R&D run, 14 Dec: five of the seven hourly runs so far ("PS5 DualSense controller" twice, "Calpol"
+// twice, "Hair dryer") ended at "none arrives today or tomorrow", which says what is missing but not who could fill it. The
+// source finder's list (shop_routes) already holds next-day shops that say they sell these things: Cloud Nine (hair dryers),
+// Simply Games (DualSense controllers), and many pharmacies for paracetamol, which is what Calpol is (read 14 Dec, 17:35). So when
+// nothing is fast, or nothing is found, the reason now names up to three of those shops: a lead for Sell on NoLag or a feed,
+// not a promise that they stock the exact item. It reads NoLag's own table only, so it still costs nothing.
 // Publishing plan: HQ's "Searches nobody clicked" box gets the reason next to each search. Nothing changes on the public site.
 import { cleanText, isAccessory, wordsOf, r2 } from './lib.js';
 import { buildList } from './no-click-list.js';
@@ -58,9 +64,33 @@ export function shorterSearch(q) {
   return w.slice(w.length >= 3 ? -2 : -1).join(' ');
 }
 
+// The words a next-day shop's description must mention: the thing itself, i.e. the last two words of the search (or its only
+// word). A few brand names are the medicine itself, and pharmacies describe themselves by the medicine (paracetamol), not the brand.
+const SAME_AS = { calpol: 'paracetamol', panadol: 'paracetamol', nurofen: 'ibuprofen', piriton: 'allergy', lemsip: 'cold' };
+export function thingWords(q) {
+  const w = wordsOf(q).filter(x => !/^\d+$/.test(x));
+  return w.slice(-2);
+}
+// Next-day shops on the source finder's list whose description (the start of its notes) mentions every thing word, as a word
+// start, so "dryer" matches "dryers" but "cat" does not match "category". Checked and Direct-friendly shops first.
+export function nextDayLeads(q, routes) {
+  const words = thingWords(q);
+  if (!words.length) return [];
+  const re = words.map(x => new RegExp('(^|[^\\p{L}\\p{N}])(' + x + (SAME_AS[x] ? '|' + SAME_AS[x] : '') + ')', 'iu'));
+  return (routes || [])
+    .filter(r => r && !r.hidden && (r.delivery === 'next_day' || r.delivery === 'same_day') && /^(uk|gb)$/i.test(String(r.market || '')))
+    .filter(r => { const d = String(r.notes || '').slice(0, 250); return re.every(x => x.test(d)); })
+    .sort((a, b) => (b.status === 'checked') - (a.status === 'checked') || (b.direct_fit || 0) - (a.direct_fit || 0) || String(a.name).localeCompare(String(b.name)))
+    .map(r => cleanText(r.name || r.id, 40));
+}
+const leadText = leads => !leads || !leads.length ? '' : ` The source finder already lists ${leads.length} next-day shop${leads.length === 1 ? '' : 's'} whose description mentions it (${leads.slice(0, 3).join(', ')}${leads.length > 3 ? '…' : ''}); if one joins Sell on NoLag or shares a feed, this search could get a next-day answer (whether they stock this exact item is unknown).`;
+
 // One plain likely reason, most serious first. shown = the most results the shopper actually saw that week.
 // shorter = { q, real, fast } when a shorter search was tried because the whole one found nothing.
-export function reasonFor(s, shown, shorter) {
+export function reasonFor(s, shown, shorter, leads) {
+  return baseReason(s, shown, shorter) + (!s.results || (s.real && !s.fast) ? leadText(leads) : '');
+}
+function baseReason(s, shown, shorter) {
   if (!s.results) {
     if (shorter && shorter.real) return `The live search still finds nothing for it, but the shorter “${shorter.q}” finds ${shorter.real} real result${shorter.real === 1 ? '' : 's'} (${shorter.fast} by tomorrow), so the search is too exact for the shops NoLag reads: matching fewer of the words would help.`;
     if (shorter) return `The live search still finds nothing for it, nor for the shorter “${shorter.q}”, so no shop NoLag reads sells it yet.`;
@@ -109,7 +139,13 @@ export default {
       // If the second call fails, say nothing about the shorter search rather than guess.
       if (r2res && Array.isArray(r2res.products)) { const l = look(sq, r2res.products); shorter = { q: cleanText(sq, 40), real: l.real, fast: l.fast }; }
     }
-    const reason = reasonFor(seen, pick.maxResults, shorter);
+    // Leads only matter when nothing fast was found; a missing table just means no leads.
+    let leads = [];
+    if (!seen.fast) {
+      try { leads = nextDayLeads(pick.search, (await env.DB.prepare('SELECT id, name, market, delivery, status, direct_fit, hidden, notes FROM shop_routes').all()).results || []); } catch { leads = []; }
+    }
+    seen.leads = leads.length; seen.leadNames = leads.slice(0, 3).join(', ');
+    const reason = reasonFor(seen, pick.maxResults, shorter, leads);
     if (shorter) { seen.shorter = shorter.q; seen.shorterReal = shorter.real; seen.shorterFast = shorter.fast; }
     return {
       ok: true,
