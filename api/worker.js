@@ -152,8 +152,7 @@ const app = {
           const wait = daysUntilOpen(s.days); // 0 = open today
           const extra = { local: true, collect, shopId: s.id, phone: s.phone || '' };
           if (wait === 0) return [{ ...r, ...extra }];
-          const day = new Date(Date.now() + wait * 864e5);
-          return [{ ...r, ...extra, speed: wait === 1 ? 'tomorrow' : 'later', cutoff: null, arriveDate: wait > 1 ? londonDate(day) : null, arrive: 'Next day the shop is open' }];
+          return [{ ...r, ...extra, speed: wait === 1 ? 'tomorrow' : 'later', cutoff: null, arriveDate: wait > 1 ? londonPlus(wait) : null, arrive: 'Next day the shop is open' }];
         });
       }
       // NoLag Direct shops' products: only while the shop is live and its prices are under 48 hours old. Arrival is worked out from the
@@ -717,7 +716,7 @@ function serviceState(s, now, area, holidays) {
   const cov = covers(s.coverage, area);
   if (!cov.ok) return { ...base, state: 'not_here', why: 'Doesn’t reach this area' };
   if ((s.closedOn || []).includes(now.md)) return { ...base, state: 'closed', why: 'Closed today' };
-  if (s.kind === 'next_day' && s.noDeliveryOnBankHolidays && holidays.includes(londonNow(now.d.getTime() + 864e5).date))
+  if (s.kind === 'next_day' && s.noDeliveryOnBankHolidays && holidays.includes(londonPlus(1, now.d.getTime())))
     return { ...base, state: 'closed', why: 'No delivery tomorrow: it’s a bank holiday' };
   const h = (s.hours && (s.hours[now.wd] || s.hours.all)) || {}, opens = hoursOf(h.opens), cutoff = hoursOf(h.cutoff), later = hoursOf(h.laterInSomeAreas);
   if (opens != null && now.h < opens) return { ...base, state: 'not_open_yet', opens: h.opens, cutoff: h.cutoff, why: `Opens at ${h.opens}` };
@@ -821,6 +820,10 @@ async function ebayToken(env) {
   return EBAY_TOKEN;
 }
 const londonDate = d => new Intl.DateTimeFormat('en-CA', { timeZone: 'Europe/London' }).format(d); // 2026-11-25
+// The UK date n days after today's (or after the moment "at"), counted in calendar days. Adding n × 24 hours to the clock
+// instead is an hour out on the two nights a year the clocks change: at 23:30 on Sat 28 Mar 2026 "tomorrow" came out as
+// Monday, and a Wednesday-only local shop's next open day as Thursday 2 April (arrival.test.mjs, 14 Dec 2026).
+const londonPlus = (n, at = Date.now()) => new Date(Date.parse(londonDate(new Date(at)) + 'T12:00:00Z') + n * 864e5).toISOString().slice(0, 10);
 const shortDate = d => new Intl.DateTimeFormat('en-GB', { timeZone: 'Europe/London', weekday: 'short', day: 'numeric', month: 'short' }).format(d);
 async function ebayLive(env, q, area) {
   if (!env.EBAY_CLIENT_ID || !env.EBAY_CLIENT_SECRET || !q) return [];
@@ -834,7 +837,7 @@ async function ebayLive(env, q, area) {
     headers: { Authorization: 'Bearer ' + token, 'X-EBAY-C-MARKETPLACE-ID': 'EBAY_GB', 'X-EBAY-C-ENDUSERCTX': ctx },
   });
   if (!r.ok) return [];
-  const j = await r.json(), today = londonDate(new Date()), tomorrow = londonDate(new Date(Date.now() + 864e5));
+  const j = await r.json(), today = londonDate(new Date()), tomorrow = londonPlus(1);
   const v = (j.itemSummaries || []).filter(it => !soldOutTitle(it.title)).map(it => {
     const opts = (it.shippingOptions || []).filter(o => o.maxEstimatedDeliveryDate).sort((a, b) => a.maxEstimatedDeliveryDate.localeCompare(b.maxEstimatedDeliveryDate));
     const so = opts[0] || (it.shippingOptions || [])[0] || {};
@@ -890,7 +893,7 @@ async function ebayAbroad(env, q, area) {
   if (!answers.some(Boolean)) return [];
   const seen = new Set(), summaries = answers.flatMap(x => (x && x.itemSummaries) || [])
     .filter(it => { const k = it.itemId || it.itemWebUrl; if (!k || seen.has(k) || soldOutTitle(it.title)) return false; seen.add(k); return true; });
-  const today = londonDate(new Date()), tomorrow = londonDate(new Date(Date.now() + 864e5));
+  const today = londonDate(new Date()), tomorrow = londonPlus(1);
   const v = summaries.map(it => {
     const from = String(it.itemLocation?.country || '').toUpperCase();
     if (!/^[A-Z]{2}$/.test(from) || from === 'GB' || (it.price?.currency && it.price.currency !== 'GBP')) return null;
