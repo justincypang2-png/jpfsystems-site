@@ -675,6 +675,14 @@
     .two{grid-template-columns:1fr;gap:0}
     .card{padding:22px}
   }
+
+  /* Phone polish, 14 Dec 2026. Checked in a phone-sized browser at 320, 360 and 390px wide, light and dark, in English, German and Arabic. */
+  /* A countdown stays in one piece: at 360px a product card read "if you order within 3 / h 40 min". */
+  .pcd,.cd{white-space:nowrap}
+  /* The crossed-out old price moves to its own line when it doesn't fit: at 320px "£39.99" was cut to "£39.9" by the card edge.
+     The gap replaces a left margin, which sat on the wrong side in Arabic and jammed the two prices together. */
+  .pprice{display:flex;flex-wrap:wrap;align-items:baseline;column-gap:6px}
+  .pprice s{margin-left:0}
   @media(prefers-reduced-motion:reduce){html{scroll-behavior:auto}}
 </style>
 </head>
