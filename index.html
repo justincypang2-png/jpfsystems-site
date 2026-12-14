@@ -687,6 +687,13 @@
      On phones the product name gets 4 lines, not 3: in a 2-column card 3 lines showed only about six words ("Russell Hobbs 26051 Honeycomb Rapid Boil…"). */
   .pname,.pshop,.pbuy,.pick .s,.srow h3{overflow-wrap:anywhere}
   @media(max-width:520px){ .pname{-webkit-line-clamp:4} }
+  /* Tap targets at least 44px. Before: "use my location" 40x40, "All cut-offs" in the top bar 74x18,
+     shop links under "Compare every shop yourself" 49x29 inside a 50px row, sub-category buttons 40px tall. Rows keep their height. */
+  .geobtn{width:44px;height:44px;bottom:2px} .sfield.pc input{padding-right:46px}
+  .promo a{display:inline-block;padding:13px 6px;margin:-13px -6px;margin-inline-start:2px}
+  .morelist li{padding-top:2px;padding-bottom:2px}
+  .morelist a{display:inline-flex;align-items:center;min-height:44px}
+  @media(max-width:880px){ .sub{min-height:44px} }
   @media(prefers-reduced-motion:reduce){html{scroll-behavior:auto}}
 </style>
 </head>
