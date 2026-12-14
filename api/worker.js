@@ -195,7 +195,9 @@ const app = {
       rows.map(r => ({ ...r, acc: isAcc(r.name.toLowerCase()) ? 1 : 0 }))
         .sort((a, b) => a.acc - b.acc || a.score - b.score || a.price - b.price)
         .forEach(r => {
-          const key = r.shop + '|' + r.name.toLowerCase();
+          // The shop's name in small letters, as NoLag Direct and the live sources below write it. Until 14 Dec 2026 it was
+          // left as typed here, so a shop in both a feed and NoLag Direct ("Umbrella Heaven") showed the same product twice (merge.test.mjs).
+          const key = String(r.shop || '').toLowerCase() + '|' + r.name.toLowerCase();
           const g = groups[r.speed] || groups.unknown;
           if (seen.has(key) || g.length >= (r.local ? 12 : 8)) return; // local shops keep a place even when big shops fill the group
           seen.add(key);
