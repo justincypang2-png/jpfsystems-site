@@ -178,7 +178,7 @@ const app = {
       // for "hdmi cable" the cables stay up.
       // 13 Dec: JP's live "laptop" search showed 8 carriers and parts among 16 results (laptop backpacks, a riser, a lock,
       // a keyboard), so the carrier words the list was missing are added: backpack, rucksack, riser, lock, pouch, satchel, docking.
-      const ACC = /\b(case|cases|cover|covers|cable|cables|lead|leads|charger|chargers|charging|controller|strap|protector|skin|stand|mount|adapter|replacement|refill|sleeve|holder|bag|grip|dock|docking|tips|decal|sticker|compatible|backpack|backpacks|rucksack|rucksacks|riser|risers|lock|locks|pouch|pouches|satchel|satchels)\b/g;
+      const ACC = /\b(case|cases|cover|covers|cable|cables|lead|leads|charger|chargers|charging|controller|strap|protector|skin|stand|mount|adapter|replacement|refill|sleeve|holder|bag|grip|dock|docking|tips|decal|sticker|compatible|backpack|backpacks|rucksack|rucksacks|riser|risers|lock|locks|pouch|pouches|satchel|satchels|sodimm|dimm|motherboard|motherboards|hinge|hinges|bezel|bezels)\b/g;
       const isAcc = name => (name.match(ACC) || []).some(w => !words.some(q => q === w || q + 's' === w || q === w + 's'));
       const seen = new Set(), groups = { today: [], tomorrow: [], unknown: [], later: [] };
       // Live Amazon and eBay items: keep only ones that really are the thing searched for, at most 4 per source in each arrival group.
