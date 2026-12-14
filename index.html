@@ -694,6 +694,24 @@
   .morelist li{padding-top:2px;padding-bottom:2px}
   .morelist a{display:inline-flex;align-items:center;min-height:44px}
   @media(max-width:880px){ .sub{min-height:44px} }
+  /* Result-card spacing on phones.
+     - Page gutter 22px -> 16px: the swipeable rows (days, categories, refine chips) already assume 16px, so they stopped 6px short of the screen edge; cards gain 12px of width.
+     - Shop rows: the letter badge sits beside the shop name, not floating halfway down a five-line row.
+     - "Takes longer" / "From abroad" headings: the + stays beside the title (in German it sat alone on a line above it).
+     - Badge margins follow the reading direction, so "Local shop" is spaced correctly in Arabic. */
+  .pshop .lbadge,.srow.lshop .lbadge,.pshop .abadge{margin-left:0;margin-inline-start:8px}
+  @media(max-width:640px){
+    .wrap{padding:0 16px}
+    .srow>.sbadge{align-self:start;margin-top:2px}
+    .pgroup details>summary{display:block;position:relative;padding-inline-start:44px}
+    .pgroup details>summary::before{position:absolute;inset-inline-start:16px}
+    .pgroup summary small{display:inline-block;margin-inline-end:8px} .pgroup summary .pabwhere{margin-left:0}
+  }
+  /* One product per row when two can't fit readable text: screens under 340px, or the largest text size on a phone
+     (at 360px with largest text a name broke as "Russell Hobbs / 26051 / Honeycomb…" and the old price was cut off).
+     The photo is held to 160px tall there so a full-width card doesn't fill the screen with its picture. */
+  @media(max-width:340px){ .pgrid{grid-template-columns:minmax(0,1fr)} .pimg{aspect-ratio:auto;height:160px} }
+  @media(max-width:520px){ html[data-fs="2"] .pgrid{grid-template-columns:minmax(0,1fr)} html[data-fs="2"] .pimg{aspect-ratio:auto;height:160px} }
   @media(prefers-reduced-motion:reduce){html{scroll-behavior:auto}}
 </style>
 </head>
