@@ -207,6 +207,9 @@ db.prepare("UPDATE experiments SET status = 'approved' WHERE id = 'own-engine'")
 sr = await (await w2.fetch(new Request('https://nolag-api.test/search?q=watering+can&area=SE1'), env, { waitUntil() {} })).json();
 const ep = (sr.products || []).find(p => p.name === 'Copper watering can');
 ok(!!ep && ep.shop === 'Engine Test Shop' && ep.price === 24.5 && /£3\.95/.test(ep.fee || '') && (ep.speed === 'tomorrow' || ep.speed === 'later'), 'after Approve: the engine’s products join live search with the shop’s delivery charge — ' + JSON.stringify(ep || null).slice(0, 140));
+db.prepare("UPDATE experiments SET status = 'published' WHERE id = 'own-engine'").run();
+sr = await (await w2.fetch(new Request('https://nolag-api.test/search?q=watering+can&area=SE1'), env, { waitUntil() {} })).json();
+ok((sr.products || []).some(p => p.name === 'Copper watering can'), 'once marked published: the engine stays in live search');
 db.prepare("UPDATE experiments SET status = 'testing' WHERE id = 'own-engine'").run();
 sr = await (await w2.fetch(new Request('https://nolag-api.test/search?q=watering+can&area=SE1'), env, { waitUntil() {} })).json();
 ok(!(sr.products || []).some(p => p.name === 'Copper watering can'), 'set back to testing: the engine leaves live search again');

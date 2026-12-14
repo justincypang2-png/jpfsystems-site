@@ -736,7 +736,7 @@ const SOURCES = [
   ['amazon', 'Amazon Prime', 'live', '10 Amazon sales in 30 days through jpfsystems-21 links, then Creators API keys (AMAZON_CREDENTIAL_ID, AMAZON_CREDENTIAL_SECRET, AMAZON_PARTNER_TAG).'],
   ['cj', 'Argos and other CJ shops', 'live', 'A CJ account with Argos approval, then CJ_TOKEN, CJ_COMPANY_ID and CJ_WEBSITE_ID.'],
   ['abroad', 'eBay sellers abroad', 'live', 'The same eBay keys as eBay UK.'],
-  ['own', 'NoLag Direct (the own engine)', 'database', 'Products NoLag reads itself every day from shops whose rules allow it. Joins live search once JP approves the own-engine experiment in HQ.'],
+  ['own', 'NoLag Direct (the own engine)', 'database', 'Products NoLag reads itself every day from shops whose rules allow it. In live search since JP approved the own-engine experiment in HQ (13 Dec 2026).'],
 ];
 function sourceOn(env, id) {
   if (id === 'ebay' || id === 'abroad') return !!(env.EBAY_CLIENT_ID && env.EBAY_CLIENT_SECRET);
@@ -747,12 +747,14 @@ function sourceOn(env, id) {
 
 // ---------- NoLag Direct, the own engine: live only after JP approves it in HQ (Sandbox, "Approve to publish") ----------
 // The gate is the own-engine experiment's status in the experiments table; it is re-read at most once a minute.
+// 'approved' (JP pressed Approve in HQ on 13 Dec 2026, 22:44 UTC) and 'published' (the R&D run's step after shipping)
+// both mean on; until 14 Dec only 'approved' counted, so marking it published would have switched it off again.
 let OWN_GATE = { t: 0, on: false };
 async function ownLive(env, q) {
   try {
     if (Date.now() - OWN_GATE.t > Number(env.OWN_GATE_MS ?? 60e3)) {
       const r = await env.DB.prepare("SELECT status FROM experiments WHERE id = 'own-engine'").all();
-      OWN_GATE = { t: Date.now(), on: (((r.results || [])[0] || {}).status) === 'approved' };
+      OWN_GATE = { t: Date.now(), on: ['approved', 'published'].includes(((r.results || [])[0] || {}).status) };
     }
     if (!OWN_GATE.on) return [];
     // The Sandbox's own search, unchanged, with a time limit so a slow day never slows shoppers.
