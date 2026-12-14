@@ -111,12 +111,16 @@ export function publicLink(u) {
 
 // What delivery costs for an item, from the shop's own words: "Free delivery" = 0; "£3.99, free over £40" = £3.99 on a £19 item and
 // free on a £45 one; "£5.99 next-day" = £5.99. Wording NoLag can't read gives null, so totals say "plus delivery" rather than guess.
+// 14 Dec 2026 (fees.test.mjs): "free" beside a pound amount with no spend level NoLag can read ("£3.99 or free collection",
+// "Delivery £4.99 (free returns)", "Free delivery on orders £50+") was counted as free delivery, and "free over £1,000" was
+// read as free over £1. Now those say "not known", and amounts may have thousands commas. index.html has a copy: keep both the same.
 export function feeOf(fee, price) {
   const f = String(fee || ''); if (!f) return null;
-  const over = f.match(/free[^£]*?(?:over|above|from|when you spend|on orders (?:of|over)|orders over)\s*£\s*(\d+(?:\.\d+)?)/i);
-  const amounts = [...f.matchAll(/£\s*(\d+(?:\.\d+)?)/g)].map(x => parseFloat(x[1]));
-  if (over) { const t = parseFloat(over[1]); if (price >= t) return 0; const other = amounts.filter(a => a !== t); return other.length ? other[0] : null; }
-  if (/free/i.test(f)) return 0;
+  const num = s => parseFloat(s.replace(/,/g, ''));
+  const over = f.match(/free[^£]*?(?:over|above|from|when you spend|on orders (?:of|over)|orders over)\s*£\s*((?:\d{1,3}(?:,\d{3})+|\d+)(?:\.\d+)?)/i);
+  const amounts = [...f.matchAll(/£\s*((?:\d{1,3}(?:,\d{3})+|\d+)(?:\.\d+)?)/g)].map(x => num(x[1]));
+  if (over) { const t = num(over[1]); if (price >= t) return 0; const other = amounts.filter(a => a !== t); return other.length ? other[0] : null; }
+  if (/free/i.test(f)) return amounts.length ? null : 0;
   return amounts.length ? amounts[0] : null;
 }
 
