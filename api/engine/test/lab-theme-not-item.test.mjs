@@ -27,6 +27,14 @@ ok(themeOf('Paperback Dictionary', ['card']) === null, 'whole words only');
 ok(themeOf('Cat Reflective Collar Charm - Ninja', ['cat']) === null, 'a charm for a cat collar is a cat accessory (07:17 probe, 14 Dec)');
 ok(themeOf('Cat Face Socks-Kids (Age 2-6)', ['cat']) === 'socks', 'cat-face socks are still merchandise');
 ok(themeOf('Dog Bed Blanket', ['dog']) === null, 'a blanket for a dog bed stays in a dog search');
+ok(themeOf('Gingham Lambswool Baby Blanket', ['baby']) === null, 'a baby blanket stays in a baby search (09:35 check, 14 Dec)');
+ok(themeOf('White Stay-on Towelling Premature Baby Socks', ['baby']) === null, 'baby socks stay in a baby search');
+ok(themeOf('High Contrast Baby Book - British Animals', ['kids', 'baby']) === null, 'who-it-is-for words only: keeps everything');
+ok(themeOf('Funny Baby Monitor Tee', ['baby', 'monitor']) === 'tee', 'baby monitor search still drops a tee');
+ok(themeOf('Universal Bike Wheel Magnet', ['bike']) === null, 'a wheel magnet is a bike part');
+ok(themeOf('E-Bike Speed Sensor Magnet 6-Bolt R24', ['bike']) === null, 'a speed sensor magnet is a bike part');
+ok(themeOf('Tea Infuser Mug Gift For One', ['tea']) === null, 'a tea infuser mug is for tea');
+ok(themeOf('Abercrombie & Fitch Boys World Champion Bike T-Shirt in Beige', ['bike']) === 't-shirt', 'a bike t-shirt is still merchandise');
 
 // The whole run on a small database.
 const db = new DatabaseSync(':memory:');

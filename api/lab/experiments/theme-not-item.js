@@ -26,13 +26,23 @@
 // each). Those are charms for a cat's collar, so a cat owner searching "cat" may well want them. When a word naming something an
 // animal wears or uses (collar, harness, lead, bowl, bed...) sits between the searched word and the theme word, the theme word is
 // a part *for* that thing, not merchandise, so the name stays. "Cat Face Socks-Kids" (also left out at 07:17) is still left out.
+// Improved 14 Dec (09:35 R&D run): a check of the rule against 3,000 real NoLag Direct names found it would leave out 263 of
+// 1,583 "baby" products: baby blankets, baby socks, high-contrast baby books, a Stokke baby set cushion. "Baby" says who a thing
+// is for, not what it is, so a "baby" search wants exactly those. When every searched word is a who-it's-for word (baby, kids,
+// toddler...), the rule now keeps everything. "Baby monitor" still drops a "Baby Monitor Tee", as "monitor" is the thing.
+// The same check found parts the rule took for merchandise: "E-Bike Speed Sensor Magnet", "Universal Bike Wheel Magnet" (a
+// magnet for the wheel's speed sensor) and "Tea Infuser Mug". A sensor, wheel, infuser or seat word between them now means a
+// part for that thing, like the collar words above.
 // Publishing plan (only if JP approves in HQ): the same rule joins the live NoLag Direct filter (otherThing in own-engine.js).
 import own from './own-engine.js';
 
 export const THEME = /(?<![\p{L}\p{N}-])(t-?shirts?|shirts?|tees?|hoodies?|sweatshirts?|jumpers?|sweaters?|socks|pyjamas|pajamas|onesies?|costumes?|mugs?|posters?|keyrings?|keychains?|magnets?|cards?|ornaments?|baubles?|toppers?|badges?|books?|puzzles?|jigsaws?|cushions?|blankets?|bunting|banners?|wallpapers?|cufflinks|earrings?|necklaces?|pendants?|charms?)(?![\p{L}\p{N}])/gu;
 const JOIN = /(?<![\p{L}\p{N}])(with|and|plus|including|inc|incl)(?![\p{L}\p{N}])|[&+]/u;
 // Things an animal wears or uses: a theme word after one of these is an accessory for it ("Cat Reflective Collar Charm").
-const FOR_IT = /(?<![\p{L}\p{N}])(collars?|harness(?:es)?|leads?|leash(?:es)?|bowls?|beds?|crates?|kennels?|carriers?|litter|cages?|hutch(?:es)?)(?![\p{L}\p{N}])/u;
+// Also parts of a thing (wheel, sensor, seat, infuser): "Bike Wheel Magnet" is a bike part, "Tea Infuser Mug" a tea tool.
+const FOR_IT = /(?<![\p{L}\p{N}])(collars?|harness(?:es)?|leads?|leash(?:es)?|bowls?|beds?|crates?|kennels?|carriers?|litter|cages?|hutch(?:es)?|wheels?|sensors?|seats?|saddles?|infusers?)(?![\p{L}\p{N}])/u;
+// Words that say who a thing is for, not what it is: a search made only of these keeps everything.
+const FOR_WHOM = /^(baby|babies|newborns?|infants?|toddlers?|kids?|child|children|premature|preemie|nursery)$/;
 const esc = s => s.replace(/[.*+?^${}()|[\]\\]/g, '\\$&');
 const stem = w => w.replace(/-/g, '').replace(/(?:es|s)$/, '');
 
@@ -40,7 +50,7 @@ const stem = w => w.replace(/-/g, '').replace(/(?:es|s)$/, '');
 export function themeOf(name, words) {
   const n = String(name || '').toLowerCase();
   const key = (words || []).map(w => String(w).toLowerCase()).filter(w => w.length > 1 && !/^(for|the|and|with)$/.test(w));
-  if (!key.length) return null;
+  if (!key.length || key.every(w => FOR_WHOM.test(w))) return null;
   const searched = new Set(key.map(stem));
   let last = -1; // where the last mention of any searched word starts
   for (const w of key) {
