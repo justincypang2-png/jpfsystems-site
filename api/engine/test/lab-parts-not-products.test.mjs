@@ -27,6 +27,12 @@ ok(partOf('FireAngel Smoke Alarm Battery Powered', ['smoke', 'alarm']) === null,
 ok(partOf('Laptop Battery 6 Cell', ['laptop', 'battery']) === null, 'a searched part word never counts');
 ok(partOf('JBL Bluetooth Speaker Flip 6', ['bluetooth', 'speaker']) === null, 'a searched speaker is the thing');
 ok(partOf('Philips Sonicare 3100 Electric Toothbrush', ['electric', 'toothbrush']) === null, 'a real toothbrush stays');
+ok(partOf('2200W Pro Hair Dryer Concentrator Nozzle Included for Home Salon Hair Styling', ['hair', 'dryer']) === null, 'a dryer with a nozzle included stays (16:17 trial, 14 Dec)');
+ok(partOf('Professional Hair dryer Nozzle Low Noise 2200w Ionic Blow Dryerwith Diffuser Red', ['hair', 'dryer']) === null, 'a name that says "dryer" again as the thing stays (16:17 trial, 14 Dec)');
+ok(partOf('Hair Dryer Nozzle Attachment Universal for Dyson Hair Dryer', ['hair', 'dryer']) === 'nozzle', 'a nozzle "for" a hair dryer is still a part');
+ok(partOf('Laptop Battery for Dell Latitude Laptop', L) === 'battery', 'a repeat after "for" keeps it a part');
+ok(partOf('Electric Toothbrush Heads Fit For Oral B Electric Toothbrush', ['electric', 'toothbrush']) === 'heads', 'a repeat after "fit for" keeps it a part');
+ok(partOf('AA Batteries Included', ['aa']) === null, '"batteries included" is not a part');
 ok(partOf('', L) === null && partOf('Laptop Battery', []) === null, 'empty name or search: nothing');
 
 // The whole run with a stubbed live search and a small NoLag Direct database for the probe.

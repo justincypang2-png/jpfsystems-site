@@ -20,7 +20,9 @@ import own from './own-engine.js';
 
 const PART = '(keyboards?|keycaps|batter(?:y|ies)|screens?|fans?|speakers?|memory|ram|ssd|hdd|adhesive|digiti[sz]ers?|lcd|palmrests?|cool(?:er|ers|ing)|heads?|brush(?:es)?|nozzles?|hoses?|belts?|cartridges?|bulbs?|privacy)';
 const B = '(?<![\\p{L}\\p{N}])', E = '(?![\\p{L}\\p{N}])';
-const NOT_A_PART_AFTER = /^\s*(pack|packs|powered|operated|backup|life)(?![\p{L}\p{N}])/u; // "battery pack", "battery powered"
+// "included"/"incl" added in the 16:35 R&D run, 14 Dec: the 16:17 "hair dryer" trial flagged "2200W Pro Hair Dryer Concentrator
+// Nozzle Included for Home Salon Hair Styling" (£10.99), a hair dryer that comes with a nozzle, not a nozzle.
+const NOT_A_PART_AFTER = /^\s*(pack|packs|powered|operated|backup|life|included|incl|inc)(?![\p{L}\p{N}])/u; // "battery pack", "battery powered", "batteries included"
 const esc = s => s.replace(/[.*+?^${}()|[\]\\]/g, '\\$&');
 const same = (a, b) => a === b || a + 's' === b || b + 's' === a || a + 'es' === b || b + 'es' === a || a.replace(/y$/, 'ies') === b || b.replace(/y$/, 'ies') === a;
 export const wordsOf = q => String(q || '').toLowerCase().split(/[^\p{L}\p{N}]+/u).filter(w => w.length > 1);
@@ -31,13 +33,29 @@ export function partOf(name, words) {
   const key = (words || []).map(w => String(w).toLowerCase()).filter(w => w.length > 1 && !/^(for|the|and|with)$/.test(w));
   if (!key.length) return null;
   const searched = w => key.some(k => same(k, w));
+  // Same 16:17 trial: "Professional Hair dryer Nozzle Low Noise 2200w Ionic Blow Dryerwith Diffuser Red" (£11.99) is a hair dryer;
+  // its name says "dryer" again later, as the thing itself. So in rule (a), a searched word that comes back after the part word
+  // means the listing names the product again, unless "for"/"fits"/"compatible"/"replacement" comes first ("Laptop Battery for Dell
+  // Laptop" stays a part) or the repeat is itself followed by a part word ("Laptop Cooling Pad, Laptop Cooler" stays a part).
+  // The repeat may run into the next word ("Dryerwith"), a typo common in eBay titles, so only its start must be a word start.
+  const namedAgain = rest => {
+    for (const k of key) {
+      for (const m of rest.matchAll(new RegExp(`${B}${esc(k)}(?:e?s)?`, 'gu'))) {
+        if (/(?<![\p{L}\p{N}])(for|fits?|compatible|replacement|replaces)(?![\p{L}\p{N}])/u.test(rest.slice(0, m.index))) return false;
+        if (new RegExp(`^\\s+${PART}${E}`, 'u').test(rest.slice(m.index + m[0].length))) continue;
+        return true;
+      }
+    }
+    return false;
+  };
   const ok = (word, end) => !searched(word) && !NOT_A_PART_AFTER.test(n.slice(end));
   // (c) said outright
   if (/(?<![\p{L}\p{N}])spare parts?(?![\p{L}\p{N}])/u.test(n) && !key.some(k => k === 'spare' || k === 'part' || k === 'parts')) return 'spare part';
   // (a) straight after a searched word
   for (const k of key) {
     for (const m of n.matchAll(new RegExp(`${B}${esc(k)}(?:e?s)?\\s+${PART}${E}`, 'gu'))) {
-      if (ok(m[1], m.index + m[0].length)) return m[1];
+      const end = m.index + m[0].length;
+      if (ok(m[1], end) && !namedAgain(n.slice(end))) return m[1];
     }
   }
   // (b) part word, then "for", then a searched word somewhere after
