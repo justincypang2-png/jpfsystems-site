@@ -761,7 +761,9 @@ async function ownLive(env, q) {
     }
     if (!OWN_GATE.on) return [];
     // The Sandbox's own search, unchanged, with a time limit so a slow day never slows shoppers.
-    const res = await Promise.race([ownEngine.run({ env, q }), new Promise(ok => setTimeout(() => ok(null), 2500))]);
+    // The window is an env knob only so tests can widen it: the 04:52 deep test on 14 Dec failed merge.test.mjs
+    // ("got feeds,ebay") because node --test runs all suites at once and a busy runner pushed the engine past 2.5s.
+    const res = await Promise.race([ownEngine.run({ env, q }), new Promise(ok => setTimeout(() => ok(null), Number(env.OWN_RACE_MS ?? 2500)))]);
     if (!res || !res.ok || !Array.isArray(res.items)) return [];
     return res.items.map(it => ({ shop: it.shop, shopId: it.shopId, name: it.name, price: it.price, was: it.was || undefined,
       url: it.url, stock: 'in', speed: it.days === 0 ? 'today' : it.days === 1 ? 'tomorrow' : it.arrives ? 'later' : 'unknown',

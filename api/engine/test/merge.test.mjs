@@ -22,7 +22,7 @@ globalThis.fetch = async u => { u = String(u);
   return new Response(JSON.stringify({ itemSummaries: (EBAY[q] || []).map(([title, days, price], i) => ({ title, price: { value: String(price || 30 + i) }, itemWebUrl: 'https://www.ebay.co.uk/itm/' + q.replace(/\W/g, '') + i,
     shippingOptions: [days == null ? { shippingCost: { value: '0.00' } } : { shippingCost: { value: '0.00' }, maxEstimatedDeliveryDate: new Date(Date.now() + days * 864e5).toISOString() }] })) })); };
 const KEYS = { EBAY_CLIENT_ID: 'e', EBAY_CLIENT_SECRET: 's' };
-const search = async (q, env = {}, area = 'SE15') => (await (await worker.fetch(new Request('https://api.test/search?trace=1&q=' + encodeURIComponent(q) + (area ? '&area=' + area : '')), { DB: D1, OWN_GATE_MS: 0, ...env }, { waitUntil() {} })).json());
+const search = async (q, env = {}, area = 'SE15') => (await (await worker.fetch(new Request('https://api.test/search?trace=1&q=' + encodeURIComponent(q) + (area ? '&area=' + area : '')), { DB: D1, OWN_GATE_MS: 0, OWN_RACE_MS: 30000, ...env }, { waitUntil() {} })).json());
 const by = (list, speed) => list.filter(p => p.speed === speed);
 
 // ---------- A. at most 8 per arrival group from the database, cheapest first, groups in order of arrival ----------
