@@ -712,6 +712,13 @@
      The photo is held to 160px tall there so a full-width card doesn't fill the screen with its picture. */
   @media(max-width:340px){ .pgrid{grid-template-columns:minmax(0,1fr)} .pimg{aspect-ratio:auto;height:160px} }
   @media(max-width:520px){ html[data-fs="2"] .pgrid{grid-template-columns:minmax(0,1fr)} html[data-fs="2"] .pimg{aspect-ratio:auto;height:160px} }
+  /* Contrast.
+     - With "underline links" on, the Best pick button's text was link-coloured on its blue fill: 1.6:1 in dark, 2.3:1 in light (AA needs 4.5:1). It now keeps the button's own text colour, like .btn does.
+     - Dark: the blue letter badge (Argos, Boots) kept its light-mode pale fill and glared; it now matches the other three badge colours.
+     - Dark: the time-left bar's empty track was 1.1:1 against the card, so the bar read as a floating stub; the track now uses the line colour. */
+  html.a11y-links .pcard.first .pbuy,html.a11y-links .opt.best a.shop{background:var(--blue);color:var(--on-fill) !important}
+  html.a11y-dark .t1{background:#1C2B45;color:#B5CFFF}
+  html.a11y-dark .bar{background:var(--line)}
   @media(prefers-reduced-motion:reduce){html{scroll-behavior:auto}}
 </style>
 </head>
