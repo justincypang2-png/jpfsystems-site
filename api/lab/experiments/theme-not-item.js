@@ -22,11 +22,17 @@
 // that run of 1,000+ real NoLag Direct names for christmas, dinosaur, unicorn, football, dog and cat found the rule dropping the
 // right things (dart shirts, cake toppers, snuggle blankets, Christmas cards) but also football socks and shirts for "football" and
 // a dog jumper for "dog": arguably not the thing searched, but borderline, so the probes report them for JP to judge.
+// Improved 14 Dec (07:35 R&D run): the 07:17 "cat" probe left out "Cat Reflective Collar Charm - Ninja" and "- Heart" (£4.00
+// each). Those are charms for a cat's collar, so a cat owner searching "cat" may well want them. When a word naming something an
+// animal wears or uses (collar, harness, lead, bowl, bed...) sits between the searched word and the theme word, the theme word is
+// a part *for* that thing, not merchandise, so the name stays. "Cat Face Socks-Kids" (also left out at 07:17) is still left out.
 // Publishing plan (only if JP approves in HQ): the same rule joins the live NoLag Direct filter (otherThing in own-engine.js).
 import own from './own-engine.js';
 
 export const THEME = /(?<![\p{L}\p{N}-])(t-?shirts?|shirts?|tees?|hoodies?|sweatshirts?|jumpers?|sweaters?|socks|pyjamas|pajamas|onesies?|costumes?|mugs?|posters?|keyrings?|keychains?|magnets?|cards?|ornaments?|baubles?|toppers?|badges?|books?|puzzles?|jigsaws?|cushions?|blankets?|bunting|banners?|wallpapers?|cufflinks|earrings?|necklaces?|pendants?|charms?)(?![\p{L}\p{N}])/gu;
 const JOIN = /(?<![\p{L}\p{N}])(with|and|plus|including|inc|incl)(?![\p{L}\p{N}])|[&+]/u;
+// Things an animal wears or uses: a theme word after one of these is an accessory for it ("Cat Reflective Collar Charm").
+const FOR_IT = /(?<![\p{L}\p{N}])(collars?|harness(?:es)?|leads?|leash(?:es)?|bowls?|beds?|crates?|kennels?|carriers?|litter|cages?|hutch(?:es)?)(?![\p{L}\p{N}])/u;
 const esc = s => s.replace(/[.*+?^${}()|[\]\\]/g, '\\$&');
 const stem = w => w.replace(/-/g, '').replace(/(?:es|s)$/, '');
 
@@ -44,6 +50,7 @@ export function themeOf(name, words) {
   for (const m of n.matchAll(THEME)) {
     if (m.index <= last || searched.has(stem(m[1]))) continue;
     if (JOIN.test(n.slice(last, m.index))) continue;
+    if (FOR_IT.test(n.slice(last, m.index))) continue;
     return m[1];
   }
   return null;

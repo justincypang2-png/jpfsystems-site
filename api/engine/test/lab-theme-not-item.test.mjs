@@ -24,6 +24,9 @@ ok(themeOf('Hannspree HannsNote2 e-book reader Touchscreen 64 GB', ['reader']) =
 ok(themeOf('Hannspree HannsNote2 e-book reader', ['e-book', 'reader']) === null, 'searching e-book reader keeps it');
 ok(themeOf('Bullseye TV Game Show Custom Dart Shirt', ['game']) === 'shirt', 'still catches the shirt when the searched word is before it');
 ok(themeOf('Paperback Dictionary', ['card']) === null, 'whole words only');
+ok(themeOf('Cat Reflective Collar Charm - Ninja', ['cat']) === null, 'a charm for a cat collar is a cat accessory (07:17 probe, 14 Dec)');
+ok(themeOf('Cat Face Socks-Kids (Age 2-6)', ['cat']) === 'socks', 'cat-face socks are still merchandise');
+ok(themeOf('Dog Bed Blanket', ['dog']) === null, 'a blanket for a dog bed stays in a dog search');
 
 // The whole run on a small database.
 const db = new DatabaseSync(':memory:');
