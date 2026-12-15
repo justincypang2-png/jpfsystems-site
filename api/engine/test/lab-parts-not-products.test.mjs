@@ -15,6 +15,13 @@ ok(partOf('UK Keyboard for Lenovo IdeaPad 5 Laptop', L) === 'keyboard', 'a keybo
 ok(partOf('Makita 18V Battery for Cordless Drill', ['cordless', 'drill']) === 'battery', 'a drill battery is not a drill');
 ok(partOf('Sustainable Toothbrush Heads, Pack of 3', ['electric', 'toothbrush']) === 'heads', 'toothbrush heads are not a toothbrush');
 ok(partOf('Vacuum Cleaner Hose 32mm', ['vacuum', 'cleaner']) === 'hose', 'a hose is not a vacuum cleaner');
+// 02:17 trial, 15 Dec, "printer ink": ink cartridges are the ink itself, not a part
+const PI = ['printer', 'ink'];
+ok(partOf('Canon PGI-72 Ink Cartridges', PI) === null, 'ink cartridges are printer ink (real 02:17 name)');
+ok(partOf('Brother LC3211C ink cartridge 1 pc(s) Original Standard Yield Cyan', PI) === null, 'one ink cartridge is printer ink (real 02:17 name)');
+ok(partOf('Ink Cartridges for Canon Printer, Black', PI) === null, 'ink cartridges for a printer are still printer ink (rule b)');
+ok(partOf('HP 305A Toner Cartridge', ['toner']) === null, 'a toner cartridge is toner');
+ok(partOf('Epson Printer Cartridges Multipack', ['printer']) === 'cartridges', 'for "printer" alone, cartridges are still not a printer');
 
 // Real things that name their parts, which must stay.
 ok(partOf('Acer TravelMate X X2 14 laptop (TMX214-52) - Intel Core 5, 16GB RAM, 512GB SSD, 14inch 120Hz WUXGA display, Windows 11 Pro', L) === null, 'a laptop listing its RAM and SSD stays');

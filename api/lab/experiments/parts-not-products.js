@@ -55,7 +55,11 @@ export function partOf(name, words) {
     }
     return false;
   };
-  const ok = (word, end) => !searched(word) && !NOT_A_PART_AFTER.test(n.slice(end));
+  // Added in the 02:35 R&D run, 15 Dec: the 02:17 "printer ink" trial flagged 13 of 20 live results, first among them "Canon PGI-72
+  // Ink Cartridges" (£13.99) and "Brother LC3211C ink cartridge" (£15.99). For someone searching ink or toner, the cartridge IS the
+  // thing they want, so a cartridge never counts as a part when ink or toner was searched. (For "printer" alone it still does.)
+  const isTheThing = word => /^cartridges?$/.test(word) && key.some(k => /^(ink|inks|toner|toners)$/.test(k));
+  const ok = (word, end) => !searched(word) && !isTheThing(word) && !NOT_A_PART_AFTER.test(n.slice(end));
   // (c) said outright
   if (/(?<![\p{L}\p{N}])spare parts?(?![\p{L}\p{N}])/u.test(n) && !key.some(k => k === 'spare' || k === 'part' || k === 'parts')) return 'spare part';
   // (a) straight after a searched word
