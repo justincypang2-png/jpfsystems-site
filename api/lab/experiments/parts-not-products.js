@@ -85,7 +85,10 @@ export function partOf(name, words) {
 // taught nothing. A count of tracked_products names that run found none for "cordless drill", "smoke alarm" or "hoover", and only
 // 4 for "ps5", against 5,669 for "drill", 262 for "headphones" and 165 for "tablet", so those replace them. And if an hour's probe
 // still finds nothing, the next one on the list is tried once (another read of NoLag's own database, still no outside calls).
-export const PROBES = ['laptop', 'drill', 'electric toothbrush', 'vacuum cleaner', 'watch', 'printer', 'iphone', 'monitor',
+// "printer ink" added in the 03:35 R&D run, 15 Dec: the 02:17 trial wrongly flagged 13 of 20 ink cartridges for that search and
+// the 02:38 run fixed it, but no later trial searched for ink, so the fix is now re-checked twice a day (hours 6 and 19 UTC)
+// (NoLag Direct has ink: the 02:17 theme-not-item trial checked 15 of its results for "printer ink").
+export const PROBES = ['laptop', 'drill', 'electric toothbrush', 'vacuum cleaner', 'watch', 'printer', 'printer ink', 'iphone', 'monitor',
   'headphones', 'power bank', 'tablet', 'bluetooth speaker'];
 
 const money = v => (v > 0 ? '£' + Number(v).toFixed(2) : '?');

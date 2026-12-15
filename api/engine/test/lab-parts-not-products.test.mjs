@@ -81,6 +81,7 @@ ok(PROBES.length >= 6 && PROBES.every(x => typeof x === 'string' && x), 'there i
   r = await exp.run({ env, q: 'kettle', live: async () => ({ products: [] }), at });
   ok(r.ok && PROBES[(h - 1 + PROBES.length) % PROBES.length] !== 'laptop' && r.summary.probe === 'laptop' && r.summary.probeChecked === 2, 'an empty probe falls back to the next one — ' + JSON.stringify(r.summary));
 }
+ok(PROBES.includes('printer ink'), 'the ink fix of 15 Dec is re-checked by a probe');
 ok(!PROBES.includes('cordless drill') && !PROBES.includes('smoke alarm'), 'probes with no NoLag Direct results were replaced');
 ok(EXPERIMENTS['parts-not-products'] === exp, 'the lab lists the experiment');
 console.log(`${pass} passed, ${fail} failed`); if (fail) process.exit(1);
