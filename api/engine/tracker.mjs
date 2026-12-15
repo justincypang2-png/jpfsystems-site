@@ -22,7 +22,24 @@ export const MAX_SHOPIFY_PAGES = 120, MAX_PAGES = 400, PACE = Number(env.TRACKER
 
 // ---------- reading what shops publish (pure, tested in api/engine/test/tracker.test.mjs) ----------
 const num = v => { const n = parseFloat(String(v ?? '').replace(/[^0-9.]/g, '')); return Number.isFinite(n) && n > 0 ? Math.round(n * 100) / 100 : null; };
-const clean = (v, max = 200) => String(v ?? '').replace(/<[^>]*>/g, ' ').replace(/&amp;/g, '&').replace(/&#39;|&rsquo;/g, '’').replace(/&quot;/g, '"').replace(/\s+/g, ' ').trim().slice(0, max);
+// Shops publish names with HTML entities the old one-off replaces missed. Real tracked_products rows on 15 Dec (overnight check,
+// 01:30): biketart "Shimano&#174; rear thru-ax" (numeric), buykingston "iPad Pro 11&#039;&#039;", lakeland "Mash & Pur&eacute;e Kit"
+// (named accent), and tuffspot "Glitter Glue &amp; 50PC Felt Tip Pen Set" — encoded twice at the source, so one decoding pass still
+// left "&amp;". So: decode numeric entities (decimal and hex) and the common named ones, run the decode twice for double-encoded
+// names, and strip tags again afterwards in case decoding revealed any (so no markup ever reaches the name).
+const ENT = { amp: '&', lt: '<', gt: '>', quot: '"', apos: '’', nbsp: ' ', rsquo: '’', lsquo: '‘', ldquo: '“', rdquo: '”',
+  ndash: '–', mdash: '—', hellip: '…', deg: '°', trade: '™', reg: '®', copy: '©', pound: '£', euro: '€', times: '×',
+  middot: '·', bull: '•', frac12: '½', eacute: 'é', egrave: 'è', agrave: 'à', ccedil: 'ç', ouml: 'ö', uuml: 'ü', auml: 'ä',
+  ntilde: 'ñ', oslash: 'ø', aring: 'å', aacute: 'á', iacute: 'í', oacute: 'ó', uacute: 'ú' };
+const unent = s => s.replace(/&(#x?[0-9a-f]+|[a-z]+[0-9]{0,2});/gi, (m, c) => {
+  if (c[0] === '#') {
+    const n = /^#x/i.test(c) ? parseInt(c.slice(2), 16) : parseInt(c.slice(1), 10);
+    if (n === 39 || n === 8217) return '’'; // match the old rule: apostrophes come out curly
+    return n >= 32 && n !== 127 && n <= 0x10ffff ? String.fromCodePoint(n) : ' ';
+  }
+  return ENT[c.toLowerCase()] ?? m;
+});
+export const clean = (v, max = 200) => unent(unent(String(v ?? '').replace(/<[^>]*>/g, ' '))).replace(/<[^>]*>/g, ' ').replace(/\s+/g, ' ').trim().slice(0, max);
 
 // One product from Shopify's public product list: the cheapest variant that can be bought, or the cheapest overall if none can.
 export function shopifyItem(p, base) {

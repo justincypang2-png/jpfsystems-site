@@ -23,6 +23,16 @@ ok(it.price === 39.5 && it.was === 49 && it.stock === 'in' && it.name === 'Brass
 ok(T.shopifyItem({ id: 8, title: 'Sold out mug', handle: 'mug', variants: [{ price: '9', available: false }] }, base).stock === 'out', 'Shopify: nothing to buy means out of stock');
 ok(!('img' in it) && !('image' in it) && !('description' in it), 'facts only: no photo or description is kept');
 
+// Entity decoding: real tracked_products rows found in the 15 Dec overnight check (01:30) still carried entities shoppers would
+// see verbatim — biketart "Shimano&#174;", buykingston "11&#039;&#039;", lakeland "Pur&eacute;e", tuffspot "&amp;" (encoded twice).
+ok(T.clean('HR-15 wrench for Shimano&#174; rear thru-ax') === 'HR-15 wrench for Shimano® rear thru-ax', 'names: numeric entity &#174; becomes ®');
+ok(T.clean('iPad Pro 11&#039;&#039; 2018-2022') === 'iPad Pro 11’’ 2018-2022', 'names: &#039; becomes a curly apostrophe, as &#39; did before');
+ok(T.clean('Magimix 5200 Mash & Pur&eacute;e Kit') === 'Magimix 5200 Mash & Purée Kit', 'names: named accent &eacute; becomes é');
+ok(T.clean('Glitter Glue &amp;amp; 50PC Felt Tip Pen Set') === 'Glitter Glue & 50PC Felt Tip Pen Set', 'names: a name encoded twice at the source still comes out with a plain &');
+ok(T.clean('A &#x2122; mark') === 'A ™ mark', 'names: hex entities decode too');
+ok(T.clean('Safe &amp;lt;b&amp;gt;name&amp;lt;/b&amp;gt;') === 'Safe name', 'names: tags revealed by decoding are stripped, never kept');
+ok(T.clean('Fish &chips; and &unknownent;') === 'Fish &chips; and &unknownent;', 'names: an unknown entity is left alone, not eaten');
+
 const page = `<script type="application/ld+json">{"@context":"https://schema.org","@graph":[{"@type":"BreadcrumbList"},{"@type":"Product","name":"Golf umbrella","sku":"U-9","gtin13":"5012345678900","brand":{"@type":"Brand","name":"Fulton"},
   "offers":[{"@type":"Offer","price":"29.99","priceCurrency":"GBP","availability":"https://schema.org/InStock","url":"https://shop.test/p/golf"},{"@type":"Offer","price":"20","priceCurrency":"EUR"}]}]}</script>`;
 const j = T.jsonLdProduct(page, 'https://shop.test/p/golf');
