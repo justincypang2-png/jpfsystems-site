@@ -62,6 +62,11 @@ export function partOf(name, words) {
   const ok = (word, end) => !searched(word) && !isTheThing(word) && !NOT_A_PART_AFTER.test(n.slice(end));
   // (c) said outright
   if (/(?<![\p{L}\p{N}])spare parts?(?![\p{L}\p{N}])/u.test(n) && !key.some(k => k === 'spare' || k === 'part' || k === 'parts')) return 'spare part';
+  // Added in the 04:35 R&D run, 15 Dec: the 04:17 "watch" probe flagged "Apple Watch Battery Repair Service" (£39.00) as a
+  // "battery". Moving it down was right (it is a repair, not a watch), but the label was wrong, and a "Laptop Repair Service"
+  // with no part word would not have been caught at all. A repair service said outright is never the thing, unless repairs
+  // were what the shopper searched for.
+  if (/(?<![\p{L}\p{N}])repair services?(?![\p{L}\p{N}])/u.test(n) && !key.some(k => /^(repair|repairs|service|services|fix)$/.test(k))) return 'repair service';
   // (a) straight after a searched word
   for (const k of key) {
     for (const m of n.matchAll(new RegExp(`${B}${esc(k)}(?:e?s)?\\s+${PART}${E}`, 'gu'))) {

@@ -81,7 +81,12 @@ ok(PROBES.length >= 6 && PROBES.every(x => typeof x === 'string' && x), 'there i
   r = await exp.run({ env, q: 'kettle', live: async () => ({ products: [] }), at });
   ok(r.ok && PROBES[(h - 1 + PROBES.length) % PROBES.length] !== 'laptop' && r.summary.probe === 'laptop' && r.summary.probeChecked === 2, 'an empty probe falls back to the next one — ' + JSON.stringify(r.summary));
 }
-ok(PROBES.includes('printer ink'), 'the ink fix of 15 Dec is re-checked by a probe');
+// Repair services (04:17 "watch" probe, 15 Dec).
+ok(partOf('Apple Watch Battery Repair Service', ['watch']) === 'repair service', 'a watch repair service is labelled as a repair service, not a battery');
+ok(partOf('Laptop Repair Service - Next Day Return', L) === 'repair service', 'a repair service with no part word is still not the thing');
+ok(partOf('Apple Watch Battery Repair Service', ['watch', 'repair']) === null, 'when repairs are searched, a repair service is the thing');
+ok(partOf('Apple Watch Series 9 GPS 41mm', ['watch']) === null, 'a real watch is untouched');
+ok(PROBES.includes('printer ink'),'the ink fix of 15 Dec is re-checked by a probe');
 ok(!PROBES.includes('cordless drill') && !PROBES.includes('smoke alarm'), 'probes with no NoLag Direct results were replaced');
 ok(EXPERIMENTS['parts-not-products'] === exp, 'the lab lists the experiment');
 console.log(`${pass} passed, ${fail} failed`); if (fail) process.exit(1);
