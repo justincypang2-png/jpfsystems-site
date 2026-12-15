@@ -86,6 +86,13 @@ ok(partOf('Apple Watch Battery Repair Service', ['watch']) === 'repair service',
 ok(partOf('Laptop Repair Service - Next Day Return', L) === 'repair service', 'a repair service with no part word is still not the thing');
 ok(partOf('Apple Watch Battery Repair Service', ['watch', 'repair']) === null, 'when repairs are searched, a repair service is the thing');
 ok(partOf('Apple Watch Series 9 GPS 41mm', ['watch']) === null, 'a real watch is untouched');
+// Power banks (07:17 "phone charger" trial, 15 Dec).
+const PC = ['phone', 'charger'];
+ok(partOf('Power Bank 10000mAh Fast Charger Pack USB External Battery For Mobile Phone', PC) === null, 'a power bank is not a spare battery for a phone');
+ok(partOf('Power Bank 20000mah 45W Portable Fast Charger External Battery for Mobile Phone', PC) === null, 'a bigger power bank is not a part either');
+ok(partOf('Anker Portable Battery for iPhone 15', ['iphone']) === null, 'a portable battery is a power bank');
+ok(partOf('Replacement Battery for iPhone 11 with Tools', ['iphone']) === 'battery', 'a real replacement phone battery is still a part');
+ok(partOf('Battery for Makita drill', ['drill']) === 'battery', 'a drill battery is still a part');
 ok(PROBES.includes('printer ink'),'the ink fix of 15 Dec is re-checked by a probe');
 ok(!PROBES.includes('cordless drill') && !PROBES.includes('smoke alarm'), 'probes with no NoLag Direct results were replaced');
 ok(EXPERIMENTS['parts-not-products'] === exp, 'the lab lists the experiment');

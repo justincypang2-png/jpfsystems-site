@@ -59,7 +59,13 @@ export function partOf(name, words) {
   // Ink Cartridges" (£13.99) and "Brother LC3211C ink cartridge" (£15.99). For someone searching ink or toner, the cartridge IS the
   // thing they want, so a cartridge never counts as a part when ink or toner was searched. (For "printer" alone it still does.)
   const isTheThing = word => /^cartridges?$/.test(word) && key.some(k => /^(ink|inks|toner|toners)$/.test(k));
-  const ok = (word, end) => !searched(word) && !isTheThing(word) && !NOT_A_PART_AFTER.test(n.slice(end));
+  // Added in the 07:35 R&D run, 15 Dec: the 07:17 "phone charger" trial flagged "Power Bank 10000mAh Fast Charger Pack USB External
+  // Battery For Mobile Phone" (£12.99) and a 20000mAh one (£29.99) as batteries, by rule (b) ("Battery For Mobile Phone"). A power
+  // bank is a finished product that charges a phone, not a spare part of one, so a battery never counts as a part when the name
+  // says "power bank" or calls it an external or portable battery.
+  const powerBank = /(?<![\p{L}\p{N}])(power ?banks?|(external|portable)\s+batter(y|ies))(?![\p{L}\p{N}])/u.test(n);
+  const isPowerBank = word => powerBank && /^batter(y|ies)$/.test(word);
+  const ok = (word, end) => !searched(word) && !isTheThing(word) && !isPowerBank(word) && !NOT_A_PART_AFTER.test(n.slice(end));
   // (c) said outright
   if (/(?<![\p{L}\p{N}])spare parts?(?![\p{L}\p{N}])/u.test(n) && !key.some(k => k === 'spare' || k === 'part' || k === 'parts')) return 'spare part';
   // Added in the 04:35 R&D run, 15 Dec: the 04:17 "watch" probe flagged "Apple Watch Battery Repair Service" (£39.00) as a
