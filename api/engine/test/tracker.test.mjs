@@ -33,6 +33,15 @@ ok(T.clean('A &#x2122; mark') === 'A ™ mark', 'names: hex entities decode too'
 ok(T.clean('Safe &amp;lt;b&amp;gt;name&amp;lt;/b&amp;gt;') === 'Safe name', 'names: tags revealed by decoding are stripped, never kept');
 ok(T.clean('Fish &chips; and &unknownent;') === 'Fish &chips; and &unknownent;', 'names: an unknown entity is left alone, not eaten');
 
+// Mojibake: real tracked_products rows found in the 16 Dec overnight check (01:35). The shops' own stored text was UTF-8 decoded
+// once as Windows-1252/Latin-1 at the shop's end — Shopify served it as-is — so shoppers would have seen "AttachÃ©" and "â€“".
+ok(T.clean('Tenba Transport Air Case AttachÃ© 2520') === 'Tenba Transport Air Case Attaché 2520', 'names: Ã© (productiongear, 16 Dec) becomes é');
+ok(T.clean('61001 LLU/LLB â€“ ABEC 5') === '61001 LLU/LLB – ABEC 5', 'names: â€“ (biketart, 16 Dec) becomes an en dash');
+ok(T.clean('SmallHD Camera Control Kit for REDÂ® DSMC2â¢ (Cine 7)') === 'SmallHD Camera Control Kit for RED® DSMC2™ (Cine 7)', 'names: Â® becomes ® and the Latin-1-shortened â¢ becomes ™ (productiongear, 16 Dec)');
+ok(T.clean('NiSi Cinema 4Ã5.65â³ Rotating True Color PL Polariser') === 'NiSi Cinema 4×5.65″ Rotating True Color PL Polariser', 'names: a bare Ã between digits is a dropped × and â³ a dropped ″ (productiongear, 16 Dec)');
+ok(T.clean('Nanlite Projection with Attach Bowens - 36Â° Lens') === 'Nanlite Projection with Attach Bowens - 36° Lens', 'names: Â° becomes ° (productiongear, 16 Dec)');
+ok(T.clean('Naïve café crème — 2m') === 'Naïve café crème — 2m', 'names: real accents and dashes pass through untouched');
+
 const page = `<script type="application/ld+json">{"@context":"https://schema.org","@graph":[{"@type":"BreadcrumbList"},{"@type":"Product","name":"Golf umbrella","sku":"U-9","gtin13":"5012345678900","brand":{"@type":"Brand","name":"Fulton"},
   "offers":[{"@type":"Offer","price":"29.99","priceCurrency":"GBP","availability":"https://schema.org/InStock","url":"https://shop.test/p/golf"},{"@type":"Offer","price":"20","priceCurrency":"EUR"}]}]}</script>`;
 const j = T.jsonLdProduct(page, 'https://shop.test/p/golf');

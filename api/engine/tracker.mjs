@@ -39,7 +39,21 @@ const unent = s => s.replace(/&(#x?[0-9a-f]+|[a-z]+[0-9]{0,2});/gi, (m, c) => {
   }
   return ENT[c.toLowerCase()] ?? m;
 });
-export const clean = (v, max = 200) => unent(unent(String(v ?? '').replace(/<[^>]*>/g, ' '))).replace(/<[^>]*>/g, ' ').replace(/\s+/g, ' ').trim().slice(0, max);
+// Some shops' own stored text is mojibake: UTF-8 once decoded as Windows-1252 or Latin-1 at the shop's end, before NoLag ever
+// read it (Shopify served the JSON as clean UTF-8). Real tracked_products rows on 16 Dec (overnight check, 01:35): productiongear
+// "Tenba Transport Air Case AttachÃ© 2520", "REDÂ® DSMC2â¢", "36Â° Lens" and "NiSi Cinema 4Ã5.65â³"; biketart "61001 LLU/LLB
+// â€“ ABEC 5". A Latin-1 decode drops bytes 0x80–0x9F as control characters, which is why "â„¢" (™) arrives shortened to "â¢",
+// "â€³" (″) to "â³" and "Ã—" (×) to a bare "Ã" between digits. So: repair the pairs seen plus the common cp1252 ones. Longer
+// sequences come first ("â€¢" before the shortened "â¢"). "â¢" could also be a dropped bullet, but in the rows seen it follows a
+// product code (DSMC2™), so it reads as the trademark sign; a wrong ™ beats showing shoppers "â¢" either way.
+const MOJI = [
+  [/â€“/g, '–'], [/â€”/g, '—'], [/â€˜/g, '‘'], [/â€™/g, '’'], [/â€œ/g, '“'], [/â€¦/g, '…'], [/â€¢/g, '•'], [/â€³/g, '″'], [/â€²/g, '′'],
+  [/â„¢/g, '™'], [/â¢/g, '™'], [/â³/g, '″'], [/Ã©/g, 'é'], [/Ã¨/g, 'è'], [/Ã§/g, 'ç'], [/Ã¶/g, 'ö'], [/Ã¼/g, 'ü'], [/Ã¤/g, 'ä'],
+  [/Ã±/g, 'ñ'], [/Ã¸/g, 'ø'], [/Ã¥/g, 'å'], [/Ã¡/g, 'á'], [/Ã³/g, 'ó'], [/Ãº/g, 'ú'], [/Ã—/g, '×'], [/Ã /g, 'à'], [/(\d)Ã(\d)/g, '$1×$2'],
+  [/Â®/g, '®'], [/Â°/g, '°'], [/Â£/g, '£'], [/Â·/g, '·'], [/Â½/g, '½'], [/Â /g, ' '],
+];
+const unmoji = s => (/[ÃÂâ]/.test(s) ? MOJI.reduce((x, [re, to]) => x.replace(re, to), s) : s);
+export const clean = (v, max = 200) => unmoji(unent(unent(String(v ?? '').replace(/<[^>]*>/g, ' ')))).replace(/<[^>]*>/g, ' ').replace(/\s+/g, ' ').trim().slice(0, max);
 
 // One product from Shopify's public product list: the cheapest variant that can be bought, or the cheapest overall if none can.
 export function shopifyItem(p, base) {
