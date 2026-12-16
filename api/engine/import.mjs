@@ -183,7 +183,19 @@ async function importAwin() {
   if (!env.FEED_LIST_URL) { log('No Awin feed list link saved yet (secret AWIN_FEED_LIST_URL). Skipping Awin shops.'); return { changes: 0, removed: 0 }; }
 
   log('Reading your Awin feed list');
-  const list = parseCSV(await download(env.FEED_LIST_URL));
+  // 16 Dec 2026: Awin's Create-a-Feed page now hands out a ui.awin.com "darwin" link, which
+  // redirect-loops for scripts (the 10:16 run failed all 3 tries, "redirect count exceeded").
+  // Awin's documented script address carries the same key, so try that form first.
+  const urls = [];
+  const darwin = env.FEED_LIST_URL.match(/productdata-darwin-download\/publisher\/\d+\/([0-9a-f]+)/i);
+  if (darwin) urls.push(`https://productdata.awin.com/datafeed/list/apikey/${darwin[1]}`);
+  urls.push(env.FEED_LIST_URL);
+  let listText;
+  for (const [i, u] of urls.entries()) {
+    try { listText = await download(u); break; }
+    catch (e) { if (i === urls.length - 1) throw e; log('  that address form failed; trying the saved link as given'); }
+  }
+  const list = parseCSV(listText);
   const feeds = list.filter(f => {
     const status = (f['membership status'] || '').toLowerCase();
     const region = (f['primary region'] || 'GB').toUpperCase();
