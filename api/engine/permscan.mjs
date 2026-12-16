@@ -109,20 +109,32 @@ export async function scanShop(s) {
   return res;
 }
 
+// The 'permscan|summary' row. Each shop's full detail (quote, terms page, statuses) lives in its own permscan|<id> row.
+// Only green shops keep a name here (the Sandbox lists them); amber and red are bare id lists. Why: with one
+// {id, name, overall, directFit} entry per shop the row reached 98 KB at 1,267 shops on 15 Dec, and the 03:14 scan on
+// 16 Dec (1,346 shops) failed with SQLITE_TOOBIG, so no summary was saved. This shape is under half that size; if the
+// list ever grows past the budget anyway, green shops are listed by id too rather than the whole scan failing.
+export const SUMMARY_BUDGET = 90000;
+export function summaryOf(out, ts = new Date().toISOString()) {
+  const n = c => out.filter(x => x.overall === c).length;
+  const ids = c => out.filter(x => x.overall === c).map(x => x.id);
+  const s = { ts, checked: out.length, green: n('green'), amber: n('amber'), red: n('red'),
+    blockedSites: out.filter(x => x.block).length, robotsBlocks: out.filter(x => x.robots === 'blocks').length,
+    termsForbid: out.filter(x => x.terms === 'forbids').length, termsLimit: out.filter(x => x.terms === 'limits').length,
+    termsSilent: out.filter(x => x.terms === 'silent').length, termsUnknown: out.filter(x => x.terms === 'unknown').length,
+    shops: out.filter(x => x.overall === 'green').map(x => ({ id: x.id, name: x.name, overall: 'green' })),
+    amberIds: ids('amber'), redIds: ids('red') };
+  if (JSON.stringify(s).length > SUMMARY_BUDGET) { delete s.shops; s.greenIds = ids('green'); }
+  return s;
+}
+
 export async function main() {
   const shops = await d1('SELECT id, name, site, direct_fit FROM shop_routes WHERE site IS NOT NULL ORDER BY direct_fit DESC, name');
   const out = []; let i = 0;
   const worker = async () => { while (i < shops.length) { const s = shops[i++]; try { out.push(await scanShop(s)); } catch (e) { out.push({ id: s.id, name: s.name, overall: 'amber', error: String(e.message).slice(0, 120) }); } } };
   await Promise.all([worker(), worker(), worker()]);
   out.sort((a, b) => a.name.localeCompare(b.name));
-  const n = c => out.filter(x => x.overall === c).length;
-  const summary = { ts: new Date().toISOString(), checked: out.length, green: n('green'), amber: n('amber'), red: n('red'),
-    blockedSites: out.filter(x => x.block).length, robotsBlocks: out.filter(x => x.robots === 'blocks').length,
-    termsForbid: out.filter(x => x.terms === 'forbids').length, termsLimit: out.filter(x => x.terms === 'limits').length,
-    termsSilent: out.filter(x => x.terms === 'silent').length, termsUnknown: out.filter(x => x.terms === 'unknown').length,
-    // Each shop's full detail (quote, terms page, statuses) lives in its own permscan|<id> row; the summary keeps only
-    // what HQ's overview needs, so it stays well inside the database's statement size however many shops there are.
-    shops: out.map(x => ({ id: x.id, name: x.name, overall: x.overall, directFit: !!x.directFit })) };
+  const summary = summaryOf(out);
   const stmts = out.map(x => `INSERT OR REPLACE INTO lab_cache (k, ts, v) VALUES (${lit('permscan|' + x.id)}, ${lit(x.checked)}, ${lit(JSON.stringify(x))})`);
   stmts.push(`INSERT OR REPLACE INTO lab_cache (k, ts, v) VALUES ('permscan|summary', ${lit(summary.ts)}, ${lit(JSON.stringify(summary))})`);
   stmts.push(`INSERT INTO lab_log (ts, experiment, who, text) VALUES (${lit(summary.ts)}, 'shop-permissions', 'Claude', ${lit(`Permission scan of ${out.length} shops: ${summary.green} allow automated reading, ${summary.red} forbid it, ${summary.amber} unclear (${summary.blockedSites} turn bots away, ${summary.robotsBlocks} block product pages in robots.txt, ${summary.termsForbid} forbid it in their terms).`)})`);

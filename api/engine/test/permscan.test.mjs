@@ -1,5 +1,5 @@
 // Tests for the permission scan's pure helpers: reading terms, finding the terms link, spotting bot blocks, the verdict.
-import { termsVerdict, termsLinks, blocked, overall, textOf } from '../permscan.mjs';
+import { termsVerdict, termsLinks, blocked, overall, textOf, summaryOf } from '../permscan.mjs';
 let pass = 0, fail = 0;
 const ok = (c, m) => { if (c) { pass++; console.log('ok   ' + m); } else { fail++; console.log('FAIL ' + m); } };
 const pad = 'This website is operated by Example Shop Ltd. '.repeat(40);
@@ -22,5 +22,23 @@ ok(overall({ robots: 'allows', block: false, terms: 'silent' }) === 'green' && o
   && overall({ robots: 'blocks', block: false, terms: 'silent' }) === 'red' && overall({ robots: 'allows', block: true, terms: 'silent' }) === 'red'
   && overall({ robots: 'allows', block: false, terms: 'unknown' }) === 'amber' && overall({ robots: 'allows', block: false, terms: 'limits' }) === 'amber', 'verdict: green only when all three allow it');
 ok(textOf('<p>Hi&nbsp;there</p><script>var x=1</script>') === 'Hi there', 'page text without scripts');
+
+// The summary row must fit in one D1 statement (~100 KB). The 16 Dec 03:14 scan of 1,346 shops failed with SQLITE_TOOBIG.
+{
+  const kinds = ['green', 'amber', 'red', 'amber'];
+  const fake = len => Array.from({ length: len }, (_, i) => ({ id: 'shop-number-' + i, name: 'A Fairly Long Shop Name Ltd ' + i, overall: kinds[i % 4], terms: 'silent', robots: 'allows' }));
+  const lit = v => "'" + String(v).replace(/'/g, "''") + "'";
+  const sqlOf = s => `INSERT OR REPLACE INTO lab_cache (k, ts, v) VALUES ('permscan|summary', ${lit(s.ts)}, ${lit(JSON.stringify(s))})`;
+  const s = summaryOf(fake(2000), '2026-12-16T03:39:00Z');
+  ok(sqlOf(s).length < 95000, `a summary of 2,000 shops (a quarter green, as on 15 Dec) fits in one statement (${sqlOf(s).length} bytes)`);
+  ok(s.checked === 2000 && s.green === 500 && s.shops.length === 500 && s.shops.every(x => x.overall === 'green' && x.name)
+    && s.amberIds.length === 1000 && s.redIds.length === 500, 'the summary names green shops and lists amber and red by id');
+  const big = summaryOf(fake(5000), 'x');
+  ok(sqlOf(big).length < 95000 && !big.shops && big.greenIds.length === 1250, `5,000 shops still fit: green shops drop to ids rather than the scan failing (${sqlOf(big).length} bytes)`);
+  const { mergeScan } = await import('../../lab/experiments/shop-permissions.js');
+  const m = mergeScan(summaryOf([{ id: 'amazon', name: 'Amazon UK', overall: 'amber' }, { id: 'lakeland', name: 'Lakeland', overall: 'green' }, { id: 'ao', name: 'AO', overall: 'red' }], 'x'),
+    [{ id: 'amazon', name: 'Amazon UK', overall: 'red' }]);
+  ok(m.checked === 3 && m.green.join() === 'Lakeland' && m.red === 2 && m.amber === 0 && m.corrected.join() === 'Amazon UK', 'the Sandbox reads the compact summary, naming a corrected shop from its own list');
+}
 
 console.log(`\n${pass} passed, ${fail} failed`); if (fail) process.exit(1);

@@ -58,13 +58,19 @@ const notesIn = txt => String(txt || '').split(/\r?\n/).filter(l => /^\s*#/.test
 export const SCAN_MAX_AGE = 8 * 24 * 3600e3;
 // Combine the weekly scan with this file's checks: where the terms researched here forbid it, or the live robots.txt check above
 // blocks the search pages, that wins over the scan (which only looks for a terms page from the home page and only at product pages).
+// Since 16 Dec the summary names only green shops and lists amber/red as bare ids (amberIds, redIds) to stay under
+// the database's statement size; older summaries listed every shop in `shops`. Both shapes are read.
 export function mergeScan(summary, checked = []) {
-  if (!summary || !Array.isArray(summary.shops) || !summary.shops.length) return null;
+  if (!summary) return null;
+  const all = (Array.isArray(summary.shops) ? summary.shops : [])
+    .concat((summary.greenIds || []).map(id => ({ id, name: id, overall: 'green' })),
+      (summary.amberIds || []).map(id => ({ id, overall: 'amber' })), (summary.redIds || []).map(id => ({ id, overall: 'red' })));
+  if (!all.length) return null;
   const mine = Object.fromEntries(checked.map(s => [s.id, s]));
   const corrected = [];
-  const out = summary.shops.map(x => {
+  const out = all.map(x => {
     const m = mine[x.id];
-    if (m && m.overall === 'red' && x.overall !== 'red') { corrected.push(x.name); return { ...x, overall: 'red' }; }
+    if (m && m.overall === 'red' && x.overall !== 'red') { corrected.push(x.name || m.name || x.id); return { ...x, overall: 'red' }; }
     return x;
   });
   const by = c => out.filter(x => x.overall === c);
