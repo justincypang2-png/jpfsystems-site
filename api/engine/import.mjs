@@ -17,7 +17,8 @@
 // 6. Reads the product file of every live NoLag Direct shop (table direct_shops: online shops that signed up with NoLag themselves),
 //    checks it to retail standard, and keeps its products fresh. A file that can't be read for 48 hours takes its products off NoLag.
 
-import { gunzipSync } from 'node:zlib';
+import { gunzipSync, createGunzip } from 'node:zlib';
+import { Readable } from 'node:stream';
 import { createHash } from 'node:crypto';
 import { execFileSync } from 'node:child_process';
 import { readFileSync, writeFileSync, mkdtempSync } from 'node:fs';
@@ -58,6 +59,93 @@ export function parseCSV(text) {
   if (f !== '' || row.length) { row.push(f); rows.push(row); }
   const head = (rows.shift() || []).map(h => h.trim().toLowerCase());
   return rows.map(r => Object.fromEntries(head.map((h, i) => [h, (r[i] ?? '').trim()])));
+}
+
+// ---------- streaming CSV ----------
+// 16 Dec 2026: IT-Supplies' first Awin feed (feed 120004) was too big to hold whole — the 10:44
+// and 10:46 runs both died at Node's heap ceiling, even raised to 6GB. Rows are now parsed as the
+// bytes arrive, so a feed of any size passes through in small pieces. Same semantics as parseCSV:
+// delimiter sniffed from the first line, quotes and doubled quotes, \r\n, BOM, lowercased headers.
+export async function* rowsFromChunks(chunks) {
+  let pre = '', delim = null, carry = '';
+  let header = null, row = [], field = '', q = false, prevCR = false, rowsOut = [];
+  const endRow = () => {
+    row.push(field); field = '';
+    if (row.length > 1 || row[0] !== '') {
+      if (!header) header = row.map(h => h.trim().toLowerCase());
+      else rowsOut.push(Object.fromEntries(header.map((h, i) => [h, (row[i] ?? '').trim()])));
+    }
+    row = [];
+  };
+  const feed = (text) => {
+    for (let i = 0; i < text.length; i++) {
+      const c = text[i];
+      if (prevCR) { prevCR = false; if (c === '\n') continue; }
+      if (q) {
+        if (c === '"') { if (text[i + 1] === '"') { field += '"'; i++; } else q = false; }
+        else field += c;
+      } else if (c === '"' && field === '') q = true;
+      else if (c === delim) { row.push(field); field = ''; }
+      else if (c === '\n' || c === '\r') { prevCR = c === '\r'; endRow(); }
+      else field += c;
+    }
+  };
+  for await (const piece of chunks) {
+    let text = carry + piece; carry = '';
+    if (delim === null) {
+      pre += text;
+      const nl = pre.indexOf('\n');
+      if (nl === -1 && pre.length < 1e6) continue;
+      const firstLine = nl === -1 ? pre : pre.slice(0, nl + 1);
+      const counts = { ',': 0, '|': 0, '\t': 0, ';': 0 };
+      for (const ch of firstLine) if (ch in counts) counts[ch]++;
+      delim = Object.entries(counts).sort((a, b) => b[1] - a[1])[0][0];
+      text = pre.charCodeAt(0) === 0xfeff ? pre.slice(1) : pre;
+      pre = '';
+    }
+    // A chunk ending in quotes can't tell closing quotes from doubled ones (a cut can land
+    // between or before a pair), so the whole trailing run of quotes waits for the next piece.
+    const trail = text.match(/"+$/);
+    if (trail) { carry = trail[0]; text = text.slice(0, -trail[0].length); }
+    feed(text);
+    if (rowsOut.length) { yield* rowsOut; rowsOut = []; }
+  }
+  if (delim === null && pre) { // a feed smaller than the sniff window
+    const counts = { ',': 0, '|': 0, '\t': 0, ';': 0 };
+    for (const ch of pre) if (ch in counts) counts[ch]++;
+    delim = Object.entries(counts).sort((a, b) => b[1] - a[1])[0][0];
+    feed(pre.charCodeAt(0) === 0xfeff ? pre.slice(1) : pre);
+  }
+  if (carry) feed(carry);
+  if (field !== '' || row.length) endRow();
+  yield* rowsOut;
+}
+
+// Streams one product feed as row objects. Gzip unpacks as it arrives; a zip (rare) is read whole.
+async function* feedRows(url) {
+  const res = await fetch(url, { headers: { 'User-Agent': 'NoLag feed importer' } });
+  if (!res.ok) throw new Error('HTTP ' + res.status);
+  const reader = res.body.getReader();
+  const first = await reader.read();
+  if (first.done) return;
+  const head = Buffer.from(first.value);
+  if (head[0] === 0x50 && head[1] === 0x4b) { // zip
+    const parts = [head];
+    for (;;) { const r = await reader.read(); if (r.done) break; parts.push(Buffer.from(r.value)); }
+    const dir = mkdtempSync(join(tmpdir(), 'feed-')), file = join(dir, 'f.zip');
+    writeFileSync(file, Buffer.concat(parts));
+    yield* rowsFromChunks([execFileSync('unzip', ['-p', file], { maxBuffer: 2 ** 31 }).toString('utf8')]);
+    return;
+  }
+  async function* raw() { yield head; for (;;) { const r = await reader.read(); if (r.done) break; yield Buffer.from(r.value); } }
+  let source = Readable.from(raw());
+  if (head[0] === 0x1f && head[1] === 0x8b) { const gz = createGunzip(); source.on('error', e => gz.destroy(e)); source = source.pipe(gz); }
+  const dec = new TextDecoder();
+  async function* text() {
+    for await (const chunk of source) { const t = dec.decode(chunk, { stream: true }); if (t) yield t; }
+    const tail = dec.decode(); if (tail) yield tail;
+  }
+  yield* rowsFromChunks(text());
 }
 
 async function download(url) {
@@ -215,22 +303,37 @@ async function importAwin() {
     const shopName = f['advertiser name'] || 'Shop';
     if (changes >= MAX_CHANGES) { stoppedEarly = true; log(`Daily write allowance reached; ${shopName} continues tomorrow`); break; }
     log(`${shopName}: downloading feed ${f['feed id']}`);
-    let rows;
-    try { rows = parseCSV(await download(f.url)); } catch (e) { log(`  skipped: ${e.message}`); continue; }
-    const stmts = []; let kept = 0, shop = null, complete = true;
-    for (const r of rows) {
-      const p = productFrom(r, shopName, f['feed id']);
-      if (!p || seen.has(p.id)) continue;
-      seen.add(p.id); kept++; shop = shop || p.shop;
-      const old = existing.get(p.id);
-      if (old && old.h === p.h) continue;
-      if (changes >= MAX_CHANGES) { complete = false; continue; }
-      const rid = old ? old.rid : nextRid++;
-      if (old) stmts.push(`UPDATE products SET ${COLS.map(c => `${c}=${lit(p[c])}`).join(',')}, updated=${lit(new Date().toISOString())} WHERE rid=${rid}`, `DELETE FROM pfts WHERE rowid=${rid}`);
-      else stmts.push(`INSERT INTO products (rid,id,${COLS.join(',')},updated) VALUES (${rid},${lit(p.id)},${COLS.map(c => lit(p[c])).join(',')},${lit(new Date().toISOString())})`);
-      stmts.push(`INSERT INTO pfts (rowid,name,brand,cat) VALUES (${rid},${lit(p.name)},${lit(p.brand)},${lit(p.cat)})`);
-      changes++;
+    // Rows stream in one at a time (big feeds don't fit in memory whole). A failure mid-stream
+    // rolls the counters back and tries again, so a retry can't double-count or skip products.
+    let done = null;
+    for (let attempt = 1; attempt <= 3 && !done; attempt++) {
+      const mark = { changes, nextRid };
+      const feedSeen = new Set(), stmts = []; let kept = 0, shop = null, complete = true;
+      try {
+        for await (const r of feedRows(f.url)) {
+          const p = productFrom(r, shopName, f['feed id']);
+          if (!p || seen.has(p.id) || feedSeen.has(p.id)) continue;
+          feedSeen.add(p.id); kept++; shop = shop || p.shop;
+          const old = existing.get(p.id);
+          if (old && old.h === p.h) continue;
+          if (changes >= MAX_CHANGES) { complete = false; continue; }
+          const rid = old ? old.rid : nextRid++;
+          if (old) stmts.push(`UPDATE products SET ${COLS.map(c => `${c}=${lit(p[c])}`).join(',')}, updated=${lit(new Date().toISOString())} WHERE rid=${rid}`, `DELETE FROM pfts WHERE rowid=${rid}`);
+          else stmts.push(`INSERT INTO products (rid,id,${COLS.join(',')},updated) VALUES (${rid},${lit(p.id)},${COLS.map(c => lit(p[c])).join(',')},${lit(new Date().toISOString())})`);
+          stmts.push(`INSERT INTO pfts (rowid,name,brand,cat) VALUES (${rid},${lit(p.name)},${lit(p.brand)},${lit(p.cat)})`);
+          changes++;
+        }
+        done = { feedSeen, stmts, kept, shop, complete };
+      } catch (e) {
+        changes = mark.changes; nextRid = mark.nextRid;
+        log(`  download failed (${e.message}), try ${attempt} of 3`);
+        if (attempt === 3) { done = 'skipped'; log('  skipped'); }
+        else await new Promise(r => setTimeout(r, 300000 * (env.FAST_RETRY ? 0 : 1))); // Awin asks for a 5-minute wait
+      }
     }
+    if (done === 'skipped') continue;
+    const { feedSeen, stmts, kept, shop, complete } = done;
+    for (const id of feedSeen) seen.add(id);
     await run(stmts);
     if (complete) finishedShops.add(shop || shopName); else stoppedEarly = true;
     shopRows.push(`INSERT OR REPLACE INTO shops (name, feed_id, products, speed, updated) VALUES (${lit(shop || shopName)},${lit(f['feed id'])},${kept},${lit(ruleFor(shopName)?.speed || 'from feed')},${lit(new Date().toISOString())})`);
