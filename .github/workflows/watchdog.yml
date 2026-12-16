@@ -51,6 +51,8 @@ jobs:
           if node smoke.mjs > smoke.json; then echo "SMOKE=fixed" >> "$GITHUB_ENV"; else echo "SMOKE=fail" >> "$GITHUB_ENV"; fi
           cat smoke.json
       - name: Write the result to the control room
+        id: save
+        continue-on-error: true
         if: always() && env.CLOUDFLARE_API_TOKEN != ''
         working-directory: api
         run: |
@@ -64,6 +66,17 @@ jobs:
           ts=$(date -u +%Y-%m-%dT%H:%M:%S.000Z)
           npx --yes wrangler@4 d1 execute nolag --remote --command "INSERT INTO checks (ts, run, name, status, ms, detail, fixed) VALUES ('$ts', 'deep-$ts', 'deep', '$status', NULL, '$detail', $fixed)"
           echo "DEEP_STATUS=$status" >> "$GITHUB_ENV"; echo "DEEP_DETAIL=$detail" >> "$GITHUB_ENV"
+      # Approved idea #12: the watchdog can't record that the database stopped saving in that same database
+      # (7 Dec: 23 hours of nothing saved, no alert), so check here and open an issue, which GitHub emails to JP.
+      - name: Database still saving? - open an issue if not
+        if: always() && env.CLOUDFLARE_API_TOKEN != ''
+        run: |
+          (cd api && npx --yes wrangler@4 d1 execute nolag --remote --json --command "SELECT MAX(ts) AS t FROM checks WHERE name != 'deep'" > ../newest.json 2>/dev/null) || true
+          msg=$(node api/engine/dbalert.mjs "${{ steps.save.outcome }}" newest.json)
+          if [ -n "$msg" ]; then
+            { echo "$msg"; echo; echo "The daily care check will look at this. NoLag HQ: https://www.jpfsystems.co/hq.html"; } > dbissue.md
+            gh issue create --repo "$GITHUB_REPOSITORY" --title "NoLag watchdog: database not saving ($(date -u +%d\ %b))" --body-file dbissue.md
+          fi
       - name: Still broken - open an issue (GitHub emails you)
         if: env.UNIT_FAILED != '0' || env.SMOKE == 'fail'
         run: |
