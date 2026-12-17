@@ -24,6 +24,10 @@
 // 17 Dec (09:40): the 09:17 "paracetamol" target check found 0 of 7 look-alikes, but nobody could tell whether that was because
 // there were none or because a combo the word lists don't know slipped through. So the target check now also names the first
 // 4 results the shopper sees (targetFirst), so each trial can be checked by eye.
+// 17 Dec (12:40): the 12:17 "hot water bottle" check found 0 look-alikes of 18, after 3 of 19 at 08:17 and 2 of 19 at 10:17, and
+// 1 result had already been moved down by the live engine. Nobody could tell whether eBay's answer had changed or the live engine
+// already moves some look-alikes down itself (which would make publishing worth less). So the target check now also names the
+// results the live engine already moved down that these rules would catch too (targetHandled).
 // Publishing plan (only if JP approves in HQ): the same rules join the live accessory check (isAcc in api/worker.js), so these
 // results move below the real things, like cases and cables do now. Nothing is removed.
 import own from './own-engine.js';
@@ -138,13 +142,14 @@ export default {
           const tw = wordsOf(tq), tAll = tr.products.filter(x => x && x.name), tNot = tAll.filter(x => !x.accessory);
           const tf = tNot.map(x => ({ name: String(x.name).slice(0, 120), price: Number(x.price) || 0, kind: variantOf(x.name, tw) })).filter(x => x.kind);
           const sh = topShift(tAll, tw), mv = movesText(moves(tAll, tw));
+          const th = tAll.filter(x => x.accessory).map(x => ({ name: String(x.name).slice(0, 120), price: Number(x.price) || 0, kind: variantOf(x.name, tw) })).filter(x => x.kind);
           t = { q: tq, results: tAll.length, checked: tNot.length, flagged: tf.length, top: !!(tNot[0] && variantOf(tNot[0].name, tw)), names: names(tf), top8Before: sh.before, top8After: sh.after,
-            first: firstNames(tNot), moves: mv };
+            first: firstNames(tNot), moves: mv, handled: th.length, handledNames: names(th) };
         }
       } catch { t = null; }
     }
     const targetLine = !t ? '' : !t.results ? ` Live check "${t.q}": no results.`
-      : ` Live check "${t.q}": ${t.flagged} of ${t.checked} results not already moved down read as look-alikes${t.top ? ', including the first one' : ''}${t.flagged ? `: ${t.names}` : ''}.${t.flagged ? ` In the first 8 results: ${t.top8Before} look-alike${t.top8Before === 1 ? '' : 's'} now, ${t.top8After} after moving them down.` : ''}${t.moves ? ` Where they would move: ${t.moves}.` : ''}${t.first ? ` First results: ${t.first}.` : ''}`;
+      : ` Live check "${t.q}": ${t.flagged} of ${t.checked} results not already moved down read as look-alikes${t.top ? ', including the first one' : ''}${t.flagged ? `: ${t.names}` : ''}.${t.flagged ? ` In the first 8 results: ${t.top8Before} look-alike${t.top8Before === 1 ? '' : 's'} now, ${t.top8After} after moving them down.` : ''}${t.moves ? ` Where they would move: ${t.moves}.` : ''}${t.handled ? ` The live engine already moves down ${t.handled} look-alike${t.handled === 1 ? '' : 's'} itself: ${t.handledNames}.` : ''}${t.first ? ` First results: ${t.first}.` : ''}`;
     const probeLine = !p ? '' : !p.checked ? ` Probe "${p.q}": no NoLag Direct results.`
       : ` Probe "${p.q}" (NoLag Direct): ${p.flagged} of ${p.checked} read as look-alikes${p.flagged ? `: ${p.names}` : ''}.`;
     return {
@@ -153,7 +158,7 @@ export default {
         flagged: flagged.length, topChanges, flaggedNames: names(flagged),
         target: t ? t.q : null, targetResults: t ? t.results : 0, targetChecked: t ? t.checked : 0, targetFlagged: t ? t.flagged : 0,
         targetTop: t ? t.top : false, targetNames: t ? t.names : '', targetTop8Before: t ? t.top8Before : 0, targetTop8After: t ? t.top8After : 0,
-        targetFirst: t ? t.first : '', targetMoves: t ? t.moves : '',
+        targetFirst: t ? t.first : '', targetMoves: t ? t.moves : '', targetHandled: t ? t.handled : 0, targetHandledNames: t ? t.handledNames : '',
         probe: p ? p.q : null, probeChecked: p ? p.checked : 0, probeFlagged: p ? p.flagged : 0, probeNames: p ? p.names : '' },
       verdict: (!all.length ? 'The live search found nothing for this search, so there was nothing to check.'
         : !flagged.length ? `Of ${all.length} live results (${all.length - notMoved.length} already moved down as accessories), none read as a look-alike of the thing; nothing would change.`

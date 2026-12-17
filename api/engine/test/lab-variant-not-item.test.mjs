@@ -105,6 +105,13 @@ ok(movesText(moves([{ name: 'Electric Hot Water Bottle' }, ...Array.from({ lengt
 ok(moves([], HWB).length === 0 && movesText(null) === '', 'nothing to move: empty');
 r = await exp.run({ env, q: 'kettle', live: async path => /paracetamol/.test(path) ? { products: seven } : { products: [{ name: 'Kettle', price: 20 }] }, probe: '', target: 'paracetamol' });
 ok(/Where they would move: Anadin Extra Aspirin Paracetamol 16: 5th -> 6th of 7\./.test(r.verdict) && r.summary.targetMoves === movesText(mv), 'the trial reports where look-alikes would move — ' + r.verdict);
+// 17 Dec (12:40): look-alikes the live engine already moved down are named, so "0 found" can be told apart from "already handled".
+const handled = [{ name: 'Fashy Hot Water Bottle', price: 12 }, { name: 'Rechargeable Electric Hot Water Bottle', price: 16.95, accessory: true }, { name: 'Knitted Cover', price: 5, accessory: true }];
+r = await exp.run({ env, q: 'kettle', live: async path => /hot/.test(path) ? { products: handled } : { products: [{ name: 'Kettle', price: 20 }] }, probe: '', target: 'hot water bottle' });
+ok(r.summary.targetFlagged === 0 && r.summary.targetHandled === 1 && /Rechargeable Electric Hot Water Bottle \(rechargeable, £16\.95\)/.test(r.summary.targetHandledNames), 'names look-alikes the live engine already moved down — ' + r.summary.targetHandledNames);
+ok(/already moves down 1 look-alike itself: Rechargeable Electric/.test(r.verdict), 'the verdict says so — ' + r.verdict);
+r = await exp.run({ env, q: 'kettle', live: async path => /paracetamol/.test(path) ? { products: seven } : { products: [{ name: 'Kettle', price: 20 }] }, probe: '', target: 'paracetamol' });
+ok(r.summary.targetHandled === 0 && r.summary.targetHandledNames === '' && !/already moves down/.test(r.verdict), 'an accessory that is not a look-alike is not counted');
 ok(PROBES.length >= 6 && PROBES.every(x => typeof x === 'string' && x), 'there is a list of probe searches');
 ok(EXPERIMENTS['variant-not-item'] === exp, 'the lab lists the experiment');
 console.log(`${pass} passed, ${fail} failed`); if (fail) process.exit(1);
