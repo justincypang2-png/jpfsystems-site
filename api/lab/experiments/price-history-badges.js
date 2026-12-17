@@ -63,6 +63,12 @@ export function badgeFor(item, hist, firstSeen, now = Date.now(), variants = 1) 
 // (merino throws) and noaandnani (cabin beds), so those replace the quiet seven.
 export const PROBES = ['baby bath', 'steam mop', 'salt mill', 'clutch bag', 'cashmere shawl', 'mittens', 'foam roller', 'resistance band', 'merino throw', 'pie maker', 'cabin bed', 'stopwatch'];
 
+// Fallback probes (17 Dec, 20:35 R&D run): the 20:17 trial's probe "merino throw" came back with no NoLag Direct results at all,
+// although 9 in-stock Wool Company merino throws are tracked: their last_seen is 14 Dec and NoLag Direct only shows products from
+// shops read in the last 3 days. So a probe that finds nothing wastes the hour; the hour's probe is tried first and, if it finds
+// nothing, at most the next two in the list (each try is one small read of about 1,000 rows, well inside D1's free plan).
+export function probeOrder(hour) { return [0, 1, 2].map(i => PROBES[(hour + i) % PROBES.length]); }
+
 // One search: NoLag Direct's results with the badge each would get.
 async function badgeSearch(env, q) {
   const res = await own.run({ env, q });
@@ -97,17 +103,22 @@ export default {
     const m = await badgeSearch(env, q);
     if (!m.out) return { ...m.res, verdict: m.res.error || m.res.verdict };
     // The probe: one search where real price falls are known to exist, so trials show the badges themselves.
-    const pq = probe !== undefined ? probe : PROBES[new Date().getUTCHours() % PROBES.length];
-    let p = null;
-    if (pq && pq !== String(q || '').toLowerCase().trim()) {
+    const self = String(q || '').toLowerCase().trim();
+    const list = (probe !== undefined ? (Array.isArray(probe) ? probe : [probe]) : probeOrder(new Date().getUTCHours())).filter(x => x && x !== self);
+    let p = null; const skipped = [];
+    for (const pq of list) {
       try {
         const c = await badgeSearch(env, pq);
         if (c.out) { const b = c.out.filter(o => o.badge); p = { q: pq, checked: c.out.length, badged: b.length, names: b.slice(0, 3).map(o => `${o.name} at ${o.shop}, £${Number(o.price).toFixed(2)}: ${o.badge}`).join('; ') }; }
       } catch { p = null; } // a probe failing must never fail the trial itself
+      if (p && p.checked) break;
+      skipped.push(pq); // no NoLag Direct results right now (e.g. its shop wasn't read in the last 3 days): try the next one
     }
-    const probeLine = !p ? '' : !p.checked ? ` Probe "${p.q}": no NoLag Direct results.`
-      : ` Probe "${p.q}": ${p.badged} of ${p.checked} results earned a badge${p.badged ? `: ${p.names}` : ''}.`;
-    const probeSummary = { probe: p ? p.q : null, probeChecked: p ? p.checked : 0, probeBadged: p ? p.badged : 0, probeBadges: p ? p.names : '' };
+    if (p && !p.checked) skipped.pop(); // the last one tried is reported as the probe itself
+    const skipLine = skipped.length ? ` (${skipped.map(s => `"${s}"`).join(' and ')} had no NoLag Direct results right now, so the next probe was tried.)` : '';
+    const probeLine = !p ? '' : !p.checked ? ` Probe "${p.q}": no NoLag Direct results.${skipLine}`
+      : ` Probe "${p.q}": ${p.badged} of ${p.checked} results earned a badge${p.badged ? `: ${p.names}` : ''}.${skipLine}`;
+    const probeSummary = { probe: p ? p.q : null, probeChecked: p ? p.checked : 0, probeBadged: p ? p.badged : 0, probeBadges: p ? p.names : '', probeSkipped: skipped.join(', ') };
     const { res, out, withHistory, maxDays, severalOptions } = m;
     if (!out.length) return { ok: true, items: [], summary: { checked: 0, withHistory: 0, drops: 0, lowest: 0, ...probeSummary }, verdict: `No NoLag Direct results for this search, so there was nothing to badge. ${res.verdict}${probeLine}` };
     const drops = out.filter(o => o.badgeKind === 'drop'), lowest = out.filter(o => o.badgeKind === 'lowest');

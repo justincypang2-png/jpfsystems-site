@@ -1,6 +1,6 @@
 // Tests for the Sandbox's price-history badges on NoLag Direct results.
 import { DatabaseSync } from 'node:sqlite'; import { readFileSync } from 'node:fs';
-import exp, { badgeFor, PROBES } from '../../lab/experiments/price-history-badges.js';
+import exp, { badgeFor, PROBES, probeOrder } from '../../lab/experiments/price-history-badges.js';
 import { EXPERIMENTS } from '../../lab/experiments/index.js';
 let pass = 0, fail = 0; const ok = (c, m) => { if (c) { pass++; console.log('ok   ' + m); } else { fail++; console.log('FAIL ' + m); } };
 const D = 864e5, now = Date.now(), at = d => new Date(now - d * D).toISOString();
@@ -55,4 +55,12 @@ ok(PROBES.length >= 6 && PROBES.every(x => typeof x === 'string' && x), 'there i
 // 17 Dec (17:35 R&D run): seven probes never showed a badge in about 7 tries each, so they were swapped for searches with fresh falls.
 ok(new Set(PROBES).size === PROBES.length, 'no probe is listed twice');
 ok(!['microphone', 'sunscreen', 'network switch', 'advent calendar', 'bike light', 'muslin', 'darts'].some(x => PROBES.includes(x)), 'the probes that never showed a badge are gone');
+// 17 Dec (20:35 R&D run): the 20:17 probe "merino throw" had no NoLag Direct results, so a probe that finds nothing falls back to the next.
+const fb = await exp.run({ env: { DB: D1 }, q: 'kettle', probe: ['merino throw', 'umbrella', 'salt mill'] });
+ok(fb.summary.probe === 'umbrella' && fb.summary.probeChecked === 3 && fb.summary.probeSkipped === 'merino throw' && /"merino throw" had no NoLag Direct results right now, so the next probe was tried/.test(fb.verdict), 'a probe with no results falls back to the next one and says so — ' + fb.verdict);
+const allEmpty = await exp.run({ env: { DB: D1 }, q: 'kettle', probe: ['merino throw', 'salt mill'] });
+ok(allEmpty.summary.probe === 'salt mill' && allEmpty.summary.probeChecked === 0 && allEmpty.summary.probeSkipped === 'merino throw' && /Probe "salt mill": no NoLag Direct results/.test(allEmpty.verdict), 'when every probe finds nothing, the last one is reported as empty — ' + allEmpty.verdict);
+const first = await exp.run({ env: { DB: D1 }, q: 'kettle', probe: ['umbrella', 'merino throw'] });
+ok(first.summary.probe === 'umbrella' && first.summary.probeSkipped === '' && !/next probe/.test(first.verdict), 'a probe with results is used straight away');
+ok(probeOrder(8).length === 3 && probeOrder(8)[0] === 'merino throw' && probeOrder(11)[1] === PROBES[0] && new Set(probeOrder(5)).size === 3, 'each hour tries its own probe first, then at most the next two');
 console.log(`${pass} passed, ${fail} failed`); if (fail) process.exit(1);
