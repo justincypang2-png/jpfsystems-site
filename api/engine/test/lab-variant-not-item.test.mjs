@@ -1,7 +1,7 @@
 // Tests for the Sandbox's "a look-alike is not the thing" rule (approved idea #11: electric heat pads in a hot water bottle
 // search, cold-and-flu combos in a paracetamol search).
 import { DatabaseSync } from 'node:sqlite'; import { readFileSync } from 'node:fs';
-import exp, { variantOf, PROBES, TARGETS } from '../../lab/experiments/variant-not-item.js';
+import exp, { variantOf, topShift, PROBES, TARGETS } from '../../lab/experiments/variant-not-item.js';
 import { EXPERIMENTS } from '../../lab/experiments/index.js';
 let pass = 0, fail = 0; const ok = (c, m) => { if (c) { pass++; console.log('ok   ' + m); } else { fail++; console.log('FAIL ' + m); } };
 const HWB = ['hot', 'water', 'bottle'];
@@ -67,6 +67,16 @@ r = await exp.run({ env, q: 'kettle', live: async () => { if (n++) throw new Err
 ok(r.ok && r.summary.target === null, 'a failing live target check never fails the trial');
 r = await exp.run({ env, q: 'kettle', live: live2, probe: '', at: new Date('2026-12-17T07:17:00Z') });
 ok(TARGETS.includes(r.summary.target), 'without a target given, the hour picks one of the targets — ' + r.summary.target);
+// What the shopper sees in the first 8: look-alikes now versus after moving them down.
+const many = [{ name: 'Electric Heat Pad' }, { name: 'Fashy Hot Water Bottle' }, { name: 'USB Heated Hot Water Bottle' }, { name: 'Hot Water Bottle Cover', accessory: true },
+  ...Array.from({ length: 7 }, (_, i) => ({ name: 'Classic Hot Water Bottle ' + i })), { name: 'Rechargeable Hot Water Bottle' }];
+let sh = topShift(many, HWB);
+ok(sh.before === 2 && sh.after === 0, 'counts look-alikes in the first 8 now and after moving them down — ' + JSON.stringify(sh));
+sh = topShift([{ name: 'Electric Heat Pad' }, { name: 'Wheat Bag Heat Pack' }, { name: 'Fashy Hot Water Bottle' }], HWB);
+ok(sh.before === 2 && sh.after === 2, 'with too few real ones, look-alikes still show (moved down, never removed) — ' + JSON.stringify(sh));
+ok(topShift([], HWB).before === 0 && topShift(null, HWB).after === 0, 'no results: nothing to count');
+r = await exp.run({ env, q: 'kettle', live: async path => /hot/.test(path) ? { products: many } : { products: [{ name: 'Kettle', price: 20 }] }, probe: '', target: 'hot water bottle' });
+ok(r.summary.targetTop8Before === 2 && r.summary.targetTop8After === 0 && /first 8 results: 2 look-alikes now, 0 after/.test(r.verdict), 'the trial reports the first-8 change — ' + r.verdict);
 ok(PROBES.length >= 6 && PROBES.every(x => typeof x === 'string' && x), 'there is a list of probe searches');
 ok(EXPERIMENTS['variant-not-item'] === exp, 'the lab lists the experiment');
 console.log(`${pass} passed, ${fail} failed`); if (fail) process.exit(1);
