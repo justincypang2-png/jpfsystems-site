@@ -1,7 +1,7 @@
 // Tests for the Sandbox's "a look-alike is not the thing" rule (approved idea #11: electric heat pads in a hot water bottle
 // search, cold-and-flu combos in a paracetamol search).
 import { DatabaseSync } from 'node:sqlite'; import { readFileSync } from 'node:fs';
-import exp, { variantOf, topShift, firstNames, PROBES, TARGETS } from '../../lab/experiments/variant-not-item.js';
+import exp, { variantOf, topShift, firstNames, moves, movesText, PROBES, TARGETS } from '../../lab/experiments/variant-not-item.js';
 import { EXPERIMENTS } from '../../lab/experiments/index.js';
 let pass = 0, fail = 0; const ok = (c, m) => { if (c) { pass++; console.log('ok   ' + m); } else { fail++; console.log('FAIL ' + m); } };
 const HWB = ['hot', 'water', 'bottle'];
@@ -95,6 +95,16 @@ r = await exp.run({ env, q: 'kettle', live: async path => /paracetamol/.test(pat
 ok(r.summary.targetFlagged === 0 && /Paracetamol 500mg Tablets 16 pack \(£0\.79\)/.test(r.summary.targetFirst) && /Hedex/.test(r.summary.targetFirst) && !/Fifth/.test(r.summary.targetFirst), 'names the first 4 target results — ' + r.summary.targetFirst);
 ok(/First results: Paracetamol 500mg/.test(r.verdict) && /Paracetamol caplets \(\?\)/.test(r.verdict), 'the verdict shows them, with ? for an unknown price — ' + r.verdict);
 ok(firstNames([]) === '' && firstNames(null) === '', 'no results: no names');
+// 17 Dec (11:40): positions, so a short list (the 11:17 paracetamol check had 7 results) still shows the change.
+const seven = [{ name: 'Paracetamol 500mg 32 Caplets', price: 3.95 }, { name: 'Anadin Paracetamol 500mg', price: 8.89 }, { name: 'Paracetamol 16 Tablets', price: 6.99 },
+  { name: 'Numark Paracetamol 500mg', price: 7.69 }, { name: 'Anadin Extra Aspirin Paracetamol 16', price: 3.6 }, { name: 'Boots Paracetamol', price: 1 }, { name: 'Phone stand', price: 2, accessory: true }];
+const mv = moves(seven, ['paracetamol']);
+ok(mv.length === 1 && mv[0].from === 5 && mv[0].to === 6 && mv[0].of === 7, 'a look-alike moves below the real things, above the accessories — ' + JSON.stringify(mv));
+ok(movesText(mv) === 'Anadin Extra Aspirin Paracetamol 16: 5th -> 6th of 7', 'plain position text — ' + movesText(mv));
+ok(movesText(moves([{ name: 'Electric Hot Water Bottle' }, ...Array.from({ length: 11 }, (_, i) => ({ name: 'Fashy Hot Water Bottle ' + i }))], HWB)) === 'Electric Hot Water Bottle: 1st -> 12th of 12', 'ordinals: 1st and 12th');
+ok(moves([], HWB).length === 0 && movesText(null) === '', 'nothing to move: empty');
+r = await exp.run({ env, q: 'kettle', live: async path => /paracetamol/.test(path) ? { products: seven } : { products: [{ name: 'Kettle', price: 20 }] }, probe: '', target: 'paracetamol' });
+ok(/Where they would move: Anadin Extra Aspirin Paracetamol 16: 5th -> 6th of 7\./.test(r.verdict) && r.summary.targetMoves === movesText(mv), 'the trial reports where look-alikes would move — ' + r.verdict);
 ok(PROBES.length >= 6 && PROBES.every(x => typeof x === 'string' && x), 'there is a list of probe searches');
 ok(EXPERIMENTS['variant-not-item'] === exp, 'the lab lists the experiment');
 console.log(`${pass} passed, ${fail} failed`); if (fail) process.exit(1);
