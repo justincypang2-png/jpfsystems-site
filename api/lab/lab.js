@@ -78,12 +78,14 @@ export async function runExperiment(env, id, q, pc, source) {
 // first 11 "variant-not-item" runs (e.g. 16:17 "perfume", which listed 9 hot water bottle look-alikes) were saved ending in
 // "verdict":"Of — unreadable, so HQ showed no verdict and the morning summary dropped them. Now the longest name lists are
 // shortened first (with "…"), and the verdict is shortened only if nothing else is left to cut.
+// Short labels (40 characters or fewer) are never emptied: the 18:17 "toaster" run on 17 Dec saved "target":"" and "probe":""
+// because the long verdict forced every other text down to nothing, so the row no longer said it had checked "hot water bottle".
 export function fitSummary(obj, max = 1500) {
   const o = { ...obj }, size = () => JSON.stringify(o).length, cut = (k, n) => { o[k] = n > 1 ? o[k].slice(0, n - 1) + '…' : ''; };
   while (size() > max) {
-    const longest = Object.keys(o).filter(k => k !== 'verdict' && typeof o[k] === 'string' && o[k].length > 0).sort((a, b) => o[b].length - o[a].length)[0];
+    const longest = Object.keys(o).filter(k => k !== 'verdict' && typeof o[k] === 'string' && o[k].length > 40).sort((a, b) => o[b].length - o[a].length)[0];
     const over = size() - max;
-    if (longest) cut(longest, Math.max(0, Math.min(o[longest].length - over - 1, Math.floor(o[longest].length / 2))));
+    if (longest) cut(longest, Math.max(40, Math.min(o[longest].length - over - 1, Math.floor(o[longest].length / 2))));
     else if (typeof o.verdict === 'string' && o.verdict.length) cut('verdict', Math.max(0, o.verdict.length - over - 1));
     else { for (const k of Object.keys(o)) if (k !== 'verdict' && k !== 'found' && k !== 'ok') { delete o[k]; if (size() <= max) break; } break; }
   }

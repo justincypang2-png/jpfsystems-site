@@ -351,4 +351,6 @@ ok(ps5 && /Never showed more than 1 result and 1 of 2 times it found nothing/.te
   ok(fitSummary(short) === JSON.stringify(short), 'a short summary is saved unchanged');
   const v = JSON.parse(fitSummary({ found: 1, verdict: 'v'.repeat(3000) }));
   ok(JSON.stringify(v).length <= 1500 && v.verdict.endsWith('…') && v.found === 1, 'a verdict that alone is too long is shortened, still valid JSON');
+  const lbl = JSON.parse(fitSummary({ found: 0, target: 'hot water bottle', probe: 'paracetamol', targetNames: 'n'.repeat(800), verdict: 'w'.repeat(1300) }));
+  ok(JSON.stringify(lbl).length <= 1500 && lbl.target === 'hot water bottle' && lbl.probe === 'paracetamol', 'short labels like the searched words survive when the verdict is long');
 }
