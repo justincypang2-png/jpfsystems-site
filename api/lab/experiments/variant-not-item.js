@@ -13,6 +13,11 @@
 // How: one live search per trial (like parts-not-products) and it reports which results the live engine did NOT already move
 // down that these rules would. Each trial also checks one look-alike-prone "probe" search against NoLag Direct only (NoLag's own
 // database, no outside calls). Costs nothing.
+// 17 Dec (07:40): the first two trials ("air fryer", "phone charger") and their NoLag Direct probes ("ibuprofen" had no Direct
+// results so it fell back to "mug") could never show the problem this was built for, which lives in the LIVE results for
+// "hot water bottle" and "paracetamol". So each trial now also runs one live search for one of those two TARGETS (they take
+// turns by hour) and reports what the rules would move there. One extra live search an hour, about 24 a day: well inside the
+// lab's eBay allowance.
 // Publishing plan (only if JP approves in HQ): the same rules join the live accessory check (isAcc in api/worker.js), so these
 // results move below the real things, like cases and cables do now. Nothing is removed.
 import own from './own-engine.js';
@@ -53,6 +58,7 @@ export function variantOf(name, words) {
   return null;
 }
 
+export const TARGETS = ['hot water bottle', 'paracetamol'];
 export const PROBES = ['hot water bottle', 'blanket', 'slippers', 'gloves', 'paracetamol', 'socks', 'ibuprofen', 'mug'];
 
 const money = v => (v > 0 ? '£' + Number(v).toFixed(2) : '?');
@@ -60,7 +66,7 @@ const names = list => list.slice(0, 5).map(f => `${f.name} (${f.kind}, ${money(f
 
 export default {
   id: 'variant-not-item',
-  async run({ env, q, live, probe, at = new Date() }) {
+  async run({ env, q, live, probe, target, at = new Date() }) {
     const words = wordsOf(q);
     let res = null;
     try { res = live ? await live('/search?q=' + encodeURIComponent(q)) : null; } catch { res = null; }
@@ -87,16 +93,33 @@ export default {
       p = await tryProbe(PROBES[h]);
       if (!p || !p.checked) p = (await tryProbe(PROBES[(h + 1) % PROBES.length])) || p;
     }
+    // The live target check: the searches the care check of 6 Dec found the problem in. A failure here never fails the trial.
+    const tq = target !== undefined ? target : TARGETS[at.getUTCHours() % TARGETS.length];
+    let t = null;
+    if (tq && tq !== qq) {
+      try {
+        const tr = await live('/search?q=' + encodeURIComponent(tq));
+        if (tr && Array.isArray(tr.products)) {
+          const tw = wordsOf(tq), tAll = tr.products.filter(x => x && x.name), tNot = tAll.filter(x => !x.accessory);
+          const tf = tNot.map(x => ({ name: String(x.name).slice(0, 120), price: Number(x.price) || 0, kind: variantOf(x.name, tw) })).filter(x => x.kind);
+          t = { q: tq, results: tAll.length, checked: tNot.length, flagged: tf.length, top: !!(tNot[0] && variantOf(tNot[0].name, tw)), names: names(tf) };
+        }
+      } catch { t = null; }
+    }
+    const targetLine = !t ? '' : !t.results ? ` Live check "${t.q}": no results.`
+      : ` Live check "${t.q}": ${t.flagged} of ${t.checked} results not already moved down read as look-alikes${t.top ? ', including the first one' : ''}${t.flagged ? `: ${t.names}` : ''}.`;
     const probeLine = !p ? '' : !p.checked ? ` Probe "${p.q}": no NoLag Direct results.`
       : ` Probe "${p.q}" (NoLag Direct): ${p.flagged} of ${p.checked} read as look-alikes${p.flagged ? `: ${p.names}` : ''}.`;
     return {
       ok: true, flagged,
       summary: { found: flagged.length, results: all.length, alreadyMovedDown: all.length - notMoved.length, checked: notMoved.length,
         flagged: flagged.length, topChanges, flaggedNames: names(flagged),
+        target: t ? t.q : null, targetResults: t ? t.results : 0, targetChecked: t ? t.checked : 0, targetFlagged: t ? t.flagged : 0,
+        targetTop: t ? t.top : false, targetNames: t ? t.names : '',
         probe: p ? p.q : null, probeChecked: p ? p.checked : 0, probeFlagged: p ? p.flagged : 0, probeNames: p ? p.names : '' },
       verdict: (!all.length ? 'The live search found nothing for this search, so there was nothing to check.'
         : !flagged.length ? `Of ${all.length} live results (${all.length - notMoved.length} already moved down as accessories), none read as a look-alike of the thing; nothing would change.`
-        : `${flagged.length} of ${notMoved.length} live results read as a different kind of the thing${topChanges ? ', including the first one' : ''}: ${flagged.slice(0, 3).map(f => `"${f.name}" (${f.kind})`).join(', ')}. They would move below the real things. Check these names: if any is what a shopper searching this wants, the rule is too strict.`) + probeLine,
+        : `${flagged.length} of ${notMoved.length} live results read as a different kind of the thing${topChanges ? ', including the first one' : ''}: ${flagged.slice(0, 3).map(f => `"${f.name}" (${f.kind})`).join(', ')}. They would move below the real things. Check these names: if any is what a shopper searching this wants, the rule is too strict.`) + targetLine + probeLine,
     };
   },
 };

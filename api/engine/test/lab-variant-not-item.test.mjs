@@ -1,7 +1,7 @@
 // Tests for the Sandbox's "a look-alike is not the thing" rule (approved idea #11: electric heat pads in a hot water bottle
 // search, cold-and-flu combos in a paracetamol search).
 import { DatabaseSync } from 'node:sqlite'; import { readFileSync } from 'node:fs';
-import exp, { variantOf, PROBES } from '../../lab/experiments/variant-not-item.js';
+import exp, { variantOf, PROBES, TARGETS } from '../../lab/experiments/variant-not-item.js';
 import { EXPERIMENTS } from '../../lab/experiments/index.js';
 let pass = 0, fail = 0; const ok = (c, m) => { if (c) { pass++; console.log('ok   ' + m); } else { fail++; console.log('FAIL ' + m); } };
 const HWB = ['hot', 'water', 'bottle'];
@@ -42,7 +42,7 @@ const live = async path => { asked.push(path); return { products: [
   { name: 'Electric Heat Pad for Back Pain', price: 24.99, src: 'ebay' },
   { name: 'Fashy Hot Water Bottle 2L', price: 12, src: 'amazon' },
   { name: 'Hot Water Bottle Cover Knitted', price: 6, accessory: true }] }; };
-let r = await exp.run({ env, q: 'hot water bottle', live, probe: '' });
+let r = await exp.run({ env, q: 'hot water bottle', live, probe: '', target: '' });
 ok(r.ok && asked.length === 1 && /q=hot%20water%20bottle$/.test(asked[0]), 'asks the live search exactly once');
 ok(r.summary.results === 3 && r.summary.alreadyMovedDown === 1 && r.summary.checked === 2 && r.summary.flagged === 1 && r.summary.topChanges, 'counts only what the engine did not already move down — ' + JSON.stringify(r.summary));
 ok(/Electric Heat Pad/.test(r.verdict) && /including the first one/.test(r.verdict) && /move below/.test(r.verdict), 'the verdict names the look-alike so JP can check it — ' + r.verdict);
@@ -51,6 +51,22 @@ ok(r.ok && r.summary.flagged === 0 && r.summary.probeChecked === 2 && r.summary.
 ok(/nothing would change/.test(r.verdict) && /Probe "hot water bottle" \(NoLag Direct\): 1 of 2/.test(r.verdict), 'the verdict says what the probe found — ' + r.verdict);
 r = await exp.run({ env, q: 'gloves', live: async () => { throw new Error('down'); } });
 ok(!r.ok && /didn’t answer/.test(r.error), 'a live search failure is a failed run, not a made-up result');
+// The live target check: one extra live search for a search known to have look-alikes.
+asked = [];
+const live2 = async path => { asked.push(path); return /paracetamol/.test(path)
+  ? { products: [{ name: 'Lemsip Cold & Flu Capsules', price: 4.5 }, { name: 'Boots Paracetamol 500mg x16', price: 0.6 }] }
+  : { products: [{ name: 'Russell Hobbs Electric Kettle', price: 30 }] }; };
+r = await exp.run({ env, q: 'kettle', live: live2, probe: '', target: 'paracetamol' });
+ok(r.ok && asked.length === 2 && r.summary.flagged === 0 && r.summary.target === 'paracetamol' && r.summary.targetChecked === 2 && r.summary.targetFlagged === 1 && r.summary.targetTop, 'the live target check runs once and counts the combo — ' + JSON.stringify(r.summary));
+ok(/Live check "paracetamol": 1 of 2/.test(r.verdict) && /including the first one/.test(r.verdict) && /Lemsip/.test(r.verdict), 'the verdict says what the live check found — ' + r.verdict);
+asked = [];
+r = await exp.run({ env, q: 'paracetamol', live: live2, probe: '', target: 'paracetamol' });
+ok(r.ok && asked.length === 1 && r.summary.target === null, 'no second search when the trial search is already the target');
+let n = 0;
+r = await exp.run({ env, q: 'kettle', live: async () => { if (n++) throw new Error('down'); return { products: [{ name: 'Kettle', price: 20 }] }; }, probe: '', target: 'hot water bottle' });
+ok(r.ok && r.summary.target === null, 'a failing live target check never fails the trial');
+r = await exp.run({ env, q: 'kettle', live: live2, probe: '', at: new Date('2026-12-17T07:17:00Z') });
+ok(TARGETS.includes(r.summary.target), 'without a target given, the hour picks one of the targets — ' + r.summary.target);
 ok(PROBES.length >= 6 && PROBES.every(x => typeof x === 'string' && x), 'there is a list of probe searches');
 ok(EXPERIMENTS['variant-not-item'] === exp, 'the lab lists the experiment');
 console.log(`${pass} passed, ${fail} failed`); if (fail) process.exit(1);
