@@ -37,7 +37,11 @@ const PLAIN = ['hot water bottles?', 'blankets?', 'throws?', 'slippers', 'gloves
 const POWER = '(electric(?:al)?|rechargeable|heated|usb|cordless|battery[\\s-]+(?:powered|operated)|plug[\\s-]?in)';
 const STAND_IN = '(heat(?:ing)? pads?|heat packs?|wheat bags?|heat wraps?)';
 const MEDS = /^(paracetamol|ibuprofen|aspirin|cetirizine|loratadine)$/;
-const COMBO = '(cold (?:and|&) flu|cold & flu|codeine|caffeine|decongestant|phenylephrine|pseudoephedrine|plus|day (?:and|&) night|day & night)';
+// 17 Dec (10:40): widened. The first list only knew "cold and flu", so combos sold under other plain words would pass for paracetamol:
+// "cold + flu" / "cold/flu", "flu" or "cold relief" on its own, "sinus", "congestion", "cough", "all in one", "night" (night-time
+// tablets add a sleep aid) and "extra" (UK "Paracetamol Extra" tablets add caffeine). "Max strength" is NOT on the list: plain
+// paracetamol is sold that way too. Each is a word the shopper did not search, and the result only moves down, never out.
+const COMBO = '(cold\\s*(?:and|&|\\+|/)\\s*flu|cold relief|flu|sinus|congestion|cough|all[\\s-]+in[\\s-]+one|codeine|caffeine|decongestant|phenylephrine|pseudoephedrine|plus|extra|day\\s*(?:and|&)\\s*night|night(?:[\\s-]*time)?)';
 
 // Pure, so the rules can be tested on their own. Returns a short reason ("electric", "heat pad", "cold and flu") or null.
 export function variantOf(name, words) {
@@ -59,7 +63,7 @@ export function variantOf(name, words) {
   // (c) a combination medicine for a plain-medicine search
   if (key.some(k => MEDS.test(k)) && !searched(COMBO)) {
     const m = n.match(new RegExp(B + COMBO + E, 'u'));
-    if (m) return m[1].replace('&', 'and');
+    if (m) return m[1].replace(/\s*(?:&|\+|\/)\s*/, ' and ').replace(/[\s-]+/g, ' ');
   }
   return null;
 }

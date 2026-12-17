@@ -22,7 +22,19 @@ ok(variantOf('Wheat Bag', ['wheat', 'bag']) === null, 'searched wheat bag: a whe
 // (c) combination medicines
 ok(variantOf('Lemsip Cold & Flu Capsules with Paracetamol', ['paracetamol']) === 'cold and flu', 'a cold-and-flu combo is not plain paracetamol');
 ok(variantOf('Nurofen Plus Tablets', ['ibuprofen']) === 'plus', 'Nurofen Plus is a combination');
-ok(variantOf('Paracetamol Extra Tablets with Caffeine', ['paracetamol']) === 'caffeine', 'paracetamol with caffeine is a combination');
+ok(variantOf('Paracetamol Extra Tablets with Caffeine', ['paracetamol']) === 'extra', 'paracetamol extra (with caffeine) is a combination');
+// 17 Dec (10:40): the wider combination list
+ok(variantOf('Max Strength Cold + Flu Relief Capsules 16s', ['paracetamol']) === 'cold and flu', '"cold + flu" is caught');
+ok(variantOf('Cold/Flu Hot Lemon Powders x10', ['paracetamol']) === 'cold and flu', '"cold/flu" is caught');
+ok(variantOf('Sinus Pain Relief Tablets', ['paracetamol']) === 'sinus', 'a sinus combo is caught');
+ok(variantOf('Night-Time Pain Relief Caplets', ['paracetamol']) === 'night time', 'night-time tablets add a sleep aid');
+ok(variantOf('All-in-One Cold Relief Liquid Capsules', ['paracetamol']) === 'all in one', 'an all-in-one remedy is caught');
+ok(variantOf('Flu Max Strength Sachets', ['paracetamol']) === 'flu', '"flu" on its own is caught');
+ok(variantOf('Paracetamol 500mg Max Strength Tablets 32', ['paracetamol']) === null, 'max strength plain paracetamol stays');
+ok(variantOf('Paracetamol Soluble Tablets 24', ['paracetamol']) === null, 'soluble plain paracetamol stays');
+ok(variantOf('Influenza Season Paracetamol 500mg', ['paracetamol']) === null, '"flu" is a whole word only');
+ok(variantOf('Sinus Relief Tablets', ['sinus', 'paracetamol']) === null, 'searched "sinus paracetamol": sinus tablets are the thing');
+ok(variantOf('Night Pain Relief Caplets', ['paracetamol', 'night']) === null, 'searched "paracetamol night": night-time tablets are the thing');
 ok(variantOf('Boots Paracetamol 500mg Caplets x16', ['paracetamol']) === null, 'plain paracetamol stays');
 ok(variantOf('Lemsip Cold & Flu Capsules', ['cold', 'flu']) === null, 'not a plain-medicine search: untouched');
 ok(variantOf('', HWB) === null && variantOf('Electric Heat Pad', []) === null, 'empty name or search: nothing');
