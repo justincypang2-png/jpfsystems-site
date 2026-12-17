@@ -55,7 +55,13 @@ export function badgeFor(item, hist, firstSeen, now = Date.now(), variants = 1) 
 // FIFINE microphones at magicvision, cashmere shawls at The Wool Company. So each trial also runs one everyday search from this
 // list, picked by the hour, where such falls exist, and reports its badges next to the main search. A fixed list costs nothing:
 // picking a fallen product from the database each hour would read about 300,000 rows a time (measured), too much for D1's free plan.
-export const PROBES = ['baby bath', 'steam mop', 'salt mill', 'microphone', 'cashmere shawl', 'sunscreen', 'network switch', 'advent calendar', 'bike light', 'pie maker', 'muslin', 'darts'];
+// Refreshed 17 Dec (17:35 R&D run): falls older than 7 days stop being drops, so most of the first list went quiet. Of its 12
+// probes, 7 never showed a badge in about 7 tries each (microphone, sunscreen, network switch, advent calendar, bike light, muslin,
+// darts; sunscreen twice had no NoLag Direct results at all), while salt mill, pie maker, steam mop and cashmere shawl did nearly
+// every time. A one-off read that run (191,874 rows) of one-version products whose price fell at least £1 and 5% since 11 Dec found
+// fresh ones at beagleboutique (clutch bags, mittens), centralsports (foam roller, resistance band, stopwatch), The Wool Company
+// (merino throws) and noaandnani (cabin beds), so those replace the quiet seven.
+export const PROBES = ['baby bath', 'steam mop', 'salt mill', 'clutch bag', 'cashmere shawl', 'mittens', 'foam roller', 'resistance band', 'merino throw', 'pie maker', 'cabin bed', 'stopwatch'];
 
 // One search: NoLag Direct's results with the badge each would get.
 async function badgeSearch(env, q) {

@@ -52,4 +52,7 @@ ok(same.summary.probe === null && !/Probe/.test(same.verdict) && same.summary.ba
 const off = await exp.run({ env: { DB: D1 }, q: 'umbrella', probe: '' });
 ok(off.summary.badged === 1 && off.summary.probe === null, 'the main result is unchanged without a probe');
 ok(PROBES.length >= 6 && PROBES.every(x => typeof x === 'string' && x), 'there is a list of probe searches');
+// 17 Dec (17:35 R&D run): seven probes never showed a badge in about 7 tries each, so they were swapped for searches with fresh falls.
+ok(new Set(PROBES).size === PROBES.length, 'no probe is listed twice');
+ok(!['microphone', 'sunscreen', 'network switch', 'advent calendar', 'bike light', 'muslin', 'darts'].some(x => PROBES.includes(x)), 'the probes that never showed a badge are gone');
 console.log(`${pass} passed, ${fail} failed`); if (fail) process.exit(1);
