@@ -339,3 +339,16 @@ ok(ps5 && /Never showed more than 1 result and 1 of 2 times it found nothing/.te
     ok(x.cached && calls === 0, 'a cached answer is still served while paused');
   } finally { globalThis.fetch = realFetch; }
 }
+
+// Saved summaries stay valid JSON and keep the verdict (17 Dec: 3 of 11 variant-not-item runs were cut mid-verdict at 1,500 characters).
+{
+  const { fitSummary } = await import('../../lab/lab.js?t=' + Date.now());
+  const long = { found: 0, targetNames: 'x'.repeat(900), targetFirst: 'y'.repeat(700), targetMoves: 'z'.repeat(300), verdict: 'Of 16 live results, 9 were look-alikes.' };
+  const s = fitSummary(long), o = JSON.parse(s);
+  ok(s.length <= 1500 && o.verdict === long.verdict && o.found === 0, 'a long summary is shortened to valid JSON that keeps the whole verdict');
+  ok(o.targetNames.endsWith('…') && o.targetNames.length < 900, 'the longest name list is the one shortened, marked with …');
+  const short = { found: 3, verdict: 'fine' };
+  ok(fitSummary(short) === JSON.stringify(short), 'a short summary is saved unchanged');
+  const v = JSON.parse(fitSummary({ found: 1, verdict: 'v'.repeat(3000) }));
+  ok(JSON.stringify(v).length <= 1500 && v.verdict.endsWith('…') && v.found === 1, 'a verdict that alone is too long is shortened, still valid JSON');
+}

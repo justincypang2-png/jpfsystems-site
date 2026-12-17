@@ -69,9 +69,25 @@ export async function runExperiment(env, id, q, pc, source) {
   }
   try {
     await env.DB.prepare('INSERT INTO lab_runs (ts, experiment, q, ok, ms, found, paid, summary, source) VALUES (?, ?, ?, ?, ?, ?, ?, ?, ?)')
-      .bind(nowIso(), id, q, res.ok ? 1 : 0, ms, found, Number(res.paid) || 0, JSON.stringify({ ...(res.summary || {}), ...(selfCheck ? { selfCheck } : {}), verdict: res.verdict || res.error || '' }).slice(0, 1500), source).run();
+      .bind(nowIso(), id, q, res.ok ? 1 : 0, ms, found, Number(res.paid) || 0, fitSummary({ ...(res.summary || {}), ...(selfCheck ? { selfCheck } : {}), verdict: res.verdict || res.error || '' }), source).run();
   } catch { /* tables not set up */ }
   return { id, q, area: ctx.area, ms, ...res };
+}
+
+// The saved summary must stay valid JSON and keep its verdict. Until 17 Dec it was cut at 1,500 characters mid-text, so 3 of the
+// first 11 "variant-not-item" runs (e.g. 16:17 "perfume", which listed 9 hot water bottle look-alikes) were saved ending in
+// "verdict":"Of — unreadable, so HQ showed no verdict and the morning summary dropped them. Now the longest name lists are
+// shortened first (with "…"), and the verdict is shortened only if nothing else is left to cut.
+export function fitSummary(obj, max = 1500) {
+  const o = { ...obj }, size = () => JSON.stringify(o).length, cut = (k, n) => { o[k] = n > 1 ? o[k].slice(0, n - 1) + '…' : ''; };
+  while (size() > max) {
+    const longest = Object.keys(o).filter(k => k !== 'verdict' && typeof o[k] === 'string' && o[k].length > 0).sort((a, b) => o[b].length - o[a].length)[0];
+    const over = size() - max;
+    if (longest) cut(longest, Math.max(0, Math.min(o[longest].length - over - 1, Math.floor(o[longest].length / 2))));
+    else if (typeof o.verdict === 'string' && o.verdict.length) cut('verdict', Math.max(0, o.verdict.length - over - 1));
+    else { for (const k of Object.keys(o)) if (k !== 'verdict' && k !== 'found' && k !== 'ok') { delete o[k]; if (size() <= max) break; } break; }
+  }
+  return JSON.stringify(o);
 }
 
 // Morning trial: every experiment being built, tested or waiting for JP is tried on the same five searches.
