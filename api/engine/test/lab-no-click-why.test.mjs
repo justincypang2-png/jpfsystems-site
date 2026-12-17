@@ -110,4 +110,20 @@ ok(two.cheapest === 5 && two.tooCheap === 0, 'with only 2 prices nothing is left
 const close = look('kettle', [P('Kettle A', 30, 'tomorrow'), P('Kettle B', 12, 'tomorrow'), P('Kettle C', 40, 'later')]);
 ok(close.cheapest === 12 && close.tooCheap === 0, 'a cheap but plausible price (over a third of the middle) still counts');
 ok(EXPERIMENTS['no-click-why'] === exp, 'the lab lists the experiment');
+
+// 21:35 R&D run, 17 Dec: the source finder's opening "For the hair dryer / beauty gaps." tag is not a description of the shop.
+{
+  const tagged = [
+    { id: 'al', name: 'Additional Lengths', market: 'GB', delivery: 'next_day', status: 'checked', direct_fit: 1, hidden: 0, notes: 'For the hair dryer / beauty gaps. UK hair extensions and haircare shop.' },
+    { id: 'c9', name: 'Cloud Nine', market: 'GB', delivery: 'next_day', status: 'candidate', direct_fit: 0, hidden: 0, notes: 'For the hair dryer gap. Harrogate hair-tool brand (straighteners, dryers).' },
+  ];
+  const l = nextDayLeads('Hair dryer', tagged);
+  ok(l.join() === 'Cloud Nine,Additional Lengths' && l.described === 1, 'own description beats the gap tag, tag-only shop comes after — ' + l.join() + ' / ' + l.described);
+  const only = nextDayLeads('Hair dryer', tagged.slice(0, 1));
+  ok(only.length === 1 && only.described === 0, 'a tag-only match is still a weaker lead');
+  const slow = { results: 5, real: 5, fast: 0, slow: 5, noDate: 0, from: 'eBay 5' };
+  ok(/1 next-day shop whose description mentions it and 1 more it looked at for this kind of search \(Cloud Nine, Additional Lengths\)/.test(reasonFor(slow, 5, null, l)), 'reason counts the two kinds apart — ' + reasonFor(slow, 5, null, l));
+  ok(/1 next-day shop it looked at for this kind of search \(their descriptions don't say they sell it\)/.test(reasonFor(slow, 5, null, only)), 'tag-only lead is described honestly');
+  ok(nextDayLeads('beauty', [{ ...tagged[0], notes: 'For the beauty gap.' }]).described === 0, 'a word only in the tag never counts as described');
+}
 console.log(`${pass} passed, ${fail} failed`); if (fail) process.exit(1);

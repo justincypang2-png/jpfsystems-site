@@ -115,17 +115,37 @@ export function thingWords(q) {
 }
 // Next-day shops on the source finder's list whose description (the start of its notes) mentions every thing word, as a word
 // start, so "dryer" matches "dryers" but "cat" does not match "category". Checked and Direct-friendly shops first.
+// Improved in the 21:35 R&D run, 17 Dec: the 21:17 "Hair dryer" check named Additional Lengths first, a hair extensions shop
+// whose notes only mention dryers in the source finder's opening tag "For the hair dryer / beauty gaps." (11 next-day rows start
+// that way, read 17 Dec 21:35). That tag says why the shop was looked at, not what it sells, so it is now set aside: shops whose
+// own description mentions the thing come first, and tag-only matches follow as weaker leads, counted apart in the reason.
+const GAP_TAG = /^\s*for the [^.:]{0,80}\bgaps?\b[.:]?\s*/i;
 export function nextDayLeads(q, routes) {
   const words = thingWords(q);
-  if (!words.length) return [];
+  const out = [];
+  out.described = 0;
+  if (!words.length) return out;
   const re = words.map(x => new RegExp('(^|[^\\p{L}\\p{N}])(' + x + (SAME_AS[x] ? '|' + SAME_AS[x] : '') + ')', 'iu'));
-  return (routes || [])
+  const hits = (routes || [])
     .filter(r => r && !r.hidden && (r.delivery === 'next_day' || r.delivery === 'same_day') && /^(uk|gb)$/i.test(String(r.market || '')))
-    .filter(r => { const d = String(r.notes || '').slice(0, 250); return re.every(x => x.test(d)); })
-    .sort((a, b) => (b.status === 'checked') - (a.status === 'checked') || (b.direct_fit || 0) - (a.direct_fit || 0) || String(a.name).localeCompare(String(b.name)))
-    .map(r => cleanText(r.name || r.id, 40));
+    .map(r => {
+      const notes = String(r.notes || ''), tag = (notes.match(GAP_TAG) || [''])[0];
+      const own = notes.slice(tag.length, tag.length + 250);
+      return { r, own: re.every(x => x.test(own)), any: re.every(x => x.test(notes.slice(0, 250))) };
+    })
+    .filter(h => h.own || h.any)
+    .sort((a, b) => b.own - a.own || (b.r.status === 'checked') - (a.r.status === 'checked') || (b.r.direct_fit || 0) - (a.r.direct_fit || 0) || String(a.r.name).localeCompare(String(b.r.name)));
+  for (const h of hits) { out.push(cleanText(h.r.name || h.r.id, 40)); if (h.own) out.described++; }
+  return out;
 }
-const leadText = leads => !leads || !leads.length ? '' : ` The source finder already lists ${leads.length} next-day shop${leads.length === 1 ? '' : 's'} whose description mentions it (${leads.slice(0, 3).join(', ')}${leads.length > 3 ? '…' : ''}); if one joins Sell on NoLag or shares a feed, this search could get a next-day answer (whether they stock this exact item is unknown).`;
+const leadText = leads => {
+  if (!leads || !leads.length) return '';
+  const d = leads.described != null ? leads.described : leads.length, t = leads.length - d;
+  const said = d && t ? `${d} next-day shop${d === 1 ? '' : 's'} whose description mentions it and ${t} more it looked at for this kind of search`
+    : d ? `${d} next-day shop${d === 1 ? '' : 's'} whose description mentions it`
+    : `${t} next-day shop${t === 1 ? '' : 's'} it looked at for this kind of search (their descriptions don't say they sell it)`;
+  return ` The source finder already lists ${said} (${leads.slice(0, 3).join(', ')}${leads.length > 3 ? '…' : ''}); if one joins Sell on NoLag or shares a feed, this search could get a next-day answer (whether they stock this exact item is unknown).`;
+};
 
 // One plain likely reason, most serious first. shown = the most results the shopper actually saw that week.
 // shorter = { q, real, fast } when a shorter search was tried because the whole one found nothing.
@@ -188,7 +208,7 @@ export default {
     if (!seen.fast) {
       try { leads = nextDayLeads(pick.search, (await env.DB.prepare('SELECT id, name, market, delivery, status, direct_fit, hidden, notes FROM shop_routes').all()).results || []); } catch { leads = []; }
     }
-    seen.leads = leads.length; seen.leadNames = leads.slice(0, 3).join(', ');
+    seen.leads = leads.length; seen.leadsDescribed = leads.described || 0; seen.leadNames = leads.slice(0, 3).join(', ');
     const reason = reasonFor(seen, pick.maxResults, shorter, leads);
     if (shorter) { seen.shorter = shorter.q; seen.shorterReal = shorter.real; seen.shorterFast = shorter.fast; }
     return {
