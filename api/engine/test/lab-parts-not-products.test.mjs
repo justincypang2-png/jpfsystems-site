@@ -22,6 +22,9 @@ ok(partOf('Brother LC3211C ink cartridge 1 pc(s) Original Standard Yield Cyan', 
 ok(partOf('Ink Cartridges for Canon Printer, Black', PI) === null, 'ink cartridges for a printer are still printer ink (rule b)');
 ok(partOf('HP 305A Toner Cartridge', ['toner']) === null, 'a toner cartridge is toner');
 ok(partOf('Epson Printer Cartridges Multipack', ['printer']) === 'cartridges', 'for "printer" alone, cartridges are still not a printer');
+// 05:17 trial, 17 Dec, "nintendo switch game": a game cartridge is the game, not a part
+ok(partOf('Fangamer Stardew Valley Nintendo Switch Game cartridge tested working fast post', ['nintendo', 'switch', 'game']) === null, 'a game cartridge is the game (real 05:17 name)');
+ok(partOf('Pokemon Red Game Boy Games Cartridge', ['game', 'boy', 'games']) === null, 'game cartridges for a games search are games');
 
 // Real things that name their parts, which must stay.
 ok(partOf('Acer TravelMate X X2 14 laptop (TMX214-52) - Intel Core 5, 16GB RAM, 512GB SSD, 14inch 120Hz WUXGA display, Windows 11 Pro', L) === null, 'a laptop listing its RAM and SSD stays');

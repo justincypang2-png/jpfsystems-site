@@ -58,7 +58,10 @@ export function partOf(name, words) {
   // Added in the 02:35 R&D run, 15 Dec: the 02:17 "printer ink" trial flagged 13 of 20 live results, first among them "Canon PGI-72
   // Ink Cartridges" (£13.99) and "Brother LC3211C ink cartridge" (£15.99). For someone searching ink or toner, the cartridge IS the
   // thing they want, so a cartridge never counts as a part when ink or toner was searched. (For "printer" alone it still does.)
-  const isTheThing = word => /^cartridges?$/.test(word) && key.some(k => /^(ink|inks|toner|toners)$/.test(k));
+  // Games added in the 05:35 R&D run, 17 Dec: the 05:17 "nintendo switch game" trial flagged "Fangamer Stardew Valley Nintendo
+  // Switch Game cartridge tested working fast post" (£18.71) as a part, by rule (a) ("Game cartridge"). A game cartridge is the
+  // game itself, so a cartridge never counts as a part when a game was searched either.
+  const isTheThing = word => /^cartridges?$/.test(word) && key.some(k => /^(ink|inks|toner|toners|game|games)$/.test(k));
   // Added in the 07:35 R&D run, 15 Dec: the 07:17 "phone charger" trial flagged "Power Bank 10000mAh Fast Charger Pack USB External
   // Battery For Mobile Phone" (£12.99) and a 20000mAh one (£29.99) as batteries, by rule (b) ("Battery For Mobile Phone"). A power
   // bank is a finished product that charges a phone, not a spare part of one, so a battery never counts as a part when the name
