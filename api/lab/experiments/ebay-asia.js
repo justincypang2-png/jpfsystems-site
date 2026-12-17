@@ -113,6 +113,17 @@ const MAINS_TITLE = new RegExp(MAINS.source
 export const needsUkPlug = (q, name) => MAINS.test(q) || MAINS_TITLE.test(name);
 export const ukPlugOK = (q, name) => !needsUkPlug(q, name) || UK_PLUG.test(name);
 
+// UK TV channels (added 17 Dec after the 13:17 "tv" trial counted 17 overseas offers "worth a look", every one cheaper than the
+// cheapest UK TV and none paired like for like). A TV bought from Japan, South Korea, China, Hong Kong or Taiwan is built for that
+// country's broadcasts (ISDB-T, ATSC, DTMB, older DVB-T), and UK Freeview HD needs DVB-T2, so it may not pick up UK channels at
+// all; the cheap ones are often TV boxes or sticks rather than TVs. So on a TV search an overseas offer only counts when its title
+// says it receives UK TV (Freeview, DVB-T2, UK version); the rest are counted as "may not get UK channels" and left out.
+const TV_SEARCH = /\b(tvs?|televisions?|smart tvs?|oled tvs?|qled tvs?)\b/i;
+const UK_TV = /\b(freeview|dvb-?t2|uk version|uk model|uk tuner|freesat)\b/i;
+// A search for something that goes WITH a TV (stand, bracket, remote, aerial, box) is not a TV search.
+const TV_EXTRA = /\b(stands?|brackets?|mounts?|remotes?|cables?|leads?|aerials?|antennas?|box(es)?|sticks?|units?|cabinets?|headphones?|covers?|guards?|protectors?|lights?|tables?|trays?|bench(es)?)\b/i;
+export const ukTvOK = (q, name) => !(TV_SEARCH.test(q) && !TV_EXTRA.test(q)) || UK_TV.test(name);
+
 export default {
   id: 'ebay-asia',
   async run({ env, q, area }) {
@@ -134,7 +145,7 @@ export default {
     // Like with like: an overseas offer under a third of the typical (median) UK price is almost always a part, not the product.
     const ukMedian = ukOffers.length ? ukOffers[Math.floor(ukOffers.length / 2)].total : null;
     const comparable = o => ukMedian == null || o.total >= ukMedian / 3;
-    const plugOK = o => ukPlugOK(q, o.name);
+    const plugOK = o => ukPlugOK(q, o.name) && ukTvOK(q, o.name);
     const beatsUK = o => comparable(o) && plugOK(o) && (ukCheapest == null || o.total < ukCheapest);
 
     const today = offers(world, o => o.from !== 'GB'), todayShown = today.filter(beatsUK);
@@ -144,7 +155,8 @@ export default {
     });
     const all = codes.flatMap((c, i) => offers(per[i], o => o.from === c)).sort((a, b) => a.total - b.total), allShown = all.filter(beatsUK);
     const from = [...new Set(allShown.map(o => COUNTRIES[o.from]))];
-    const noPlug = all.filter(o => comparable(o) && !plugOK(o)).length;
+    const noTv = all.filter(o => comparable(o) && !ukTvOK(q, o.name)).length;
+    const noPlug = all.filter(o => comparable(o) && ukTvOK(q, o.name) && !ukPlugOK(q, o.name)).length;
     const pairs = sameSizePairs(all.filter(o => comparable(o) && plugOK(o)), ukOffers, q), cheaperPairs = pairs.filter(p => p.save > 0), worthPairs = cheaperPairs.filter(worthIt);
     const failed = byCountry.filter(c => !c.ok).map(c => c.name);
     // What the lab counts as "found" (changed 6 Dec): overseas offers worth a shopper's look, either cheaper than the cheapest UK
@@ -160,12 +172,13 @@ export default {
       },
       sameSize: { label: 'Same size, pack or model as a UK offer', paired: pairs.length, byModel: pairs.filter(p => p.by === 'model').length, cheaper: cheaperPairs.length, worthIt: worthPairs.length, sample: pairs.slice(0, 4) },
       summary: { found: worthLook.size, cheaperThanCheapestUK: allShown.length, todayShown: todayShown.length, newFound: all.length, todayFound: today.length, tooCheapToBeTheProduct: all.filter(o => !comparable(o)).length, ebayCalls: 2 + codes.length, sameSizePaired: pairs.length, sameModelPaired: pairs.filter(p => p.by === 'model').length, sameSizeCheaper: cheaperPairs.length,
-        bestSameSizeSave: cheaperPairs.length ? cheaperPairs[0].save : 0, sameSizeWorthIt: worthPairs.length, noUkPlug: noPlug },
+        bestSameSizeSave: cheaperPairs.length ? cheaperPairs[0].save : 0, sameSizeWorthIt: worthPairs.length, noUkPlug: noPlug, noUkTv: noTv },
       verdict: `One search per country found ${allShown.length} overseas offer${allShown.length === 1 ? '' : 's'} cheaper than the cheapest UK eBay offer` +
         (from.length ? ` (from ${from.join(', ')})` : '') + `; today's worldwide search found ${todayShown.length}.` +
         (ukCheapest == null ? ' No UK eBay offer matched, so every overseas offer counts.' : '') +
         (all.some(o => !comparable(o)) ? ` ${all.filter(o => !comparable(o)).length} left out as far too cheap to be the product (under a third of the typical UK price).` : '') +
         (noPlug ? ` ${noPlug} left out because the listing doesn't say it has a UK plug.` : '') +
+        (noTv ? ` ${noTv} left out because the listing doesn't say it gets UK channels (Freeview or DVB-T2), so a TV from there may not work here.` : '') +
         (pairs.length ? ` Like for like, ${pairs.length} overseas offer${pairs.length === 1 ? '' : 's'} had a UK offer of the same size, pack or model number, and ${cheaperPairs.length} ${cheaperPairs.length === 1 ? 'was' : 'were'} cheaper` +
           (cheaperPairs.length ? ` (best: £${cheaperPairs[0].save.toFixed(2)} less for ${cheaperPairs[0].size}).` : '.') +
           (cheaperPairs.length ? ` ${worthPairs.length} of those saved enough to be worth the overseas wait (at least £3 and 10%).` : '') : ' No overseas offer had a UK offer of the same size, pack or model number to compare with.') +
