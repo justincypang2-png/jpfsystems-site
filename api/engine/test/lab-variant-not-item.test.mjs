@@ -1,0 +1,56 @@
+// Tests for the Sandbox's "a look-alike is not the thing" rule (approved idea #11: electric heat pads in a hot water bottle
+// search, cold-and-flu combos in a paracetamol search).
+import { DatabaseSync } from 'node:sqlite'; import { readFileSync } from 'node:fs';
+import exp, { variantOf, PROBES } from '../../lab/experiments/variant-not-item.js';
+import { EXPERIMENTS } from '../../lab/experiments/index.js';
+let pass = 0, fail = 0; const ok = (c, m) => { if (c) { pass++; console.log('ok   ' + m); } else { fail++; console.log('FAIL ' + m); } };
+const HWB = ['hot', 'water', 'bottle'];
+
+// (a) powered versions of plain things
+ok(variantOf('Rechargeable Electric Hot Water Bottle with Plush Cover', HWB) === 'rechargeable', 'a rechargeable hot water bottle is a different kind');
+ok(variantOf('USB Heated Gloves for Women', ['gloves']) === 'usb', 'USB heated gloves are not plain gloves');
+ok(variantOf('Dreamland Electric Heated Throw 160x120cm', ['blanket']) === 'electric', 'an electric throw is not a plain blanket');
+ok(variantOf('Silentnight Electric Blanket Double', ['electric', 'blanket']) === null, 'searched "electric blanket": electric blankets are the thing');
+ok(variantOf('Russell Hobbs Electric Kettle 1.7L', ['kettle']) === null, 'a kettle search is not touched: kettles are not on the plain list');
+ok(variantOf('Fashy 2L Hot Water Bottle with Knitted Cover', HWB) === null, 'a real hot water bottle stays');
+ok(variantOf('Cosy Wool Slippers, Memory Foam', ['slippers']) === null, 'real slippers stay');
+// (b) stand-ins
+ok(variantOf('Electric Heat Pad for Back Pain, 6 Settings', HWB) === 'electric', 'an electric heat pad is caught (powered word first)');
+ok(variantOf('Lavender Wheat Bag Microwavable Heat Pack', HWB) === 'wheat bag', 'a wheat bag is not a hot water bottle');
+ok(variantOf('Heat Pack Hot Water Bottle Alternative', HWB) === null, 'a name that calls itself a hot water bottle is left to rule (a)');
+ok(variantOf('Wheat Bag', ['wheat', 'bag']) === null, 'searched wheat bag: a wheat bag is the thing');
+// (c) combination medicines
+ok(variantOf('Lemsip Cold & Flu Capsules with Paracetamol', ['paracetamol']) === 'cold and flu', 'a cold-and-flu combo is not plain paracetamol');
+ok(variantOf('Nurofen Plus Tablets', ['ibuprofen']) === 'plus', 'Nurofen Plus is a combination');
+ok(variantOf('Paracetamol Extra Tablets with Caffeine', ['paracetamol']) === 'caffeine', 'paracetamol with caffeine is a combination');
+ok(variantOf('Boots Paracetamol 500mg Caplets x16', ['paracetamol']) === null, 'plain paracetamol stays');
+ok(variantOf('Lemsip Cold & Flu Capsules', ['cold', 'flu']) === null, 'not a plain-medicine search: untouched');
+ok(variantOf('', HWB) === null && variantOf('Electric Heat Pad', []) === null, 'empty name or search: nothing');
+
+// The whole run with a stubbed live search and a small NoLag Direct database for the probe.
+const db = new DatabaseSync(':memory:');
+for (const s of readFileSync(new URL('../../schema.sql', import.meta.url), 'utf8').split(';').map(x => x.trim()).filter(Boolean)) db.exec(s);
+const D1 = { prepare(sql) { const st = db.prepare(sql); let a = []; return { bind(...x) { a = x; return this; }, async all() { return { results: st.all(...a) }; }, async run() { return st.run(...a); } }; } };
+const at = d => new Date(Date.now() - d * 864e5).toISOString();
+db.prepare("INSERT INTO shop_routes (id, name, site, delivery, cutoff, fee) VALUES ('ws', 'Warm Shop', 'https://ws.test', 'next_day', '14:00', '£3.95')").run();
+const add = (id, name, price) => db.prepare('INSERT INTO tracked_products (id, shop, name, price, stock, url, first_seen, last_seen) VALUES (?, ?, ?, ?, ?, ?, ?, ?)').run(id, 'ws', name, price, 'in', 'https://ws.test/p/' + id, at(3), at(0));
+add('ws:1', 'Classic Hot Water Bottle 2L', 9.99); add('ws:2', 'Rechargeable Hot Water Bottle', 19.99);
+db.prepare("INSERT INTO tracker_runs (ts, shop, method, status, found) VALUES (?, 'ws', 'shopify', 'ok', 2)").run(at(0));
+const env = { DB: D1 };
+let asked = [];
+const live = async path => { asked.push(path); return { products: [
+  { name: 'Electric Heat Pad for Back Pain', price: 24.99, src: 'ebay' },
+  { name: 'Fashy Hot Water Bottle 2L', price: 12, src: 'amazon' },
+  { name: 'Hot Water Bottle Cover Knitted', price: 6, accessory: true }] }; };
+let r = await exp.run({ env, q: 'hot water bottle', live, probe: '' });
+ok(r.ok && asked.length === 1 && /q=hot%20water%20bottle$/.test(asked[0]), 'asks the live search exactly once');
+ok(r.summary.results === 3 && r.summary.alreadyMovedDown === 1 && r.summary.checked === 2 && r.summary.flagged === 1 && r.summary.topChanges, 'counts only what the engine did not already move down — ' + JSON.stringify(r.summary));
+ok(/Electric Heat Pad/.test(r.verdict) && /including the first one/.test(r.verdict) && /move below/.test(r.verdict), 'the verdict names the look-alike so JP can check it — ' + r.verdict);
+r = await exp.run({ env, q: 'kettle', live: async () => ({ products: [{ name: 'Russell Hobbs Electric Kettle', price: 30 }] }), probe: 'hot water bottle' });
+ok(r.ok && r.summary.flagged === 0 && r.summary.probeChecked === 2 && r.summary.probeFlagged === 1 && /Rechargeable Hot Water Bottle/.test(r.summary.probeNames), 'the probe checks NoLag Direct and names the look-alike — ' + JSON.stringify(r.summary));
+ok(/nothing would change/.test(r.verdict) && /Probe "hot water bottle" \(NoLag Direct\): 1 of 2/.test(r.verdict), 'the verdict says what the probe found — ' + r.verdict);
+r = await exp.run({ env, q: 'gloves', live: async () => { throw new Error('down'); } });
+ok(!r.ok && /didn’t answer/.test(r.error), 'a live search failure is a failed run, not a made-up result');
+ok(PROBES.length >= 6 && PROBES.every(x => typeof x === 'string' && x), 'there is a list of probe searches');
+ok(EXPERIMENTS['variant-not-item'] === exp, 'the lab lists the experiment');
+console.log(`${pass} passed, ${fail} failed`); if (fail) process.exit(1);
