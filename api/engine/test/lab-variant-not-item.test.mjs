@@ -112,6 +112,14 @@ ok(r.summary.targetFlagged === 0 && r.summary.targetHandled === 1 && /Rechargeab
 ok(/already moves down 1 look-alike itself: Rechargeable Electric/.test(r.verdict), 'the verdict says so — ' + r.verdict);
 r = await exp.run({ env, q: 'kettle', live: async path => /paracetamol/.test(path) ? { products: seven } : { products: [{ name: 'Kettle', price: 20 }] }, probe: '', target: 'paracetamol' });
 ok(r.summary.targetHandled === 0 && r.summary.targetHandledNames === '' && !/already moves down/.test(r.verdict), 'an accessory that is not a look-alike is not counted');
+// 17 Dec (15:40): (d) a different thing that only shares words with "hot water bottle" (the 14:17 check's thermostat and ink bottle)
+ok(variantOf('tado° Wireless Smart Thermostat with Hot Water Control Starter Kit V3+', HWB) === 'other thing', 'a thermostat with hot water control is not a hot water bottle');
+ok(variantOf('Epson C13T00R440/106 Ink bottle yellow 70ml', HWB) === 'other thing', 'an ink bottle is not a hot water bottle');
+ok(variantOf('Large 2L Leak Proof Hot Water Bottle Rubber', HWB) === null, 'a real hot water bottle stays');
+ok(variantOf('Hot-Water Bottles Twin Pack', HWB) === null && variantOf('Hotwater Bottle 2L', HWB) === null, 'hyphen, run-together and plural spellings stay');
+ok(variantOf('Lavender Wheat Bag Microwavable', HWB) === 'wheat bag', 'a stand-in is still named as a stand-in');
+ok(variantOf('Chilly\'s Water Bottle 500ml', ['water', 'bottle']) === null, 'a "water bottle" search is untouched by this rule');
+ok(variantOf('Smart Thermostat Hot Water Control', ['thermostat']) === null, 'other searches are untouched');
 ok(PROBES.length >= 6 && PROBES.every(x => typeof x === 'string' && x), 'there is a list of probe searches');
 ok(EXPERIMENTS['variant-not-item'] === exp, 'the lab lists the experiment');
 console.log(`${pass} passed, ${fail} failed`); if (fail) process.exit(1);

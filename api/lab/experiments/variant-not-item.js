@@ -40,6 +40,12 @@ const PLAIN = ['hot water bottles?', 'blankets?', 'throws?', 'slippers', 'gloves
   'duvets?', 'sleeping bags?', 'lunch box(?:es)?', 'water bottles?', 'candles?'];
 const POWER = '(electric(?:al)?|rechargeable|heated|usb|cordless|battery[\\s-]+(?:powered|operated)|plug[\\s-]?in)';
 const STAND_IN = '(heat(?:ing)? pads?|heat packs?|wheat bags?|heat wraps?)';
+// 17 Dec (15:40): (d) a different thing that only shares words. The 14:17 "hot water bottle" check showed a tado thermostat "with
+// Hot Water Control" (£156.17) 3rd and an Epson ink bottle (£15.83) 4th of the first results: neither is a look-alike, they just
+// share "hot water" or "bottle". For a search that names one of these multi-word things, a result whose name never says the
+// whole thing (hyphen, run-together and plural spellings allowed) is reported as "other thing". Only phrases a trial has shown
+// the problem for are listed, so ordinary searches are untouched; like the rest, it would only move a result down.
+const COMPOUNDS = ['hot[\\s-]?water[\\s-]+bottles?'];
 const MEDS = /^(paracetamol|ibuprofen|aspirin|cetirizine|loratadine)$/;
 // 17 Dec (10:40): widened. The first list only knew "cold and flu", so combos sold under other plain words would pass for paracetamol:
 // "cold + flu" / "cold/flu", "flu" or "cold relief" on its own, "sinus", "congestion", "cough", "all in one", "night" (night-time
@@ -64,6 +70,9 @@ export function variantOf(name, words) {
     const m = n.match(new RegExp(B + STAND_IN + E, 'u'));
     if (m) return m[1];
   }
+  // (d) a different thing sharing some of the words of a multi-word thing (after (a) and (b), which name the kind more exactly)
+  const cp = COMPOUNDS.find(p => has(q, p));
+  if (cp && !has(n, cp)) return 'other thing';
   // (c) a combination medicine for a plain-medicine search
   if (key.some(k => MEDS.test(k)) && !searched(COMBO)) {
     const m = n.match(new RegExp(B + COMBO + E, 'u'));
@@ -142,7 +151,7 @@ export default {
           const tw = wordsOf(tq), tAll = tr.products.filter(x => x && x.name), tNot = tAll.filter(x => !x.accessory);
           const tf = tNot.map(x => ({ name: String(x.name).slice(0, 120), price: Number(x.price) || 0, kind: variantOf(x.name, tw) })).filter(x => x.kind);
           const sh = topShift(tAll, tw), mv = movesText(moves(tAll, tw));
-          const th = tAll.filter(x => x.accessory).map(x => ({ name: String(x.name).slice(0, 120), price: Number(x.price) || 0, kind: variantOf(x.name, tw) })).filter(x => x.kind);
+          const th = tAll.filter(x => x.accessory).map(x => ({ name: String(x.name).slice(0, 120), price: Number(x.price) || 0, kind: variantOf(x.name, tw) })).filter(x => x.kind && x.kind !== 'other thing'); // a cover the engine already moves down is not a look-alike
           t = { q: tq, results: tAll.length, checked: tNot.length, flagged: tf.length, top: !!(tNot[0] && variantOf(tNot[0].name, tw)), names: names(tf), top8Before: sh.before, top8After: sh.after,
             first: firstNames(tNot), moves: mv, handled: th.length, handledNames: names(th) };
         }
