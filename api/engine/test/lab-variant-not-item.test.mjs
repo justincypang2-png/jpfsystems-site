@@ -1,7 +1,7 @@
 // Tests for the Sandbox's "a look-alike is not the thing" rule (approved idea #11: electric heat pads in a hot water bottle
 // search, cold-and-flu combos in a paracetamol search).
 import { DatabaseSync } from 'node:sqlite'; import { readFileSync } from 'node:fs';
-import exp, { variantOf, topShift, PROBES, TARGETS } from '../../lab/experiments/variant-not-item.js';
+import exp, { variantOf, topShift, firstNames, PROBES, TARGETS } from '../../lab/experiments/variant-not-item.js';
 import { EXPERIMENTS } from '../../lab/experiments/index.js';
 let pass = 0, fail = 0; const ok = (c, m) => { if (c) { pass++; console.log('ok   ' + m); } else { fail++; console.log('FAIL ' + m); } };
 const HWB = ['hot', 'water', 'bottle'];
@@ -77,6 +77,12 @@ ok(sh.before === 2 && sh.after === 2, 'with too few real ones, look-alikes still
 ok(topShift([], HWB).before === 0 && topShift(null, HWB).after === 0, 'no results: nothing to count');
 r = await exp.run({ env, q: 'kettle', live: async path => /hot/.test(path) ? { products: many } : { products: [{ name: 'Kettle', price: 20 }] }, probe: '', target: 'hot water bottle' });
 ok(r.summary.targetTop8Before === 2 && r.summary.targetTop8After === 0 && /first 8 results: 2 look-alikes now, 0 after/.test(r.verdict), 'the trial reports the first-8 change — ' + r.verdict);
+// A "found none" target check names the first results, so it can be checked by eye.
+const para = [{ name: 'Paracetamol 500mg Tablets 16 pack', price: 0.79 }, { name: 'Panadol Advance', price: 2.5 }, { name: 'Paracetamol caplets', price: 0 }, { name: 'Hedex', price: 3 }, { name: 'Fifth one', price: 1 }];
+r = await exp.run({ env, q: 'kettle', live: async path => /paracetamol/.test(path) ? { products: para } : { products: [{ name: 'Kettle', price: 20 }] }, probe: '', target: 'paracetamol' });
+ok(r.summary.targetFlagged === 0 && /Paracetamol 500mg Tablets 16 pack \(£0\.79\)/.test(r.summary.targetFirst) && /Hedex/.test(r.summary.targetFirst) && !/Fifth/.test(r.summary.targetFirst), 'names the first 4 target results — ' + r.summary.targetFirst);
+ok(/First results: Paracetamol 500mg/.test(r.verdict) && /Paracetamol caplets \(\?\)/.test(r.verdict), 'the verdict shows them, with ? for an unknown price — ' + r.verdict);
+ok(firstNames([]) === '' && firstNames(null) === '', 'no results: no names');
 ok(PROBES.length >= 6 && PROBES.every(x => typeof x === 'string' && x), 'there is a list of probe searches');
 ok(EXPERIMENTS['variant-not-item'] === exp, 'the lab lists the experiment');
 console.log(`${pass} passed, ${fail} failed`); if (fail) process.exit(1);

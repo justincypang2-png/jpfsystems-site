@@ -21,6 +21,9 @@
 // 17 Dec (08:40): the first target check (08:17, "hot water bottle") found 3 of 19 live results were rechargeable electric
 // bottles, none of them first. To show what that means for a shopper, the target check now also counts look-alikes in the first
 // 8 results before and after moving them down (topShift), the same measure the 6 Dec care check used.
+// 17 Dec (09:40): the 09:17 "paracetamol" target check found 0 of 7 look-alikes, but nobody could tell whether that was because
+// there were none or because a combo the word lists don't know slipped through. So the target check now also names the first
+// 4 results the shopper sees (targetFirst), so each trial can be checked by eye.
 // Publishing plan (only if JP approves in HQ): the same rules join the live accessory check (isAcc in api/worker.js), so these
 // results move below the real things, like cases and cables do now. Nothing is removed.
 import own from './own-engine.js';
@@ -75,6 +78,8 @@ export const TARGETS = ['hot water bottle', 'paracetamol'];
 export const PROBES = ['hot water bottle', 'blanket', 'slippers', 'gloves', 'paracetamol', 'socks', 'ibuprofen', 'mug'];
 
 const money = v => (v > 0 ? '£' + Number(v).toFixed(2) : '?');
+// The first few results a shopper sees, so a "found none" trial can be checked by eye.
+export const firstNames = (list, n = 4) => (list || []).filter(x => x && x.name).slice(0, n).map(x => `${String(x.name).slice(0, 80)} (${money(Number(x.price) || 0)})`).join('; ');
 const names = list => list.slice(0, 5).map(f => `${f.name} (${f.kind}, ${money(f.price)})`).join('; ');
 
 export default {
@@ -116,12 +121,13 @@ export default {
           const tw = wordsOf(tq), tAll = tr.products.filter(x => x && x.name), tNot = tAll.filter(x => !x.accessory);
           const tf = tNot.map(x => ({ name: String(x.name).slice(0, 120), price: Number(x.price) || 0, kind: variantOf(x.name, tw) })).filter(x => x.kind);
           const sh = topShift(tAll, tw);
-          t = { q: tq, results: tAll.length, checked: tNot.length, flagged: tf.length, top: !!(tNot[0] && variantOf(tNot[0].name, tw)), names: names(tf), top8Before: sh.before, top8After: sh.after };
+          t = { q: tq, results: tAll.length, checked: tNot.length, flagged: tf.length, top: !!(tNot[0] && variantOf(tNot[0].name, tw)), names: names(tf), top8Before: sh.before, top8After: sh.after,
+            first: firstNames(tNot) };
         }
       } catch { t = null; }
     }
     const targetLine = !t ? '' : !t.results ? ` Live check "${t.q}": no results.`
-      : ` Live check "${t.q}": ${t.flagged} of ${t.checked} results not already moved down read as look-alikes${t.top ? ', including the first one' : ''}${t.flagged ? `: ${t.names}` : ''}.${t.flagged ? ` In the first 8 results: ${t.top8Before} look-alike${t.top8Before === 1 ? '' : 's'} now, ${t.top8After} after moving them down.` : ''}`;
+      : ` Live check "${t.q}": ${t.flagged} of ${t.checked} results not already moved down read as look-alikes${t.top ? ', including the first one' : ''}${t.flagged ? `: ${t.names}` : ''}.${t.flagged ? ` In the first 8 results: ${t.top8Before} look-alike${t.top8Before === 1 ? '' : 's'} now, ${t.top8After} after moving them down.` : ''}${t.first ? ` First results: ${t.first}.` : ''}`;
     const probeLine = !p ? '' : !p.checked ? ` Probe "${p.q}": no NoLag Direct results.`
       : ` Probe "${p.q}" (NoLag Direct): ${p.flagged} of ${p.checked} read as look-alikes${p.flagged ? `: ${p.names}` : ''}.`;
     return {
@@ -130,6 +136,7 @@ export default {
         flagged: flagged.length, topChanges, flaggedNames: names(flagged),
         target: t ? t.q : null, targetResults: t ? t.results : 0, targetChecked: t ? t.checked : 0, targetFlagged: t ? t.flagged : 0,
         targetTop: t ? t.top : false, targetNames: t ? t.names : '', targetTop8Before: t ? t.top8Before : 0, targetTop8After: t ? t.top8After : 0,
+        targetFirst: t ? t.first : '',
         probe: p ? p.q : null, probeChecked: p ? p.checked : 0, probeFlagged: p ? p.flagged : 0, probeNames: p ? p.names : '' },
       verdict: (!all.length ? 'The live search found nothing for this search, so there was nothing to check.'
         : !flagged.length ? `Of ${all.length} live results (${all.length - notMoved.length} already moved down as accessories), none read as a look-alike of the thing; nothing would change.`
