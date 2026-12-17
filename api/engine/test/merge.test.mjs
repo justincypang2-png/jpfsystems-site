@@ -56,6 +56,25 @@ ok(P.length === 8 && P.every(p => !p.accessory), 'with 9 blenders arriving today
 P = (await search('blender replacement lid')).products;
 ok(P.length === 4 && P.every(p => !p.accessory), 'someone who types "replacement" wants the spare: it is not an accessory then');
 
+// ---------- C2. the 17 Dec 2026 overnight sweep ----------
+// That night's live "kettle" search led with "Origin Storage C13 (Kettle) to UK Power Cord" (£17.48) and "Lindy 30446 1m UK
+// 3 Pin Plug To Right Angle IEC C13 (Kettle)" (£7.58) — IEC jargon calls the cord a "kettle lead" — so cord and plug are now
+// accessory words; and the real "Apple Watch Series 9 … Graphite Stainless Steel Case" (£621.32) was flagged as an accessory
+// because of the word "case", so a material before "case" (the watchmaker's sense) no longer counts.
+add('aw:w1', 'Watch Shop', 'Apple Watch Series 9 GPS + Cellular 41mm Graphite Stainless Steel Case', 621.32, 'today');
+add('aw:w2', 'Strap Shop', 'Classic watch strap 22mm leather', 9, 'today');
+P = (await search('watch')).products;
+ok(P.length === 2 && P[0].price === 621.32 && !P[0].accessory && P[1].accessory, 'the watchmaker’s "Stainless Steel Case" is the watch itself: it stays above the £9 strap');
+add('aw:pj1', 'Beamer Shop', 'Mini projector 1080p portable', 89, 'today');
+add('aw:pj2', 'Cord Shop', 'Projector power cord with UK 3 pin plug', 7.58, 'today');
+P = (await search('projector')).products;
+ok(P.length === 2 && P[0].price === 89 && !P[0].accessory && P[1].accessory, 'a mains cord with a plug sits below the real thing, not above it');
+// The same sweep found 2,348 rows showing feed HTML entities to shoppers ("…MacBook Pro &amp; MacBook Air…", "it&#039;s"):
+// rows imported before the importer decoded them are decoded on the way out.
+add('aw:e1', 'Entity Shop', 'Dell &quot;Latitude&quot; 5420 it&#039;s got 16GB &amp; 512GB', 299, 'today');
+P = (await search('latitude')).products;
+ok(P.length === 1 && P[0].name === 'Dell "Latitude" 5420 it\'s got 16GB & 512GB', 'HTML entities left in older imported names are decoded before a shopper sees them (got "' + (P[0] || {}).name + '")');
+
 // ---------- D. local shops: only where they deliver, and they keep a place when big shops fill the group ----------
 db.prepare("INSERT INTO local_shops (id, name, areas, how, days, phone) VALUES ('rye', 'Rye Lane Lighting', 'SE15 SE22', 'own', '', '020 7000 0000'), ('manc', 'Northern Lights', 'M', 'courier', '', ''), ('old', 'Stale List Lamps', 'SE15', 'own', '', ''), ('coll', 'Collect Only Lamps', 'SE', 'collect', '', '')").run();
 db.prepare("UPDATE local_shops SET list_ok = ? WHERE id = 'old'").run(new Date(Date.now() - 4 * 864e5).toISOString());

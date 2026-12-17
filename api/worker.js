@@ -179,8 +179,21 @@ const app = {
       // a keyboard), so the carrier words the list was missing are added: backpack, rucksack, riser, lock, pouch, satchel, docking.
       // 14 Dec overnight sweep: TV wall brackets, a TV audio transmitter and TV headphones passed for a TV, and studio
       // monitor headphones for a monitor, so bracket, transmitter and headphones join the list (here and in lab/experiments/lib.js).
-      const ACC = /\b(case|cases|cover|covers|cable|cables|lead|leads|charger|chargers|charging|controller|strap|protector|skin|stand|mount|adapter|replacement|refill|sleeve|holder|bag|grip|dock|docking|tips|decal|sticker|compatible|backpack|backpacks|rucksack|rucksacks|riser|risers|lock|locks|pouch|pouches|satchel|satchels|sodimm|dimm|motherboard|motherboards|hinge|hinges|bezel|bezels|hub|hubs|bracket|brackets|transmitter|transmitters|headphone|headphones|folio|folios|atomiser|atomisers|atomizer|atomizers|liner|liners|footrest|footrests|blanket|blankets)\b/g;
-      const isAcc = name => (name.match(ACC) || []).some(w => !words.some(q => q === w || q + 's' === w || q === w + 's'));
+      // 17 Dec overnight sweep: C13 mains cords passed for a kettle ("Origin Storage C13 (Kettle) to UK Power Cord" £17.48,
+      // "Lindy 30446 1m UK 3 Pin Plug To Right Angle IEC C13 (Kettle)" £7.58), a "tv" search led with aerials, a signal
+      // amplifier and "Samsung BN39-01899A TV spare part", "Laptop Privacy Screen" filled 7 of the top 12 for "laptop",
+      // and "WESTCOAST ETCHING SERVICE -IPAD IPHONE IPOD" came first for "iphone" — so cord, antenna, aerial, amplifier,
+      // spare, privacy, service and the IEC connector names (iec, c13, c14, c15) join the list (here and in
+      // lab/experiments/lib.js). Not "plug": real chargers are titled "… Charger Plug" (amazon.test.mjs) and the abroad
+      // check counts air fryers "with EU plug" (abroad.test.mjs) — both broke when plug was tried first that night.
+      const ACC = /\b(case|cases|cover|covers|cable|cables|lead|leads|charger|chargers|charging|controller|strap|protector|skin|stand|mount|adapter|replacement|refill|sleeve|holder|bag|grip|dock|docking|tips|decal|sticker|compatible|backpack|backpacks|rucksack|rucksacks|riser|risers|lock|locks|pouch|pouches|satchel|satchels|sodimm|dimm|motherboard|motherboards|hinge|hinges|bezel|bezels|hub|hubs|bracket|brackets|transmitter|transmitters|headphone|headphones|folio|folios|atomiser|atomisers|atomizer|atomizers|liner|liners|footrest|footrests|blanket|blankets|cord|cords|antenna|antennas|aerial|aerials|amplifier|amplifiers|spare|spares|privacy|service|services|iec|c13|c14|c15)\b/g;
+      // "Stainless Steel Case" is how watchmakers describe the watch body, not a phone-style case: the 17 Dec sweep found the
+      // real "Apple Watch Series 9 … Graphite Stainless Steel Case" (£621.32) demoted below straps. Material + "case" doesn't count.
+      const CASE_OK = /\b(?:stainless steel|steel|aluminium|aluminum|titanium|ceramic|gold|silver|\d+ ?mm)[ -]case\b/g;
+      const isAcc = name => (name.replace(CASE_OK, '').match(ACC) || []).some(w => !words.some(q => q === w || q + 's' === w || q === w + 's'));
+      // Rows imported before 17 Dec 2026 still carry feed HTML entities ("&amp;", "&#039;"): show the real character until
+      // the next feed run rewrites them (the importer decodes on the way in since that date).
+      const unent = s => String(s || '').replace(/&quot;/g, '"').replace(/&#0?39;|&apos;/g, "'").replace(/&lt;/g, '<').replace(/&gt;/g, '>').replace(/&amp;/g, '&');
       const seen = new Set(), groups = { today: [], tomorrow: [], unknown: [], later: [] };
       // Live Amazon and eBay items: keep only ones that really are the thing searched for, at most 4 per source in each arrival group.
       const has = (name, w) => [w, ...(SYN[w] || [])].some(s => name.includes(s));
@@ -201,7 +214,7 @@ const app = {
           const g = groups[r.speed] || groups.unknown;
           if (seen.has(key) || g.length >= (r.local ? 12 : 8)) return; // local shops keep a place even when big shops fill the group
           seen.add(key);
-          g.push({ src: r.local ? 'local' : r.direct ? 'direct' : 'feeds', shop: r.shop, name: r.name, brand: r.brand, price: r.price, was: r.was, img: r.img, url: r.url, stock: r.stock, speed: r.speed in groups ? r.speed : 'unknown', cutoff: r.cutoff, arrive: r.arrive, fee: r.dfee, accessory: !!r.acc, updated: r.updated,
+          g.push({ src: r.local ? 'local' : r.direct ? 'direct' : 'feeds', shop: r.shop, name: unent(r.name), brand: unent(r.brand), price: r.price, was: r.was, img: r.img, url: r.url, stock: r.stock, speed: r.speed in groups ? r.speed : 'unknown', cutoff: r.cutoff, arrive: r.arrive, fee: r.dfee, accessory: !!r.acc, updated: r.updated,
             ...(r.local ? { local: true, collect: r.collect, shopId: r.shopId, phone: r.phone, arriveDate: r.arriveDate || undefined } : {}),
             ...(r.direct ? { direct: true, shopId: r.shopId, arriveDate: r.arriveDate || undefined } : {}) });
         });

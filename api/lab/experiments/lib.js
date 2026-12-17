@@ -13,8 +13,16 @@ export const cleanText = (v, max) => String(v ?? '').replace(/[<>]/g, '').replac
 // 14 Dec overnight sweep ("tv", once two-letter searches work): "ProperAV Flat TV Wall Bracket" (£9.99), "Mixx StreamPort TV
 // Audio Transmitter" (£49.95) and "Philips Wireless Over-Ear TV Headphones" (£58.95) passed for a TV, and "FIFINE HD8 Studio
 // Monitor Headphones" (£32.95) for a monitor — so bracket, transmitter and headphones are added here and in the live copy.
-const ACC = /\b(case|cases|cover|covers|cable|cables|lead|leads|charger|chargers|charging|controller|strap|protector|skin|stand|mount|adapter|replacement|refill|sleeve|holder|bag|grip|dock|docking|tips|decal|sticker|compatible|feet|foot|rack|racks|liner|liners|paper|tray|trays|basket|baskets|mat|mats|pad|pads|lid|lids|knob|knobs|handle|handles|seal|gasket|filter|filters|spare|spares|part|parts|accessory|accessories|insert|inserts|backpack|backpacks|rucksack|rucksacks|riser|risers|lock|locks|pouch|pouches|satchel|satchels|sodimm|dimm|motherboard|motherboards|hinge|hinges|bezel|bezels|hub|hubs|bracket|brackets|transmitter|transmitters|headphone|headphones|ridecase|ridecases|folio|folios|atomiser|atomisers|atomizer|atomizers)\b/g;
-export const isAccessory = (name, words) => (String(name || '').toLowerCase().match(ACC) || []).some(w => !words.some(q => q === w || q + 's' === w || q === w + 's'));
+// 17 Dec overnight sweep: C13 mains cords passed for a kettle ("Origin Storage C13 (Kettle) to UK Power Cord" £17.48), a "tv"
+// search led with aerials and a signal amplifier, "Laptop Privacy Screen" filled 7 of the top 12 for "laptop", and
+// "WESTCOAST ETCHING SERVICE -IPAD IPHONE IPOD" came first for "iphone" — cord, antenna, aerial, amplifier, privacy, service
+// and the IEC connector names (iec, c13, c14, c15) join the list here and in the live engine's copy (spare was already here;
+// it joins the live copy the same night). Not "plug": real chargers are titled "… Charger Plug" (amazon.test.mjs).
+const ACC = /\b(case|cases|cover|covers|cable|cables|lead|leads|charger|chargers|charging|controller|strap|protector|skin|stand|mount|adapter|replacement|refill|sleeve|holder|bag|grip|dock|docking|tips|decal|sticker|compatible|feet|foot|rack|racks|liner|liners|paper|tray|trays|basket|baskets|mat|mats|pad|pads|lid|lids|knob|knobs|handle|handles|seal|gasket|filter|filters|spare|spares|part|parts|accessory|accessories|insert|inserts|backpack|backpacks|rucksack|rucksacks|riser|risers|lock|locks|pouch|pouches|satchel|satchels|sodimm|dimm|motherboard|motherboards|hinge|hinges|bezel|bezels|hub|hubs|bracket|brackets|transmitter|transmitters|headphone|headphones|ridecase|ridecases|folio|folios|atomiser|atomisers|atomizer|atomizers|cord|cords|antenna|antennas|aerial|aerials|amplifier|amplifiers|privacy|service|services|iec|c13|c14|c15)\b/g;
+// "Stainless Steel Case" is how watchmakers describe the watch body, not a phone-style case: the 17 Dec sweep found the real
+// "Apple Watch Series 9 … Graphite Stainless Steel Case" (£621.32) flagged as an accessory. Material + "case" doesn't count.
+const CASE_OK = /\b(?:stainless steel|steel|aluminium|aluminum|titanium|ceramic|gold|silver|\d+ ?mm)[ -]case\b/g;
+export const isAccessory = (name, words) => (String(name || '').toLowerCase().replace(CASE_OK, '').match(ACC) || []).some(w => !words.some(q => q === w || q + 's' === w || q === w + 's'));
 // Waits at most ms for a slow call; gives back null (and calls onLate) instead of making the shopper wait.
 export const withTimeout = (p, ms, onLate) => {
   let t;

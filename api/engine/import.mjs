@@ -198,7 +198,9 @@ export function stockOf(r) {
 }
 
 export function productFrom(r, shopName, feedId) {
-  const name = pick(r, 'product_name', 'title').replace(/\s+/g, ' ').slice(0, 200);
+  // Decoded since 17 Dec 2026: the overnight sweep found names like "StarTech.com 13-inch MacBook Pro &amp; MacBook Air…"
+  // reaching shoppers with the entities still in them.
+  const name = decode(pick(r, 'product_name', 'title')).replace(/\s+/g, ' ').slice(0, 200);
   const url = pick(r, 'aw_deep_link', 'deep_link', 'link', 'merchant_deep_link');
   const price = money(pick(r, 'search_price', 'price', 'store_price', 'display_price', 'sale_price'));
   if (!name || !url || price == null || price <= 0) return null;
@@ -214,7 +216,7 @@ export function productFrom(r, shopName, feedId) {
     id: `${feedId}:${pick(r, 'aw_product_id', 'product_id', 'id', 'merchant_product_id') || createHash('sha1').update(url).digest('hex').slice(0, 16)}`.slice(0, 80),
     shop: rule?.name || shop.replace(/\s+(UK|GB)$/i, '').slice(0, 60),
     name,
-    brand: pick(r, 'brand_name', 'brand').slice(0, 60),
+    brand: decode(pick(r, 'brand_name', 'brand')).slice(0, 60),
     cat,
     price,
     was: was && was > price ? was : null,
@@ -376,7 +378,12 @@ const yesNo = v => { const t = String(v || '').trim().toLowerCase(); if (!t) ret
   if (/^(n|no|false|out|out of stock|sold out|out_of_stock|none|unavailable)$/.test(t)) return 'out';
   if (/low|limited|few/.test(t)) return 'low';
   return /^(y|yes|true|in|in stock|in_stock|available|instock)$/.test(t) ? 'in' : null; };
-const decode = s => String(s || '').replace(/^\s*<!\[CDATA\[([\s\S]*?)\]\]>\s*$/, '$1').replace(/&lt;/g, '<').replace(/&gt;/g, '>').replace(/&quot;/g, '"').replace(/&#39;|&apos;/g, "'").replace(/&amp;/g, '&').trim();
+// Numeric entities added 17 Dec 2026: IT-Supplies' Awin CSV writes "&#039;" and "&quot;" inside product names, and 2,348
+// live rows showed them to shoppers ("Techair ... Chromebook case – it&#039;s"). Decimal and hex forms both appear in feeds.
+export const decode = s => String(s || '').replace(/^\s*<!\[CDATA\[([\s\S]*?)\]\]>\s*$/, '$1').replace(/&lt;/g, '<').replace(/&gt;/g, '>').replace(/&quot;/g, '"').replace(/&apos;/g, "'")
+  .replace(/&#(\d+);/g, (m, n) => (n = +n) > 8 && n <= 0x10FFFF ? String.fromCodePoint(n) : m)
+  .replace(/&#x([0-9a-f]+);/gi, (m, n) => (n = parseInt(n, 16)) > 8 && n <= 0x10FFFF ? String.fromCodePoint(n) : m)
+  .replace(/&amp;/g, '&').trim();
 export function googleRows(text) { // Google Shopping file: XML (RSS or Atom) or a CSV/TSV with the same column names
   if (!/^\s*</.test(text)) return parseCSV(text).map(r => Object.fromEntries(Object.entries(r).map(([k, v]) => [k.replace(/^g:/, ''), v])));
   const items = text.match(/<(item|entry)\b[\s\S]*?<\/\1>/g) || [];
