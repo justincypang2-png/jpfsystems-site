@@ -96,6 +96,9 @@ ok(partOf('Power Bank 20000mah 45W Portable Fast Charger External Battery for Mo
 ok(partOf('Anker Portable Battery for iPhone 15', ['iphone']) === null, 'a portable battery is a power bank');
 ok(partOf('Replacement Battery for iPhone 11 with Tools', ['iphone']) === 'battery', 'a real replacement phone battery is still a part');
 ok(partOf('Battery for Makita drill', ['drill']) === 'battery', 'a drill battery is still a part');
+ok(partOf('Mens PU Leather Belts With Buckle - 100% Genuine Full Grain For Jeans Trousers', ['jeans']) === 'clothing accessory', 'a leather belt for jeans still moves down, labelled as a clothing accessory (22:17 trial, 17 Dec)');
+ok(partOf('Replacement Drive Belt for Henry Vacuum Cleaner', ['vacuum', 'cleaner']) === 'belt', 'a vacuum drive belt is still a part');
+ok(partOf('Levi\'s 501 Original Fit Mens Jeans', ['jeans']) === null, 'real jeans are untouched');
 ok(PROBES.includes('printer ink'),'the ink fix of 15 Dec is re-checked by a probe');
 ok(!PROBES.includes('cordless drill') && !PROBES.includes('smoke alarm'), 'probes with no NoLag Direct results were replaced');
 ok(EXPERIMENTS['parts-not-products'] === exp, 'the lab lists the experiment');

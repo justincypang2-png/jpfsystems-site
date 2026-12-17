@@ -69,6 +69,11 @@ export function partOf(name, words) {
   const powerBank = /(?<![\p{L}\p{N}])(power ?banks?|(external|portable)\s+batter(y|ies))(?![\p{L}\p{N}])/u.test(n);
   const isPowerBank = word => powerBank && /^batter(y|ies)$/.test(word);
   const ok = (word, end) => !searched(word) && !isTheThing(word) && !isPowerBank(word) && !NOT_A_PART_AFTER.test(n.slice(end));
+  // Added in the 22:35 R&D run, 17 Dec: the 22:17 "jeans" trial flagged "Mens PU Leather Belts With Buckle - 100% Genuine Full
+  // Grain For Jeans Trousers" (£6.96 and £7.31, 3 listings) as "belts" by rule (b). Moving a belt below jeans is right (it isn't
+  // jeans), but it is something you wear with them, not a spare part like a vacuum or printer belt, so the label says so.
+  const clothingBelt = /(?<![\p{L}\p{N}])(leather|buckle|waist|mens|men's|womens|women's|ladies)(?![\p{L}\p{N}])/u.test(n);
+  const label = word => (/^belts?$/.test(word) && clothingBelt ? 'clothing accessory' : word);
   // (c) said outright
   if (/(?<![\p{L}\p{N}])spare parts?(?![\p{L}\p{N}])/u.test(n) && !key.some(k => k === 'spare' || k === 'part' || k === 'parts')) return 'spare part';
   // Added in the 04:35 R&D run, 15 Dec: the 04:17 "watch" probe flagged "Apple Watch Battery Repair Service" (£39.00) as a
@@ -81,7 +86,7 @@ export function partOf(name, words) {
     for (const m of n.matchAll(new RegExp(`${B}${esc(k)}(?:e?s)?\\s+${PART}${E}`, 'gu'))) {
       const end = m.index + m[0].length;
       if (PACK_AFTER.test(n.slice(end)) && POWER_WORDS.test(k)) continue; // "Power Bank Battery Pack" is a power bank
-      if (ok(m[1], end) && !namedAgain(n.slice(end))) return m[1];
+      if (ok(m[1], end) && !namedAgain(n.slice(end))) return label(m[1]);
     }
   }
   // (b) part word, then "for", then a searched word somewhere after
@@ -90,7 +95,7 @@ export function partOf(name, words) {
     const f = rest.match(/^[^,;|]{0,40}?(?<![\p{L}\p{N}])for(?![\p{L}\p{N}])/u);
     if (!f || !ok(m[1], end)) continue;
     const after = rest.slice(f[0].length);
-    if (key.some(k => new RegExp(`${B}${esc(k)}(?:e?s)?${E}`, 'u').test(after))) return m[1];
+    if (key.some(k => new RegExp(`${B}${esc(k)}(?:e?s)?${E}`, 'u').test(after))) return label(m[1]);
   }
   return null;
 }
@@ -147,7 +152,7 @@ export default {
         probe: p ? p.q : null, probeChecked: p ? p.checked : 0, probeFlagged: p ? p.flagged : 0, probeNames: p ? p.names : '' },
       verdict: (!all.length ? 'The live search found nothing for this search, so there was nothing to check.'
         : !flagged.length ? `Of ${all.length} live results (${all.length - notMoved.length} already moved down as accessories), none read as a spare part for the thing; nothing would change.`
-        : `${flagged.length} of ${notMoved.length} live results the engine shows as the real thing read as spare parts${topChanges ? ', including the first one' : ''}: ${flagged.slice(0, 3).map(f => `"${f.name}" (${f.part})`).join(', ')}. They would move below the real things. Check these names: if any is the real thing, the rule is too strict.`) + probeLine,
+        : `${flagged.length} of ${notMoved.length} live results the engine shows as the real thing read as spare parts or accessories${topChanges ? ', including the first one' : ''}: ${flagged.slice(0, 3).map(f => `"${f.name}" (${f.part})`).join(', ')}. They would move below the real things. Check these names: if any is the real thing, the rule is too strict.`) + probeLine,
     };
   },
 };
