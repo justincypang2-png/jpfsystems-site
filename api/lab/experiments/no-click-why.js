@@ -54,12 +54,25 @@ const money = n => '£' + Number(n).toFixed(2);
 // src values as api/worker.js sets them on 14 Dec: 'own' = NoLag's own engine (lines 210-213), 'direct' = Sell on NoLag shops,
 // 'feeds', 'local' (line 204), 'abroad' (line 237); live eBay and Amazon items carry no src, only shop 'eBay' / 'Amazon'.
 const SRC = { own: 'NoLag Direct', direct: 'Sell on NoLag shops', feeds: 'shop feeds', local: 'local shops', abroad: 'from abroad' };
+// Improved in the 19:35 R&D run, 17 Dec: the live search drops src from what shoppers get (api/worker.js line 253 keeps it only
+// in trace mode), so every result not from eBay or Amazon was labelled "other": 42 of the 81 runs so far said "other", e.g. the
+// 19:17 run's "laptop GTX1050 graphics card" gave "other 8" from 1 shop, which tells JP nothing. So without src, a result
+// marked local or direct is named as such, and anything else by its own shop name (feed, CJ and NoLag Direct items carry it).
 function srcName(p) {
   const s = String(p.src || '').toLowerCase(), shop = String(p.shop || '').toLowerCase();
   if (SRC[s]) return SRC[s];
   if (/ebay/.test(s + ' ' + shop)) return 'eBay';
   if (/amazon/.test(s + ' ' + shop)) return 'Amazon';
-  return s ? s : 'other';
+  if (s) return s;
+  if (p.local) return SRC.local;
+  if (p.direct) return SRC.direct;
+  return cleanText(p.shop, 30) || 'other';
+}
+
+export function fromText(from) {
+  const e = Object.entries(from).sort((a, b) => b[1] - a[1]);
+  const rest = e.slice(4).reduce((t, [, n]) => t + n, 0);
+  return e.slice(0, 4).map(([k, n]) => `${k} ${n}`).join(', ') + (rest ? `, ${e.length - 4} other shop${e.length === 5 ? '' : 's'} ${rest}` : '');
 }
 
 // What a shopper sees for this search now. products: the live search's products ({ name, price, speed, shop, accessory }).
@@ -81,7 +94,8 @@ export function look(q, products) {
   const tooCheap = prices(real).filter(n => n < floor).length;
   const shops = new Set(real.map(p => String(p.shop || '').toLowerCase()).filter(Boolean));
   return { results: all.length, real: real.length, parts: all.length - real.length, fast: fast.length, slow, noDate,
-    from: Object.entries(from).sort((a, b) => b[1] - a[1]).map(([k, n]) => `${k} ${n}`).join(', '), shops: shops.size,
+    // Shop names make more entries than the five source names did, so at most 4 are named and the rest counted.
+    from: fromText(from), shops: shops.size,
     cheapest: cheapest(real), cheapestFast: cheapest(fast), tooCheap };
 }
 
