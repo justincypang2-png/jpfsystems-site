@@ -18,9 +18,15 @@ const UNITS = { ml: 'ml', l: 'l', ltr: 'l', litre: 'l', litres: 'l', liter: 'l',
 // are also no longer taken for a brand.
 const AUDIO = /jack|\baux\b|audio|\bear|earphone|earbud|in-ear|headphone|headset|stereo|microphone|\bmic\b/;
 const JACK = /\b(?:2\.5|3\.5|6\.35)\s?mm\b/g;
+// Mobile networks (added 17 Dec after the 14:17 "iphone" trial): "5G" in phone titles was read as 5 grams, so "256gb 5g" no longer
+// counted as a spec-only size and two different iPhones were paired for a £497.40 "saving". In titles about phones, SIMs, routers or
+// storage, 2G to 5G mean the mobile network, not a weight; a 5g sachet of matcha keeps its weight.
+const NETWORK_CONTEXT = /phone|\bsim\b|\blte\b|unlocked|router|hotspot|dongle|modem|\bmobile\b|galaxy|pixel|\d\s?[gt]b\b/;
+const NETWORK = /(^|[^\d.])[2-5]\s?g\b/g;
 export function sizeKey(name) {
   let n = String(name || '').toLowerCase().replace(/(\d),(\d)/g, '$1.$2'), out = new Set();
   if (AUDIO.test(n)) n = n.replace(JACK, ' ');
+  if (NETWORK_CONTEXT.test(n)) n = n.replace(NETWORK, '$1 ');
   for (const m of n.matchAll(/(\d+(?:\.\d+)?)\s?(ml|ltr|litres?|liters?|l|kg|g|mm|cm|m|inch|in|gb|tb|mah|w|pcs|pc|pieces|pack|pk|sheets|tablets|capsules)(?![a-z])/g)) out.add(Number(m[1]) + UNITS[m[2]]);
   for (const m of n.matchAll(/\b(?:pack|set|box) of (\d+)\b/g)) out.add(Number(m[1]) + 'pack');
   for (const m of n.matchAll(/\b(\d+)\s?x\b(?!\s?\d)/g)) out.add(Number(m[1]) + 'pack');
@@ -60,12 +66,27 @@ export function brandWords(name, q = '') {
   return String(name || '').toLowerCase().split(/[^a-z0-9]+/).filter(Boolean).slice(0, 4).filter(w => /^[a-z]{3,}$/.test(w) && !FILLER.has(w) && !skip.has(w));
 }
 export const sameBrand = (a, b, q) => { const bw = new Set(brandWords(b, q)); return brandWords(a, q).some(w => bw.has(w)); };
+// Same generation (added 17 Dec after the 14:17 "iphone" trial): a shared brand ("Apple") and storage (256GB) still paired an
+// iPhone 11 with an iPhone 16. When a searched word is followed by a number in both titles (iPhone 13 / iPhone 16, Galaxy S23 /
+// S24, PS4 / PS5) those numbers must match, and so must edition words after it (Pro, Max, Plus, Ultra, Mini, Lite, SE).
+const EDITION = new Set(['pro', 'max', 'plus', 'ultra', 'mini', 'lite', 'se', 'fe']);
+export function generation(name, q = '') {
+  const n = String(name || '').toLowerCase(), words = String(q).toLowerCase().split(/[^a-z0-9]+/).filter(w => w.length >= 2);
+  for (const w0 of words) {
+    const w = w0.replace(/\d+$/, '');
+    if (!/^[a-z]{2,}$/.test(w)) continue;
+    const m = n.match(new RegExp('\\b' + w + '\\s?([a-z]?\\d{1,3})\\b((?:\\s(?:' + [...EDITION].join('|') + '))*)'));
+    if (m) return (m[1] + m[2].replace(/\s+/g, ' ')).trim();
+  }
+  return '';
+}
+export const sameGeneration = (a, b, q) => { const ga = generation(a, q), gb = generation(b, q); return !ga || !gb || ga === gb; };
 // Too cheap to be the same thing (added 8 Dec after the 07:17 "perfume gift set" trial): a 15ml offer from China was paired with a
 // 15ml UK perfume for an £88.20 "saving". Same size doesn't make it the same perfume. When the overseas offer costs under a third of
 // the UK offer it is paired with (the same line the lab already uses for "too cheap to be the product"), the pair now also needs a
 // shared brand word. 500g of matcha at £22 against £60 (37%) still pairs by weight alone.
 export const TOO_CHEAP_SHARE = 1 / 3;
-const believable = (o, u, q) => o.total >= u.total * TOO_CHEAP_SHARE || sameBrand(o.name, u.name, q);
+const believable = (o, u, q) => sameGeneration(o.name, u.name, q) && (o.total >= u.total * TOO_CHEAP_SHARE || sameBrand(o.name, u.name, q));
 export function sameSizePairs(abroad, uk, q = '') {
   const ukBySize = new Map(), ukByModel = new Map();
   for (const o of uk) {
@@ -76,7 +97,7 @@ export function sameSizePairs(abroad, uk, q = '') {
   const pair = (o, u, label, by) => ({ size: label, by, abroad: o, uk: u, save: Math.round((u.total - o.total) * 100) / 100 });
   return abroad.map(o => {
     const k = sizeKey(o.name);
-    const u = k && ukBySize.has(k) && (specOnly(k) ? ukBySize.get(k).find(x => sameBrand(o.name, x.name, q)) : ukBySize.get(k).find(x => believable(o, x, q)));
+    const u = k && ukBySize.has(k) && (specOnly(k) ? ukBySize.get(k).find(x => sameBrand(o.name, x.name, q) && sameGeneration(o.name, x.name, q)) : ukBySize.get(k).find(x => believable(o, x, q)));
     if (u) return pair(o, u, k, 'size');
     for (const m of modelKeys(o.name)) {
       const um = ukByModel.get(m), uk = um && sizeKey(um.name);
