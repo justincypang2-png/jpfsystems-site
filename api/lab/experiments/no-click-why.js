@@ -70,11 +70,19 @@ export function look(q, products) {
   const fast = real.filter(p => p.speed === 'today' || p.speed === 'tomorrow');
   const slow = real.filter(p => p.speed === 'later').length, noDate = real.length - fast.length - slow;
   const from = {}; for (const p of real) { const k = srcName(p); from[k] = (from[k] || 0) + 1; }
-  const cheapest = list => { const ps = list.map(p => Number(p.price)).filter(n => n > 0); return ps.length ? r2(Math.min(...ps)) : null; };
+  // Improved in the 06:35 R&D run, 17 Dec: the cheapest "real" result is often a cheap add-on the word check missed (the 02:17
+  // and 05:17 runs on 17 Dec gave £9.59 as the cheapest "PS5 DualSense controller", when real controllers start near £50; the
+  // 06:17 "Hair dryer" run gave £5.99 from eBay). So with 3 or more prices, a price under a third of the middle price is left
+  // out of "cheapest" — the same "too cheap to be the product" rule the eBay Asia experiment uses — and counted in tooCheap.
+  const prices = list => list.map(p => Number(p.price)).filter(n => n > 0);
+  const floorOf = ps => { if (ps.length < 3) return 0; const s = ps.slice().sort((a, b) => a - b); return s[Math.floor(s.length / 2)] / 3; };
+  const floor = floorOf(prices(real));
+  const cheapest = list => { const ps = prices(list).filter(n => n >= floor); return ps.length ? r2(Math.min(...ps)) : null; };
+  const tooCheap = prices(real).filter(n => n < floor).length;
   const shops = new Set(real.map(p => String(p.shop || '').toLowerCase()).filter(Boolean));
   return { results: all.length, real: real.length, parts: all.length - real.length, fast: fast.length, slow, noDate,
     from: Object.entries(from).sort((a, b) => b[1] - a[1]).map(([k, n]) => `${k} ${n}`).join(', '), shops: shops.size,
-    cheapest: cheapest(real), cheapestFast: cheapest(fast) };
+    cheapest: cheapest(real), cheapestFast: cheapest(fast), tooCheap };
 }
 
 // The shorter search to try when the whole search finds nothing: its last two words (last word if it has only two), or null.

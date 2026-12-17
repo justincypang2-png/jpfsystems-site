@@ -102,5 +102,12 @@ r = await exp.run({ env, live: async () => { throw new Error('down'); } });
 ok(!r.ok && /didn’t answer/.test(r.error), 'a live search failure is a failed run, not a made-up reason');
 r = await exp.run({ env: { DB: { prepare() { throw new Error('no table'); } } }, live });
 ok(!r.ok && /search log/.test(r.error), 'no search log: says so');
+// 06:35 R&D run, 17 Dec: a £9.59 add-on was the "cheapest" PS5 controller; prices under a third of the middle one are left out.
+const pads = look('ps5 dualsense controller', [P('Sony DualSense Controller Black', 64, 'tomorrow'), P('DualSense Controller Midnight', 59.99, 'later'), P('DualSense Controller Pro Edition Lite', 9.59, 'later', { shop: 'eBay' }), P('PS5 DualSense Controller Cosmic Red', 69, 'tomorrow')]);
+ok(pads.cheapest === 59.99 && pads.cheapestFast === 64 && pads.tooCheap === 1, 'a far-too-cheap result is not the cheapest controller — ' + JSON.stringify(pads));
+const two = look('kettle', [P('Kettle A', 30, 'tomorrow'), P('Kettle B', 5, 'tomorrow')]);
+ok(two.cheapest === 5 && two.tooCheap === 0, 'with only 2 prices nothing is left out of cheapest');
+const close = look('kettle', [P('Kettle A', 30, 'tomorrow'), P('Kettle B', 12, 'tomorrow'), P('Kettle C', 40, 'later')]);
+ok(close.cheapest === 12 && close.tooCheap === 0, 'a cheap but plausible price (over a third of the middle) still counts');
 ok(EXPERIMENTS['no-click-why'] === exp, 'the lab lists the experiment');
 console.log(`${pass} passed, ${fail} failed`); if (fail) process.exit(1);
