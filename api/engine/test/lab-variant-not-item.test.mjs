@@ -1,7 +1,7 @@
 // Tests for the Sandbox's "a look-alike is not the thing" rule (approved idea #11: electric heat pads in a hot water bottle
 // search, cold-and-flu combos in a paracetamol search).
 import { DatabaseSync } from 'node:sqlite'; import { readFileSync } from 'node:fs';
-import exp, { variantOf, topShift, firstNames, moves, movesText, PROBES, TARGETS } from '../../lab/experiments/variant-not-item.js';
+import exp, { variantOf, topShift, firstNames, moves, movesText, firstAfter, PROBES, TARGETS } from '../../lab/experiments/variant-not-item.js';
 import { EXPERIMENTS } from '../../lab/experiments/index.js';
 let pass = 0, fail = 0; const ok = (c, m) => { if (c) { pass++; console.log('ok   ' + m); } else { fail++; console.log('FAIL ' + m); } };
 const HWB = ['hot', 'water', 'bottle'];
@@ -120,6 +120,17 @@ ok(variantOf('Hot-Water Bottles Twin Pack', HWB) === null && variantOf('Hotwater
 ok(variantOf('Lavender Wheat Bag Microwavable', HWB) === 'wheat bag', 'a stand-in is still named as a stand-in');
 ok(variantOf('Chilly\'s Water Bottle 500ml', ['water', 'bottle']) === null, 'a "water bottle" search is untouched by this rule');
 ok(variantOf('Smart Thermostat Hot Water Control', ['thermostat']) === null, 'other searches are untouched');
+// 17 Dec (23:40): with 8 results or fewer the first-8 count can't change, so it is left out; when a look-alike was first,
+// the verdict names what a shopper would see first instead (the 17:17 to 23:17 "paracetamol" checks: Anadin Extra 1st -> 6th of 6).
+const six = [{ name: 'Anadin Extra Pain Relief Tablets 16s Aspirin Paracetamol 16', price: 3.48 }, { name: 'Anadin Paracetamol 500mg 12 Tablets x2', price: 8.89 },
+  { name: 'Paracetamol 500mg 16 Tablets X 2', price: 6.99 }, { name: 'Numark Paracetamol 500mg', price: 7.69 }, { name: 'Paracetamol Caplets 96', price: 7.58 }, { name: 'Boots Paracetamol', price: 1 }];
+ok(firstAfter(six, ['paracetamol']) === 'Anadin Paracetamol 500mg 12 Tablets x2 (£8.89)', 'names the first real result after moving down — ' + firstAfter(six, ['paracetamol']));
+ok(firstAfter([], ['paracetamol']) === '' && firstAfter(null, HWB) === '' && firstAfter([{ name: 'Electric Heat Pad' }], HWB) === '', 'no real result: empty');
+r = await exp.run({ env, q: 'kettle', live: async path => /paracetamol/.test(path) ? { products: six } : { products: [{ name: 'Kettle', price: 20 }] }, probe: '', target: 'paracetamol' });
+ok(!/first 8 results/.test(r.verdict), 'a list of 6 gets no first-8 count — ' + r.verdict);
+ok(/A shopper would see first instead: Anadin Paracetamol 500mg 12 Tablets x2 \(£8\.89\)\./.test(r.verdict) && /^Anadin Paracetamol/.test(r.summary.targetFirstAfter), 'the verdict names the new first result — ' + r.verdict);
+r = await exp.run({ env, q: 'kettle', live: async path => /paracetamol/.test(path) ? { products: seven } : { products: [{ name: 'Kettle', price: 20 }] }, probe: '', target: 'paracetamol' });
+ok(!/A shopper would see first instead/.test(r.verdict), 'when the first result was already real, no new-first line — ' + r.verdict);
 ok(PROBES.length >= 6 && PROBES.every(x => typeof x === 'string' && x), 'there is a list of probe searches');
 ok(EXPERIMENTS['variant-not-item'] === exp, 'the lab lists the experiment');
 console.log(`${pass} passed, ${fail} failed`); if (fail) process.exit(1);
