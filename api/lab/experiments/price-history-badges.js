@@ -69,6 +69,15 @@ export const PROBES = ['baby bath', 'steam mop', 'salt mill', 'clutch bag', 'cas
 // nothing, at most the next two in the list (each try is one small read of about 1,000 rows, well inside D1's free plan).
 export function probeOrder(hour) { return [0, 1, 2].map(i => PROBES[(hour + i) % PROBES.length]); }
 
+// Which probe badges to name (18 Dec, 03:35 R&D run): the 03:17 trial's probe "clutch bag" said "4 of 15 results earned a badge"
+// but named only 3, in result order, so a reader could not tell the list was cut short or whether the biggest fall was left out.
+// Now the named ones are the biggest falls first (a "lowest since" badge has no amount, so it comes after the drops), and the
+// verdict says "the 3 biggest falls" whenever more than 3 earned a badge.
+export function probeShown(out) {
+  return out.filter(o => o.badge).map((o, i) => ({ o, i }))
+    .sort((a, b) => (b.o.badgeSave || 0) - (a.o.badgeSave || 0) || a.i - b.i).map(x => x.o);
+}
+
 // One search: NoLag Direct's results with the badge each would get.
 async function badgeSearch(env, q) {
   const res = await own.run({ env, q });
@@ -92,7 +101,7 @@ async function badgeSearch(env, q) {
     if (v > 1 && new Set(h.map(x => x.price)).size > 1) severalOptions++; // moved, but maybe only because a size sold out
     const b = t ? badgeFor(i, h, t.first_seen, Date.now(), v) : null;
     if (t && t.first_seen) maxDays = Math.max(maxDays, Math.floor((Date.now() - Date.parse(t.first_seen)) / DAY));
-    return { shop: i.shop, name: i.name, price: i.price, total: i.total, arrivesLabel: i.arrivesLabel, url: i.url, priceRows: h.length, badge: b ? b.text : null, badgeKind: b ? b.kind : null };
+    return { shop: i.shop, name: i.name, price: i.price, total: i.total, arrivesLabel: i.arrivesLabel, url: i.url, priceRows: h.length, badge: b ? b.text : null, badgeKind: b ? b.kind : null, badgeSave: b && b.save ? b.save : 0 };
   });
   return { res, out, withHistory, maxDays, severalOptions };
 }
@@ -109,7 +118,7 @@ export default {
     for (const pq of list) {
       try {
         const c = await badgeSearch(env, pq);
-        if (c.out) { const b = c.out.filter(o => o.badge); p = { q: pq, checked: c.out.length, badged: b.length, names: b.slice(0, 3).map(o => `${o.name} at ${o.shop}, £${Number(o.price).toFixed(2)}: ${o.badge}`).join('; ') }; }
+        if (c.out) { const b = probeShown(c.out); p = { q: pq, checked: c.out.length, badged: b.length, names: b.slice(0, 3).map(o => `${o.name} at ${o.shop}, £${Number(o.price).toFixed(2)}: ${o.badge}`).join('; ') }; }
       } catch { p = null; } // a probe failing must never fail the trial itself
       if (p && p.checked) break;
       skipped.push(pq); // no NoLag Direct results right now (e.g. its shop wasn't read in the last 3 days): try the next one
@@ -117,7 +126,7 @@ export default {
     if (p && !p.checked) skipped.pop(); // the last one tried is reported as the probe itself
     const skipLine = skipped.length ? ` (${skipped.map(s => `"${s}"`).join(' and ')} had no NoLag Direct results right now, so the next probe was tried.)` : '';
     const probeLine = !p ? '' : !p.checked ? ` Probe "${p.q}": no NoLag Direct results.${skipLine}`
-      : ` Probe "${p.q}": ${p.badged} of ${p.checked} results earned a badge${p.badged ? `: ${p.names}` : ''}.${skipLine}`;
+      : ` Probe "${p.q}": ${p.badged} of ${p.checked} results earned a badge${p.badged ? `${p.badged > 3 ? ', the 3 biggest falls' : ''}: ${p.names}` : ''}.${skipLine}`;
     const probeSummary = { probe: p ? p.q : null, probeChecked: p ? p.checked : 0, probeBadged: p ? p.badged : 0, probeBadges: p ? p.names : '', probeSkipped: skipped.join(', ') };
     const { res, out, withHistory, maxDays, severalOptions } = m;
     if (!out.length) return { ok: true, items: [], summary: { checked: 0, withHistory: 0, drops: 0, lowest: 0, ...probeSummary }, verdict: `No NoLag Direct results for this search, so there was nothing to badge. ${res.verdict}${probeLine}` };

@@ -1,6 +1,6 @@
 // Tests for the Sandbox's price-history badges on NoLag Direct results.
 import { DatabaseSync } from 'node:sqlite'; import { readFileSync } from 'node:fs';
-import exp, { badgeFor, PROBES, probeOrder } from '../../lab/experiments/price-history-badges.js';
+import exp, { badgeFor, PROBES, probeOrder, probeShown } from '../../lab/experiments/price-history-badges.js';
 import { EXPERIMENTS } from '../../lab/experiments/index.js';
 let pass = 0, fail = 0; const ok = (c, m) => { if (c) { pass++; console.log('ok   ' + m); } else { fail++; console.log('FAIL ' + m); } };
 const D = 864e5, now = Date.now(), at = d => new Date(now - d * D).toISOString();
@@ -63,4 +63,15 @@ ok(allEmpty.summary.probe === 'salt mill' && allEmpty.summary.probeChecked === 0
 const first = await exp.run({ env: { DB: D1 }, q: 'kettle', probe: ['umbrella', 'merino throw'] });
 ok(first.summary.probe === 'umbrella' && first.summary.probeSkipped === '' && !/next probe/.test(first.verdict), 'a probe with results is used straight away');
 ok(probeOrder(8).length === 3 && probeOrder(8)[0] === 'merino throw' && probeOrder(11)[1] === PROBES[0] && new Set(probeOrder(5)).size === 3, 'each hour tries its own probe first, then at most the next two');
+// 18 Dec (03:35 R&D run): the 03:17 probe "clutch bag" said 4 badges but named 3 in result order; now the biggest falls are named and the cut is said.
+for (const [id, name, was, now2] of [['uh:p1', 'Beach parasol small', 12, 10], ['uh:p2', 'Beach parasol large', 40, 25], ['uh:p3', 'Garden parasol', 30, 22], ['uh:p4', 'Patio parasol', 20, 18], ['uh:p5', 'Parasol base', 15, 15]]) {
+  add(id, name, now2);
+  db.prepare('INSERT INTO tracked_prices (pid, ts, price, stock) VALUES (?, ?, ?, ?), (?, ?, ?, ?)').run(id, at(5), was, 'in', id, at(0), now2, 'in');
+}
+const big = await exp.run({ env: { DB: D1 }, q: 'kettle', probe: 'parasol' });
+ok(big.summary.probeChecked === 5 && big.summary.probeBadged === 4 && /^Beach parasol large .*£15\.00 less.*; Garden parasol .*£8\.00 less.*; (Beach parasol small|Patio parasol) /.test(big.summary.probeBadges) && big.summary.probeBadges.split('; ').length === 3, 'with more than 3 badges the biggest falls are named first — ' + big.summary.probeBadges);
+ok(/Probe "parasol": 4 of 5 results earned a badge, the 3 biggest falls: Beach parasol large/.test(big.verdict), 'the verdict says only the 3 biggest are named — ' + big.verdict);
+ok(/Probe "umbrella": 1 of 3 results earned a badge: Golf/.test((await exp.run({ env: { DB: D1 }, q: 'kettle', probe: 'umbrella' })).verdict), 'with 3 or fewer badges nothing is said about a cut');
+const order = probeShown([{ badge: 'Lowest price since Mon', badgeSave: 0 }, { badge: '£2.00 less', badgeSave: 2 }, { badge: null }, { badge: '£9.00 less', badgeSave: 9 }]);
+ok(order.length === 3 && order[0].badgeSave === 9 && order[1].badgeSave === 2 && /Lowest/.test(order[2].badge), 'drops come biggest first, then “lowest since” badges');
 console.log(`${pass} passed, ${fail} failed`); if (fail) process.exit(1);
