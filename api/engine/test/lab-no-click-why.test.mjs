@@ -1,6 +1,6 @@
 // Tests for the Sandbox's "why did nobody click?" check (one no-click search re-run through the live search each hour).
 import { DatabaseSync } from 'node:sqlite'; import { readFileSync } from 'node:fs';
-import exp, { look, reasonFor, shorterSearch, nextDayLeads, thingWords, pickNext } from '../../lab/experiments/no-click-why.js';
+import exp, { shopsOpenText, look, reasonFor, shorterSearch, nextDayLeads, thingWords, pickNext } from '../../lab/experiments/no-click-why.js';
 import { EXPERIMENTS } from '../../lab/experiments/index.js';
 let pass = 0, fail = 0; const ok = (c, m) => { if (c) { pass++; console.log('ok   ' + m); } else { fail++; console.log('FAIL ' + m); } };
 
@@ -22,10 +22,10 @@ ok(unknown.noDate === 2 && /doesn't know the delivery date/.test(reasonFor(unkno
 ok(unknown.from === 'shop feeds 1, NoLag Direct 1', 'own engine results are named NoLag Direct — ' + unknown.from);
 const mixed = look('hair dryer', [P('Remington Hair Dryer', 25, 'unknown', { src: 'feeds' }), P('Babyliss Hair Dryer', 30, 'later', { shop: 'eBay seller' })]);
 ok(/1 take longer and for 1 the delivery date is unknown/.test(reasonFor(mixed, 1)) && /eBay 1/.test(mixed.from), 'mixed: says both, eBay found by shop name');
-ok(/saw at most 1, so the search has changed/.test(reasonFor(mixed, 1)), 'nothing fast, fewer shown then than now: says the search has changed since');
-ok(!/saw at most/.test(reasonFor(mixed, 2)) && !/saw at most/.test(reasonFor(mixed, null)), 'nothing fast, as many shown then: no note');
+// 18 Dec: the logged number counts shops open today, not products, so no comparison with it is made any more.
+ok(!/saw at most|changed since/.test(reasonFor(mixed, 0)) && !/saw at most/.test(reasonFor(mixed, 1)), 'nothing fast: no claim about what the shopper saw');
 const many = look('kettle', [P('Kettle A', 30, 'tomorrow'), P('Kettle B', 25, 'today'), P('Kettle C', 40, 'later')]);
-ok(/more than the 1 shown/.test(reasonFor(many, 1)) && /from £25\.00/.test(reasonFor(many, 1)), 'more now than was shown then: says it may already be better');
+ok(!/shown that week/.test(reasonFor(many, 1)) && /from £25\.00/.test(reasonFor(many, 1)), 'many now: no comparison with the shop count logged then');
 ok(/look fine/.test(reasonFor(many, 5)), 'plenty shown then and now: the results look fine');
 // Nothing found for a long search: try its last words once (15:35 run, 14 Dec, "laptop GTX1050 graphics card").
 ok(shorterSearch('laptop GTX1050 graphics card') === 'graphics card' && shorterSearch('hair dryer') === 'dryer' && shorterSearch('calpol') === null, 'the shorter search is the last two words, or the last word');
@@ -126,4 +126,6 @@ ok(EXPERIMENTS['no-click-why'] === exp, 'the lab lists the experiment');
   ok(/1 next-day shop it looked at for this kind of search \(their descriptions don't say they sell it\)/.test(reasonFor(slow, 5, null, only)), 'tag-only lead is described honestly');
   ok(nextDayLeads('beauty', [{ ...tagged[0], notes: 'For the beauty gap.' }]).described === 0, 'a word only in the tag never counts as described');
 }
+ok(shopsOpenText(0) === 'no shop could still deliver it today when searched, though products may still have shown', 'logged 0: says shops, not products');
+ok(shopsOpenText(1) === 'at most 1 shop could still deliver it today when searched' && /at most 3 shops/.test(shopsOpenText(3)), 'logged count named as shops open today');
 console.log(`${pass} passed, ${fail} failed`); if (fail) process.exit(1);

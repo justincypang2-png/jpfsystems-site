@@ -147,12 +147,19 @@ const leadText = leads => {
   return ` The source finder already lists ${said} (${leads.slice(0, 3).join(', ')}${leads.length > 3 ? '…' : ''}); if one joins Sell on NoLag or shares a feed, this search could get a next-day answer (whether they stock this exact item is unknown).`;
 };
 
-// One plain likely reason, most serious first. shown = the most results the shopper actually saw that week.
-// shorter = { q, real, fast } when a shorter search was tried because the whole one found nothing.
-export function reasonFor(s, shown, shorter, leads) {
-  return baseReason(s, shown, shorter) + (!s.results || (s.real && !s.fast) ? leadText(leads) : '');
+// One plain likely reason, most serious first. shorter = { q, real, fast } when a shorter search was tried because the whole
+// one found nothing.
+// Improved in the 05:35 R&D run, 18 Dec: the search log's "results" number is NOT how many products the shopper saw. index.html
+// (line ~2026, read 18 Dec) records n = how many shop rows could still deliver today when the search ran, before the product
+// list loads. Proof in the events table: "Laptop" (13 Dec 23:52) and "PS5 DualSense controller" (6 Dec 17:59) were both
+// logged with 0 results yet the shopper clicked a product in 3rd and 1st place seconds later. So the old notes "That week the
+// shopper saw at most 0, so the search has changed since" (05:17 run, 18 Dec) and "more than the N shown that week" compared
+// shops open today with products now, which says nothing. The second argument is now ignored (kept so callers don't break),
+// and the verdict calls the logged number what it is.
+export function reasonFor(s, _shopsOpenThen, shorter, leads) {
+  return baseReason(s, shorter) + (!s.results || (s.real && !s.fast) ? leadText(leads) : '');
 }
-function baseReason(s, shown, shorter) {
+function baseReason(s, shorter) {
   if (!s.results) {
     if (shorter && shorter.real) return `The live search still finds nothing for it, but the shorter “${shorter.q}” finds ${shorter.real} real result${shorter.real === 1 ? '' : 's'} (${shorter.fast} by tomorrow), so the search is too exact for the shops NoLag reads: matching fewer of the words would help.`;
     if (shorter) return `The live search still finds nothing for it, nor for the shorter “${shorter.q}”, so no shop NoLag reads sells it yet.`;
@@ -162,17 +169,21 @@ function baseReason(s, shown, shorter) {
   if (!s.fast) {
     const head = `${s.real} real result${s.real === 1 ? '' : 's'}${s.from ? ` (${s.from})` : ''}, but none arrives today or tomorrow, which is what NoLag promises`;
     const slow = s.slow || 0, noDate = s.noDate != null ? s.noDate : s.real - slow;
-    // Improved in the 14:35 R&D run, 14 Dec: the 13:17 and 14:17 runs found 10 and 13 real results for searches whose shopper
-    // saw at most 1 that week, so the shopper saw a very different page from today's; say so, or the reason reads as the whole story.
-    const then = shown != null && shown < s.real ? ` (That week the shopper saw at most ${shown}, so the search has changed since.)` : '';
-    if (!slow && noDate) return `${head}: for ${noDate === s.real ? 'all of them' : noDate} NoLag doesn't know the delivery date, so checking those shops' delivery would help more than adding shops.${then}`;
-    if (slow && !noDate) return `${head}: all ${slow} take longer, so it needs a shop that delivers it next day.${then}`;
-    if (slow && noDate) return `${head}: ${slow} take longer and for ${noDate} the delivery date is unknown.${then}`;
-    return head + '.' + then;
+    // (The 14 Dec note comparing this with what "the shopper saw" was removed on 18 Dec: see reasonFor.)
+    if (!slow && noDate) return `${head}: for ${noDate === s.real ? 'all of them' : noDate} NoLag doesn't know the delivery date, so checking those shops' delivery would help more than adding shops.`;
+    if (slow && !noDate) return `${head}: all ${slow} take longer, so it needs a shop that delivers it next day.`;
+    if (slow && noDate) return `${head}: ${slow} take longer and for ${noDate} the delivery date is unknown.`;
+    return head + '.';
   }
   if (s.real <= 2) return `Only ${s.real} real result${s.real === 1 ? '' : 's'} (cheapest ${money(s.cheapest)}): too little choice to compare.`;
-  if (shown != null && shown < s.real) return `Now ${s.real} real results (${s.fast} by tomorrow, from ${money(s.cheapestFast)}), more than the ${shown} shown that week, so it may already be better.`;
   return `${s.real} real results, ${s.fast} by tomorrow from ${money(s.cheapestFast)}: the results look fine, so price or the shops may not have suited.`;
+}
+
+// The logged number, in plain words: shop rows that could still deliver today when it was searched (see reasonFor).
+export function shopsOpenText(n) {
+  n = Number(n) || 0;
+  return n ? `at most ${n} shop${n === 1 ? '' : 's'} could still deliver it today when searched`
+    : 'no shop could still deliver it today when searched, though products may still have shown';
 }
 
 export default {
@@ -215,7 +226,7 @@ export default {
       ok: true,
       checked: { search: pick.search, times: pick.times, shownThen: pick.maxResults, ...seen, reason },
       summary: { found: seen.real, onList: todo.length, search: cleanText(pick.search, 60), times: pick.times, shownThen: pick.maxResults, ...seen },
-      verdict: `Checked “${cleanText(pick.search, 60)}” (searched ${pick.times}× in 7 days, no click; at most ${pick.maxResults} shown then). ${reason}` +
+      verdict: `Checked “${cleanText(pick.search, 60)}” (searched ${pick.times}× in 7 days, no click; ${shopsOpenText(pick.maxResults)}). ${reason}` +
         ` ${todo.length} search${todo.length === 1 ? '' : 'es'} on the list; one is checked each hour.`,
     };
   },
