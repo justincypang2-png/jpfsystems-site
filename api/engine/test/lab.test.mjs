@@ -257,6 +257,15 @@ ok(r.j.summary.green === 0 && r.j.summary.red === 4 && r.j.summary.amber === 2 &
 const rc = robotsCalls; await call('/try/shop-permissions?q=other');
 ok(rc === 1 && robotsCalls === rc, 'only Currys’ robots.txt is fetched (Amazon, eBay, Argos, John Lewis and Boots never), and it is kept for 12 hours');
 ok(r.j.shops.length === 6, 'six shops reported');
+{
+  // 18 Dec: Currys refused the robots.txt read every hour; the verdict should say how it refused and name the official route.
+  ROBOTS['www.currys.co.uk'] = 403; db.prepare("DELETE FROM lab_cache WHERE k LIKE 'robots|%'").run();
+  const r403 = await call('/try/shop-permissions?q=refused');
+  const c = r403.j.shops.find(x => x.id === 'currys');
+  ok(c.robots === 'unreachable' && c.overall === 'amber' && /Currys \(answer 403\) didn’t let/.test(r403.j.verdict) && /official way to get Currys’s prices is its Awin affiliate programme/.test(r403.j.verdict)
+    && /currys:amber\(robots unreachable 403/.test(r403.j.summary.shops), 'a refused robots.txt is reported with its answer code and points to Currys’ Awin feed');
+  delete ROBOTS['www.currys.co.uk']; db.prepare("DELETE FROM lab_cache WHERE k LIKE 'robots|%'").run();
+}
 ok(r.j.scan === null && r.j.summary.scanChecked === 0 && /hasn’t run/.test(r.j.verdict), 'without a recent weekly scan it says so and counts nothing extra');
 const { mergeScan } = await import('../../lab/experiments/shop-permissions.js');
 const scanSum = { ts: '2026-12-06T19:08:00Z', shops: [

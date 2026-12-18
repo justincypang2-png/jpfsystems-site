@@ -22,7 +22,13 @@ export const SHOPS = [
     route: 'CJ affiliate network (waiting for Argos to accept NoLag)',
     terms: { verdict: 'forbids', note: 'Website for personal, non-commercial use; the Argos and Habitat terms (both run by Argos Limited) forbid scraping.', url: 'https://www.habitat.co.uk/terms-and-conditions', checked: '2026-12-05' } },
   { id: 'currys', name: 'Currys', site: 'https://www.currys.co.uk', paths: ['/search?q=air+fryer', '/products/example-10299058.html'],
-    route: 'Not checked yet', terms: { verdict: 'unknown', note: 'Website terms not checked yet.', url: '', checked: null } },
+    // Researched in the 04:35 R&D run, 18 Dec: Currys has refused NoLag's robots.txt read on every trial since 17 Dec, and its
+    // Awin programme terms say "Currys will provide a daily datafeed with the most accurate pricing available everyday through
+    // the AWin interface" (https://ui.awin.com/merchant-profile-terms/1599, a stored copy, date unknown). So the official route
+    // is the Awin feed, not reading the site. The services page (https://www.currys.co.uk/services/service-information.html)
+    // says nothing about bots; the website terms page (https://www.currys.co.uk/terms-conditions.html) could not be read yet.
+    route: 'Awin affiliate programme: Currys says it gives affiliates a daily product feed with prices through Awin',
+    terms: { verdict: 'unknown', note: 'Services page says nothing about bots; the website terms page (terms-conditions.html) has not been read yet.', url: 'https://ui.awin.com/merchant-profile-terms/1599', checked: '2026-12-18' } },
   { id: 'johnlewis', name: 'John Lewis', site: 'https://www.johnlewis.com', paths: ['/search?search-term=air+fryer'], recorded: { robots: 'blocks', checked: '2026-12-18' }, neverRead: true,
     route: 'Not checked yet', terms: { verdict: 'unknown', note: 'Website terms not checked yet.', url: '', checked: null } },
   { id: 'boots', name: 'Boots', site: 'https://www.boots.com', paths: ['/sitesearch?searchTerm=air+fryer'], recorded: { robots: 'unreachable', checked: '2026-12-18' }, neverRead: true,
@@ -117,12 +123,15 @@ export default {
     return {
       ok: shops.some(s => s.recorded || s.robots !== 'unreachable'), shops, scan,
       summary: { found: scan ? scan.green.length : n('green'), green: n('green'), amber: n('amber'), red: n('red'), checked: shops.length,
-        shops: shops.map(s => `${s.id}:${s.overall}(robots ${s.robots}${s.recorded ? ' as recorded' : ''}, terms ${s.terms.verdict})`).join('; '),
+        shops: shops.map(s => `${s.id}:${s.overall}(robots ${s.robots}${s.recorded ? ' as recorded' : s.robots === 'unreachable' && s.robotsStatus ? ' ' + s.robotsStatus : ''}, terms ${s.terms.verdict})`).join('; '),
         readLive: shops.filter(s => !s.recorded).length,
         ...(scan ? { scanChecked: scan.checked, scanGreen: scan.green.length, scanAmber: scan.amber, scanRed: scan.red, scanCorrected: scan.corrected.length,
           scanDate: scan.date, greenShops: scan.green.join(', ').slice(0, 400) } : { scanChecked: 0 }) },
       verdict: `Of ${shops.length} UK shops checked, ${n('green')} allow automated price reading, ${n('red')} forbid it and ${n('amber')} are not clear yet.` +
-        (shops.some(s => !s.recorded && s.robots === 'unreachable') ? ` ${shops.filter(s => !s.recorded && s.robots === 'unreachable').map(s => s.name).join(', ')} didn’t let the Sandbox read their robots.txt.` : '') +
+        (shops.some(s => !s.recorded && s.robots === 'unreachable') ? ` ${shops.filter(s => !s.recorded && s.robots === 'unreachable').map(s => s.name + (s.robotsStatus ? ` (answer ${s.robotsStatus})` : '')).join(', ')} didn’t let the Sandbox read their robots.txt` +
+          // Improved 18 Dec (04:35 R&D run): the hourly trials only repeated "Currys didn't let the Sandbox read their robots.txt",
+          // which leaves JP nowhere to go. Name the official route instead, so a refusal points at the feed, not at trying harder.
+          shops.filter(s => !s.recorded && s.robots === 'unreachable' && /affiliate|feed|api/i.test(s.route)).map(s => `; the official way to get ${s.name}’s prices is its ${s.route.replace(/:.*$/, '')}`).join('') + '.' : '') +
         (shops.some(s => s.recorded) ? ` ${shops.filter(s => s.recorded).map(s => s.name).join(', ')}: NoLag never reads these sites with code, so this uses what was recorded on ${shops.find(s => s.recorded).recordedOn}.` : '') +
         (scan ? ` The weekly scan of ${scan.checked} shops (${scan.date}) found ${scan.green.length} whose robots.txt allows it and whose terms don’t mention it, ${scan.red} that forbid it and ${scan.amber} not clear` +
           (scan.corrected.length ? `, after correcting ${scan.corrected.join(', ')} with what the checks above found` : '') + '. “Terms don’t mention it” is not the same as permission.'
