@@ -112,6 +112,19 @@ ok(P.length === 0, 'a search of single letters and punctuation finds nothing and
 P = (await search('garden hose 30m one two three four five six seven')).products;
 ok(Array.isArray(P), 'a ten-word search is cut to its first six words and still answers');
 
+// ---------- E2. a search word only counts at the start of a word in the name ----------
+// The 22:18 "hot water bottle" live check on 17 Dec (lab_runs, variant-not-item while searching "jeans") listed four Epson
+// "Ink bottle … Photos 70ml" printer refills in the first 8: plain includes() found "hot" hiding inside "Photos", and with
+// "bottle" that made 2 of 3 words. A word matches only where a word in the product's name starts with it.
+add('aw:hw1', 'Printer Shop', 'Epson 106 Ink bottle yellow 5K pages 3400 Photos 70ml', 15.83, 'tomorrow');
+add('aw:hw2', 'Flask Shop', 'Insulated water bottle 500ml steel', 11, 'tomorrow');
+P = (await search('hot water bottle')).products;
+ok(P.length === 1 && P[0].price === 11, '"hot water bottle" with nothing exact in the feeds: the water bottle (2 of 3 words) shows, the Epson ink refill ("Photos" is not "hot") does not (got ' + P.map(p => p.name).join('; ') + ')');
+// The same rule for live listings, which must have every word: "Swatch" is not a watch match.
+EBAY['watch'] = [['Swatch bracelet 20mm silver', 1], ['Casio watch silver F-91W', 1]];
+P = (await search('watch', KEYS)).products;
+ok(P.some(p => /Casio watch/.test(p.name)) && !P.some(p => /Swatch/.test(p.name)), 'live listings: "Casio watch" has the word, "Swatch bracelet" only contains its letters and is dropped');
+
 // ---------- F. live eBay listings take the places the database leaves, never more than 8 in a group ----------
 for (let i = 1; i <= 5; i++) add('aw:r' + i, 'Coat Shop ' + i, 'Kids raincoat yellow', 20 + i, 'tomorrow');
 EBAY['raincoat'] = [...Array(10)].map((_, i) => ['Raincoat for adults size ' + i, 1]);

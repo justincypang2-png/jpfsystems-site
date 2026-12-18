@@ -127,6 +127,10 @@ const app = {
       const amazonPromise = time('amazon', amazonLive(env, q));
       const cjPromise = time('cj', cjLive(env, q));
       const ownPromise = time('own', ownLive(env, q)); // NoLag Direct, the own engine (empty until JP approves it in HQ)
+      // A search word counts as present only where a word in the name starts with it: plain includes() let "hot" hide inside
+      // "Photos", so the 22:18 "hot water bottle" live check on 17 Dec listed four Epson "Ink bottle … Photos 70ml" refills
+      // ("Photos" + "bottle" = 2 of 3 words) in the first 8. q is already cut to [a-z0-9 ], so the words are regex-safe.
+      const has = (name, w) => [w, ...(SYN[w] || [])].some(s => new RegExp('\\b' + s).test(name));
       let rows = [], feedErr;
       const tf = Date.now();
       try {
@@ -134,7 +138,6 @@ const app = {
         // Wordy searches ("hdmi cable 2m"): if nothing has every word, accept products with most of them.
         if (!rows.length && words.length > 1) {
           const need = Math.ceil(words.length / 2);
-          const has = (name, w) => [w, ...(SYN[w] || [])].some(s => name.includes(s));
           rows = (await find(words.map(term).join(' OR '))).filter(r => words.filter(w => has(r.name.toLowerCase(), w)).length >= need);
         }
       } catch { rows = []; feedErr = 'product tables not created yet'; } // tables not filled yet
@@ -195,8 +198,8 @@ const app = {
       // the next feed run rewrites them (the importer decodes on the way in since that date).
       const unent = s => String(s || '').replace(/&quot;/g, '"').replace(/&#0?39;|&apos;/g, "'").replace(/&lt;/g, '<').replace(/&gt;/g, '>').replace(/&amp;/g, '&');
       const seen = new Set(), groups = { today: [], tomorrow: [], unknown: [], later: [] };
-      // Live Amazon and eBay items: keep only ones that really are the thing searched for, at most 4 per source in each arrival group.
-      const has = (name, w) => [w, ...(SYN[w] || [])].some(s => name.includes(s));
+      // Live Amazon and eBay items: keep only ones that really are the thing searched for, at most 4 per source in each arrival group
+      // (word matching is `has`, defined above the database search, which shares it).
       // eBay titles must have every word; Amazon's own search is sharper, so its titles need only half of them ("phone charger usb" → "Anker USB C Charger").
       const half = Math.ceil(words.length / 2);
       const tag = (src, list) => list.map(p => ({ ...p, src }));
