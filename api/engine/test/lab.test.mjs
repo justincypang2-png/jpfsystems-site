@@ -354,3 +354,12 @@ ok(ps5 && /Never showed more than 1 result and 1 of 2 times it found nothing/.te
   const lbl = JSON.parse(fitSummary({ found: 0, target: 'hot water bottle', probe: 'paracetamol', targetNames: 'n'.repeat(800), verdict: 'w'.repeat(1300) }));
   ok(JSON.stringify(lbl).length <= 1500 && lbl.target === 'hot water bottle' && lbl.probe === 'paracetamol', 'short labels like the searched words survive when the verdict is long');
 }
+
+// Search words count only at word starts in the lab too (18 Dec: the live search was fixed for "Photos" passing as "hot").
+{
+  const { hasWords, wordsOf } = await import('../../lab/experiments/lib.js');
+  ok(!hasWords('Epson C13T00R440 Ink bottle yellow 3400 Photos 70ml', wordsOf('hot water bottle')), 'an ink bottle for "Photos" is not a hot water bottle');
+  ok(!hasWords('Swatch Gent Originals strap', wordsOf('watch')), 'Swatch is not a watch match');
+  ok(hasWords('Fashy Hot Water Bottles 2L with cover', wordsOf('hot water bottle')), 'plural "Bottles" still matches "bottle"');
+  ok(hasWords('Casio F-91W digital watch', wordsOf('watch')) && hasWords('Café-crème mug', wordsOf('crème')), 'plain and accented words still match');
+}

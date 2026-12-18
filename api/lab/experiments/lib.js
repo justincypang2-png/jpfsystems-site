@@ -4,7 +4,11 @@
 export const londonDate = d => new Intl.DateTimeFormat('en-CA', { timeZone: 'Europe/London' }).format(d); // 2026-12-05
 export const r2 = n => Math.round(n * 100) / 100;
 export const wordsOf = q => String(q || '').toLowerCase().split(/[^\p{L}\p{N}]+/u).filter(w => w.length > 2);
-export const hasWords = (name, words) => { const n = String(name || '').toLowerCase(); return words.every(w => n.includes(w)); };
+// A word counts only where a word in the name starts with it, as in the live search since 01:34 on 18 Dec (8ec4203): plain
+// includes() let "hot" hide inside "Photos" and "watch" inside "Swatch", so the 22:18 "hot water bottle" live check on 17 Dec
+// listed Epson "Ink bottle … Photos 70ml" refills. "bottles" still matches "bottle". wordsOf() leaves only letters and digits,
+// so the words are safe inside a regular expression.
+export const hasWords = (name, words) => { const n = String(name || '').toLowerCase(); return words.every(w => new RegExp('(^|[^\\p{L}\\p{N}])' + w, 'u').test(n)); };
 export const cleanText = (v, max) => String(v ?? '').replace(/[<>]/g, '').replace(/\s+/g, ' ').trim().slice(0, max);
 // Accessories and spare parts (a case or a rack for the thing, not the thing): the live engine's words plus spare-part words found in the
 // lab's first real trial (5 Dec: the cheapest "air fryers" from China were rubber feet and racks). A word counts unless it was searched for.
