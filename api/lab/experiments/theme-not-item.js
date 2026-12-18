@@ -33,6 +33,14 @@
 // The same check found parts the rule took for merchandise: "E-Bike Speed Sensor Magnet", "Universal Bike Wheel Magnet" (a
 // magnet for the wheel's speed sensor) and "Tea Infuser Mug". A sensor, wheel, infuser or seat word between them now means a
 // part for that thing, like the collar words above.
+// Improved 18 Dec (00:35 R&D run): the hourly probes repeat the same 12 words, so "tv" has left out the same Bullseye dart shirt
+// at 00:18, 12:18 and 13:18 on 17 Dec and 00:17 on 18 Dec, which adds no new evidence. A check of the rule against 5,000+ real
+// NoLag Direct names for 11 new theme-prone words found three kinds of wrong catch the probes never reached:
+// - a golf tee is golf kit, not a T-shirt: "Golf Tee and Ball Holder with Carabiner Hook" was left out for "golf";
+// - an SD card is a memory card: "Maplin Lightning Camera Download Adapter SD / MicroSD Card Reader" was left out for "camera";
+// - riding kit and horse rugs are for the horse or rider: "Rhinegold Ladies Performance Horse Riding Socks" and 9 more riding
+//   socks, and "HKM Hobby Horse Fly Rug Mesh Neck Blanket", were left out for "horse".
+// Those three are now kept, and the probe list has 24 words (one per hour, each once a day) so new words keep being tried.
 // Publishing plan (only if JP approves in HQ): the same rule joins the live NoLag Direct filter (otherThing in own-engine.js).
 import own from './own-engine.js';
 
@@ -40,7 +48,7 @@ export const THEME = /(?<![\p{L}\p{N}-])(t-?shirts?|shirts?|tees?|hoodies?|sweat
 const JOIN = /(?<![\p{L}\p{N}])(with|and|plus|including|inc|incl)(?![\p{L}\p{N}])|[&+]/u;
 // Things an animal wears or uses: a theme word after one of these is an accessory for it ("Cat Reflective Collar Charm").
 // Also parts of a thing (wheel, sensor, seat, infuser): "Bike Wheel Magnet" is a bike part, "Tea Infuser Mug" a tea tool.
-const FOR_IT = /(?<![\p{L}\p{N}])(collars?|harness(?:es)?|leads?|leash(?:es)?|bowls?|beds?|crates?|kennels?|carriers?|litter|cages?|hutch(?:es)?|wheels?|sensors?|seats?|saddles?|infusers?)(?![\p{L}\p{N}])/u;
+const FOR_IT = /(?<![\p{L}\p{N}])(collars?|harness(?:es)?|leads?|leash(?:es)?|bowls?|beds?|crates?|kennels?|carriers?|litter|cages?|hutch(?:es)?|wheels?|sensors?|seats?|saddles?|infusers?|riding|rugs?)(?![\p{L}\p{N}])/u;
 // Words that say who a thing is for, not what it is: a search made only of these keeps everything.
 const FOR_WHOM = /^(baby|babies|newborns?|infants?|toddlers?|kids?|child|children|premature|preemie|nursery)$/;
 const esc = s => s.replace(/[.*+?^${}()|[\]\\]/g, '\\$&');
@@ -61,12 +69,15 @@ export function themeOf(name, words) {
     if (m.index <= last || searched.has(stem(m[1]))) continue;
     if (JOIN.test(n.slice(last, m.index))) continue;
     if (FOR_IT.test(n.slice(last, m.index))) continue;
+    if (/^tees?$/.test(m[1]) && /(?<![\p{L}\p{N}])golf(?![\p{L}\p{N}])/u.test(n)) continue; // a golf tee
+    if (/^cards?$/.test(m[1]) && /(?:^|[^\p{L}\p{N}])(?:sd|micro ?sd|sdhc|sdxc|cf|cfexpress|xqd|memory|sim)[\s/-]*$/u.test(n.slice(0, m.index))) continue; // a memory card
     return m[1];
   }
   return null;
 }
 
-export const PROBES = ['tv', 'watch', 'christmas tree', 'dinosaur', 'unicorn', 'football', 'dog bed', 'cat', 'kettle', 'game', 'air fryer', 'mouse'];
+export const PROBES = ['tv', 'watch', 'christmas tree', 'dinosaur', 'unicorn', 'football', 'dog bed', 'cat', 'kettle', 'game', 'air fryer', 'mouse',
+  'golf', 'horse', 'camera', 'rainbow', 'tennis', 'teddy', 'reindeer', 'penguin', 'coffee', 'bike', 'shark', 'christmas'];
 const wordsOf = q => String(q || '').toLowerCase().split(/[^\p{L}\p{N}-]+/u).filter(Boolean);
 
 // Runs one search and splits its NoLag Direct results into kept and flagged.

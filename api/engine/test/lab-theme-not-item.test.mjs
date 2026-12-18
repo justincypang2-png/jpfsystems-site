@@ -59,5 +59,14 @@ ok(same.summary.probe === null && !/Probe/.test(same.verdict), 'no probe when it
 const off = await exp.run({ env: { DB: D1 }, q: 'watch', probe: '' });
 ok(off.summary.flagged === 1 && off.summary.probe === null, 'the main result is unchanged without a probe');
 ok(PROBES.length >= 6 && PROBES.every(x => typeof x === 'string' && x), 'there is a list of probe searches');
+// 18 Dec (00:35 R&D run): wrong catches found by running the rule over real names for 11 new probe words.
+ok(themeOf('Golf Tee and Ball Holder with Carabiner Hook Holder Clasp in Yellow', ['golf']) === null, 'a golf tee is golf kit, not a T-shirt');
+ok(themeOf('Guess Boys Bear Golf Club Hoodie in Brown', ['golf']) === 'hoodie', 'a golf hoodie is still left out');
+ok(themeOf('Maplin Lightning Camera Download Adapter SD / MicroSD Card Reader & USB-A Port', ['camera']) === null, 'an SD card reader is not a greetings card');
+ok(themeOf('Camera Birthday Card', ['camera']) === 'card', 'a camera birthday card is still left out');
+ok(themeOf('Rhinegold Ladies Performance Horse Riding Socks', ['horse']) === null, 'riding socks are riding kit');
+ok(themeOf('HKM Hobby Horse Fly Rug Mesh Neck Blanket Toy', ['horse']) === null, 'a blanket that is a horse rug is horse kit');
+ok(themeOf('Fendi Boys Horse Print T-Shirt in White', ['horse']) === 't-shirt', 'a horse-print T-shirt is still left out');
+ok(PROBES.length === 24 && new Set(PROBES).size === 24 && ['golf', 'horse', 'camera'].every(w => PROBES.includes(w)), 'one probe word per hour, none repeated');
 ok(EXPERIMENTS['theme-not-item'] === exp, 'the lab lists the experiment');
 console.log(`${pass} passed, ${fail} failed`); if (fail) process.exit(1);
