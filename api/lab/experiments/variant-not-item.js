@@ -53,6 +53,22 @@ const MEDS = /^(paracetamol|ibuprofen|aspirin|cetirizine|loratadine)$/;
 // paracetamol is sold that way too. Each is a word the shopper did not search, and the result only moves down, never out.
 const COMBO = '(cold\\s*(?:and|&|\\+|/)\\s*flu|cold relief|flu|sinus|congestion|cough|all[\\s-]+in[\\s-]+one|codeine|caffeine|decongestant|phenylephrine|pseudoephedrine|plus|extra|day\\s*(?:and|&)\\s*night|night(?:[\\s-]*time)?)';
 
+// 18 Dec (08:40): eBay sellers list what plain tablets treat in the name: the 07:17 "paracetamol" check's first results included
+// "Paracetamol 500mg Caplets, Fever, Pain Relief", and a seller adding "Cold Flu" to that list would have had plain paracetamol
+// moved down as a combo. So a symptom word (flu, cold relief, sinus, congestion, cough) only counts when the name does not
+// read as the searched medicine alone: the medicine named with exactly one strength in mg and no word for a second
+// ingredient (codeine, caffeine, decongestant, phenylephrine, pseudoephedrine, plus, extra, day and night, night, all in one, max: "Max" cold and flu
+// tablets carry 1000mg paracetamol with a decongestant).
+// Brand combos that don't name the medicine ("Lemsip Max Cold & Flu", "Boots Cold & Flu Relief") are still caught.
+const SYMPTOM = '(cold\\s*(?:and|&|\\+|/)\\s*flu|cold relief|flu|sinus|congestion|cough)';
+const SECOND = '(codeine|caffeine|decongestant|phenylephrine|pseudoephedrine|guaifenesin|plus|extra|day\\s*(?:and|&)\\s*night|night(?:[\\s-]*time)?|all[\\s-]+in[\\s-]+one|max(?:imum)?)';
+export function singleStrength(name, key) {
+  const n = String(name || '').toLowerCase();
+  const med = (key || []).find(k => MEDS.test(k));
+  if (!med || !has(n, med) || has(n, SECOND)) return false;
+  return (n.match(/\d+(?:\.\d+)?\s*mg(?![\p{L}])/gu) || []).length === 1;
+}
+
 // Pure, so the rules can be tested on their own. Returns a short reason ("electric", "heat pad", "cold and flu") or null.
 export function variantOf(name, words) {
   const n = String(name || '').toLowerCase().replace(/\s+/g, ' ');
@@ -76,7 +92,7 @@ export function variantOf(name, words) {
   // (c) a combination medicine for a plain-medicine search
   if (key.some(k => MEDS.test(k)) && !searched(COMBO)) {
     const m = n.match(new RegExp(B + COMBO + E, 'u'));
-    if (m) return m[1].replace(/\s*(?:&|\+|\/)\s*/, ' and ').replace(/[\s-]+/g, ' ');
+    if (m && !(has(m[1], SYMPTOM) && singleStrength(n, key))) return m[1].replace(/\s*(?:&|\+|\/)\s*/, ' and ').replace(/[\s-]+/g, ' ');
   }
   return null;
 }

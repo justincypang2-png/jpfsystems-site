@@ -1,7 +1,7 @@
 // Tests for the Sandbox's "a look-alike is not the thing" rule (approved idea #11: electric heat pads in a hot water bottle
 // search, cold-and-flu combos in a paracetamol search).
 import { DatabaseSync } from 'node:sqlite'; import { readFileSync } from 'node:fs';
-import exp, { variantOf, topShift, firstNames, moves, movesText, firstAfter, PROBES, TARGETS } from '../../lab/experiments/variant-not-item.js';
+import exp, { variantOf, topShift, firstNames, moves, movesText, firstAfter, singleStrength, PROBES, TARGETS } from '../../lab/experiments/variant-not-item.js';
 import { EXPERIMENTS } from '../../lab/experiments/index.js';
 let pass = 0, fail = 0; const ok = (c, m) => { if (c) { pass++; console.log('ok   ' + m); } else { fail++; console.log('FAIL ' + m); } };
 const HWB = ['hot', 'water', 'bottle'];
@@ -31,6 +31,14 @@ ok(variantOf('Night-Time Pain Relief Caplets', ['paracetamol']) === 'night time'
 ok(variantOf('All-in-One Cold Relief Liquid Capsules', ['paracetamol']) === 'all in one', 'an all-in-one remedy is caught');
 ok(variantOf('Flu Max Strength Sachets', ['paracetamol']) === 'flu', '"flu" on its own is caught');
 ok(variantOf('Paracetamol 500mg Max Strength Tablets 32', ['paracetamol']) === null, 'max strength plain paracetamol stays');
+// 18 Dec (08:40): sellers list symptoms in plain tablets' names ("Paracetamol 500mg Caplets, Fever, Pain Relief", 07:17)
+ok(variantOf('Paracetamol 500mg Tablets x 32 Headache Fever Cold Flu Pain Relief', ['paracetamol']) === null, 'plain paracetamol listing its symptoms stays');
+ok(variantOf('Ibuprofen 200mg Tablets 16 - Cough, Cold & Flu Symptoms', ['ibuprofen']) === null, 'plain ibuprofen listing cold and flu stays');
+ok(variantOf('Paracetamol 500mg & Caffeine 65mg Cold Flu Tablets', ['paracetamol']) === 'caffeine', 'two strengths and caffeine: still a combo');
+ok(variantOf('Paracetamol 500mg Phenylephrine 6.1mg Cold & Flu Capsules', ['paracetamol']) === 'phenylephrine', 'a decongestant combo naming both strengths is still caught');
+ok(variantOf('Max Cold & Flu Capsules Paracetamol 1000mg', ['paracetamol']) === 'cold and flu', '"Max" cold and flu with one strength is still caught');
+ok(variantOf('Boots Cold & Flu Relief Tablets 16s', ['paracetamol']) === 'cold and flu', 'a brand combo that never names paracetamol is still caught');
+ok(singleStrength('Paracetamol 500mg Caplets, Fever, Pain Relief', ['paracetamol']) === true && singleStrength('Cold & Flu 500mg', ['paracetamol']) === false, 'singleStrength needs the medicine named with one mg amount');
 ok(variantOf('Paracetamol Soluble Tablets 24', ['paracetamol']) === null, 'soluble plain paracetamol stays');
 ok(variantOf('Influenza Season Paracetamol 500mg', ['paracetamol']) === null, '"flu" is a whole word only');
 ok(variantOf('Sinus Relief Tablets', ['sinus', 'paracetamol']) === null, 'searched "sinus paracetamol": sinus tablets are the thing');
