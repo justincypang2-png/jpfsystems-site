@@ -1,6 +1,6 @@
 // Tests for the Sandbox's price-history badges on NoLag Direct results.
 import { DatabaseSync } from 'node:sqlite'; import { readFileSync } from 'node:fs';
-import exp, { badgeFor, PROBES, probeOrder, probeShown } from '../../lab/experiments/price-history-badges.js';
+import exp, { badgeFor, PROBES, probeOrder, probeShown, noBadgeLine } from '../../lab/experiments/price-history-badges.js';
 import { EXPERIMENTS } from '../../lab/experiments/index.js';
 let pass = 0, fail = 0; const ok = (c, m) => { if (c) { pass++; console.log('ok   ' + m); } else { fail++; console.log('FAIL ' + m); } };
 const D = 864e5, now = Date.now(), at = d => new Date(now - d * D).toISOString();
@@ -74,4 +74,20 @@ ok(/Probe "parasol": 4 of 5 results earned a badge, the 3 biggest falls: Beach p
 ok(/Probe "umbrella": 1 of 3 results earned a badge: Golf/.test((await exp.run({ env: { DB: D1 }, q: 'kettle', probe: 'umbrella' })).verdict), 'with 3 or fewer badges nothing is said about a cut');
 const order = probeShown([{ badge: 'Lowest price since Mon', badgeSave: 0 }, { badge: '£2.00 less', badgeSave: 2 }, { badge: null }, { badge: '£9.00 less', badgeSave: 9 }]);
 ok(order.length === 3 && order[0].badgeSave === 9 && order[1].badgeSave === 2 && /Lowest/.test(order[2].badge), 'drops come biggest first, then “lowest since” badges');
+// 18 Dec (06:35 R&D run): "haven't moved" was said even when prices had gone up or fallen by pennies (3,398 and 2,211 such products).
+ok(/2 of them haven't moved/.test(noBadgeLine(4, 9, 2, 0)), 'plural when more than one is unmoved');
+ok(/^None of the 4 NoLag Direct results earned a badge: their prices haven't moved since NoLag started watching \(9 days at most\), so/.test(noBadgeLine(4, 9, 0, 0)), 'nothing moved: says so as before');
+const mv = noBadgeLine(4, 9, 3, 0);
+ok(/: 1 of them hasn't moved since NoLag started watching \(9 days at most\); 3 changed price but went up, or fell by less than £1 or 5%/.test(mv), 'some moved too little or went up: counted and said, not called unmoved — ' + mv);
+ok(!/haven't moved/.test(noBadgeLine(2, 9, 2, 0)) && /2 changed price but went up/.test(noBadgeLine(2, 9, 2, 0)), 'all moved too little: never says "haven\'t moved"');
+ok(!/haven't moved/.test(noBadgeLine(1, 9, 0, 1)) && /several sizes or colours/.test(noBadgeLine(1, 9, 0, 1)), 'only a several-sizes product moved: no "haven\'t moved" either');
+db.prepare("INSERT INTO shop_routes (id, name, site, delivery, cutoff, fee) VALUES ('kk', 'Kettle Kingdom', 'https://kk.test', 'next_day', '14:00', '£4.95')").run();
+db.prepare("INSERT INTO tracker_runs (ts, shop, method, status, found) VALUES (?, 'kk', 'shopify', 'ok', 2)").run(at(0));
+for (const [id, name, was, now2] of [['kk:1', 'Glass kettle', 20, 25], ['kk:2', 'Steel kettle', 30, 30]]) {
+  db.prepare('INSERT INTO tracked_products (id, shop, name, price, stock, url, first_seen, last_seen, variants) VALUES (?, ?, ?, ?, ?, ?, ?, ?, 1)').run(id, 'kk', name, now2, 'in', 'https://kk.test/p/' + id, at(8), at(0));
+  db.prepare('INSERT INTO tracked_prices (pid, ts, price, stock) VALUES (?, ?, ?, ?)').run(id, at(8), was, 'in');
+  if (was !== now2) db.prepare('INSERT INTO tracked_prices (pid, ts, price, stock) VALUES (?, ?, ?, ?)').run(id, at(2), now2, 'in');
+}
+const up = await exp.run({ env: { DB: D1 }, q: 'kettle', probe: '' });
+ok(up.summary.checked === 2 && up.summary.movedNoBadge === 1 && /1 of them hasn't moved.*1 changed price but went up/.test(up.verdict), 'a real run: the kettle whose price rose is counted as changed, not unmoved — ' + up.verdict);
 console.log(`${pass} passed, ${fail} failed`); if (fail) process.exit(1);

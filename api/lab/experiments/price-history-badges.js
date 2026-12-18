@@ -93,17 +93,32 @@ async function badgeSearch(env, q) {
   const rows = pids.length ? (await env.DB.prepare('SELECT pid, ts, price FROM tracked_prices WHERE pid IN (SELECT value FROM json_each(?)) ORDER BY pid, ts')
     .bind(JSON.stringify(pids)).all()).results || [] : [];
   const hist = new Map(); for (const r of rows) { if (!hist.has(r.pid)) hist.set(r.pid, []); hist.get(r.pid).push(r); }
-  let withHistory = 0, maxDays = 0, severalOptions = 0;
+  let withHistory = 0, maxDays = 0, severalOptions = 0, movedNoBadge = 0;
   const out = items.map(i => {
     const t = byKey.get(i.shopId + '|' + i.url); const h = t ? hist.get(t.id) || [] : [];
     if (h.length) withHistory++;
     const v = t ? Number(t.variants) || 1 : 1;
     if (v > 1 && new Set(h.map(x => x.price)).size > 1) severalOptions++; // moved, but maybe only because a size sold out
     const b = t ? badgeFor(i, h, t.first_seen, Date.now(), v) : null;
+    if (v <= 1 && !b && new Set(h.map(x => x.price)).size > 1) movedNoBadge++; // changed, but went up or fell too little to say
     if (t && t.first_seen) maxDays = Math.max(maxDays, Math.floor((Date.now() - Date.parse(t.first_seen)) / DAY));
     return { shop: i.shop, name: i.name, price: i.price, total: i.total, arrivesLabel: i.arrivesLabel, url: i.url, priceRows: h.length, badge: b ? b.text : null, badgeKind: b ? b.kind : null, badgeSave: b && b.save ? b.save : 0 };
   });
-  return { res, out, withHistory, maxDays, severalOptions };
+  return { res, out, withHistory, maxDays, severalOptions, movedNoBadge };
+}
+
+// The "no badge" sentence (18 Dec, 06:35 R&D run). It used to say every un-badged result's price "hasn't moved since NoLag started
+// watching", but a read that run of the one-version tracked products whose saved price changed (11,000 of them) found 3,398 now
+// dearer than when first seen and 2,211 cheaper by less than £1 or 5%: their prices did move, just not in a way worth a badge.
+// So the sentence now says how many changed price that way, and claims "haven't moved" only when that is true.
+export function noBadgeLine(checked, maxDays, movedNoBadge, severalOptions) {
+  const days = maxDays ? ` (${maxDays} days at most)` : '';
+  const still = checked - movedNoBadge - severalOptions;
+  const parts = [];
+  if (still > 0) parts.push(`${movedNoBadge || severalOptions ? `${still} of them ${still === 1 ? 'has' : 'have'}` : 'their prices have'}n't moved since NoLag started watching${days}`);
+  if (movedNoBadge) parts.push(`${movedNoBadge} changed price but went up, or fell by less than £1 or 5%, which is not worth a badge`);
+  const body = parts.length ? parts.join('; ') : 'every price change seen was in a product with several sizes or colours'; // only reached when all moved that way
+  return `None of the ${checked} NoLag Direct results earned a badge: ${body}, so there is nothing honest to say yet.${severalOptions ? ` (${severalOptions} with several sizes or colours did change price, but that may only be the cheapest size selling out, so they get no badge.)` : ''}`;
 }
 
 export default {
@@ -128,17 +143,17 @@ export default {
     const probeLine = !p ? '' : !p.checked ? ` Probe "${p.q}": no NoLag Direct results.${skipLine}`
       : ` Probe "${p.q}": ${p.badged} of ${p.checked} results earned a badge${p.badged ? `${p.badged > 3 ? ', the 3 biggest falls' : ''}: ${p.names}` : ''}.${skipLine}`;
     const probeSummary = { probe: p ? p.q : null, probeChecked: p ? p.checked : 0, probeBadged: p ? p.badged : 0, probeBadges: p ? p.names : '', probeSkipped: skipped.join(', ') };
-    const { res, out, withHistory, maxDays, severalOptions } = m;
+    const { res, out, withHistory, maxDays, severalOptions, movedNoBadge } = m;
     if (!out.length) return { ok: true, items: [], summary: { checked: 0, withHistory: 0, drops: 0, lowest: 0, ...probeSummary }, verdict: `No NoLag Direct results for this search, so there was nothing to badge. ${res.verdict}${probeLine}` };
     const drops = out.filter(o => o.badgeKind === 'drop'), lowest = out.filter(o => o.badgeKind === 'lowest');
     const best = drops.slice().sort((a, b) => parseFloat(b.badge.slice(1)) - parseFloat(a.badge.slice(1)))[0];
     const n = drops.length + lowest.length;
     return {
       ok: true, items: out,
-      summary: { checked: out.length, withHistory, drops: drops.length, lowest: lowest.length, badged: n, watchedDays: maxDays, skippedSeveralOptions: severalOptions, ...probeSummary },
+      summary: { checked: out.length, withHistory, drops: drops.length, lowest: lowest.length, badged: n, watchedDays: maxDays, skippedSeveralOptions: severalOptions, movedNoBadge, ...probeSummary },
       verdict: (n
         ? `${n} of ${out.length} NoLag Direct results earned a badge from their saved prices: ${drops.length} price drop${drops.length === 1 ? '' : 's'} this week and ${lowest.length} at the lowest price seen.${best ? ` Biggest: ${best.name} at ${best.shop}, ${best.badge}.` : ''}`
-        : `None of the ${out.length} NoLag Direct results earned a badge: their prices haven't moved since NoLag started watching${maxDays ? ` (${maxDays} days at most)` : ''}, so there is nothing honest to say yet.${severalOptions ? ` (${severalOptions} with several sizes or colours did change price, but that may only be the cheapest size selling out, so they get no badge.)` : ''}`) + probeLine,
+        : noBadgeLine(out.length, maxDays, movedNoBadge, severalOptions)) + probeLine,
     };
   },
 };
