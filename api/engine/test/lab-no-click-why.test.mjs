@@ -1,6 +1,6 @@
 // Tests for the Sandbox's "why did nobody click?" check (one no-click search re-run through the live search each hour).
 import { DatabaseSync } from 'node:sqlite'; import { readFileSync } from 'node:fs';
-import exp, { shopsOpenText, look, reasonFor, shorterSearch, nextDayLeads, thingWords, pickNext } from '../../lab/experiments/no-click-why.js';
+import exp, { shopsOpenText, look, reasonFor, shorterSearch, nextDayLeads, broaderWords, thingWords, pickNext } from '../../lab/experiments/no-click-why.js';
 import { EXPERIMENTS } from '../../lab/experiments/index.js';
 let pass = 0, fail = 0; const ok = (c, m) => { if (c) { pass++; console.log('ok   ' + m); } else { fail++; console.log('FAIL ' + m); } };
 
@@ -54,6 +54,16 @@ ok(!/source finder/.test(reasonFor(slowCal, 1, null, [])), 'no leads: no extra s
 const fastOne = look('kettle', [P('Kettle', 20, 'tomorrow'), P('Kettle 2', 22, 'today'), P('Kettle 3', 25, 'today')]);
 ok(!/source finder/.test(reasonFor(fastOne, 3, null, ['X'])), 'something fast: leads are not mentioned');
 ok(/source finder already lists 4 next-day shops .*A, B, C…/.test(reasonFor(look('x', []), 0, null, ['A', 'B', 'C', 'D'])), 'nothing found: leads shown too, at most three named');
+// Broader leads (07:35 R&D run, 18 Dec): "laptop GTX1050 graphics card" matched no shop by "graphics card", so laptop shops follow.
+const pcRoutes = [...routes, R('Laptop Outlet', 'UK laptop and electronics retailer, for laptop searches.', { direct_fit: 0 }),
+  R('Direct Computers', 'Independent UK computer shop selling laptops and desktops.'), R('Laptop Bags', 'For the laptop gaps. Bags and sleeves only.'),
+  R('Slow PCs', 'Laptops.', { delivery: '3-5 days' }), R('Red Shop', 'Everything red.')];
+const gtx = nextDayLeads('laptop GTX1050 graphics card', pcRoutes);
+ok(gtx.broader === 'laptop' && gtx.join() === 'Direct Computers,Laptop Outlet' && gtx.described === 0, 'no thing match: laptop shops by their own description, not the gap tag or slow shops — ' + gtx.join());
+ok(broaderWords('laptop GTX1050 graphics card').join() === 'laptop' && broaderWords('cheap red kettle').length === 0, 'broader words skip spec codes, short words and filler');
+ok(nextDayLeads('red hair dryer', pcRoutes).join() === 'Cloud Nine' && !nextDayLeads('red hair dryer', pcRoutes).broader, 'a thing match still wins over broader words');
+const r1050 = reasonFor(look('laptop GTX1050 graphics card', [P('GTX1050 laptop', 360, 'later')]), 0, null, gtx);
+ok(/doesn't say it sells this exact thing|says it sells this exact thing/.test(r1050) && /mentions “laptop” could be asked \(Direct Computers, Laptop Outlet\)/.test(r1050) && /unknown\.$/.test(r1050), 'broader leads: said honestly as weaker — ' + r1050);
 
 // The whole run on a small database with a stubbed live search.
 const db = new DatabaseSync(':memory:');

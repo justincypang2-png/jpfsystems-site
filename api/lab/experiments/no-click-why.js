@@ -120,12 +120,31 @@ export function thingWords(q) {
 // that way, read 17 Dec 21:35). That tag says why the shop was looked at, not what it sells, so it is now set aside: shops whose
 // own description mentions the thing come first, and tag-only matches follow as weaker leads, counted apart in the reason.
 const GAP_TAG = /^\s*for the [^.:]{0,80}\bgaps?\b[.:]?\s*/i;
+// Broader leads (added in the 07:35 R&D run, 18 Dec): the 07:17 check of "laptop GTX1050 graphics card" named no leads, because
+// no next-day shop describes itself by "graphics card", though the source finder lists checked next-day UK shops whose own
+// description says they sell laptops (Box.co.uk, Laptop Outlet, Direct Computers, Huawei UK Store and others, read 18 Dec 07:35).
+// When the thing words match nobody, each other word of the search (4+ letters, no digits, not a colour or filler like "cheap")
+// is tried alone against the shop's own description, and the reason says which word it matched, as a weaker lead.
+const NOT_THING = new Set(['cheap', 'best', 'good', 'new', 'used', 'small', 'large', 'big', 'mini', 'mens', 'womens', 'women', 'kids', 'girls', 'boys', 'baby', 'black', 'white', 'grey', 'gray', 'blue', 'green', 'pink', 'purple', 'yellow', 'orange', 'brown', 'silver', 'gold', 'with', 'from', 'next', 'today', 'tomorrow', 'delivery', 'fast', 'free', 'sale', 'deal', 'deals', 'offer', 'offers', 'near', 'size', 'pack', 'set', 'original', 'genuine']);
+const wordRe = x => new RegExp('(^|[^\\p{L}\\p{N}])(' + x + (SAME_AS[x] ? '|' + SAME_AS[x] : '') + ')', 'iu');
+export function broaderWords(q) {
+  const thing = new Set(thingWords(q));
+  return wordsOf(q).filter(w => !thing.has(w) && w.length >= 4 && !/\d/.test(w) && !NOT_THING.has(w));
+}
 export function nextDayLeads(q, routes) {
-  const words = thingWords(q);
+  const out = nextDayLeadsFor(thingWords(q), routes);
+  if (out.length) return out;
+  for (const w of broaderWords(q)) {
+    const b = nextDayLeadsFor([w], routes, true);
+    if (b.length) { b.broader = w; b.described = 0; return b; }
+  }
+  return out;
+}
+function nextDayLeadsFor(words, routes, ownOnly = false) {
   const out = [];
   out.described = 0;
   if (!words.length) return out;
-  const re = words.map(x => new RegExp('(^|[^\\p{L}\\p{N}])(' + x + (SAME_AS[x] ? '|' + SAME_AS[x] : '') + ')', 'iu'));
+  const re = words.map(wordRe);
   const hits = (routes || [])
     .filter(r => r && !r.hidden && (r.delivery === 'next_day' || r.delivery === 'same_day') && /^(uk|gb)$/i.test(String(r.market || '')))
     .map(r => {
@@ -133,13 +152,14 @@ export function nextDayLeads(q, routes) {
       const own = notes.slice(tag.length, tag.length + 250);
       return { r, own: re.every(x => x.test(own)), any: re.every(x => x.test(notes.slice(0, 250))) };
     })
-    .filter(h => h.own || h.any)
+    .filter(h => h.own || (!ownOnly && h.any))
     .sort((a, b) => b.own - a.own || (b.r.status === 'checked') - (a.r.status === 'checked') || (b.r.direct_fit || 0) - (a.r.direct_fit || 0) || String(a.r.name).localeCompare(String(b.r.name)));
   for (const h of hits) { out.push(cleanText(h.r.name || h.r.id, 40)); if (h.own) out.described++; }
   return out;
 }
 const leadText = leads => {
   if (!leads || !leads.length) return '';
+  if (leads.broader) return ` No next-day shop on the source finder's list says it sells this exact thing, but ${leads.length} whose description mentions “${leads.broader}” could be asked (${leads.slice(0, 3).join(', ')}${leads.length > 3 ? '…' : ''}); whether they stock this item is unknown.`;
   const d = leads.described != null ? leads.described : leads.length, t = leads.length - d;
   const said = d && t ? `${d} next-day shop${d === 1 ? '' : 's'} whose description mentions it and ${t} more it looked at for this kind of search`
     : d ? `${d} next-day shop${d === 1 ? '' : 's'} whose description mentions it`
@@ -219,7 +239,7 @@ export default {
     if (!seen.fast) {
       try { leads = nextDayLeads(pick.search, (await env.DB.prepare('SELECT id, name, market, delivery, status, direct_fit, hidden, notes FROM shop_routes').all()).results || []); } catch { leads = []; }
     }
-    seen.leads = leads.length; seen.leadsDescribed = leads.described || 0; seen.leadNames = leads.slice(0, 3).join(', ');
+    seen.leads = leads.length; seen.leadsDescribed = leads.described || 0; seen.leadNames = leads.slice(0, 3).join(', '); if (leads.broader) seen.leadsBroader = leads.broader;
     const reason = reasonFor(seen, pick.maxResults, shorter, leads);
     if (shorter) { seen.shorter = shorter.q; seen.shorterReal = shorter.real; seen.shorterFast = shorter.fast; }
     return {
