@@ -41,6 +41,10 @@
 // - riding kit and horse rugs are for the horse or rider: "Rhinegold Ladies Performance Horse Riding Socks" and 9 more riding
 //   socks, and "HKM Hobby Horse Fly Rug Mesh Neck Blanket", were left out for "horse".
 // Those three are now kept, and the probe list has 24 words (one per hour, each once a day) so new words keep being tried.
+// Improved 18 Dec (18:35 R&D run): the 18:17 "reindeer" probe left out "Reindeer Plush Comforter Blanket" (£24.50). That is a
+// baby comforter: a soft toy reindeer with a small blanket attached, so it IS a reindeer toy, not merchandise with the word on it.
+// When "plush" or "comforter" sits between the searched word and the theme word, the thing is a soft toy and the name stays. A
+// check of all real NoLag Direct names with plush or comforter beside a theme word found only 8, and this keeps just that one.
 // Publishing plan (only if JP approves in HQ): the same rule joins the live NoLag Direct filter (otherThing in own-engine.js).
 import own from './own-engine.js';
 
@@ -50,6 +54,8 @@ const JOIN = /(?<![\p{L}\p{N}])(with|and|plus|including|inc|incl)(?![\p{L}\p{N}]
 // Also parts of a thing (wheel, sensor, seat, infuser): "Bike Wheel Magnet" is a bike part, "Tea Infuser Mug" a tea tool.
 const FOR_IT = /(?<![\p{L}\p{N}])(collars?|harness(?:es)?|leads?|leash(?:es)?|bowls?|beds?|crates?|kennels?|carriers?|litter|cages?|hutch(?:es)?|wheels?|sensors?|seats?|saddles?|infusers?|riding|rugs?)(?![\p{L}\p{N}])/u;
 // Words that say who a thing is for, not what it is: a search made only of these keeps everything.
+// A soft toy shaped like the searched thing ("Reindeer Plush Comforter Blanket"): the theme word after it is part of the toy.
+const SOFT_TOY = /(?<![\p{L}\p{N}])(plush|plushies|plushie|comforters?|soft toys?)(?![\p{L}\p{N}])/u;
 const FOR_WHOM = /^(baby|babies|newborns?|infants?|toddlers?|kids?|child|children|premature|preemie|nursery)$/;
 const esc = s => s.replace(/[.*+?^${}()|[\]\\]/g, '\\$&');
 const stem = w => w.replace(/-/g, '').replace(/(?:es|s)$/, '');
@@ -69,6 +75,7 @@ export function themeOf(name, words) {
     if (m.index <= last || searched.has(stem(m[1]))) continue;
     if (JOIN.test(n.slice(last, m.index))) continue;
     if (FOR_IT.test(n.slice(last, m.index))) continue;
+    if (SOFT_TOY.test(n.slice(last, m.index))) continue;
     if (/^tees?$/.test(m[1]) && /(?<![\p{L}\p{N}])golf(?![\p{L}\p{N}])/u.test(n)) continue; // a golf tee
     if (/^cards?$/.test(m[1]) && /(?:^|[^\p{L}\p{N}])(?:sd|micro ?sd|sdhc|sdxc|cf|cfexpress|xqd|memory|sim)[\s/-]*$/u.test(n.slice(0, m.index))) continue; // a memory card
     return m[1];

@@ -68,5 +68,10 @@ ok(themeOf('Rhinegold Ladies Performance Horse Riding Socks', ['horse']) === nul
 ok(themeOf('HKM Hobby Horse Fly Rug Mesh Neck Blanket Toy', ['horse']) === null, 'a blanket that is a horse rug is horse kit');
 ok(themeOf('Fendi Boys Horse Print T-Shirt in White', ['horse']) === 't-shirt', 'a horse-print T-shirt is still left out');
 ok(PROBES.length === 24 && new Set(PROBES).size === 24 && ['golf', 'horse', 'camera'].every(w => PROBES.includes(w)), 'one probe word per hour, none repeated');
+// 18 Dec (18:35 R&D run): the 18:17 "reindeer" probe left out a reindeer baby comforter, which is a reindeer soft toy.
+ok(themeOf('Reindeer Plush Comforter Blanket', ['reindeer']) === null, 'a plush reindeer comforter is a reindeer toy');
+ok(themeOf('MiniDream Soft Baby Comforter Blanket - Pink Bunny', ['bunny']) === null, 'a bunny named after the blanket is not caught');
+ok(themeOf('Reindeer Fleece Blanket', ['reindeer']) === 'blanket', 'a plain reindeer blanket is still left out');
+ok(themeOf('Reindeer Christmas Card', ['reindeer']) === 'card', 'a reindeer card is still left out');
 ok(EXPERIMENTS['theme-not-item'] === exp, 'the lab lists the experiment');
 console.log(`${pass} passed, ${fail} failed`); if (fail) process.exit(1);
