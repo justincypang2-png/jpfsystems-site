@@ -248,15 +248,15 @@ ok(!allowed(rr, '/a/x') && allowed(rr, '/a/ok/1') && allowed(rr, '/b') && !allow
 ok(allowed(rulesFor('User-agent: *\nDisallow: /\n\nUser-agent: NoLagBot\nDisallow:'), '/search'), 'a group naming NoLagBot overrides the * group');
 r = await call('/try/shop-permissions?q=anything');
 const sp = Object.fromEntries(r.j.shops.map(x => [x.id, x]));
-ok(r.j.ok && sp.amazon.robots === 'blocks' && sp.amazon.overall === 'red', 'Amazon: robots.txt blocks search and product pages, and its terms forbid it: red');
-ok(sp.ebay.robotsNotes[0].includes('strictly prohibited') && sp.ebay.overall === 'red', 'eBay: its own words to bots are shown from robots.txt');
-ok(sp.argos.robots === 'allows' && sp.argos.overall === 'red', 'Argos: robots.txt allows it but the terms forbid it, so still red');
+ok(r.j.ok && sp.amazon.recorded && sp.amazon.overall === 'red', 'Amazon: never read (rule 1); its terms forbid it, so red');
+ok(sp.ebay.recorded && sp.ebay.robots === 'blocks' && sp.ebay.overall === 'red' && sp.ebay.robotsNotes.length === 0, 'eBay: recorded answer, red');
+ok(sp.argos.recorded && sp.argos.overall === 'red', 'Argos: terms forbid it, so still red without reading it');
 ok(sp.currys.robots === 'allows' && sp.currys.overall === 'amber', 'Currys: no robots.txt (allowed) but terms not checked yet: amber, not green');
-ok(sp.johnlewis.robots === 'allows' && sp.boots.robots === 'unreachable' && sp.boots.overall === 'amber', 'a NoLagBot group is honoured; a robots.txt the Sandbox can’t read gives amber');
-ok(r.j.summary.green === 0 && r.j.summary.red === 3 && r.j.summary.amber === 3 && /0 allow/.test(r.j.verdict), 'summary counts green, amber and red');
+ok(sp.johnlewis.recorded && sp.johnlewis.overall === 'red' && sp.boots.recorded && sp.boots.overall === 'amber', 'John Lewis stays red from its recorded robots.txt; Boots stays amber');
+ok(r.j.summary.green === 0 && r.j.summary.red === 4 && r.j.summary.amber === 2 && r.j.summary.readLive === 1 && /0 allow/.test(r.j.verdict) && /never reads these sites/.test(r.j.verdict), 'summary counts green, amber and red, and says five were not read');
 const rc = robotsCalls; await call('/try/shop-permissions?q=other');
-ok(rc === 6 && robotsCalls === rc, 'robots.txt files are kept for 12 hours, not fetched every time');
-ok(r.j.shops.length === 6, 'only robots.txt is fetched from the shops (any other shop address would fail this test)');
+ok(rc === 1 && robotsCalls === rc, 'only Currys’ robots.txt is fetched (Amazon, eBay, Argos, John Lewis and Boots never), and it is kept for 12 hours');
+ok(r.j.shops.length === 6, 'six shops reported');
 ok(r.j.scan === null && r.j.summary.scanChecked === 0 && /hasn’t run/.test(r.j.verdict), 'without a recent weekly scan it says so and counts nothing extra');
 const { mergeScan } = await import('../../lab/experiments/shop-permissions.js');
 const scanSum = { ts: '2026-12-06T19:08:00Z', shops: [

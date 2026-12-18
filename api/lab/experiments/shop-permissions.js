@@ -4,24 +4,28 @@
 // with its source page). It never opens a product, search or price page: only robots.txt.
 //   green = robots.txt allows it AND the terms don't forbid it; red = either forbids it; amber = not known yet.
 // The research run extends SHOPS (about 50 UK shops with same-day or next-day delivery) and fills in terms with sources.
+// Changed in the 02:35 R&D run, 18 Dec: NoLag's rule 1 (CLAUDE.md) says code never reads the Amazon, eBay, Argos, John Lewis or
+// Boots websites, "not even in the Sandbox" — yet this experiment fetched their robots.txt every 12 hours (the 02:17 trial on
+// 18 Dec still listed all five as read). Those five are now marked neverRead: the lab no longer opens their sites at all and
+// uses the answer its last read recorded (lab_runs, 02:17 UTC 18 Dec) instead, labelled as recorded. Only Currys is read live.
 import { cleanText } from './lib.js';
 
 export const BOT = 'NoLagBot';
 export const SHOPS = [
-  { id: 'amazon', name: 'Amazon UK', site: 'https://www.amazon.co.uk', paths: ['/s?k=air+fryer', '/dp/B0EXAMPLE1'],
+  { id: 'amazon', name: 'Amazon UK', site: 'https://www.amazon.co.uk', paths: ['/s?k=air+fryer', '/dp/B0EXAMPLE1'], recorded: { robots: 'allows', checked: '2026-12-18' }, neverRead: true,
     route: 'Amazon Creators API (after 10 sales in 30 days); links with the NoLag tag today',
     terms: { verdict: 'forbids', note: 'Conditions of Use exclude data mining, robots and collecting product listings or prices (Amazon.com version; UK page to confirm).', url: 'https://conductatlas.com/platform/amazon/amazon-conditions-of-use/license-and-access-restrictions/', checked: '2026-12-05' } },
-  { id: 'ebay', name: 'eBay UK', site: 'https://www.ebay.co.uk', paths: ['/sch/i.html?_nkw=air+fryer', '/itm/123456789012'],
+  { id: 'ebay', name: 'eBay UK', site: 'https://www.ebay.co.uk', paths: ['/sch/i.html?_nkw=air+fryer', '/itm/123456789012'], recorded: { robots: 'blocks', checked: '2026-12-18' }, neverRead: true,
     route: 'eBay Browse API (live on NoLag)',
     terms: { verdict: 'forbids', note: 'User Agreement (Jan 2026) bans robots, scrapers and LLM-driven bots without eBay’s permission.', url: 'https://www.theregister.com/2026/01/22/ebay_updates_legalese_to_ban/', checked: '2026-12-05' } },
-  { id: 'argos', name: 'Argos', site: 'https://www.argos.co.uk', paths: ['/search/air-fryer/', '/product/1234567/'],
+  { id: 'argos', name: 'Argos', site: 'https://www.argos.co.uk', paths: ['/search/air-fryer/', '/product/1234567/'], recorded: { robots: 'unreachable', checked: '2026-12-18' }, neverRead: true,
     route: 'CJ affiliate network (waiting for Argos to accept NoLag)',
     terms: { verdict: 'forbids', note: 'Website for personal, non-commercial use; the Argos and Habitat terms (both run by Argos Limited) forbid scraping.', url: 'https://www.habitat.co.uk/terms-and-conditions', checked: '2026-12-05' } },
   { id: 'currys', name: 'Currys', site: 'https://www.currys.co.uk', paths: ['/search?q=air+fryer', '/products/example-10299058.html'],
     route: 'Not checked yet', terms: { verdict: 'unknown', note: 'Website terms not checked yet.', url: '', checked: null } },
-  { id: 'johnlewis', name: 'John Lewis', site: 'https://www.johnlewis.com', paths: ['/search?search-term=air+fryer'],
+  { id: 'johnlewis', name: 'John Lewis', site: 'https://www.johnlewis.com', paths: ['/search?search-term=air+fryer'], recorded: { robots: 'blocks', checked: '2026-12-18' }, neverRead: true,
     route: 'Not checked yet', terms: { verdict: 'unknown', note: 'Website terms not checked yet.', url: '', checked: null } },
-  { id: 'boots', name: 'Boots', site: 'https://www.boots.com', paths: ['/sitesearch?searchTerm=air+fryer'],
+  { id: 'boots', name: 'Boots', site: 'https://www.boots.com', paths: ['/sitesearch?searchTerm=air+fryer'], recorded: { robots: 'unreachable', checked: '2026-12-18' }, neverRead: true,
     route: 'Awin affiliate programme (Boots.com is on Awin)',
     terms: { verdict: 'unknown', note: 'Website terms not checked yet.', url: '', checked: null } },
 ];
@@ -82,6 +86,13 @@ export default {
   id: 'shop-permissions',
   async run({ cacheGet, cachePut }) {
     const shops = await Promise.all(SHOPS.map(async s => {
+      // Never read these sites with code (rule 1): report what was recorded, and say so.
+      if (s.neverRead) {
+        const robots = (s.recorded && s.recorded.robots) || 'unreachable';
+        const overall = robots === 'blocks' || s.terms.verdict === 'forbids' ? 'red' : 'amber';
+        return { id: s.id, name: s.name, site: s.site, robots, recorded: true, recordedOn: s.recorded && s.recorded.checked, robotsStatus: null,
+          paths: s.paths.map(p => ({ path: p, ok: robots !== 'blocks' })), robotsNotes: [], terms: s.terms, route: s.route, overall };
+      }
       const ck = 'robots|' + s.site;
       let got = await cacheGet(ck, 12 * 3600e3);
       if (!got) {
@@ -104,13 +115,15 @@ export default {
     // The weekly permission scan (api/engine/permscan.mjs) covers every shop the source finder knows; combine it with the checks above.
     const scan = mergeScan(await cacheGet('permscan|summary', SCAN_MAX_AGE), shops);
     return {
-      ok: shops.some(s => s.robots !== 'unreachable'), shops, scan,
+      ok: shops.some(s => s.recorded || s.robots !== 'unreachable'), shops, scan,
       summary: { found: scan ? scan.green.length : n('green'), green: n('green'), amber: n('amber'), red: n('red'), checked: shops.length,
-        shops: shops.map(s => `${s.id}:${s.overall}(robots ${s.robots}, terms ${s.terms.verdict})`).join('; '),
+        shops: shops.map(s => `${s.id}:${s.overall}(robots ${s.robots}${s.recorded ? ' as recorded' : ''}, terms ${s.terms.verdict})`).join('; '),
+        readLive: shops.filter(s => !s.recorded).length,
         ...(scan ? { scanChecked: scan.checked, scanGreen: scan.green.length, scanAmber: scan.amber, scanRed: scan.red, scanCorrected: scan.corrected.length,
           scanDate: scan.date, greenShops: scan.green.join(', ').slice(0, 400) } : { scanChecked: 0 }) },
       verdict: `Of ${shops.length} UK shops checked, ${n('green')} allow automated price reading, ${n('red')} forbid it and ${n('amber')} are not clear yet.` +
-        (shops.some(s => s.robots === 'unreachable') ? ` ${shops.filter(s => s.robots === 'unreachable').map(s => s.name).join(', ')} didn’t let the Sandbox read their robots.txt.` : '') +
+        (shops.some(s => !s.recorded && s.robots === 'unreachable') ? ` ${shops.filter(s => !s.recorded && s.robots === 'unreachable').map(s => s.name).join(', ')} didn’t let the Sandbox read their robots.txt.` : '') +
+        (shops.some(s => s.recorded) ? ` ${shops.filter(s => s.recorded).map(s => s.name).join(', ')}: NoLag never reads these sites with code, so this uses what was recorded on ${shops.find(s => s.recorded).recordedOn}.` : '') +
         (scan ? ` The weekly scan of ${scan.checked} shops (${scan.date}) found ${scan.green.length} whose robots.txt allows it and whose terms don’t mention it, ${scan.red} that forbid it and ${scan.amber} not clear` +
           (scan.corrected.length ? `, after correcting ${scan.corrected.join(', ')} with what the checks above found` : '') + '. “Terms don’t mention it” is not the same as permission.'
           : ' The weekly scan of all known shops hasn’t run in the last 8 days.'),
