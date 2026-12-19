@@ -16,6 +16,9 @@ ok(variantOf('Fashy 2L Hot Water Bottle with Knitted Cover', HWB) === null, 'a r
 ok(variantOf('Cosy Wool Slippers, Memory Foam', ['slippers']) === null, 'real slippers stay');
 // (b) stand-ins
 ok(variantOf('Electric Heat Pad for Back Pain, 6 Settings', HWB) === 'electric', 'an electric heat pad is caught (powered word first)');
+ok(variantOf('NUMARK Combogesic - Paracetamol + Ibuprofen 500mg/200mg - Pharmacy Size 48 TABS', ['paracetamol']) === 'with ibuprofen', 'paracetamol with ibuprofen is a combination, not plain paracetamol');
+ok(variantOf('Paracetamol and Ibuprofen tablets', ['paracetamol', 'ibuprofen']) === null, 'searched both medicines: the combination is the thing');
+ok(variantOf('Paracetamol 500mg Tablets x 16', ['paracetamol']) === null, 'plain paracetamol stays after the second-medicine rule');
 ok(variantOf('Lavender Wheat Bag Microwavable Heat Pack', HWB) === 'wheat bag', 'a wheat bag is not a hot water bottle');
 ok(variantOf('Heat Pack Hot Water Bottle Alternative', HWB) === null, 'a name that calls itself a hot water bottle is left to rule (a)');
 ok(variantOf('Wheat Bag', ['wheat', 'bag']) === null, 'searched wheat bag: a wheat bag is the thing');

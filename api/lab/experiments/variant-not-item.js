@@ -47,6 +47,7 @@ const STAND_IN = '(heat(?:ing)? pads?|heat packs?|wheat bags?|heat wraps?)';
 // the problem for are listed, so ordinary searches are untouched; like the rest, it would only move a result down.
 const COMPOUNDS = ['hot[\\s-]?water[\\s-]+bottles?'];
 const MEDS = /^(paracetamol|ibuprofen|aspirin|cetirizine|loratadine)$/;
+const OTHER_MEDS = ['paracetamol', 'ibuprofen', 'aspirin', 'cetirizine', 'loratadine'];
 // 17 Dec (10:40): widened. The first list only knew "cold and flu", so combos sold under other plain words would pass for paracetamol:
 // "cold + flu" / "cold/flu", "flu" or "cold relief" on its own, "sinus", "congestion", "cough", "all in one", "night" (night-time
 // tablets add a sleep aid) and "extra" (UK "Paracetamol Extra" tablets add caffeine). "Max strength" is NOT on the list: plain
@@ -93,6 +94,11 @@ export function variantOf(name, words) {
   if (key.some(k => MEDS.test(k)) && !searched(COMBO)) {
     const m = n.match(new RegExp(B + COMBO + E, 'u'));
     if (m && !(has(m[1], SYMPTOM) && singleStrength(n, key))) return m[1].replace(/\s*(?:&|\+|\/)\s*/, ' and ').replace(/[\s-]+/g, ' ');
+    // 19 Dec (19:40): the 19:17 "paracetamol" check moved Paracetamol Plus Extra down, but the result that would then lead was
+    // "NUMARK Combogesic - Paracetamol + Ibuprofen 500mg/200mg" (£8.95): two medicines, neither word on the combo list. So a
+    // name that also names a second plain medicine the shopper did not search is a combination too. Moves down, never out.
+    const other = OTHER_MEDS.find(o => !key.includes(o) && has(n, o));
+    if (other) return 'with ' + other;
   }
   return null;
 }
