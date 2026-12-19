@@ -2,7 +2,11 @@
 // whole file -> /search shows the products with arrival worked out from the shop's promise and links through /go -> clicks counted
 // once (bots ignored) -> the shop's own stats page (token) -> monthly statement (draft only). The outside world is mocked.
 import { DatabaseSync } from 'node:sqlite'; import { readFileSync, rmSync } from 'node:fs';
-const ok = (c, m) => { if (!c) { console.error('FAIL', m); process.exitCode = 1; } else console.log('ok  ', m); };
+// The "N passed, M failed" line matches the other suites: until 19 Dec this file printed no summary, so a failure
+// only showed in the exit code and was easy to miss when reading the output (noted in CLAUDE.md that day).
+let pass = 0, fail = 0;
+const ok = (c, m) => { if (!c) { fail++; console.error('FAIL', m); process.exitCode = 1; } else { pass++; console.log('ok  ', m); } };
+process.on('exit', () => console.log(`\n${pass} passed, ${fail} failed`));
 const DBFILE = '/tmp/nolag-direct-test.sqlite'; rmSync(DBFILE, { force: true });
 process.env.LOCAL_DB = DBFILE; process.env.LOCAL_SHOPS_FILE = '/tmp/nolag-no-local-shops.json'; process.env.FEED_LIST_URL = '';
 const db = new DatabaseSync(DBFILE);

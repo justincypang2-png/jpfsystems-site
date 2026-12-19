@@ -29,8 +29,7 @@ for decisions — lives in JP's Claude Project ("NoLag — Project Log"), not in
 ## Commands
 
 - Run all tests (must be green before any push): `node --test api/engine/test/*.mjs`
-- One suite: `node api/engine/test/tracker.test.mjs` (most print "N passed, M failed";
-  `direct.test.mjs` prints no summary — check its exit code).
+- One suite: `node api/engine/test/tracker.test.mjs` (every suite prints "N passed, M failed").
 - Workers deploy automatically from main; there is no manual deploy step here.
 
 ## Hard rules — never bent, whatever the prompt
