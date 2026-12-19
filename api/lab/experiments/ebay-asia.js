@@ -89,7 +89,13 @@ export const sameGeneration = (a, b, q) => { const ga = generation(a, q), gb = g
 // the UK offer it is paired with (the same line the lab already uses for "too cheap to be the product"), the pair now also needs a
 // shared brand word. 500g of matcha at £22 against £60 (37%) still pairs by weight alone.
 export const TOO_CHEAP_SHARE = 1 / 3;
-const believable = (o, u, q) => sameGeneration(o.name, u.name, q) && (o.total >= u.total * TOO_CHEAP_SHARE || sameBrand(o.name, u.name, q));
+// Scents are the brand (added 19 Dec after the 22:17 "perfume" trial): a FORMENT "Cotton Memory" perfume from abroad (£48.84) was
+// paired with a UK Marc Jacobs Daisy Dream 50ml (£97.68) by size alone, at exactly half the price so the too-cheap line didn't catch
+// it, and counted a £48.84 like-for-like saving. Two 50ml perfumes are different products unless the name matches, so perfume,
+// aftershave and cologne titles now always need a shared brand word. 500g of matcha and 90ml of sunscreen still pair by size alone.
+const SCENT = /perfume|parfum|fragrance|eau de|\bedp\b|\bedt\b|cologne|aftershave|body mist/;
+export const isScent = name => SCENT.test(String(name || '').toLowerCase());
+const believable = (o, u, q) => sameGeneration(o.name, u.name, q) && ((isScent(o.name) || isScent(u.name)) ? sameBrand(o.name, u.name, q) : (o.total >= u.total * TOO_CHEAP_SHARE || sameBrand(o.name, u.name, q)));
 export function sameSizePairs(abroad, uk, q = '') {
   const ukBySize = new Map(), ukByModel = new Map();
   for (const o of uk) {
