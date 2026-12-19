@@ -107,6 +107,12 @@ export function sameSizePairs(abroad, uk, q = '') {
   }).filter(Boolean).sort((a, b) => b.save - a.save);
 }
 
+// Name the pair (added 19 Dec after the 10:17 "lego" morning trial reported "£66.94 less for model 620R" with no way to tell from
+// the verdict whether the two listings were really the same set). The best like-for-like saving now names both listings and their
+// prices, so a wrong pairing can be spotted by eye in HQ and fixed, as with the "GTA6" and "4PIECE" pairings before.
+const short = (n, len = 45) => { const t = String(n || '').trim(); return t.length > len ? t.slice(0, len - 1).trimEnd() + '…' : t; };
+export const pairNames = p => `"${short(p.abroad.name)}" from abroad £${Number(p.abroad.total).toFixed(2)} against "${short(p.uk.name)}" in the UK £${Number(p.uk.total).toFixed(2)}`;
+
 // Worth the wait (added 6 Dec after hourly trials): savings of 38p (desk lamp) and 61p (USB-C cable) were counted as "cheaper",
 // but an overseas parcel takes a week or more and can be harder to return. A like-for-like saving only counts as worth it when it
 // is at least £3 AND at least 10% of the same-size UK price.
@@ -193,7 +199,7 @@ export default {
       },
       sameSize: { label: 'Same size, pack or model as a UK offer', paired: pairs.length, byModel: pairs.filter(p => p.by === 'model').length, cheaper: cheaperPairs.length, worthIt: worthPairs.length, sample: pairs.slice(0, 4) },
       summary: { found: worthLook.size, cheaperThanCheapestUK: allShown.length, todayShown: todayShown.length, newFound: all.length, todayFound: today.length, tooCheapToBeTheProduct: all.filter(o => !comparable(o)).length, ebayCalls: 2 + codes.length, sameSizePaired: pairs.length, sameModelPaired: pairs.filter(p => p.by === 'model').length, sameSizeCheaper: cheaperPairs.length,
-        bestSameSizeSave: cheaperPairs.length ? cheaperPairs[0].save : 0, sameSizeWorthIt: worthPairs.length, noUkPlug: noPlug, noUkTv: noTv },
+        bestSameSizeSave: cheaperPairs.length ? cheaperPairs[0].save : 0, bestPair: cheaperPairs.length ? pairNames(cheaperPairs[0]) : '', sameSizeWorthIt: worthPairs.length, noUkPlug: noPlug, noUkTv: noTv },
       verdict: `One search per country found ${allShown.length} overseas offer${allShown.length === 1 ? '' : 's'} cheaper than the cheapest UK eBay offer` +
         (from.length ? ` (from ${from.join(', ')})` : '') + `; today's worldwide search found ${todayShown.length}.` +
         (ukCheapest == null ? ' No UK eBay offer matched, so every overseas offer counts.' : '') +
@@ -201,7 +207,7 @@ export default {
         (noPlug ? ` ${noPlug} left out because the listing doesn't say it has a UK plug.` : '') +
         (noTv ? ` ${noTv} left out because the listing doesn't say it gets UK channels (Freeview or DVB-T2), so a TV from there may not work here.` : '') +
         (pairs.length ? ` Like for like, ${pairs.length} overseas offer${pairs.length === 1 ? '' : 's'} had a UK offer of the same size, pack or model number, and ${cheaperPairs.length} ${cheaperPairs.length === 1 ? 'was' : 'were'} cheaper` +
-          (cheaperPairs.length ? ` (best: £${cheaperPairs[0].save.toFixed(2)} less for ${cheaperPairs[0].size}).` : '.') +
+          (cheaperPairs.length ? ` (best: £${cheaperPairs[0].save.toFixed(2)} less for ${cheaperPairs[0].size}: ${pairNames(cheaperPairs[0])}).` : '.') +
           (cheaperPairs.length ? ` ${worthPairs.length} of those saved enough to be worth the overseas wait (at least £3 and 10%).` : '') : ' No overseas offer had a UK offer of the same size, pack or model number to compare with.') +
         (failed.length ? ` eBay didn't answer for ${failed.join(', ')}.` : ''),
     };
