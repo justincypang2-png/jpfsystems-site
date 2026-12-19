@@ -612,8 +612,13 @@ async function runChecks(env, ctx, app) {
       const n = k => Number(r[k]) || 0;
       // NoLag's own hidden test shop is read on every product run: if it goes stale, the product run itself has stopped.
       let stale = 0; try { const t = (await env.DB.prepare("SELECT feed_ok FROM direct_shops WHERE status = 'test' ORDER BY feed_ok DESC LIMIT 1").all()).results[0]; if (t) stale = t.feed_ok ? (Date.now() - Date.parse(t.feed_ok)) / 36e5 : 99; } catch {}
-      if (stale > 10) return { status: 'warn', detail: `The product run hasn’t read NoLag’s test shop for ${Math.round(stale)} hours: check the "Product feeds" workflow on GitHub` };
-      const detail = `${n('live')} live shop${n('live') === 1 ? '' : 's'} with ${n('products')} products; ${n('waiting')} application${n('waiting') === 1 ? '' : 's'} waiting for you`;
+      // Approved idea #14: GitHub skips most scheduled Product feeds runs (18 Dec: 5 runs instead of the 16 asked for, gaps of
+      // up to 5 hours in the day), so when the test shop is overdue the watchdog starts the run itself (needs GH_DISPATCH_TOKEN).
+      let kick = null;
+      if (feedsRunOverdue(stale, londonNow().h)) { try { kick = await startFeedsRun(env); } catch (e) { kick = { error: String((e && e.message) || e).slice(0, 80) }; } }
+      const kickNote = !kick ? '' : kick.started ? 'Started the Product feeds run on GitHub (its own schedule was skipped)' : kick.skipped ? '' : `Couldn’t start the Product feeds run: ${kick.error}`;
+      if (stale > 10) return { status: 'warn', detail: `The product run hasn’t read NoLag’s test shop for ${Math.round(stale)} hours: check the "Product feeds" workflow on GitHub` + (kickNote && !kick.started ? '. ' + kickNote : ''), fixed: kick && kick.started ? kickNote : undefined };
+      const detail = `${n('live')} live shop${n('live') === 1 ? '' : 's'} with ${n('products')} products; ${n('waiting')} application${n('waiting') === 1 ? '' : 's'} waiting for you` + (kickNote ? `; ${kickNote} (shop files last read ${Math.round(stale)} h ago)` : '');
       return n('failing') ? { status: 'warn', detail: detail + `; ${n('failing')} shop file${n('failing') === 1 ? '' : 's'} not read for over a day` } : { status: 'info', detail };
     }),
     // How often NoLag's core promise is missing: of the searches checked in the last 24 hours (every search with overseas
@@ -639,6 +644,27 @@ async function runChecks(env, ctx, app) {
     }),
   ]);
   return checks;
+}
+// Is a Product feeds run overdue? It is asked for hourly 07:47-21:47 UK time and nightly at 03:17, and each run reads NoLag's
+// test shop. In the day, over 3 hours without a read means GitHub skipped runs; at any hour, over 10 hours means something is wrong.
+export function feedsRunOverdue(staleHours, londonHour) {
+  if (!(staleHours > 0)) return false;
+  return staleHours > 10 || (londonHour >= 9 && londonHour < 23 && staleHours > 3);
+}
+// Start the "Product feeds" workflow through GitHub's official API. Does nothing without the GH_DISPATCH_TOKEN Worker secret
+// (JP creates it: a fine-grained token for this one repository with "Actions: read and write"). Never starts a second run while
+// one is queued or running, or within 90 minutes of the last one (if a fresh run didn't read the test shop, another won't help).
+const FEEDS_WORKFLOW = 'https://api.github.com/repos/justincypang2-png/jpfsystems-site/actions/workflows/product-feeds.yml';
+export async function startFeedsRun(env, now = Date.now()) {
+  if (!env.GH_DISPATCH_TOKEN) return null;
+  const headers = { Authorization: 'Bearer ' + env.GH_DISPATCH_TOKEN, Accept: 'application/vnd.github+json', 'X-GitHub-Api-Version': '2022-11-28', 'User-Agent': 'nolag-watchdog' };
+  const r = await fetch(FEEDS_WORKFLOW + '/runs?per_page=1', { headers });
+  if (!r.ok) return { error: `GitHub answered ${r.status} when asked for recent runs` };
+  const last = ((await r.json()).workflow_runs || [])[0];
+  if (last && last.status !== 'completed') return { skipped: 'a run is already ' + last.status };
+  if (last && now - Date.parse(last.created_at) < 90 * 60e3) return { skipped: 'the last run started under 90 minutes ago' };
+  const d = await fetch(FEEDS_WORKFLOW + '/dispatches', { method: 'POST', headers: { ...headers, 'Content-Type': 'application/json' }, body: JSON.stringify({ ref: 'main' }) });
+  return d.status === 204 ? { started: true } : { error: `GitHub answered ${d.status}` };
 }
 async function lastRunTime(env) {
   try { return ((await env.DB.prepare("SELECT MAX(ts) AS t FROM checks WHERE name != 'deep'").all()).results[0] || {}).t || null; } catch { return null; }
