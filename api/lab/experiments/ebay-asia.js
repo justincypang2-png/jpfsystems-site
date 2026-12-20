@@ -60,10 +60,10 @@ export function modelKeys(name) {
 // size now pairs only when both titles also share a brand-like word near the start (not the searched words or filler like "new").
 // Capacity and length (added 8 Dec after the 01:17 "kettle" trial): a 3L kettle from abroad was paired with a different 3L UK kettle
 // for a £4.93 "saving", like the 3m extension lead earlier. Litres and lengths (l, m, cm, mm) describe a device, not which product it
-// is, so they now also need a shared brand word. Weights, ml and pack counts (500g matcha, 90ml sunscreen, pack of 3) still pair alone.
+// is, so they now also need a shared brand word. Weights, ml and pack counts (500g matcha, pack of 3) still pair alone (sunscreen no longer does, see below).
 const SPEC_ONLY = /^\d+(?:\.\d+)?(w|mah|in|gb|tb|l|m|cm|mm)$/;
 export const specOnly = k => !!k && k.split(' ').every(x => SPEC_ONLY.test(x));
-const FILLER = new Set(['new', 'the', 'and', 'for', 'with', 'brand', 'original', 'genuine', 'official', 'free', 'fast', 'hot', 'sale', 'black', 'white', 'pink', 'blue', 'red', 'grey', 'gray', 'silver', 'gold', 'professional', 'pro', 'mini', 'portable', 'electric', 'wireless', 'plug', 'uk', 'eu', 'us', 'ship', 'shipping', 'post', 'delivery', 'stock', 'best', 'quality', 'high', 'power', 'powerful', 'smart', 'digital', 'household', 'home', 'travel', 'women', 'men', 'kids', 'large', 'small', 'wired', 'earphones', 'earphone', 'earbuds', 'earbud', 'headphones', 'headphone', 'headset', 'headsets', 'stereo', 'bass', 'ear', 'over', 'noise', 'cancelling', 'bluetooth', 'sports', 'sport', 'gaming', 'jack', 'aux', 'cable', 'lead', 'charger', 'adapter', 'universal', 'compatible', 'replacement', 'set', 'kit']);
+const FILLER = new Set(['new', 'the', 'and', 'for', 'with', 'brand', 'original', 'genuine', 'official', 'free', 'fast', 'hot', 'sale', 'black', 'white', 'pink', 'blue', 'red', 'grey', 'gray', 'silver', 'gold', 'professional', 'pro', 'mini', 'portable', 'electric', 'wireless', 'plug', 'uk', 'eu', 'us', 'ship', 'shipping', 'post', 'delivery', 'stock', 'best', 'quality', 'high', 'power', 'powerful', 'smart', 'digital', 'household', 'home', 'travel', 'women', 'men', 'kids', 'large', 'small', 'wired', 'earphones', 'earphone', 'earbuds', 'earbud', 'headphones', 'headphone', 'headset', 'headsets', 'stereo', 'bass', 'ear', 'over', 'noise', 'cancelling', 'bluetooth', 'sports', 'sport', 'gaming', 'jack', 'aux', 'cable', 'lead', 'charger', 'adapter', 'universal', 'compatible', 'replacement', 'set', 'kit', 'lotion', 'cream', 'milk', 'spray', 'gel', 'face', 'body', 'skin', 'care', 'ultra']);
 export function brandWords(name, q = '') {
   const skip = new Set(String(q).toLowerCase().split(/[^a-z]+/).filter(Boolean).flatMap(w => [w, w.replace(/s$/, ''), w + 's']));
   return String(name || '').toLowerCase().split(/[^a-z0-9]+/).filter(Boolean).slice(0, 4).filter(w => /^[a-z]{3,}$/.test(w) && !FILLER.has(w) && !skip.has(w));
@@ -96,7 +96,12 @@ export const TOO_CHEAP_SHARE = 1 / 3;
 // paired with a UK Marc Jacobs Daisy Dream 50ml (£97.68) by size alone, at exactly half the price so the too-cheap line didn't catch
 // it, and counted a £48.84 like-for-like saving. Two 50ml perfumes are different products unless the name matches, so perfume,
 // aftershave and cologne titles now always need a shared brand word. 500g of matcha and 90ml of sunscreen still pair by size alone.
-const SCENT = /perfume|parfum|fragrance|eau de|\bedp\b|\bedt\b|cologne|aftershave|body mist/;
+// Skincare and make-up too (added 20 Dec after the 09:17 "sunscreen" morning trial): an unbranded "Sport Sunscreen Lotion Cream
+// SPF 110" from abroad (£9.46) was paired with a UK La Roche-Posay Anthelios SPF 100 (£24.54) because both were 90ml, at 39% of
+// the price so the too-cheap line didn't catch it, and counted a £15.08 like-for-like saving. As with perfume, two 90ml sunscreens
+// are different products unless the brand matches, so sunscreen, SPF, serum, moisturiser, foundation and similar titles now need a
+// shared brand word. Words like "lotion" and "cream" are filler, so two unbranded lotions don't count as the same brand.
+const SCENT = /perfume|parfum|fragrance|eau de|\bedp\b|\bedt\b|cologne|aftershave|body mist|sunscreen|sun cream|suncream|sunblock|\bspf\s?\d|serum|moisturi[sz]er|foundation|concealer|mascara|lipstick|retinol|hyaluronic|niacinamide|cleanser|toner\b/;
 export const isScent = name => SCENT.test(String(name || '').toLowerCase());
 const believable = (o, u, q) => sameGeneration(o.name, u.name, q) && ((isScent(o.name) || isScent(u.name)) ? sameBrand(o.name, u.name, q) : (o.total >= u.total * TOO_CHEAP_SHARE || sameBrand(o.name, u.name, q)));
 export function sameSizePairs(abroad, uk, q = '') {
