@@ -42,7 +42,10 @@ export function sizeKey(name) {
 // Game and console names (added 11 Dec after the 06:17 "ps5 controller" trial): "GTA6" was read as a model number and paired two
 // different controllers (a game-themed one and a bundle) for a £56.12 "saving". Names of games and consoles (GTA6, FC25, FIFA23,
 // NBA2K25, COD, PS4/PS5, Xbox, Switch 2) say what a product goes with, not which product it is.
-const SPEC = [/^(gta|fc|fifa|nba2k|madden|mw|bo|cod|ps|xbox|switch|wii|ds|ff|re|mk|sf)\d{1,2}$/, /^(bt|v|ipx?|usb|wifi|type|gen|ddr|pcie|hdmi|qi|cat|rgb|ver)\d/, /^\d+(k|p|g|hz|th|nd|rd|st|x|in1|mp|hrs?|h|mins?|ft|v|a|w|db|mm|cm|m|kg|ml|l|gb|tb|mah|pcs|pack|gbps|mbps|kbps|ghz|mhz|khz|fps|nits?|rpm|lm|kw|wh|ah|awg|pieces?|pc|pairs?|sets?|packs?|pk|count|ct|layers?|ply|seaters?|oz|tiers?|colou?rs|sheets|tablets|capsules)$/, /^(19|20)\d\d$/];
+// Resolutions and dimensions (added 20 Dec after the 01:17 "monitor" trial): "1920X1080" was read as a model number and paired a
+// £30.23 DVI switch from abroad with a £60.98 UK 24" monitor, counting a £30.75 "saving" worth the wait. Screen resolutions and
+// measurements (1920x1080, 2560x1440p, 60x90cm, 10x10x5, and screen sizes like 24in) describe a size, not which product it is.
+const SPEC = [/^\d+x\d+(x\d+)?(p|i|cm|mm|m|in|ft)?$/, /^(gta|fc|fifa|nba2k|madden|mw|bo|cod|ps|xbox|switch|wii|ds|ff|re|mk|sf)\d{1,2}$/, /^(bt|v|ipx?|usb|wifi|type|gen|ddr|pcie|hdmi|qi|cat|rgb|ver)\d/, /^\d+(k|p|g|hz|th|nd|rd|st|x|in1|mp|hrs?|h|mins?|ft|v|a|w|db|mm|cm|m|in|inch|inches|kg|ml|l|gb|tb|mah|pcs|pack|gbps|mbps|kbps|ghz|mhz|khz|fps|nits?|rpm|lm|kw|wh|ah|awg|pieces?|pc|pairs?|sets?|packs?|pk|count|ct|layers?|ply|seaters?|oz|tiers?|colou?rs|sheets|tablets|capsules)$/, /^(19|20)\d\d$/];
 export function modelKeys(name) {
   const out = new Set();
   for (const t of String(name || '').toLowerCase().split(/[^a-z0-9-]+/)) {
