@@ -1,7 +1,7 @@
 # Sandbox research: may NoLag read each known shop's product pages automatically? Reads only robots.txt, the home page and the
 # shop's terms of use for every shop in the source finder's list, and saves the answer for HQ (lab_cache 'permscan|...').
 # It never opens product, search or price pages, and never tries to get round a site that turns bots away.
-# Run it by hand from the Actions tab, or it runs every Monday morning to catch changed terms.
+# Run it by hand from the Actions tab, or it runs daily to catch changed terms and answer new candidates.
 name: Permission scan
 on:
   workflow_dispatch: {}
@@ -13,7 +13,10 @@ concurrency:
 jobs:
   scan:
     runs-on: ubuntu-latest
-    timeout-minutes: 30
+    # The scan's time grows with the shop list (about 21 min on 14 Dec, 29.6 min on 19 Dec at ~1,400 shops), and the
+    # 10:52 scheduled run on 19 Dec hit the old 30-minute limit and was killed ("cancelled"). 90 minutes covers the
+    # list roughly tripling; if a run ever nears this, speed the scan up (more workers in permscan.mjs) instead.
+    timeout-minutes: 90
     steps:
       - uses: actions/checkout@v4
       - uses: actions/setup-node@v4
