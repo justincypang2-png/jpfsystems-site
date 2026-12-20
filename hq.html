@@ -385,9 +385,9 @@ async function drawMachines(){
   try{
     const j=await (await fetch(API+'/modules',{cache:'no-store'})).json();
     const ago=m=>m==null?'never yet':m<2?'just now':m<60?m+' min ago':m<2880?Math.round(m/60)+' h ago':Math.round(m/1440)+' days ago';
-    const dot={ok:'ok',late:'warn',overdue:'bad',never:'bad'};
+    const dot={ok:'ok',late:'warn',overdue:'bad',never:'bad',failed:'bad'};
     $('machines').innerHTML=`<table class="stack"><thead><tr><th>Machine</th><th>Runs on</th><th>Last mark</th></tr></thead><tbody>${
-      j.modules.map(m=>`<tr><td data-l="Machine"><span class="st ${dot[m.status]||''}">${m.status==='ok'?'OK':m.status==='late'?'Late':m.status==='overdue'?'Overdue':'Never'}</span> ${esc(m.name)}${m.made?`<br><span class="cap">${esc(m.made)}</span>`:''}</td><td data-l="Runs on">${esc(m.where)}</td><td data-l="Last mark">${esc(ago(m.ageMin))}</td></tr>`).join('')
+      j.modules.map(m=>`<tr><td data-l="Machine"><span class="st ${dot[m.status]||''}">${m.status==='ok'?'OK':m.status==='late'?'Late':m.status==='overdue'?'Overdue':m.status==='failed'?'Failed':'Never'}</span> ${esc(m.name)}${m.made?`<br><span class="cap">${esc(m.made)}</span>`:''}</td><td data-l="Runs on">${esc(m.where)}</td><td data-l="Last mark">${esc(ago(m.ageMin))}</td></tr>`).join('')
     }</tbody></table>`;
   }catch(e){ $('machines').innerHTML='<p class="empty">Couldn’t load (the engine didn’t answer).</p>'; }
 }

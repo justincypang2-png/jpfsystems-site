@@ -463,6 +463,14 @@ const app = {
       if (ex) byId.rnd.made = `${ex.r || 0} waiting for your Approve, ${ex.t || 0} in work, ${ex.i || 0} ideas queued`;
       const su = await row("SELECT (SELECT COUNT(*) FROM suppliers) AS n, COUNT(*) AS ch, COUNT(DISTINCT supplier) AS s FROM supplier_changes WHERE ts >= datetime('now', '-1 day')");
       if (su) byId.suppliers.made = su.ch ? `last 24h: ${su.ch} facts updated on ${su.s} supplier${su.s === 1 ? '' : 's'} (${su.n} listed)` : `${su.n} suppliers listed; nothing new in 24h`;
+      // Approved idea #17: a permission scan that crashed or was killed shows as Failed the same morning, not only once the
+      // summary is a day old (16 Dec: the 01:22 and 03:14 scans crashed and nothing flagged it; 19 Dec 10:52: killed at 30 min).
+      // Reads the repository's public run list, no key; if GitHub doesn't answer, the line just keeps its age-based status.
+      try {
+        const gr = await fetch(PERMSCAN_RUNS, { headers: { Accept: 'application/vnd.github+json', 'User-Agent': 'nolag-modules' } });
+        if (gr.ok) { const p = permscanRunProblem(((await gr.json()).workflow_runs || [])[0], byId.permscan.t);
+          if (p) { byId.permscan.status = 'failed'; byId.permscan.made = p + (byId.permscan.made ? ' · last good scan: ' + byId.permscan.made : ''); } }
+      } catch {}
       return reply({ ts: new Date(now).toISOString(), note: 'Times show when each machine last left a mark in the database. On a day when the free plan refuses saves, machines run but cannot leave marks, so they read late until midnight.', modules: mods });
     }
 
@@ -665,6 +673,16 @@ export async function startFeedsRun(env, now = Date.now()) {
   if (last && now - Date.parse(last.created_at) < 90 * 60e3) return { skipped: 'the last run started under 90 minutes ago' };
   const d = await fetch(FEEDS_WORKFLOW + '/dispatches', { method: 'POST', headers: { ...headers, 'Content-Type': 'application/json' }, body: JSON.stringify({ ref: 'main' }) });
   return d.status === 204 ? { started: true } : { error: `GitHub answered ${d.status}` };
+}
+// Did the newest permission scan fail after the last good one? Returns a plain sentence for HQ, or null when all is well.
+// A run that is still going, or a failure older than the last saved summary (a later run already fixed it), is not a problem.
+const PERMSCAN_RUNS = 'https://api.github.com/repos/justincypang2-png/jpfsystems-site/actions/workflows/permission-scan.yml/runs?per_page=1';
+export function permscanRunProblem(run, summaryTs) {
+  if (!run || run.status !== 'completed' || run.conclusion === 'success' || run.conclusion === 'skipped') return null;
+  const at = run.run_started_at || run.created_at;
+  if (summaryTs && Date.parse(summaryTs) >= Date.parse(at)) return null;
+  const why = { failure: 'crashed', cancelled: 'was stopped (often the time limit)', timed_out: 'ran out of time' }[run.conclusion] || 'ended with "' + run.conclusion + '"';
+  return `The scan that started ${String(at).slice(0, 16).replace('T', ' ')} UTC ${why}; see Permission scan in GitHub's Actions tab`;
 }
 async function lastRunTime(env) {
   try { return ((await env.DB.prepare("SELECT MAX(ts) AS t FROM checks WHERE name != 'deep'").all()).results[0] || {}).t || null; } catch { return null; }
