@@ -103,7 +103,20 @@ export const TOO_CHEAP_SHARE = 1 / 3;
 // shared brand word. Words like "lotion" and "cream" are filler, so two unbranded lotions don't count as the same brand.
 const SCENT = /perfume|parfum|fragrance|eau de|\bedp\b|\bedt\b|cologne|aftershave|body mist|sunscreen|sun cream|suncream|sunblock|\bspf\s?\d|serum|moisturi[sz]er|foundation|concealer|mascara|lipstick|retinol|hyaluronic|niacinamide|cleanser|toner\b/;
 export const isScent = name => SCENT.test(String(name || '').toLowerCase());
+// Counts need a shared thing (added 20 Dec after the 11:17 "advent calendar" trial): "24Pcs Christmas Advent Calendar Bags" from
+// abroad (£11.83) was paired with a UK "24PCS/Set Pokemon Blind Box Advent Calendar" (£11.99) because both said 24pcs. A count says
+// how many, not what they are: 24 empty bags and 24 Pokemon toys are different products. When the only size in common is a count
+// (pcs, pack, sheets, tablets, capsules), the two titles must also share at least one word beyond the search and filler words
+// (Duracell, Pokemon, bags). Weights and ml (500g matcha) still pair alone.
+const COUNT_ONLY = /^\d+(?:\.\d+)?(pcs|pack|sheets|tablets|capsules)$/;
+export const countOnly = k => !!k && k.split(' ').every(x => COUNT_ONLY.test(x));
+export function contentWords(name, q = '') {
+  const skip = new Set(String(q).toLowerCase().split(/[^a-z]+/).filter(Boolean).flatMap(w => [w, w.replace(/s$/, ''), w + 's']));
+  return String(name || '').toLowerCase().split(/[^a-z0-9]+/).filter(w => /^[a-z]{3,}$/.test(w) && !FILLER.has(w) && !skip.has(w)).map(w => w.replace(/s$/, ''));
+}
+export const shareWord = (a, b, q) => { const bw = new Set(contentWords(b, q)); return contentWords(a, q).some(w => bw.has(w)); };
 const believable = (o, u, q) => sameGeneration(o.name, u.name, q) && ((isScent(o.name) || isScent(u.name)) ? sameBrand(o.name, u.name, q) : (o.total >= u.total * TOO_CHEAP_SHARE || sameBrand(o.name, u.name, q)));
+const believableCount = (o, u, q) => believable(o, u, q) && shareWord(o.name, u.name, q);
 export function sameSizePairs(abroad, uk, q = '') {
   const ukBySize = new Map(), ukByModel = new Map();
   for (const o of uk) {
@@ -114,7 +127,7 @@ export function sameSizePairs(abroad, uk, q = '') {
   const pair = (o, u, label, by) => ({ size: label, by, abroad: o, uk: u, save: Math.round((u.total - o.total) * 100) / 100 });
   return abroad.map(o => {
     const k = sizeKey(o.name);
-    const u = k && ukBySize.has(k) && (specOnly(k) ? ukBySize.get(k).find(x => sameBrand(o.name, x.name, q) && sameGeneration(o.name, x.name, q)) : ukBySize.get(k).find(x => believable(o, x, q)));
+    const u = k && ukBySize.has(k) && (specOnly(k) ? ukBySize.get(k).find(x => sameBrand(o.name, x.name, q) && sameGeneration(o.name, x.name, q)) : countOnly(k) ? ukBySize.get(k).find(x => believableCount(o, x, q)) : ukBySize.get(k).find(x => believable(o, x, q)));
     if (u) return pair(o, u, k, 'size');
     for (const m of modelKeys(o.name)) {
       const um = ukByModel.get(m), uk = um && sizeKey(um.name);
