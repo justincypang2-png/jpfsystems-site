@@ -136,9 +136,16 @@ const app = {
       try {
         rows = await find(words.map(term).join(' AND '));
         // Wordy searches ("hdmi cable 2m"): if nothing has every word, accept products with most of them.
+        // In a short search (2-3 words) the last word that isn't a measurement is the thing itself ("hot water
+        // bottle" → bottle, "hdmi cable 2m" → cable), and it must still be in the name: every hourly live check on
+        // 20 Dec listed "tado° Wireless Smart Thermostat with Hot Water Control Starter Kit V3+" (£156.17) 3rd of 11
+        // for "hot water bottle" — "hot" + "water" made 2 of 3 words, and no feed sells a real hot water bottle to
+        // outrank it. Longer searches ("apple airpods pro 2nd gen white") end in qualifiers, so they keep the plain
+        // most-words rule (engine.test.mjs).
         if (!rows.length && words.length > 1) {
           const need = Math.ceil(words.length / 2);
-          rows = (await find(words.map(term).join(' OR '))).filter(r => words.filter(w => has(r.name.toLowerCase(), w)).length >= need);
+          const head = words.length <= 3 ? [...words].reverse().find(w => !/\d/.test(w)) || words[words.length - 1] : null;
+          rows = (await find(words.map(term).join(' OR '))).filter(r => { const n = r.name.toLowerCase(); return (!head || has(n, head)) && words.filter(w => has(n, w)).length >= need; });
         }
       } catch { rows = []; feedErr = 'product tables not created yet'; } // tables not filled yet
       const isLocal = r => String(r.id).startsWith('local:');

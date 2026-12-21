@@ -120,6 +120,17 @@ add('aw:hw1', 'Printer Shop', 'Epson 106 Ink bottle yellow 5K pages 3400 Photos 
 add('aw:hw2', 'Flask Shop', 'Insulated water bottle 500ml steel', 11, 'tomorrow');
 P = (await search('hot water bottle')).products;
 ok(P.length === 1 && P[0].price === 11, '"hot water bottle" with nothing exact in the feeds: the water bottle (2 of 3 words) shows, the Epson ink refill ("Photos" is not "hot") does not (got ' + P.map(p => p.name).join('; ') + ')');
+// ---------- E3. the most-words fallback must still contain the thing itself ----------
+// Every hourly live check on 20 Dec (lab_runs, variant-not-item) listed "tado° Wireless Smart Thermostat with Hot Water
+// Control Starter Kit V3+" (£156.17) 3rd of 11 for "hot water bottle": "hot" + "water" made 2 of 3 words, and no feed
+// sells a real hot water bottle to outrank it. The fallback now also requires the query's last word that isn't a
+// measurement ("hot water bottle" → bottle, "garden hose 30m" → hose), so a thermostat never passes for a bottle.
+add('aw:hw3', 'Heating Shop', 'tado Wireless Smart Thermostat with Hot Water Control Starter Kit V3+', 156.17, 'tomorrow');
+P = (await search('hot water bottle')).products;
+ok(P.length === 1 && P[0].price === 11, '"hot water bottle": the thermostat with "hot water control" (2 of 3 words but no bottle) is dropped, the water bottle stays (got ' + P.map(p => p.name).join('; ') + ')');
+P = (await search('garden hose 30m')).products;
+ok(P.length === 1 && P[0].price === 19, 'the "garden hose 30m" exact match still shows: a trailing measurement is not the head word');
+
 // The same rule for live listings, which must have every word: "Swatch" is not a watch match.
 EBAY['watch'] = [['Swatch bracelet 20mm silver', 1], ['Casio watch silver F-91W', 1]];
 P = (await search('watch', KEYS)).products;
