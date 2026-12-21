@@ -99,6 +99,12 @@ ok(partOf('Battery for Makita drill', ['drill']) === 'battery', 'a drill battery
 ok(partOf('Mens PU Leather Belts With Buckle - 100% Genuine Full Grain For Jeans Trousers', ['jeans']) === 'clothing accessory', 'a leather belt for jeans still moves down, labelled as a clothing accessory (22:17 trial, 17 Dec)');
 ok(partOf('Replacement Drive Belt for Henry Vacuum Cleaner', ['vacuum', 'cleaner']) === 'belt', 'a vacuum drive belt is still a part');
 ok(partOf('Levi\'s 501 Original Fit Mens Jeans', ['jeans']) === null, 'real jeans are untouched');
+// 06:17 morning trial, 21 Dec, "air fryer": an LCD display is a feature of the appliance, an LCD screen for a phone is a part
+ok(partOf('2400W 6L Air Fryer LCD Digital Display Touch Control 6 Programmes Black/Silver', ['air', 'fryer']) === null, 'an air fryer with an LCD display stays (real 06:17 name)');
+ok(partOf('Maile Infrared Forehead Thermometer LCD Display Certified', ['thermometer']) === null, 'a thermometer with an LCD display stays (real tracked name)');
+ok(partOf('Screen Digitizer For Samsung Tab S7 11Inch T870 T875 Lcd Display Black', ['samsung', 'tab']) !== null, 'an LCD screen for a tablet is still a part (real tracked name)');
+ok(partOf('Laptop LCD Display Replacement 15.6', L) === 'lcd', 'a replacement laptop LCD display is still a part');
+ok(partOf('Laptop LCD Panel 15.6 FHD', L) === 'lcd', 'a laptop LCD panel is still a part');
 ok(PROBES.includes('printer ink'),'the ink fix of 15 Dec is re-checked by a probe');
 ok(!PROBES.includes('cordless drill') && !PROBES.includes('smoke alarm'), 'probes with no NoLag Direct results were replaced');
 ok(EXPERIMENTS['parts-not-products'] === exp, 'the lab lists the experiment');

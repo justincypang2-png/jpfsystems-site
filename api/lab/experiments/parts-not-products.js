@@ -68,7 +68,16 @@ export function partOf(name, words) {
   // says "power bank" or calls it an external or portable battery.
   const powerBank = /(?<![\p{L}\p{N}])(power ?banks?|(external|portable)\s+batter(y|ies))(?![\p{L}\p{N}])/u.test(n);
   const isPowerBank = word => powerBank && /^batter(y|ies)$/.test(word);
-  const ok = (word, end) => !searched(word) && !isTheThing(word) && !isPowerBank(word) && !NOT_A_PART_AFTER.test(n.slice(end));
+  // Added in the 06:35 R&D run, 21 Dec: the 06:17 "air fryer" morning trial flagged "2400W 6L Air Fryer LCD Digital Display Touch
+  // Control 6 Programmes Black/Silver" as an "lcd" part by rule (a) ("Fryer LCD"). It is an air fryer with a display. A check of
+  // tracked_products names that run found the same pattern on finished products ("Maile Infrared Forehead Thermometer LCD Display
+  // Certified", "Sony XDR-S41D Portable DAB/DAB+ Wireless Radio with LCD Display"), while the real LCD parts all said "for", a
+  // digitiser, "replacement" or "service pack" ("Screen For Samsung SM-X115 ... LCD Display / Screen + Touch", "Screen Digitizer For
+  // Samsung Tab S7 ... Lcd Display Black"). So "LCD" straight before "display" or "digital" describes a feature, unless the name
+  // has one of those part signs anywhere.
+  const lcdFeature = (word, end) => /^lcd$/.test(word) && /^\s+(digital|display)(?![\p{L}\p{N}])/u.test(n.slice(end))
+    && !/(?<![\p{L}\p{N}])(for|replacement|compatible|fits?|digiti[sz]ers?|assembly|service pack|refurbished)(?![\p{L}\p{N}])/u.test(n);
+  const ok = (word, end) => !searched(word) && !isTheThing(word) && !isPowerBank(word) && !lcdFeature(word, end) && !NOT_A_PART_AFTER.test(n.slice(end));
   // Added in the 22:35 R&D run, 17 Dec: the 22:17 "jeans" trial flagged "Mens PU Leather Belts With Buckle - 100% Genuine Full
   // Grain For Jeans Trousers" (£6.96 and £7.31, 3 listings) as "belts" by rule (b). Moving a belt below jeans is right (it isn't
   // jeans), but it is something you wear with them, not a spare part like a vacuum or printer belt, so the label says so.
