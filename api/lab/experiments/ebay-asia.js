@@ -79,14 +79,21 @@ export const sameBrand = (a, b, q) => { const bw = new Set(brandWords(b, q)); re
 // One trailing letter (added 19 Dec after the 20:17 "iphone" trial): "iPhone 16e" was not read as a generation at all, because the
 // "e" stuck to the number, so an iPhone 12 mini from abroad (£238.79) was paired with a UK iPhone 16e (£449.99) by storage alone and
 // counted as a £211.20 like-for-like saving. A single letter straight after the number now belongs to it (16e, 5c, 9t).
+// Edition with no number (added 22 Dec after the 02:17 "iphone" trial): "iPhone SE 3rd Gen (2022)" has no number straight after
+// "iPhone", so it had no generation at all and was paired with a UK "iPhone 13 mini" by brand and storage (256GB) alone, counting a
+// £23.40 like-for-like saving. An edition word straight after the searched word (iPhone SE, Galaxy FE) is now the generation, with
+// its "3rd gen" if given, so an SE pairs only with an SE (and a 3rd-gen SE only with a 3rd-gen or undated SE).
 const EDITION = new Set(['pro', 'max', 'plus', 'ultra', 'mini', 'lite', 'se', 'fe']);
 export function generation(name, q = '') {
   const n = String(name || '').toLowerCase(), words = String(q).toLowerCase().split(/[^a-z0-9]+/).filter(w => w.length >= 2);
+  const ed = [...EDITION].join('|');
   for (const w0 of words) {
     const w = w0.replace(/\d+$/, '');
     if (!/^[a-z]{2,}$/.test(w)) continue;
-    const m = n.match(new RegExp('\\b' + w + '\\s?([a-z]?\\d{1,3}[a-z]?)\\b((?:\\s(?:' + [...EDITION].join('|') + '))*)'));
+    const m = n.match(new RegExp('\\b' + w + '\\s?([a-z]?\\d{1,3}[a-z]?)\\b((?:\\s(?:' + ed + '))*)'));
     if (m) return (m[1] + m[2].replace(/\s+/g, ' ')).trim();
+    const e = n.match(new RegExp('\\b' + w + '\\s((?:' + ed + ')(?:\\s(?:' + ed + '))*)\\b(?:\\s\\(?(\\d)(?:st|nd|rd|th)\\s?gen)?'));
+    if (e) return (e[1].replace(/\s+/g, ' ') + (e[2] ? ' ' + e[2] : '')).trim();
   }
   return '';
 }
