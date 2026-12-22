@@ -105,6 +105,9 @@ ok(partOf('Maile Infrared Forehead Thermometer LCD Display Certified', ['thermom
 ok(partOf('Screen Digitizer For Samsung Tab S7 11Inch T870 T875 Lcd Display Black', ['samsung', 'tab']) !== null, 'an LCD screen for a tablet is still a part (real tracked name)');
 ok(partOf('Laptop LCD Display Replacement 15.6', L) === 'lcd', 'a replacement laptop LCD display is still a part');
 ok(partOf('Laptop LCD Panel 15.6 FHD', L) === 'lcd', 'a laptop LCD panel is still a part');
+// 00:17 "laptop" trial, 22 Dec: the one live result the engine showed as a real thing that reads as a part — £1.19 screen
+// adhesive strips among laptops. The rule caught it (rule a, "Laptop LCD"); this keeps it caught.
+ok(partOf('Laptop LCD Screen Adhesive Strips Double-Sided Easy Pull Tape 10Pcs Universal', L) === 'lcd', 'screen adhesive strips are a part, not a laptop (real 00:17 live name, 22 Dec)');
 ok(PROBES.includes('printer ink'),'the ink fix of 15 Dec is re-checked by a probe');
 ok(!PROBES.includes('cordless drill') && !PROBES.includes('smoke alarm'), 'probes with no NoLag Direct results were replaced');
 ok(EXPERIMENTS['parts-not-products'] === exp, 'the lab lists the experiment');
