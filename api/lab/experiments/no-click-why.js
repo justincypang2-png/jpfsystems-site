@@ -218,7 +218,17 @@ export default {
     const list = buildList(searches, clicks);
     // Searches that found nothing are on the list too: "why" is then whether anything matches now.
     const todo = [...list.noClick, ...list.nothingFound];
-    if (!todo.length) return { ok: true, summary: { found: 0, onList: 0 }, verdict: 'Every search in the last 7 days led to a click, or there were none, so there was nothing to check.' };
+    // An empty list has two very different causes, and from 15 Dec the old single sentence ("led to a click, or there were none")
+    // hid which: the events table holds no shopper search at all after 14 Dec (read in the 04:35 R&D run, 22 Dec), so the hourly
+    // trials since then said nothing about clicks. Now the verdict says plainly which it is, with the day of the last search.
+    if (!todo.length) {
+      if (searches.length) return { ok: true, summary: { found: 0, onList: 0, searches: searches.length }, verdict: `${searches.length === 1 ? "The only search" : `All ${searches.length} searches`} in the last 7 days led to a click, so there was nothing to check.` };
+      let last = null;
+      try { last = ((await env.DB.prepare("SELECT max(ts) AS ts FROM events WHERE type = 'search'").all()).results || [])[0]?.ts || null; } catch { last = null; }
+      const when = last && !isNaN(Date.parse(last)) ? new Date(last).toLocaleDateString('en-GB', { day: 'numeric', month: 'short', timeZone: 'Europe/London' }) : null;
+      return { ok: true, summary: { found: 0, onList: 0, searches: 0, lastSearch: last },
+        verdict: `No shopper searched NoLag in the last 7 days${when ? ` (the last search was on ${when})` : ''}, so there was nothing to check.` };
+    }
     let recent = [];
     try { recent = (await env.DB.prepare("SELECT ts, summary FROM lab_runs WHERE experiment = 'no-click-why' AND ts >= ?").bind(new Date(at.getTime() - DAY_MS).toISOString()).all()).results || []; } catch { recent = []; }
     const pick = pickNext(todo, recent, at);

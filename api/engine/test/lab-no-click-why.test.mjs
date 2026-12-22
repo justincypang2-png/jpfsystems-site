@@ -74,6 +74,15 @@ const ev = (type, q, results) => db.prepare('INSERT INTO events (ts, type, typed
 const env = { DB: D1 };
 let r = await exp.run({ env, live: async () => ({ products: [] }) });
 ok(r.ok && r.summary.onList === 0 && /nothing to check/.test(r.verdict), 'empty log: nothing to check, and the live search is not called');
+ok(/^No shopper searched NoLag in the last 7 days, so/.test(r.verdict) && r.summary.searches === 0, 'empty log: says plainly nobody searched, not "led to a click" — ' + r.verdict);
+// 22 Dec (04:35 R&D run): the last shopper search was on 14 Dec, so the verdict should name that day.
+db.prepare('INSERT INTO events (ts, type, typed, understood, results) VALUES (?, ?, ?, ?, ?)').run(ago(24 * 9), 'search', 'old', 'old', 3);
+r = await exp.run({ env, live: async () => ({ products: [] }) });
+ok(/the last search was on \d+ [A-Z][a-z]{2}\)/.test(r.verdict) && r.summary.lastSearch, 'an old search outside the week: the verdict names its day — ' + r.verdict);
+db.prepare('INSERT INTO events (ts, type, typed, understood, results) VALUES (?, ?, ?, ?, ?), (?, ?, ?, ?, ?)').run(ago(3), 'search', 'toaster', 'toaster', 4, ago(3), 'click', 'toaster', 'toaster', null);
+r = await exp.run({ env, live: async () => ({ products: [] }) });
+ok(/^The only search in the last 7 days led to a click/.test(r.verdict), 'every search clicked: says so with the count — ' + r.verdict);
+db.exec("DELETE FROM events");
 ev('search', 'PS5 DualSense controller', 2); ev('search', 'ps5 dualsense  controller', 1); ev('search', 'kettle', 6); ev('click', 'kettle', null);
 let asked = [];
 const live = async path => { asked.push(path); return { products: [P('Sony PS5 DualSense Wireless Controller', 54.99, 'tomorrow'), P('PS5 Controller Charging Dock', 19.99, 'today')] }; };
