@@ -125,7 +125,15 @@ export function contentWords(name, q = '') {
   const skip = new Set(String(q).toLowerCase().split(/[^a-z]+/).filter(Boolean).flatMap(w => [w, w.replace(/s$/, ''), w + 's']));
   return String(name || '').toLowerCase().split(/[^a-z0-9]+/).filter(w => /^[a-z]{3,}$/.test(w) && !FILLER.has(w) && !skip.has(w)).map(w => w.replace(/s$/, ''));
 }
-export const shareWord = (a, b, q) => { const bw = new Set(contentWords(b, q)); return contentWords(a, q).some(w => bw.has(w)); };
+// Occasion words don't say what it is (added 22 Dec after the 17:17 "advent calendar" trial): the same two listings, empty "24Pcs
+// Christmas Advent Calendar Bags 24 Day" (£11.83 from abroad) and a UK "24PCS/Set Pokemon Blind Box Advent Calendar" (£11.99), paired
+// again, because both titles also said an occasion word (the bags' visible title has "Christmas" and "Day"; the UK title is cut off in
+// the verdict, so which word it shared is unknown). Christmas, gift, countdown and similar words say when or why you'd buy it, not
+// what it is, so for a count they no longer count as a shared word. Duracell AA 12pcs still pairs with Duracell Plus AA 12pcs.
+const OCCASION = new Set(['christmas', 'xmas', 'festive', 'holiday', 'seasonal', 'easter', 'halloween', 'valentine', 'birthday', 'party', 'gift', 'present', 'stocking', 'filler', 'countdown', 'day', 'daily', 'surprise', 'decoration', 'decor', 'novelty', 'fun', 'cute', 'girl', 'boy', 'children', 'adult', 'year', 'old', 'idea']);
+// contentWords drops a final s (bags -> bag), which also turns christmas into christma, so check both spellings.
+const occasion = w => OCCASION.has(w) || OCCASION.has(w + 's');
+export const shareWord = (a, b, q) => { const bw = new Set(contentWords(b, q).filter(w => !occasion(w))); return contentWords(a, q).some(w => !occasion(w) && bw.has(w)); };
 const believable = (o, u, q) => sameGeneration(o.name, u.name, q) && ((isScent(o.name) || isScent(u.name)) ? sameBrand(o.name, u.name, q) : (o.total >= u.total * TOO_CHEAP_SHARE || sameBrand(o.name, u.name, q)));
 const believableCount = (o, u, q) => believable(o, u, q) && shareWord(o.name, u.name, q);
 export function sameSizePairs(abroad, uk, q = '') {
