@@ -46,6 +46,10 @@ const STAND_IN = '(heat(?:ing)? pads?|heat packs?|wheat bags?|heat wraps?)';
 // whole thing (hyphen, run-together and plural spellings allowed) is reported as "other thing". Only phrases a trial has shown
 // the problem for are listed, so ordinary searches are untouched; like the rest, it would only move a result down.
 const COMPOUNDS = ['hot[\\s-]?water[\\s-]+bottles?'];
+// Kept narrow on purpose: "balance" (New Balance), "cross", "fitness", "core" (Core Black), "hand" (second hand) and "grip" all
+// appear in the names of real shoes, so they are not on the list.
+const TRAINER_DEVICE = '(resistance|pedal|finger|arm|wrist|potty|toilet|abs?|turbo|bike|elliptical)';
+const SHOE = '(shoes?|footwear|sneakers?|running|uk size|size \\d+)';
 const MEDS = /^(paracetamol|ibuprofen|aspirin|cetirizine|loratadine)$/;
 const OTHER_MEDS = ['paracetamol', 'ibuprofen', 'aspirin', 'cetirizine', 'loratadine'];
 // 17 Dec (10:40): widened. The first list only knew "cold and flu", so combos sold under other plain words would pass for paracetamol:
@@ -90,6 +94,14 @@ export function variantOf(name, words) {
   // (d) a different thing sharing some of the words of a multi-word thing (after (a) and (b), which name the kind more exactly)
   const cp = COMPOUNDS.find(p => has(q, p));
   if (cp && !has(n, cp)) return 'other thing';
+  // (e) 22 Dec (03:40): a word with two meanings. The 03:17 "trainers" trial's NoLag Direct results included "Fitness Mad Safety
+  // Resistance Trainer Medium - Blue" (an exercise band, £1.00 off at Central Sports), which the price-history check then badged as
+  // a price drop: someone searching "trainers" wants shoes. So for a "trainers" search, a name that calls itself a resistance,
+  // pedal, grip, potty or similar trainer, and never says shoe, footwear or sneaker, is reported as "other thing". Only when the
+  // shopper did not type that kind themselves ("resistance trainer" is left alone). Moves down, never out.
+  if (has(q, 'trainers?') && !searched(TRAINER_DEVICE) && !has(n, SHOE)) {
+    if (new RegExp(B + TRAINER_DEVICE + '[\\s-]+trainers?' + E, 'u').test(n)) return 'other thing';
+  }
   // (c) a combination medicine for a plain-medicine search
   if (key.some(k => MEDS.test(k)) && !searched(COMBO)) {
     const m = n.match(new RegExp(B + COMBO + E, 'u'));

@@ -142,6 +142,15 @@ ok(!/first 8 results/.test(r.verdict), 'a list of 6 gets no first-8 count — ' 
 ok(/A shopper would see first instead: Anadin Paracetamol 500mg 12 Tablets x2 \(£8\.89\)\./.test(r.verdict) && /^Anadin Paracetamol/.test(r.summary.targetFirstAfter), 'the verdict names the new first result — ' + r.verdict);
 r = await exp.run({ env, q: 'kettle', live: async path => /paracetamol/.test(path) ? { products: seven } : { products: [{ name: 'Kettle', price: 20 }] }, probe: '', target: 'paracetamol' });
 ok(!/A shopper would see first instead/.test(r.verdict), 'when the first result was already real, no new-first line — ' + r.verdict);
+// 22 Dec (03:40): the 03:17 "trainers" trial's NoLag Direct results included a resistance band called a "Resistance Trainer".
+const TR = ['trainers'];
+ok(variantOf('Fitness Mad Safety Resistance Trainer Medium - Blue', TR) === 'other thing', 'a resistance trainer is not trainers');
+ok(variantOf('Mini Pedal Trainer for Arms and Legs', TR) === 'other thing' && variantOf('Kids Potty Trainer Seat', TR) === 'other thing' && variantOf('Turbo Trainer for Road Bike', TR) === 'other thing', 'pedal, potty and turbo trainers are other things');
+ok(variantOf('New Balance 574 Trainers', TR) === null && variantOf('Nike Air Max Cross Trainers', TR) === null && variantOf('Adidas Samba Core Black Trainers', TR) === null, 'real shoes stay, even with balance, cross or core in the name');
+ok(variantOf('Mens Running Trainers UK Size 9', TR) === null && variantOf('Kids Light Up Trainers', TR) === null, 'ordinary trainers stay');
+ok(variantOf('Resistance Trainer Shoes Weighted', TR) === null, 'a name that says shoes stays');
+ok(variantOf('Fitness Mad Safety Resistance Trainer Medium - Blue', ['resistance', 'trainer']) === null, 'someone who searched "resistance trainer" gets it');
+ok(variantOf('Mini Pedal Exercise Trainer', ['kettle']) === null, 'other searches are untouched');
 ok(PROBES.length >= 6 && PROBES.every(x => typeof x === 'string' && x), 'there is a list of probe searches');
 ok(EXPERIMENTS['variant-not-item'] === exp, 'the lab lists the experiment');
 console.log(`${pass} passed, ${fail} failed`); if (fail) process.exit(1);
