@@ -135,7 +135,23 @@ const OCCASION = new Set(['christmas', 'xmas', 'festive', 'holiday', 'seasonal',
 const occasion = w => OCCASION.has(w) || OCCASION.has(w + 's');
 export const shareWord = (a, b, q) => { const bw = new Set(contentWords(b, q).filter(w => !occasion(w))); return contentWords(a, q).some(w => !occasion(w) && bw.has(w)); };
 const believable = (o, u, q) => sameGeneration(o.name, u.name, q) && ((isScent(o.name) || isScent(u.name)) ? sameBrand(o.name, u.name, q) : (o.total >= u.total * TOO_CHEAP_SHARE || sameBrand(o.name, u.name, q)));
-const believableCount = (o, u, q) => believable(o, u, q) && shareWord(o.name, u.name, q);
+// Two brands up front clash (added 23 Dec after the 15:17 "electric toothbrush" trial): a "Philips Sonicare 5500 HX7119/03" from
+// abroad (£262.03) was paired with a UK "ORAL-B iO 10 ULTIMATE DUO" (£299.95) because both were 2-packs and shared some word further
+// along the titles (which one is unknown: the verdict cuts both titles off), and counted a £37.92 like-for-like saving. Philips and
+// Oral-B are different products. For a count, when both titles open with a brand-like word and neither title mentions the other's
+// opening word anywhere, the brands clash and they no longer pair. Kraft bags and Duracell packs still pair; an opening number
+// ("24Pcs") is not a brand, so it never clashes.
+const titleWords = n => String(n || '').toLowerCase().split(/[^a-z0-9]+/).filter(Boolean);
+export function openingBrand(name, q = '') {
+  const skip = new Set(String(q).toLowerCase().split(/[^a-z]+/).filter(Boolean).flatMap(w => [w, w.replace(/s$/, ''), w + 's']));
+  const w = titleWords(name)[0] || '';
+  return /^[a-z]{3,}$/.test(w) && !FILLER.has(w) && !skip.has(w) && !occasion(w) ? w : '';
+}
+export const brandsClash = (a, b, q) => {
+  const fa = openingBrand(a, q), fb = openingBrand(b, q);
+  return !!fa && !!fb && fa !== fb && !titleWords(b).includes(fa) && !titleWords(a).includes(fb);
+};
+const believableCount = (o, u, q) => believable(o, u, q) && shareWord(o.name, u.name, q) && !brandsClash(o.name, u.name, q);
 export function sameSizePairs(abroad, uk, q = '') {
   const ukBySize = new Map(), ukByModel = new Map();
   for (const o of uk) {
