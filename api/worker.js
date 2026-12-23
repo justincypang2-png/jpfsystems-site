@@ -255,7 +255,10 @@ const app = {
       const abroad = pickAbroad(abroadAll, uk, isAcc);
       // The 30-minute watchdog's own canary searches are not shoppers: on 14 Dec ~250 of ~350 gap rows since 7 Dec were
       // "air fryer", "hdmi cable", "kettle" and "phone case" from the watchdog, inflating the "nothing by tomorrow" figure in HQ.
-      if (abroadAll.length && url.hostname !== 'watchdog.internal') logGap(env, ctx, q, uk, abroad, abroadAll.length);
+      // The Sandbox's hourly trials are not shoppers either: they call this worker as nolag-api.lab (api/lab/lab.js). On 23 Dec
+      // the watchdog counted 0 shopper searches in 24 h, yet gaps had a row every hour at :17-:18 (often twice, e.g. "power bank"
+      // at 05:17:58 and 05:18:13), so HQ's "29 of 62 searches had nothing by tomorrow" was entirely trial traffic.
+      if (abroadAll.length && !NOT_SHOPPERS.has(url.hostname)) logGap(env, ctx, q, uk, abroad, abroadAll.length);
       TR.abroad.matched = abroadAll.length;
       const products = [...uk, ...abroad.items.map(p => ({ ...p, src: 'abroad' }))];
       // Nothing matched: up to 5 links to UK shops' own search pages for this kind of item (approved by JP in HQ on 13 Dec 2026,
@@ -1019,6 +1022,8 @@ function pickAbroad(list, uk, acc) {
     .map(({ total, ...p }) => ({ ...p, onlyAbroad: ukMin == null ? true : undefined }));
   return { items, cheapest: c[0] };
 }
+// Hosts used by NoLag's own machines (watchdog canary, Sandbox trials) when they call search in-process: never logged as shopper gaps.
+const NOT_SHOPPERS = new Set(['watchdog.internal', 'nolag-api.lab']);
 // Anonymous price-gap log: the search words, the cheapest UK and overseas totals and where the cheapest came from. Nothing about the person.
 // It shows which products are worth bringing in, and is written after the answer has gone so it never slows the search.
 function logGap(env, ctx, q, uk, pick, n) {

@@ -77,6 +77,11 @@ const g = gaps.find(a => a[1] === 'sunscreen spf50');
 ok(gaps.length === 3, 'logs one anonymous price-gap row per search that found overseas items (got ' + gaps.length + ')');
 ok(g && g[2] === 11.99 && g[3] === 11.99 && g[4] === 9 && g[5] === 'JP' && g[6] === 7.49 && g[7] === 4, 'gap row: cheapest UK £11.99, cheapest abroad £9 all-in from JP, best same-item saving £7.49, 4 usable overseas items');
 ok(gaps.every(a => a.length === 8 && !a.some(v => /M1|1AE/.test(String(v)))), 'gap rows hold search words and prices only, no postcode');
+// 23 Dec: Sandbox trials call search as nolag-api.lab; they are not shoppers, so they must not fill the gaps log.
+{ const n = gaps.length, lj = [];
+  const lr = await (await worker.fetch(new Request('https://nolag-api.lab/search?q=matcha%20whisk&area=SE1'), env, { waitUntil: p => lj.push(p) })).json();
+  await Promise.all(lj);
+  ok(lr.products.some(p => p.abroad) && gaps.length === n, 'a Sandbox trial search (nolag-api.lab) still finds overseas items but writes no gap row (got ' + (gaps.length - n) + ')'); }
 
 const before = calls.length;
 await s('sunscreen spf50');
