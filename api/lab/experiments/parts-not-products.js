@@ -89,7 +89,15 @@ export function partOf(name, words) {
   // Grain For Jeans Trousers" (£6.96 and £7.31, 3 listings) as "belts" by rule (b). Moving a belt below jeans is right (it isn't
   // jeans), but it is something you wear with them, not a spare part like a vacuum or printer belt, so the label says so.
   const clothingBelt = /(?<![\p{L}\p{N}])(leather|buckle|waist|mens|men's|womens|women's|ladies)(?![\p{L}\p{N}])/u.test(n);
-  const label = word => (/^belts?$/.test(word) && clothingBelt ? 'clothing accessory' : word);
+  // Added in the 21:35 R&D run, 23 Dec: the 21:17 "monitor" probe flagged "Gemini Sound SMX-3BT 100W Bluetooth Studio Monitor
+  // Speakers" (£67.00) as "speakers" by rule (a). A check of tracked_products names that run found 15 names saying "monitor
+  // speaker(s)", every one of them sound gear ("JBL 305P MKIII 5\" Powered Studio Monitor Speaker", "Wharfedale Pro WDG-12 ...
+  // Wedge Monitor Speaker", "Carlsbro EDA50B Wedge Drum Monitor Speaker") and none a speaker for a computer screen. Moving it below
+  // real monitors is still right (it isn't a screen), but it is a different product, not a spare part, so the label says so.
+  const studioSpeaker = word => /^speakers?$/.test(word) && key.some(k => same(k, 'monitor'))
+    && /(?<![\p{L}\p{N}])monitors?\s+speakers?(?![\p{L}\p{N}])/u.test(n);
+  const label = word => (/^belts?$/.test(word) && clothingBelt ? 'clothing accessory'
+    : studioSpeaker(word) ? 'studio speaker, a different product' : word);
   // (c) said outright
   if (/(?<![\p{L}\p{N}])spare parts?(?![\p{L}\p{N}])/u.test(n) && !key.some(k => k === 'spare' || k === 'part' || k === 'parts')) return 'spare part';
   // Added in the 04:35 R&D run, 15 Dec: the 04:17 "watch" probe flagged "Apple Watch Battery Repair Service" (£39.00) as a

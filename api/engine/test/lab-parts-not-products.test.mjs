@@ -114,6 +114,10 @@ ok(partOf('Gemini AS-15TOGO Portable Speaker Bluetooth Battery PA System', BS) =
 ok(partOf('Mackie Thump Sub Go Battery Subwoofer & Thrash 212 Go Battery Speaker Bundle', ['subwoofer']) === null, 'a battery subwoofer stays (real tracked name)');
 ok(partOf('Bluetooth Speaker Battery for JBL Charge 3', BS) === 'battery', 'a replacement speaker battery is still a part');
 ok(partOf('Replacement Battery for JBL Flip 5 Bluetooth Speaker', BS) === 'battery', 'a battery for a speaker is still a part');
+ok(partOf('Gemini Sound SMX-3BT 100W Bluetooth Studio Monitor Speakers', ['monitor']) === 'studio speaker, a different product', 'studio monitor speakers still move down for "monitor", labelled as a different product (21:17 probe, 23 Dec)');
+ok(partOf('JBL 305P MKIII 5" Powered Studio Monitor Speaker', ['monitor']) === 'studio speaker, a different product', 'a single studio monitor speaker gets the same label (real tracked name)');
+ok(partOf('Gemini Sound SMX-3BT 100W Bluetooth Studio Monitor Speakers', ['monitor', 'speakers']) === null, 'searching for monitor speakers keeps them');
+ok(partOf('Laptop Speakers Replacement for HP 250 G7', ['laptop']) === 'speakers', 'laptop speakers are still a part, not a laptop');
 ok(PROBES.includes('printer ink'),'the ink fix of 15 Dec is re-checked by a probe');
 ok(!PROBES.includes('cordless drill') && !PROBES.includes('smoke alarm'), 'probes with no NoLag Direct results were replaced');
 ok(EXPERIMENTS['parts-not-products'] === exp, 'the lab lists the experiment');
