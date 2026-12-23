@@ -189,7 +189,11 @@ export const worthIt = p => p.save >= WORTH_IT.pounds && p.save >= p.uk.total * 
 // not meet UK safety rules). For mains items, an overseas offer only counts when its title says it has a UK plug (UK plug, 3-pin,
 // BS1363, Type G); the rest are counted as "no UK plug" and left out of the savings.
 const MAINS = /\b(extension (lead|cable|socket)s?|power (strip|bar)s?|\d+ ?(way|gang)\b|kettles?|toasters?|hair ?dryers?|hairdryers?|straighteners?|curling (iron|wand)s?|heaters?|air ?fryers?|microwaves?|slow cookers?|blenders?|irons?|vacuums?|hoovers?|plug[- ]?in|mains|wall chargers?|plug chargers?|power adapters?)\b/i;
-const UK_PLUG = /\b(uk ?plug|uk[- ]?3[- ]?pin|3[- ]?pin|bs ?1363|type[- ]?g|uk mains|uk socket|uk version|uk standard)\b/i;
+// 23 Dec, after the 19:17 "extension lead" trial left 14 overseas offers out as "no UK plug", including "Cube Extension Lead 3 Gang
+// ... 2500W" and "Extension Lead 2Way Power Strip(13A/3250W)": a 13 amp rating is the fused BS1363 (Type G) plug, the one used in the
+// UK and in Hong Kong, Singapore and Malaysia, so "13A" or "13 amp" in the title now counts as a UK plug. "3 gang" alone does not,
+// and a 16A caravan hook-up lead still stays out (it uses a different connector).
+const UK_PLUG = /\b(uk ?plug|uk[- ]?3[- ]?pin|3[- ]?pin|bs ?1363|type[- ]?g|uk mains|uk socket|uk version|uk standard|13 ?a|13 ?amps?)\b/i;
 // In a listing's title (12 Dec, after the 10:17 "lego" and 11:17 "board game" trials each left 3 overseas offers out as "no UK
 // plug"): "Iron" in "Iron Man" or "Iron Throne", or "4 way" in a game, doesn't make a toy a mains item. So in a title, an iron only
 // counts as a steam, clothes, travel, garment, hair, flat or curling iron, and "N way" only next to socket, extension, adapter,
