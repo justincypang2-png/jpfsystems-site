@@ -201,7 +201,11 @@ const MAINS_TITLE = new RegExp(MAINS.source
   // and shaker bottles with a "blender ball", are not mains items. So in a title, vacuum and blender don't count when the next word
   // says it's a flask, bottle, cup, seal, storage bag or the like.
   .replace('|blenders?|', '|blenders?(?![- ]?(?:bottles?|balls?|cups?|shakers?)\\b)|')
-  .replace('|vacuums?|', '|vacuums?(?![- ]?(?:insulat\\w*|flasks?|bottles?|cups?|mugs?|tumblers?|jugs?|seal\\w*|storage|bags?|lids?|containers?|food|packs?|pumps?|jars?|stainless|double)\\b)|'), 'i');
+  // 23 Dec, after the 18:17 "water bottle" trial again left 4 overseas offers out as "no UK plug": titles such as "vacuum water
+  // bottle", "vacuum thermos" or "vacuum sports bottle" slipped past the list, so water, thermos, thermal, sports, travel, coffee,
+  // tea, drink and kids now also mark a flask rather than a cleaner. The left-out titles are now listed (noUkPlugNames) so the
+  // next trial shows exactly what was left out.
+  .replace('|vacuums?|', '|vacuums?(?![- ]?(?:insulat\\w*|flasks?|bottles?|cups?|mugs?|tumblers?|jugs?|seal\\w*|storage|bags?|lids?|containers?|food|packs?|pumps?|jars?|stainless|double|water|thermos|thermal|sports?|travel|coffee|tea|drinks?|drinking|kids|children)\\b)|'), 'i');
 export const needsUkPlug = (q, name) => MAINS.test(q) || MAINS_TITLE.test(name);
 export const ukPlugOK = (q, name) => !needsUkPlug(q, name) || UK_PLUG.test(name);
 
@@ -248,7 +252,8 @@ export default {
     const all = codes.flatMap((c, i) => offers(per[i], o => o.from === c)).sort((a, b) => a.total - b.total), allShown = all.filter(beatsUK);
     const from = [...new Set(allShown.map(o => COUNTRIES[o.from]))];
     const noTv = all.filter(o => comparable(o) && !ukTvOK(q, o.name)).length;
-    const noPlug = all.filter(o => comparable(o) && ukTvOK(q, o.name) && !ukPlugOK(q, o.name)).length;
+    const noPlugList = all.filter(o => comparable(o) && ukTvOK(q, o.name) && !ukPlugOK(q, o.name)), noPlug = noPlugList.length;
+    const noPlugNames = noPlugList.slice(0, 3).map(o => String(o.name).slice(0, 60)).join('; ');
     const pairs = sameSizePairs(all.filter(o => comparable(o) && plugOK(o)), ukOffers, q), cheaperPairs = pairs.filter(p => p.save > 0), worthPairs = cheaperPairs.filter(worthIt);
     const failed = byCountry.filter(c => !c.ok).map(c => c.name);
     // What the lab counts as "found" (changed 6 Dec): overseas offers worth a shopper's look, either cheaper than the cheapest UK
@@ -264,12 +269,12 @@ export default {
       },
       sameSize: { label: 'Same size, pack or model as a UK offer', paired: pairs.length, byModel: pairs.filter(p => p.by === 'model').length, cheaper: cheaperPairs.length, worthIt: worthPairs.length, sample: pairs.slice(0, 4) },
       summary: { found: worthLook.size, cheaperThanCheapestUK: allShown.length, todayShown: todayShown.length, newFound: all.length, todayFound: today.length, tooCheapToBeTheProduct: all.filter(o => !comparable(o)).length, ebayCalls: 2 + codes.length, sameSizePaired: pairs.length, sameModelPaired: pairs.filter(p => p.by === 'model').length, sameSizeCheaper: cheaperPairs.length,
-        bestSameSizeSave: cheaperPairs.length ? cheaperPairs[0].save : 0, bestPair: cheaperPairs.length ? pairNames(cheaperPairs[0]) : '', sameSizeWorthIt: worthPairs.length, noUkPlug: noPlug, noUkTv: noTv },
+        bestSameSizeSave: cheaperPairs.length ? cheaperPairs[0].save : 0, bestPair: cheaperPairs.length ? pairNames(cheaperPairs[0]) : '', sameSizeWorthIt: worthPairs.length, noUkPlug: noPlug, noUkPlugNames: noPlugNames, noUkTv: noTv },
       verdict: `One search per country found ${allShown.length} overseas offer${allShown.length === 1 ? '' : 's'} cheaper than the cheapest UK eBay offer` +
         (from.length ? ` (from ${from.join(', ')})` : '') + `; today's worldwide search found ${todayShown.length}.` +
         (ukCheapest == null ? ' No UK eBay offer matched, so every overseas offer counts.' : '') +
         (all.some(o => !comparable(o)) ? ` ${all.filter(o => !comparable(o)).length} left out as far too cheap to be the product (under a third of the typical UK price).` : '') +
-        (noPlug ? ` ${noPlug} left out because the listing doesn't say it has a UK plug.` : '') +
+        (noPlug ? ` ${noPlug} left out because the listing doesn't say it has a UK plug (such as ${noPlugNames}).` : '') +
         (noTv ? ` ${noTv} left out because the listing doesn't say it gets UK channels (Freeview or DVB-T2), so a TV from there may not work here.` : '') +
         (pairs.length ? ` Like for like, ${pairs.length} overseas offer${pairs.length === 1 ? '' : 's'} had a UK offer of the same size, pack or model number, and ${cheaperPairs.length} ${cheaperPairs.length === 1 ? 'was' : 'were'} cheaper` +
           (cheaperPairs.length ? ` (best: £${cheaperPairs[0].save.toFixed(2)} less for ${cheaperPairs[0].size}: ${pairNames(cheaperPairs[0])}).` : '.') +
