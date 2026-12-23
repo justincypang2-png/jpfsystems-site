@@ -133,8 +133,19 @@ export function contentWords(name, q = '') {
 const OCCASION = new Set(['christmas', 'xmas', 'festive', 'holiday', 'seasonal', 'easter', 'halloween', 'valentine', 'birthday', 'party', 'gift', 'present', 'stocking', 'filler', 'countdown', 'day', 'daily', 'surprise', 'decoration', 'decor', 'novelty', 'fun', 'cute', 'girl', 'boy', 'children', 'adult', 'year', 'old', 'idea']);
 // contentWords drops a final s (bags -> bag), which also turns christmas into christma, so check both spellings.
 const occasion = w => OCCASION.has(w) || OCCASION.has(w + 's');
-export const shareWord = (a, b, q) => { const bw = new Set(contentWords(b, q).filter(w => !occasion(w))); return contentWords(a, q).some(w => !occasion(w) && bw.has(w)); };
-const believable = (o, u, q) => sameGeneration(o.name, u.name, q) && ((isScent(o.name) || isScent(u.name)) ? sameBrand(o.name, u.name, q) : (o.total >= u.total * TOO_CHEAP_SHARE || sameBrand(o.name, u.name, q)));
+// Size words are not a shared thing (added 23 Dec after the 20:17 "scented candle" trial): "3 Pack Candles Holders Metal Tealight"
+// from abroad (£13.81) was paired with a UK "Kitchen Essentials Linen Room Scented Jar Candle" 3-pack (£16.15) and counted a £2.34
+// like-for-like saving, because the only word the two titles shared was "pack", the unit of the size they were paired by. Unit
+// words (pack, pcs, pieces, set, count...) now never count as the shared word, so a pair by count needs a real one (Duracell, Kraft).
+const UNIT = new Set(['pack', 'pcs', 'piece', 'sheet', 'tablet', 'capsule', 'count', 'lot', 'bundle', 'multipack', 'pair', 'box']);
+const unitWord = w => UNIT.has(w) || UNIT.has(w.replace(/e$/, ''));
+export const shareWord = (a, b, q) => { const keep = w => !occasion(w) && !unitWord(w); const bw = new Set(contentWords(b, q).filter(keep)); return contentWords(a, q).some(w => keep(w) && bw.has(w)); };
+// A holder is not the thing it holds (same trial): candle holders are not candles, whatever the size or price. When exactly one of
+// the two titles says it is a holder, stand, mount, tray, rack, mould or wick, they are different products and never pair. Words
+// like case and cover are left out on purpose: "earbuds with charging case" is still the earbuds.
+const HOLDER = /\b(holders?|stands?|mounts?|brackets?|trays?|racks?|moulds?|molds?|wicks?)\b/;
+export const holderClash = (a, b) => HOLDER.test(String(a || '').toLowerCase()) !== HOLDER.test(String(b || '').toLowerCase());
+const believable = (o, u, q) => sameGeneration(o.name, u.name, q) && !holderClash(o.name, u.name) && ((isScent(o.name) || isScent(u.name)) ? sameBrand(o.name, u.name, q) : (o.total >= u.total * TOO_CHEAP_SHARE || sameBrand(o.name, u.name, q)));
 // Two brands up front clash (added 23 Dec after the 15:17 "electric toothbrush" trial): a "Philips Sonicare 5500 HX7119/03" from
 // abroad (£262.03) was paired with a UK "ORAL-B iO 10 ULTIMATE DUO" (£299.95) because both were 2-packs and shared some word further
 // along the titles (which one is unknown: the verdict cuts both titles off), and counted a £37.92 like-for-like saving. Philips and
