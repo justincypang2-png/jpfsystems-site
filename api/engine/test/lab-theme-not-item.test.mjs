@@ -73,5 +73,13 @@ ok(themeOf('Reindeer Plush Comforter Blanket', ['reindeer']) === null, 'a plush 
 ok(themeOf('MiniDream Soft Baby Comforter Blanket - Pink Bunny', ['bunny']) === null, 'a bunny named after the blanket is not caught');
 ok(themeOf('Reindeer Fleece Blanket', ['reindeer']) === 'blanket', 'a plain reindeer blanket is still left out');
 ok(themeOf('Reindeer Christmas Card', ['reindeer']) === 'card', 'a reindeer card is still left out');
+// 23 Dec (23:35 R&D run): the 23:17 "christmas" probe left out Christmas cards and present toppers; an occasion search wants them.
+ok(themeOf('Blank Christmas Gift Card With Envelope', ['christmas']) === null, 'a Christmas card stays in a christmas search');
+ok(themeOf('Glick Christmas Sprigs Present Toppers', ['christmas']) === null, 'present toppers stay in a christmas search');
+ok(themeOf('Happy Birthday Mug', ['birthday']) === null, 'a birthday mug stays in a birthday search');
+ok(themeOf('Kids Christmas Jumper', ['kids', 'christmas']) === null, 'who-for plus occasion words keep everything');
+ok(themeOf('Christmas Tree Card', ['christmas', 'tree']) === 'card', 'a christmas tree search still drops a card');
+ok(themeOf('Gift Bag Card', ['gift', 'bag']) === 'card', '"gift" alone does not make an occasion search');
+ok(themeOf('Reindeer Christmas Card', ['reindeer']) === 'card', 'a reindeer search still drops a Christmas card');
 ok(EXPERIMENTS['theme-not-item'] === exp, 'the lab lists the experiment');
 console.log(`${pass} passed, ${fail} failed`); if (fail) process.exit(1);

@@ -45,6 +45,12 @@
 // baby comforter: a soft toy reindeer with a small blanket attached, so it IS a reindeer toy, not merchandise with the word on it.
 // When "plush" or "comforter" sits between the searched word and the theme word, the thing is a soft toy and the name stays. A
 // check of all real NoLag Direct names with plush or comforter beside a theme word found only 8, and this keeps just that one.
+// Improved 23 Dec (23:35 R&D run): the 23:17 "christmas" probe left out "Blank Christmas Gift Card With Envelope" (£5.49),
+// "Glick Christmas Sprigs Present Toppers" (£6.55) and "Christmas Scratch-Off Surprise Card" (£7.00). Like "baby", "christmas"
+// says what a thing is for, not what it is: someone searching only "christmas" wants exactly the cards, toppers and decorations
+// made for it, so the 14 Dec note calling Christmas cards a right catch was wrong for that search. When every searched word is
+// an occasion word (christmas, birthday, easter, halloween...), the rule now keeps everything. "Christmas tree" and "reindeer"
+// still drop a card, because "tree" and "reindeer" are the things.
 // Publishing plan (only if JP approves in HQ): the same rule joins the live NoLag Direct filter (otherThing in own-engine.js).
 import own from './own-engine.js';
 
@@ -57,6 +63,8 @@ const FOR_IT = /(?<![\p{L}\p{N}])(collars?|harness(?:es)?|leads?|leash(?:es)?|bo
 // A soft toy shaped like the searched thing ("Reindeer Plush Comforter Blanket"): the theme word after it is part of the toy.
 const SOFT_TOY = /(?<![\p{L}\p{N}])(plush|plushies|plushie|comforters?|soft toys?)(?![\p{L}\p{N}])/u;
 const FOR_WHOM = /^(baby|babies|newborns?|infants?|toddlers?|kids?|child|children|premature|preemie|nursery)$/;
+// Words that say which occasion a thing is for: a search made only of these (with who-it's-for words) keeps everything.
+const OCCASION = /^(christmas|xmas|festive|birthday|easter|halloween|valentines?|valentine's|wedding|anniversary|diwali|eid|hanukkah|chanukah|thanksgiving|new-?year|mothers?|fathers?|day|gift|gifts|present|presents|secret|santa)$/;
 const esc = s => s.replace(/[.*+?^${}()|[\]\\]/g, '\\$&');
 const stem = w => w.replace(/-/g, '').replace(/(?:es|s)$/, '');
 
@@ -65,6 +73,10 @@ export function themeOf(name, words) {
   const n = String(name || '').toLowerCase();
   const key = (words || []).map(w => String(w).toLowerCase()).filter(w => w.length > 1 && !/^(for|the|and|with)$/.test(w));
   if (!key.length || key.every(w => FOR_WHOM.test(w))) return null;
+  // Occasion-only searches ("christmas", "birthday", "secret santa gift") keep everything; at least one occasion word is needed,
+  // and "mothers"/"day"/"gift" alone are not enough to count, so "day bag" or "gift wrap" are judged normally.
+  if (key.some(w => /^(christmas|xmas|birthday|easter|halloween|valentines?|valentine's|wedding|anniversary|diwali|eid|hanukkah|chanukah|thanksgiving|santa)$/.test(w))
+    && key.every(w => OCCASION.test(w) || FOR_WHOM.test(w))) return null;
   const searched = new Set(key.map(stem));
   let last = -1; // where the last mention of any searched word starts
   for (const w of key) {
