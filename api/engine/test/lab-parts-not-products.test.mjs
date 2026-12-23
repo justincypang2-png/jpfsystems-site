@@ -108,6 +108,12 @@ ok(partOf('Laptop LCD Panel 15.6 FHD', L) === 'lcd', 'a laptop LCD panel is stil
 // 00:17 "laptop" trial, 22 Dec: the one live result the engine showed as a real thing that reads as a part — £1.19 screen
 // adhesive strips among laptops. The rule caught it (rule a, "Laptop LCD"); this keeps it caught.
 ok(partOf('Laptop LCD Screen Adhesive Strips Double-Sided Easy Pull Tape 10Pcs Universal', L) === 'lcd', 'screen adhesive strips are a part, not a laptop (real 00:17 live name, 22 Dec)');
+// 12:17 "bluetooth speaker" probe, 23 Dec: "Battery PA System" is a battery-powered speaker, not a battery
+const BS = ['bluetooth', 'speaker'];
+ok(partOf('Gemini AS-15TOGO Portable Speaker Bluetooth Battery PA System', BS) === null, 'a battery PA system stays (real 12:17 probe name, 23 Dec)');
+ok(partOf('Mackie Thump Sub Go Battery Subwoofer & Thrash 212 Go Battery Speaker Bundle', ['subwoofer']) === null, 'a battery subwoofer stays (real tracked name)');
+ok(partOf('Bluetooth Speaker Battery for JBL Charge 3', BS) === 'battery', 'a replacement speaker battery is still a part');
+ok(partOf('Replacement Battery for JBL Flip 5 Bluetooth Speaker', BS) === 'battery', 'a battery for a speaker is still a part');
 ok(PROBES.includes('printer ink'),'the ink fix of 15 Dec is re-checked by a probe');
 ok(!PROBES.includes('cordless drill') && !PROBES.includes('smoke alarm'), 'probes with no NoLag Direct results were replaced');
 ok(EXPERIMENTS['parts-not-products'] === exp, 'the lab lists the experiment');

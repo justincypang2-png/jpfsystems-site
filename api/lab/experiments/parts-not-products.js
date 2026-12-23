@@ -77,7 +77,14 @@ export function partOf(name, words) {
   // has one of those part signs anywhere.
   const lcdFeature = (word, end) => /^lcd$/.test(word) && /^\s+(digital|display)(?![\p{L}\p{N}])/u.test(n.slice(end))
     && !/(?<![\p{L}\p{N}])(for|replacement|compatible|fits?|digiti[sz]ers?|assembly|service pack|refurbished)(?![\p{L}\p{N}])/u.test(n);
-  const ok = (word, end) => !searched(word) && !isTheThing(word) && !isPowerBank(word) && !lcdFeature(word, end) && !NOT_A_PART_AFTER.test(n.slice(end));
+  // Added in the 12:35 R&D run, 23 Dec: the 12:17 "bluetooth speaker" probe flagged "Gemini AS-15TOGO Portable Speaker Bluetooth
+  // Battery PA System" (£137.00) as a "battery" by rule (a) ("Bluetooth Battery"). It is a battery-powered PA speaker. A check of
+  // tracked_products names that run found the same wording only on finished sound gear ("Gemini GPSS-650 Portable Professional
+  // Battery PA System", "Mackie Thump Sub Go Battery Subwoofer", "JBL BandBox Solo AI Battery Speaker"), so "battery" straight
+  // before PA, speaker, subwoofer, amp, radio or lantern says how the thing is powered, not that it is a battery.
+  const batteryPowered = (word, end) => /^batter(y|ies)$/.test(word)
+    && /^\s+(pa|subwoofers?|speakers?|amp|amps|amplifiers?|radios?|lanterns?)(?![\p{L}\p{N}])/u.test(n.slice(end));
+  const ok = (word, end) => !searched(word) && !isTheThing(word) && !isPowerBank(word) && !lcdFeature(word, end) && !batteryPowered(word, end) && !NOT_A_PART_AFTER.test(n.slice(end));
   // Added in the 22:35 R&D run, 17 Dec: the 22:17 "jeans" trial flagged "Mens PU Leather Belts With Buckle - 100% Genuine Full
   // Grain For Jeans Trousers" (£6.96 and £7.31, 3 listings) as "belts" by rule (b). Moving a belt below jeans is right (it isn't
   // jeans), but it is something you wear with them, not a spare part like a vacuum or printer belt, so the label says so.
