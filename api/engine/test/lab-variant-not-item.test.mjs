@@ -152,5 +152,22 @@ ok(variantOf('Resistance Trainer Shoes Weighted', TR) === null, 'a name that say
 ok(variantOf('Fitness Mad Safety Resistance Trainer Medium - Blue', ['resistance', 'trainer']) === null, 'someone who searched "resistance trainer" gets it');
 ok(variantOf('Mini Pedal Exercise Trainer', ['kettle']) === null, 'other searches are untouched');
 ok(PROBES.length >= 6 && PROBES.every(x => typeof x === 'string' && x), 'there is a list of probe searches');
+// 24 Dec (00:40): things made for an animal, for a search that names no animal
+ok(variantOf('Keratex Hoof Moisturiser', ['moisturiser']) === 'for animals', 'a hoof moisturiser is not a moisturiser for people');
+ok(variantOf('Oakwood Gentle Oatmeal & Aloe Vera Dog Shampoo', ['shampoo']) === 'for animals', 'a dog shampoo is moved down for "shampoo"');
+ok(variantOf('Smart Grooming Lavender Shampoo for Horses', ['shampoo']) === 'for animals', '"for horses" counts');
+ok(variantOf('Global Herbs Canine Luscious Coat Shampoo', ['shampoo']) === 'for animals', 'canine counts');
+ok(variantOf('Mackey Buddy Fleece Dog Coat', ['coat']) === 'for animals', 'a dog coat is not a coat');
+ok(variantOf('Oakwood Gentle Oatmeal & Aloe Vera Dog Shampoo', ['dog', 'shampoo']) === null, 'searched "dog shampoo": dog shampoo is the thing');
+ok(variantOf('Keratex Hoof Moisturiser', ['hoof', 'moisturiser']) === null, 'searched "hoof moisturiser": left alone');
+ok(variantOf('Freejump Technical Riding Socks for Horse Riders', ['socks']) === null, 'riding socks are for people');
+ok(variantOf('Dog Decorated Mug 340ml', ['mug']) === null, 'a mug with a dog on it is still a mug');
+ok(variantOf('Ulster Weavers Christmas Cats Tea Towel', ['towel']) === null, 'a tea towel with cats on it is still a towel');
+ok(variantOf('Children\'s Horse Logo Bath Towel', ['towel']) === null, 'a horse logo towel is for people');
+ok(variantOf('Aarke PET Water Bottle', ['water', 'bottle']) === null, 'PET in capitals is the plastic, not a pet');
+ok(variantOf('Mikasa Tipperleyhill 380ml Fine China Mug, Puppy', ['mug']) === null, 'a puppy pattern name after the product is left alone');
+ok(variantOf('Catrice Cosmetics Skin Like Tinted Moisturiser SPF30 28ml', ['moisturiser']) === null, 'Catrice is a brand, not a cat');
+ok(variantOf('CAT6 Ethernet Cable 5m', ['ethernet', 'cable']) === null, 'CAT6 cable is not for cats');
+ok(PROBES.includes('moisturiser'), 'the hoof-cream fix is re-checked by a probe');
 ok(EXPERIMENTS['variant-not-item'] === exp, 'the lab lists the experiment');
 console.log(`${pass} passed, ${fail} failed`); if (fail) process.exit(1);

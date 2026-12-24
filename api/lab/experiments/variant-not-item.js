@@ -50,6 +50,9 @@ const COMPOUNDS = ['hot[\\s-]?water[\\s-]+bottles?'];
 // appear in the names of real shoes, so they are not on the list.
 const TRAINER_DEVICE = '(resistance|pedal|finger|arm|wrist|potty|toilet|abs?|turbo|bike|elliptical)';
 const SHOE = '(shoes?|footwear|sneakers?|running|uk size|size \\d+)';
+const ANIMAL = '(?:dogs?|cats?|pupp(?:y|ies)|kittens?|pets?|horses?|pon(?:y|ies)|equine|canine|feline|hoof|hooves)';
+const FOR_PEOPLE = '(?:riding|riders?|decorated|motif|logo|prints?|design|pattern|love|hobby|rocking)';
+const esc = s => s.replace(/[.*+?^${}()|[\]\\]/g, '\\$&');
 const MEDS = /^(paracetamol|ibuprofen|aspirin|cetirizine|loratadine)$/;
 const OTHER_MEDS = ['paracetamol', 'ibuprofen', 'aspirin', 'cetirizine', 'loratadine'];
 // 17 Dec (10:40): widened. The first list only knew "cold and flu", so combos sold under other plain words would pass for paracetamol:
@@ -102,6 +105,19 @@ export function variantOf(name, words) {
   if (has(q, 'trainers?') && !searched(TRAINER_DEVICE) && !has(n, SHOE)) {
     if (new RegExp(B + TRAINER_DEVICE + '[\\s-]+trainers?' + E, 'u').test(n)) return 'other thing';
   }
+  // (f) 24 Dec (00:40): made for an animal. The 00:17 trial searched "face moisturiser"; NoLag Direct also holds "Keratex Hoof
+  // Moisturiser", "Lincoln Intensive Hoof Moisturiser" and 2 more hoof creams, which a plain "moisturiser" search would show
+  // beside face creams. Run over the 7,200 NoLag Direct names that mention an animal: 81 of 127 "shampoo" names are dog or horse
+  // shampoos, 93 of 122 "coat" names dog coats or horse coat sprays, 33 of 46 "bed" names dog beds. So when the shopper named no
+  // animal, a name that says hoof, canine or feline, says "for dogs/horses/pets...", or puts the animal right before the searched
+  // word ("Dog Shampoo", "Horse Towel") is reported as "for animals". Left alone, because the same run showed them to be things for
+  // people: riding socks ("Socks for Horse Riders"), and anything printed, decorated or with a motif ("Dog Decorated Mug",
+  // "Christmas Cats Tea Towel", "Horse Logo Bath Towel"); "PET" in capitals is the plastic ("Aarke PET Water Bottle"). Moves down, never out.
+  if (!searched(ANIMAL)) {
+    const a = String(name || '').replace(/(?<![\p{L}\p{N}])PET(?![\p{L}\p{N}])/gu, 'plastic').toLowerCase().replace(/\s+/g, ' ');
+    if (!has(a, FOR_PEOPLE) && (has(a, '(?:hoof|hooves|canine|feline)') || has(a, 'for (?:your |the |a )?' + ANIMAL)
+      || key.some(w => has(a, ANIMAL + '[\\s-]+' + esc(w.replace(/([^s])s$/, '$1')) + '(?:e?s)?')))) return 'for animals';
+  }
   // (c) a combination medicine for a plain-medicine search
   if (key.some(k => MEDS.test(k)) && !searched(COMBO)) {
     const m = n.match(new RegExp(B + COMBO + E, 'u'));
@@ -150,7 +166,7 @@ export function firstAfter(products, words) {
 }
 
 export const TARGETS = ['hot water bottle', 'paracetamol'];
-export const PROBES = ['hot water bottle', 'blanket', 'slippers', 'gloves', 'paracetamol', 'socks', 'ibuprofen', 'mug'];
+export const PROBES = ['hot water bottle', 'blanket', 'slippers', 'gloves', 'paracetamol', 'socks', 'ibuprofen', 'mug', 'moisturiser'];
 
 const money = v => (v > 0 ? '£' + Number(v).toFixed(2) : '?');
 // The first few results a shopper sees, so a "found none" trial can be checked by eye.
