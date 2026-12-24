@@ -26,7 +26,12 @@ const ACC = /\b(case|cases|cover|covers|cable|cables|lead|leads|charger|chargers
 // "Stainless Steel Case" is how watchmakers describe the watch body, not a phone-style case: the 17 Dec sweep found the real
 // "Apple Watch Series 9 … Graphite Stainless Steel Case" (£621.32) flagged as an accessory. Material + "case" doesn't count.
 const CASE_OK = /\b(?:stainless steel|steel|aluminium|aluminum|titanium|ceramic|gold|silver|\d+ ?mm)[ -]case\b/g;
-export const isAccessory = (name, words) => (String(name || '').toLowerCase().replace(CASE_OK, '').match(ACC) || []).some(w => !words.some(q => q === w || q + 's' === w || q === w + 's'));
+// A lead, a cable and a cord are the same thing by different names: the 23 Dec 19:18 "extension lead" trial dropped the real
+// "SMJ 2m 4 Socket 13A plus 2x USB-A Ports Extension Cable Lead" (£9.99, Maplin) and "VonHaus Tower Extension Lead … 2M Cable"
+// (£36.99, Direct Computers) for the word "cable", leaving surge protectors as most of the list. Searching any one of the three
+// words counts as searching the others; "kettle" alone still filters a "Kettle Lead".
+const CABLEISH = /^(leads?|cables?|cords?)$/;
+export const isAccessory = (name, words) => (String(name || '').toLowerCase().replace(CASE_OK, '').match(ACC) || []).some(w => !words.some(q => q === w || q + 's' === w || q === w + 's' || (CABLEISH.test(w) && CABLEISH.test(q))));
 // Waits at most ms for a slow call; gives back null (and calls onLate) instead of making the shopper wait.
 export const withTimeout = (p, ms, onLate) => {
   let t;

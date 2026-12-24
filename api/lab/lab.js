@@ -12,8 +12,21 @@
 import live from '../worker.js';
 import { EXPERIMENTS } from './experiments/index.js';
 import { cleanText, wordsOf, isAccessory } from './experiments/lib.js';
+import { searchWords, variantsOf } from './experiments/own-engine.js';
 
 const ALLOWED_ORIGINS = ['https://www.jpfsystems.co', 'https://jpfsystems.co'];
+
+// Self-check (14 Dec, JP: the engine should find its own problems): when half or more of a trial's results carry an
+// accessory or part word the search didn't ask for, the run says so, and the hourly research run reads it and acts.
+// A word the search itself brings in (variantsOf: "extension lead" also tries "surge protector") counts as asked for:
+// the 19:18 "extension lead" trials on 23 Dec said "3 of 4 results look like accessories" about three real Belkin surge
+// protectors, an untrue warning in HQ. Exported so the test can run it on its own.
+export function selfCheckOf(q, items) {
+  if (!Array.isArray(items) || items.length < 4) return undefined;
+  const words = [...new Set([...wordsOf(q), ...variantsOf(searchWords(q)).flat()])];
+  const odd = items.filter(i => isAccessory(String(i.name || '').toLowerCase(), words)).length;
+  return odd * 2 >= items.length ? `${odd} of ${items.length} results look like accessories or parts for this search` : undefined;
+}
 export const TRIAL_QUERIES = ['air fryer', 'phone charger', 'ps5 controller', 'sunscreen', 'lego'];
 // One extra search per experiment every other hour (06:17 to 10:17 are the morning trial), a different everyday item each time, so the hourly research run always has fresh
 // results to read (it doesn't have the control key, so it can't press Try itself). Free experiments only; nothing paid runs here.
@@ -60,13 +73,7 @@ export async function runExperiment(env, id, q, pc, source) {
   let res;
   try { res = await exp.run(ctx); } catch (e) { res = { ok: false, error: cleanText(e.message, 200) }; }
   const ms = Date.now() - t0, found = res.summary && Number.isFinite(res.summary.found) ? res.summary.found : null;
-  // Self-check (14 Dec, JP: the engine should find its own problems): when half or more of a trial's results carry an
-  // accessory or part word the search didn't ask for, the run says so, and the hourly research run reads it and acts.
-  let selfCheck;
-  if (Array.isArray(res.items) && res.items.length >= 4) {
-    const words = wordsOf(q), odd = res.items.filter(i => isAccessory(String(i.name || '').toLowerCase(), words)).length;
-    if (odd * 2 >= res.items.length) selfCheck = `${odd} of ${res.items.length} results look like accessories or parts for this search`;
-  }
+  const selfCheck = selfCheckOf(q, res.items);
   try {
     await env.DB.prepare('INSERT INTO lab_runs (ts, experiment, q, ok, ms, found, paid, summary, source) VALUES (?, ?, ?, ?, ?, ?, ?, ?, ?)')
       .bind(nowIso(), id, q, res.ok ? 1 : 0, ms, found, Number(res.paid) || 0, fitSummary({ ...(res.summary || {}), ...(selfCheck ? { selfCheck } : {}), verdict: res.verdict || res.error || '' }), source).run();

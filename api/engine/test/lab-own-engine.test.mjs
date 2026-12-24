@@ -149,6 +149,20 @@ ok(JSON.stringify(leads) === '["Belkin BSV804AF2M surge protector White 8 AC out
 ok(variantsOf(['extension', 'lead']).some(v => v.join(' ') === 'surge protector') && !variantsOf(['extension', 'cable']).some(v => v.includes('surge')) && !variantsOf(['screen', 'protector']).some(v => v.includes('surge')), 'only "extension" with "lead" or "socket" also tries "surge protector"');
 const screens = rank([{ name: 'Screen Protector for iPhone 17', price: 5 }, { name: 'Phone Case with Screen Protector', price: 9 }], 'screen protector').map(i => i.name);
 ok(screens.includes('Screen Protector for iPhone 17'), 'a plain search still works as before');
+// 23 Dec 19:18 "extension lead" trial: the real Maplin "SMJ … Extension Cable Lead" (£9.99) and "VonHaus Tower Extension Lead …
+// 2M Cable" (£36.99) were dropped for the word "cable", while "ProperAV Extension Lead Clamp for Mobile Desk Trolley
+// Workstations" (£9.99), a clamp, passed for a lead.
+const exleads = rank([
+  { name: 'ProperAV Extension Lead Clamp for Mobile Desk Trolley Workstations', price: 9.99 },
+  { name: 'SMJ 2m 4 Socket 13A plus 2x USB-A Ports Extension Cable Lead', price: 9.99 },
+  { name: 'VonHaus Tower Extension Lead with USB, Power Surge Protection 2M Cable Black, 8 x UK Mains Sockets, Three-Pin 13A Plugs, Arranged Vertically With 2 Sockets On Each Of The 4 Sides', price: 36.99 },
+  { name: 'Maplin 2m 4 Socket 13A Extension Lead with Neon Indicators - White', price: 9.99 },
+], 'extension lead').map(i => i.name);
+ok(!exleads.some(n => n.includes('Clamp')) && exleads.some(n => n.includes('Cable Lead')) && exleads.some(n => n.includes('VonHaus')) && exleads.some(n => n.includes('Neon')),
+  'an extension lead search keeps the real leads (even ones whose names also say "cable") and drops the clamp for one');
+ok(rank([{ name: 'Clamp-On Desk Lamp, White', price: 15 }], 'desk lamp').length === 1, 'a clamp-on desk lamp is still a desk lamp');
+ok(rank([{ name: 'Kettle Lead 1.8m C13', price: 7 }], 'kettle').length === 0 && rank([{ name: 'Mains Kettle Lead 1.8m', price: 7 }], 'kettle lead').length === 1,
+  'a "Kettle Lead" is still not a kettle, and still shows when a kettle lead is what was searched');
 add('uh:9', 'uh', 'Compact Travel Hairdryer', 14); add('uh:10', 'uh', 'Salon Hair Dryer', 20);
 db.prepare("INSERT INTO tracker_runs (ts, shop, method, status, found) VALUES (?, 'uh', 'shopify', 'ok', 9)").run(new Date(Date.now() + 2000).toISOString());
 const hd = await own.run({ env: { DB: D1 }, q: 'hair dryer' });

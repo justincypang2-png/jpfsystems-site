@@ -200,7 +200,11 @@ const app = {
       // "Stainless Steel Case" is how watchmakers describe the watch body, not a phone-style case: the 17 Dec sweep found the
       // real "Apple Watch Series 9 … Graphite Stainless Steel Case" (£621.32) demoted below straps. Material + "case" doesn't count.
       const CASE_OK = /\b(?:stainless steel|steel|aluminium|aluminum|titanium|ceramic|gold|silver|\d+ ?mm)[ -]case\b/g;
-      const isAcc = name => (name.replace(CASE_OK, '').match(ACC) || []).some(w => !words.some(q => q === w || q + 's' === w || q === w + 's'));
+      // A lead, a cable and a cord are the same thing by different names (23 Dec: the "extension lead" trial dropped Maplin's real
+      // "… Extension Cable Lead" for the word "cable"): searching any one of the three counts as searching the others. Same rule
+      // as lab/experiments/lib.js.
+      const CABLEISH = /^(leads?|cables?|cords?)$/;
+      const isAcc = name => (name.replace(CASE_OK, '').match(ACC) || []).some(w => !words.some(q => q === w || q + 's' === w || q === w + 's' || (CABLEISH.test(w) && CABLEISH.test(q))));
       // Rows imported before 17 Dec 2026 still carry feed HTML entities ("&amp;", "&#039;"): show the real character until
       // the next feed run rewrites them (the importer decodes on the way in since that date).
       const unent = s => String(s || '').replace(/&quot;/g, '"').replace(/&#0?39;|&apos;/g, "'").replace(/&lt;/g, '<').replace(/&gt;/g, '>').replace(/&amp;/g, '&');

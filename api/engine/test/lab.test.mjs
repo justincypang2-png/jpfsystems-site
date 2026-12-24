@@ -378,6 +378,18 @@ ok(ps5 && /Never showed more than 1 result and 1 of 2 times it found nothing/.te
   ok(JSON.stringify(lbl).length <= 1500 && lbl.target === 'hot water bottle' && lbl.probe === 'paracetamol', 'short labels like the searched words survive when the verdict is long');
 }
 
+// The trial self-check counts words the search itself brings in as asked for: the 19:18 "extension lead" trials on 23 Dec
+// said "3 of 4 results look like accessories" about three real Belkin surge protectors, which the search found on purpose
+// (variantsOf tries "surge protector" for "extension lead") — an untrue warning in HQ.
+{
+  const { selfCheckOf } = await import('../../lab/lab.js?t=' + Date.now() + 1);
+  const protectors = ['Belkin BSV804AF2M surge protector White 8 AC outlet(s) 2 m', 'Belkin BSV603AF2M surge protector White 6 AC outlet(s) 2 m', 'Belkin BSV401AF2M surge protector White 4 AC outlet(s) 2 m', 'Maplin 2m 4 Socket 13A Extension Lead with Neon Indicators - White'].map(name => ({ name }));
+  ok(selfCheckOf('extension lead', protectors) === undefined, 'surge protectors found on purpose for "extension lead" raise no accessory warning');
+  const straps = ['Umbrella cover strap', 'Garden umbrella stand', 'Umbrella holder', 'Blue umbrella'].map(name => ({ name }));
+  ok(String(selfCheckOf('umbrella', straps)).startsWith('3 of 4'), 'real accessories still raise the warning');
+  ok(selfCheckOf('umbrella', straps.slice(0, 3)) === undefined, 'fewer than 4 results stay unjudged, as before');
+}
+
 // Search words count only at word starts in the lab too (18 Dec: the live search was fixed for "Photos" passing as "hot").
 {
   const { hasWords, wordsOf } = await import('../../lab/experiments/lib.js');

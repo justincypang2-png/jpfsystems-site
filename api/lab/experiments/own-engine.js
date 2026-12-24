@@ -225,13 +225,22 @@ export const notPlainHdmi = (n, words) => words.includes('hdmi') && words.some(w
 // 14 Dec 04:50 dawn sweep: "LeMieux Cushioned Trainer Socks" passed for trainers, "Knitted Pink Bear Pram Toy" and an
 // "Activity Pram Book" for a pram, a "Dog Toy" for dog food. Socks, toys and books made FOR the searched thing are not
 // the thing; searching for socks, toys or books still finds them.
-const LEADS = /^(leads?|cables?|cords?|plugs?|bps?|arms?|socks?|toys?|books?)$/;
+// 23 Dec 19:18 "extension lead" trial: "ProperAV Extension Lead Clamp for Mobile Desk Trolley Workstations" (£9.99, Maplin)
+// ranked among the leads, because the whole "<searched word> lead / cable / …" rule was skipped whenever a lead was searched.
+// Now each trailing word is judged on its own: "Extension Lead Clamp" is a part (the clamp wasn't searched), while
+// "Extension Cable Lead" is the lead itself (a lead, cable or cord searched counts for the other two, same as lib.js).
+// "clamps" joins the trailing words; a "Clamp-On Desk Lamp" is safe (nothing searched comes just before "clamp").
+const CABLEISH = /^(leads?|cables?|cords?)$/;
 const esc = s => s.replace(/[.*+?^${}()|[\]\\]/g, '\\$&');
 export const partFor = (n, words) => {
   const key = words.filter(w => w.length > 1 && !/^(for|the|and|with)$/.test(w));
   if (!key.length) return false;
   const has = (s, w) => new RegExp(`(?<![\\p{L}\\p{N}])${esc(w)}(?:e?s)?(?![\\p{L}\\p{N}])`, 'u').test(s);
-  if (!words.some(w => LEADS.test(w)) && key.some(w => new RegExp(`(?<![\\p{L}\\p{N}])${esc(w.replace(/([^s])s$/, '$1'))}(?:e?s)?\\s+(?:leads?|cables?|cords?|plugs?|bps?|arms?|socks?|toys?|books?)\\b`, 'u').test(n))) return true;
+  const askedFor = t => words.some(w => stem(w) === stem(t)) || (CABLEISH.test(t) && words.some(w => CABLEISH.test(w)));
+  for (const w of key) {
+    const trail = [...n.matchAll(new RegExp(`(?<![\\p{L}\\p{N}])${esc(w.replace(/([^s])s$/, '$1'))}(?:e?s)?\\s+(leads?|cables?|cords?|plugs?|bps?|arms?|socks?|toys?|books?|clamps?)\\b`, 'gu'))];
+    if (trail.some(m => !askedFor(m[1]))) return true;
+  }
   const f = n.search(/\bfor\b/);
   if (f >= 0) {
     const before = n.slice(0, f), after = n.slice(f);
