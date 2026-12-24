@@ -94,6 +94,11 @@ export function variantOf(name, words) {
     const m = n.match(new RegExp(B + STAND_IN + E, 'u'));
     if (m) return m[1];
   }
+  // (b2) 24 Dec (12:36): the 12:17 "hot water bottle" check led with "Microwavable Plushie Hot Water Bottle" (£4.91), ahead of
+  // three real rubber bottles. A "microwavable hot water bottle" holds no water: it is a wheat or bead heat pack warmed in the
+  // microwave that borrows the name, so (b) missed it. When the shopper did not type microwave, a name that says microwavable
+  // is reported as a stand-in. "Plush" alone is not enough: real rubber bottles are sold with plush covers. Moves down, never out.
+  if (has(q, 'hot water bottles?') && !searched('microwav\\p{L}*') && has(n, 'microwav(?:e|able|eable|ed)')) return 'microwave heat pack';
   // (d) a different thing sharing some of the words of a multi-word thing (after (a) and (b), which name the kind more exactly)
   const cp = COMPOUNDS.find(p => has(q, p));
   if (cp && !has(n, cp)) return 'other thing';

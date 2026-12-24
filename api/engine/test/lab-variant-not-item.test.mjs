@@ -22,6 +22,10 @@ ok(variantOf('Paracetamol 500mg Tablets x 16', ['paracetamol']) === null, 'plain
 ok(variantOf('Lavender Wheat Bag Microwavable Heat Pack', HWB) === 'wheat bag', 'a wheat bag is not a hot water bottle');
 ok(variantOf('Heat Pack Hot Water Bottle Alternative', HWB) === null, 'a name that calls itself a hot water bottle is left to rule (a)');
 ok(variantOf('Wheat Bag', ['wheat', 'bag']) === null, 'searched wheat bag: a wheat bag is the thing');
+// 24 Dec (12:36): microwavable "hot water bottles" hold no water
+ok(variantOf('Microwavable Plushie Hot Water Bottle', HWB) === 'microwave heat pack', 'a microwavable plushie is a heat pack, not a hot water bottle');
+ok(variantOf('Microwavable Plushie Hot Water Bottle', ['microwavable', 'hot', 'water', 'bottle']) === null, 'searched microwavable: it is the thing');
+ok(variantOf('Grey Hot Water Bottle 2 Litre with Plush Cover', HWB) === null, 'a real bottle with a plush cover stays');
 // (c) combination medicines
 ok(variantOf('Lemsip Cold & Flu Capsules with Paracetamol', ['paracetamol']) === 'cold and flu', 'a cold-and-flu combo is not plain paracetamol');
 ok(variantOf('Nurofen Plus Tablets', ['ibuprofen']) === 'plus', 'Nurofen Plus is a combination');
