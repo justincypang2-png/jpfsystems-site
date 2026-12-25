@@ -154,12 +154,15 @@ const app = {
       // Local shops' products: only where the shop delivers (postcode district or whole area), and only while its list is fresh.
       if (rows.some(r => String(r.id).startsWith('local:'))) {
         const shops = await localShops(env), now = Date.now();
+        // Bank holidays, so a shop open Fridays isn't shown as open on Christmas Day 2026 (a Friday): found in the 25 Dec
+        // overnight sweep — the Direct block below already skipped them, this one didn't.
+        const regL = await registry(env).catch(() => null), lhols = (regL && regL.bankHolidays && regL.bankHolidays['england-wales']) || [];
         rows = rows.flatMap(r => {
           if (!String(r.id).startsWith('local:')) return [r];
           const s = shops.get(String(r.id).split(':')[1]);
           if (!s || !area || !coversArea(s.areas, area) || (s.list_ok && now - Date.parse(s.list_ok) > 3 * 864e5)) return [];
           const how = String(s.how || '').split(' '), collect = !how.some(h => ['own', 'courier', 'apps'].includes(h));
-          const wait = daysUntilOpen(s.days); // 0 = open today
+          const wait = daysUntilOpen(s.days, lhols); // 0 = open today
           const extra = { local: true, collect, shopId: s.id, phone: s.phone || '' };
           if (wait === 0) return [{ ...r, ...extra }];
           return [{ ...r, ...extra, speed: wait === 1 ? 'tomorrow' : 'later', cutoff: null, arriveDate: wait > 1 ? londonPlus(wait) : null, arrive: 'Next day the shop is open' }];
@@ -516,7 +519,7 @@ const app = {
     return new Response('NoLag API is running.', { headers: { ...cors, 'Content-Type': 'text/plain' } });
   },
 };
-import { checkFeed, googleRows, fromRow, parseCSV, sheetLink, fileType, hostOf, onSite, arrival, cutoffHour, dayList, feeOf, publicLink } from './engine/direct.mjs';
+import { checkFeed, googleRows, fromRow, parseCSV, sheetLink, fileType, hostOf, onSite, arrival, cutoffHour, dayList, feeOf, publicLink, CLOSED_MD } from './engine/direct.mjs';
 import { noClickReport } from './engine/noclick.mjs';
 import { rescueLinks } from './engine/rescue.mjs';
 import ownEngine from './lab/experiments/own-engine.js';
@@ -1053,12 +1056,17 @@ async function localShops(env) {
 }
 // "SE15" covers SE15; "SE" covers every SE district. area is the searcher's district, e.g. "SE15".
 const coversArea = (areas, area) => String(areas || '').split(/[\s,]+/).filter(Boolean).some(a => a === area || (/^[A-Z]{1,2}$/.test(a) && area.replace(/\d.*$/, '') === a));
-function daysUntilOpen(days) { // days: "1,2,3,4,5,6" (0 = Sunday). Empty means open every day.
-  if (!days) return 0;
-  const open = String(days).split(',').map(Number), wd = ['Sun', 'Mon', 'Tue', 'Wed', 'Thu', 'Fri', 'Sat'];
-  const today = wd.indexOf(new Intl.DateTimeFormat('en-GB', { timeZone: 'Europe/London', weekday: 'short' }).format(new Date()));
-  for (let k = 0; k < 7; k++) if (open.includes((today + k) % 7)) return k;
-  return 0;
+// days: "1,2,3,4,5,6" (0 = Sunday). Empty means open every day. Until 25 Dec 2026 only weekdays counted, so on Christmas
+// Day itself a local shop open Fridays showed as open today; now the official bank holidays and the three days nearly every
+// shop shuts (CLOSED_MD: Christmas Day, Boxing Day, New Year's Day — the same list arrival() uses) are skipped too.
+// Exported for arrival.test.mjs; `at` exists so tests can set the day.
+export function daysUntilOpen(days, holidays = [], at = Date.now()) {
+  const open = String(days || '').split(',').filter(x => x !== '').map(Number);
+  for (let k = 0; k < 14; k++) {
+    const date = londonPlus(k, at), wd = new Date(date + 'T12:00:00Z').getUTCDay();
+    if ((!open.length || open.includes(wd)) && !holidays.includes(date) && !CLOSED_MD.includes(date.slice(5))) return k;
+  }
+  return 0; // nothing open in a fortnight: bad data, treat as open rather than hide the shop
 }
 
 // ---------- live products from CJ shops, e.g. Argos (CJ Product Search API) ----------

@@ -4,7 +4,11 @@
 // Before 14 Dec 2026 the limits were only checked for eBay on its own (nextday.test.mjs): nothing filled a group from the
 // database, so "at most 8 per group", "local shops keep a place" and the duplicate rule had never been run by a test.
 import { DatabaseSync } from 'node:sqlite'; import { readFileSync } from 'node:fs';
+import { mock } from 'node:test';
 const { default: worker } = await import('../../worker.js?merge=' + Date.now());
+// A fixed ordinary Monday, not the real clock: this file's local shops are open every day and expected "today", which
+// stopped being true on the real 25 Dec 2026 once daysUntilOpen learnt the days shops shut (25 Dec overnight sweep).
+mock.timers.enable({ apis: ['Date'], now: Date.parse('2026-12-14T12:00:00Z') });
 let pass = 0, fail = 0; const ok = (c, m) => { if (c) { pass++; console.log('ok   ' + m); } else { fail++; console.log('FAIL ' + m); process.exitCode = 1; } };
 const db = new DatabaseSync(':memory:');
 readFileSync(new URL('../../schema.sql', import.meta.url), 'utf8').split(';').map(s => s.trim()).filter(Boolean).forEach(s => db.exec(s));

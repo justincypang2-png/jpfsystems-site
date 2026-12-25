@@ -1,5 +1,10 @@
 // Local shops' own product lists: Google Sheet (CSV), Shopify, WooCommerce and Google Shopping file -> importer -> SQLite (stands in for D1) -> /search.
 import http from 'node:http'; import { rmSync, writeFileSync } from 'node:fs'; import { DatabaseSync } from 'node:sqlite';
+import { mock } from 'node:test';
+// A fixed ordinary Monday, not the real clock: run on Christmas Day 2026 (a Friday), the real clock made every local shop
+// "closed today" once daysUntilOpen learnt about bank holidays (25 Dec overnight sweep), and the bakery test below builds
+// its opening day from "today". arrival.test.mjs covers the awkward days of the year on purpose; this file tests the importer.
+mock.timers.enable({ apis: ['Date'], now: Date.parse('2026-12-14T12:00:00Z') });
 const ok=(c,m)=>{ if(!c){ console.error('FAIL',m); process.exitCode=1;} else console.log('ok  ',m); };
 const DBFILE='/tmp/nolag-local-test.sqlite', SHOPS='/tmp/nolag-local-shops.json'; rmSync(DBFILE,{force:true});
 const sheet='Name,Price,In stock,Link,Image,Category\nBouquet of seasonal flowers,25.00,yes,,https://img.test/b.jpg,Flowers\nHelium balloon number 30,4.50,12,,,Party\nRed wine gift box,20,yes,,,Gifts\nVase,12,no,,,Home\n';

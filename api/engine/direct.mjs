@@ -84,7 +84,7 @@ const ymd = d => d.toISOString().slice(0, 10);
 // next_day: the order is sent on the next working day it can be (today if before the cut-off; weekends count only if the shop
 // delivers only at weekends), and arrives on the next delivery day after that. Cautious on purpose: never promise too early.
 // Days couriers don't move parcels, on top of the official bank holidays passed in: Christmas Day, Boxing Day and New Year's Day.
-const CLOSED_MD = ['12-25', '12-26', '01-01'];
+export const CLOSED_MD = ['12-25', '12-26', '01-01']; // worker.js also uses it for local shops' open days
 export function arrival(kind, cutoff, days, now, holidays = []) {
   const dd = dayList(days); if (!dd.length || (kind !== 'same_day' && kind !== 'next_day')) return null;
   const base = new Date(now.date + 'T12:00:00Z'), h = cutoffHour(cutoff), late = h != null && now.h >= h;

@@ -101,6 +101,10 @@ add('direct:sd:1', 'SD Lights', 'Desk lamp same day'); add('direct:nd:1', 'ND Li
 // A local shop that opens on Wednesdays only, for "next day the shop is open".
 db.prepare("INSERT INTO local_shops (id, name, areas, how, days) VALUES ('wed', 'Wednesday Lamps', 'SE15', 'own', '3')").run();
 add('local:wed:1', 'Wednesday Lamps', 'Desk lamp local', 'today');
+// A local shop open every day (empty days), for bank holidays: until 25 Dec 2026 daysUntilOpen in worker.js only knew
+// weekdays, so on Christmas Day itself this shop showed as open today (found in the 25 Dec overnight sweep).
+db.prepare("INSERT INTO local_shops (id, name, areas, how, days) VALUES ('ed', 'Every Day Lamps', 'SE15', 'own', '')").run();
+add('local:ed:1', 'Every Day Lamps', 'Desk lamp every day', 'today');
 // eBay (mocked): what its sellers say today, set before each moment. Each listing: [name, the seller's latest delivery date].
 let EBAY = [];
 const NEXT_DAY_SERVICE = { id: 'nd-courier', retailer: 'Test courier', service: 'Next day', kind: 'next_day', noDeliveryOnBankHolidays: true, hours: { all: { cutoff: '23:59' } } };
@@ -155,8 +159,12 @@ ok(is(r.sd, 'today', '2026-12-24'), 'Christmas Eve 10:00: same-day shop says tod
 ok(is(r.nd, 'later', '2026-12-29') && is(r.wk, 'later', '2026-12-29'), 'Christmas Eve 10:00: next-day shops say Tuesday 29 Dec (the bank holiday on Monday 28th comes from the registry file) — got ' + say(r.nd) + ' / ' + say(r.wk));
 r = await at('2026-12-25T09:00:00Z');
 ok(is(r.sd, 'later', '2026-12-27'), 'Christmas Day: the every-day same-day shop says Sunday 27th, not today or Boxing Day — got ' + say(r.sd));
+ok(is(r.ed, 'later', '2026-12-27'), 'Christmas Day: the every-day local shop is shut today and Boxing Day, so Sunday 27th — got ' + say(r.ed));
+r = await at('2026-12-28T10:00:00Z'); // Monday 28 Dec, the Boxing Day bank holiday (from the registry file)
+ok(is(r.ed, 'tomorrow', null), 'Mon 28 Dec (bank holiday): the every-day local shop says tomorrow, not today — got ' + say(r.ed));
 r = await at('2026-12-31T21:00:00Z');
 ok(is(r.nd, 'later', '2027-01-05'), 'New Year’s Eve 21:00: sent Monday 4 Jan, arrives Tuesday 5 Jan — got ' + say(r.nd));
+ok(is(r.ed, 'today', null), 'New Year’s Eve: an ordinary day, the every-day local shop is open today — got ' + say(r.ed));
 // A shop whose file has not been read for 48 hours is left out rather than shown with stale prices.
 mock.timers.setTime(Date.parse('2027-01-03T21:00:01Z'));
 const stale = await (await worker.fetch(new Request('https://api.test/search?q=desk%20lamp&area=SE15'), { DB: D1 }, { waitUntil() {} })).json();
