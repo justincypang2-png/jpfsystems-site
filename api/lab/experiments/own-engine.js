@@ -125,7 +125,9 @@ export function addLayers(layers, rows, start, upTo, complete) {
 // takes swings with where Cloudflare runs the Worker. The copy is reused for OWN_IDX_CACHE_MS (set in wrangler.toml,
 // 5 minutes — the sprint's ceiling for staleness); the newest product number is still read fresh every search, so new
 // products keep triggering the layer rebuild, which also refreshes this copy. Off (0) when the variable isn't set, so
-// tests see every database change at once.
+// tests see every database change at once. The copy holds only the shards searches have needed so far (19:55, 26 Dec:
+// fetching all four shipped ~1.6MB a one-word cold search never looked at); a search whose words hash to a shard the
+// copy lacks fetches just that shard, in the same read as the newest product number, and it joins the copy.
 let IDX_MEM = { t: 0, got: null };
 async function indexedIds(env, words) {
   // The index only holds words of 3+ letters (keysOf), so a search with a shorter word ("tv") can't use it: fall back
@@ -137,16 +139,23 @@ async function indexedIds(env, words) {
   const ttl = Number(env.OWN_IDX_CACHE_MS ?? 0);
   let got, maxRid;
   if (ttl && IDX_MEM.got && Date.now() - IDX_MEM.t < ttl) {
+    // The memory copy may lack a shard this search's words need (it holds only what earlier searches fetched), so the
+    // newest-product read also brings any missing shard rows and they join the copy for the next search.
     got = IDX_MEM.got;
-    maxRid = Number((await q('SELECT CAST(MAX(rowid) AS TEXT) AS v FROM tracked_products'))[0]?.v) || 0;
+    const want = need.map(n => IDX + n).filter(k => got[k] == null);
+    const rows = await q(`SELECT k, v FROM lab_cache WHERE k IN (SELECT value FROM json_each(?))
+      UNION ALL SELECT '!maxRid', CAST(MAX(rowid) AS TEXT) FROM tracked_products`, JSON.stringify(want));
+    maxRid = 0;
+    for (const r of rows) { if (r.k === '!maxRid') maxRid = Number(r.v) || 0; else got[r.k] = r.v; }
   } else {
-    // One read brings everything the index needs: meta, the layers list, every shard row (all of them, so the memory copy
-    // serves whatever is searched next, not just this search's words), every layer row (a search reads them all anyway,
-    // a few lines down) and the newest product number. Until 26 Dec these were 3 reads one after another, and the 16:18
-    // "perfume" speed trial that day showed the own engine as the live search's slowest source (1141ms, the whole wait):
-    // most of it was database reads queuing behind one another. GLOB is case-sensitive, so 'own-index:L*' takes the
-    // L0, L1… layer rows and not 'own-index:layers'.
-    const keys = [IDX + 'meta', IDX + 'layers', ...Array.from({ length: SHARDS }, (_, n) => IDX + n)];
+    // One read brings everything the index needs: meta, the layers list, the shard rows this search's words hash to
+    // (a 19:55 size read on 26 Dec put the index at 3.47MB — shards 0.44 to 0.64MB each, 2.10MB in all, layers L0–L2
+    // 1.37MB — and a one-word search needs one shard, so fetching all four shipped ~1.6MB it never looked at), every
+    // layer row (a layer isn't sharded, so a search reads them all a few lines down) and the newest product number.
+    // Until 26 Dec these were 3 reads one after another, and the 16:18 "perfume" speed trial that day showed the own
+    // engine as the live search's slowest source (1141ms, the whole wait): most of it was database reads queuing behind
+    // one another. GLOB is case-sensitive, so 'own-index:L*' takes the L0, L1… layer rows and not 'own-index:layers'.
+    const keys = [IDX + 'meta', IDX + 'layers', ...need.map(n => IDX + n)];
     const first = await q(`SELECT k, v FROM lab_cache WHERE k IN (${keys.map(() => '?').join(',')}) OR k GLOB '${IDX}L*'
       UNION ALL SELECT '!maxRid', CAST(MAX(rowid) AS TEXT) FROM tracked_products`, ...keys);
     got = Object.fromEntries(first.map(r => [r.k, r.v]));

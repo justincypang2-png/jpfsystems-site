@@ -344,4 +344,25 @@ ok(!variantsOf(['phone', 'charger']).some(v => v.includes('ridecase')) && !varia
   const freshRun = await own.run({ env, q: 'travel umbrella' });
   ok(freshRun.items.some(i => i.name === 'Collapsible Travel Umbrella, red'),
     'a product added while the memory copy is live still appears at once, because the newest product number is read fresh every search'); }
+{ // 26 Dec, 19:55 size read: the own-index rows total 3.47MB (shards 0.44 to 0.64MB each, layers L0–L2 1.37MB), and a
+  // one-word search only ever opens one shard, so the cold read fetching all four shipped ~1.6MB it never looked at.
+  // Now it fetches only the shards the search's words hash to, and a later search whose words need a shard the memory
+  // copy lacks fetches just that shard and keeps it. "umbrella" hashes to shard 1, "travel" to shard 0.
+  db.prepare("DELETE FROM lab_cache WHERE k LIKE 'own-index:%'").run();
+  await own.run({ env: { DB: D1 }, q: 'umbrella' }); // rebuilds the full index in the database (and in memory, unused below)
+  const bound = [];
+  const spyDB = { prepare(sql) { const p = D1.prepare(sql); return { bind(...x) { bound.push(...x.map(String)); p.bind(...x); return this; }, all: () => p.all(), run: () => p.run() }; } };
+  await new Promise(r => setTimeout(r, 10)); // the 1ms memory copy from the line above has expired: the next search reads cold
+  const cold = await own.run({ env: { DB: spyDB, OWN_IDX_CACHE_MS: 1 }, q: 'umbrella' });
+  ok(cold.summary.indexed && cold.items.some(i => i.name === 'Golf umbrella, black')
+    && bound.includes('own-index:1') && !bound.some(a => ['own-index:0', 'own-index:2', 'own-index:3'].includes(a)),
+    'a cold "umbrella" read fetches its own shard and not the three shards the search never opens');
+  const env = { DB: D1, OWN_IDX_CACHE_MS: 60000 };
+  const merge = await own.run({ env, q: 'travel umbrella' }); // "travel" needs shard 0, which the cold read above skipped
+  ok(merge.summary.indexed && merge.items.some(i => i.name === 'Travel umbrella, red'),
+    'a search needing a shard the memory copy lacks fetches it and still answers from the index');
+  db.prepare("DELETE FROM lab_cache WHERE k LIKE 'own-index:%'").run();
+  const kept = await own.run({ env, q: 'travel umbrella' });
+  ok(kept.summary.indexed && kept.items.map(i => i.name).sort().join() === merge.items.map(i => i.name).sort().join(),
+    'the fetched shard joined the memory copy: with the database rows deleted, the same search still answers unchanged'); }
 console.log(`\n${pass} passed, ${fail} failed`); if (fail) process.exit(1);
