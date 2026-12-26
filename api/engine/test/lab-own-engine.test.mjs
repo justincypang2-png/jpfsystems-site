@@ -1,6 +1,6 @@
 // Tests for the Sandbox's "own engine" search over the tracker's products.
 import { DatabaseSync } from 'node:sqlite'; import { readFileSync } from 'node:fs';
-import own, { rank, joinPlugs, buildIndex, lookup, addLayers, keysOf, otherThing, goesWith, vatFix, variantsOf, notACandle, flavourOnly, lipNotSun, notPlainHdmi, notPlainUsbC, searchWords, describedItem } from '../../lab/experiments/own-engine.js';
+import own, { rank, joinPlugs, buildIndex, lookup, addLayers, mergeLayers, keysOf, otherThing, goesWith, vatFix, variantsOf, notACandle, flavourOnly, lipNotSun, notPlainHdmi, notPlainUsbC, searchWords, describedItem } from '../../lab/experiments/own-engine.js';
 let pass = 0, fail = 0; const ok = (c, m) => { if (c) { pass++; console.log('ok   ' + m); } else { fail++; console.log('FAIL ' + m); } };
 const db = new DatabaseSync(':memory:');
 for (const s of readFileSync(new URL('../../schema.sql', import.meta.url), 'utf8').split(';').map(x => x.trim()).filter(Boolean)) db.exec(s);
@@ -365,4 +365,42 @@ ok(!variantsOf(['phone', 'charger']).some(v => v.includes('ridecase')) && !varia
   const kept = await own.run({ env, q: 'travel umbrella' });
   ok(kept.summary.indexed && kept.items.map(i => i.name).sort().join() === merge.items.map(i => i.name).sort().join(),
     'the fetched shard joined the memory copy: with the database rows deleted, the same search still answers unchanged'); }
+{ // 26 Dec, 19:55 size read: the closed layers L0–L1 plus the open L2 were 1.37MB of the 3.47MB index, and every cold
+  // search read every layer row whole, because layers aren't sharded. A closed layer (20,000 products) is never rebuilt
+  // again, so it is now merged into the big shards once and its row deleted; only the open layer still rides along.
+  const basis = buildIndex([{ rid: 2, name: 'Steel Kettle' }, { rid: 5, name: 'Desk Lamp' }]);
+  const extra = Object.fromEntries(buildIndex([{ rid: 9, name: 'Travel Kettle' }]).flatMap(j => Object.entries(JSON.parse(j))));
+  const merged = mergeLayers(basis, [extra]);
+  const find = w => lookup(Object.fromEntries(merged.map((v, i) => [i, v])), [w]);
+  ok(JSON.stringify(find('kettle')) === '[2,9]' && JSON.stringify(find('travel')) === '[9]' && JSON.stringify(find('lamp')) === '[5]',
+    'mergeLayers folds a layer’s words into the right shards, keeping each word’s row numbers in order');
+  ok(mergeLayers(['{}', '{}', '{}', '{}'], [{ kettle: Array(1000000).fill('1').join(',') }]) === null,
+    'a merge that would push a shard past the size cap is refused, so the layers are kept instead'); }
+{ db.prepare("DELETE FROM lab_cache WHERE k LIKE 'own-index:%'").run();
+  // Build the index state by hand: a main index over the oldest third of the products, a closed layer (marked full at
+  // 20,000 products) over the middle third, and an open layer over the rest, exactly as the live rows looked on 26 Dec.
+  const rows = db.prepare("SELECT rowid AS rid, name FROM tracked_products WHERE stock = 'in' ORDER BY rowid").all().map(r => ({ rid: Number(r.rid), name: r.name }));
+  const cut1 = Math.floor(rows.length / 3), cut2 = Math.floor(2 * rows.length / 3), maxRid = rows[rows.length - 1].rid;
+  const main = rows.slice(0, cut1), closedRows = rows.slice(cut1, cut2), openRows = rows.slice(cut2);
+  const flat = part => JSON.stringify(Object.fromEntries(buildIndex(part).flatMap(j => Object.entries(JSON.parse(j)))));
+  const putRow = (k, v) => db.prepare('INSERT OR REPLACE INTO lab_cache (k, ts, v) VALUES (?, ?, ?)').run(k, now, v);
+  buildIndex(main).forEach((v, i) => putRow('own-index:' + i, v));
+  putRow('own-index:meta', JSON.stringify({ built: now, maxRid: main[main.length - 1].rid, products: main.length, bytes: 1 }));
+  putRow('own-index:layers', JSON.stringify([{ from: main[main.length - 1].rid, to: closedRows[closedRows.length - 1].rid, products: 20000 },
+    { from: closedRows[closedRows.length - 1].rid, to: maxRid, products: openRows.length }]));
+  putRow('own-index:L0', flat(closedRows)); putRow('own-index:L1', flat(openRows));
+  const before = await own.run({ env: { DB: D1 }, q: 'umbrella' });
+  const layersNow = JSON.parse(db.prepare("SELECT v FROM lab_cache WHERE k = 'own-index:layers'").get().v);
+  const metaNow = JSON.parse(db.prepare("SELECT v FROM lab_cache WHERE k = 'own-index:meta'").get().v);
+  ok(before.summary.indexed && before.items.some(i => i.name === 'Golf umbrella, black') && before.items.some(i => i.name === 'Collapsible Travel Umbrella, red'),
+    'with a closed layer present, the search still finds products from the main index and the layers');
+  ok(layersNow.length === 1 && layersNow[0].to === maxRid && metaNow.maxRid === closedRows[closedRows.length - 1].rid && metaNow.products === main.length + 20000
+    && !db.prepare("SELECT v FROM lab_cache WHERE k = 'own-index:L1'").get()
+    && db.prepare("SELECT v FROM lab_cache WHERE k = 'own-index:L0'").get().v === flat(openRows),
+    'that search merged the closed layer into the shards and deleted its row; the open layer became L0');
+  let mergedReads = 0;
+  const countAfter = { prepare(sql) { const p = D1.prepare(sql); return { bind(...x) { p.bind(...x); return this; }, async all() { mergedReads++; return p.all(); }, async run() { return p.run(); } }; } };
+  const after = await own.run({ env: { DB: countAfter }, q: 'umbrella' });
+  ok(mergedReads === 4 && after.items.map(i => i.name).sort().join() === before.items.map(i => i.name).sort().join(),
+    'after the merge an ordinary search is back to 4 reads and answers exactly as before'); }
 console.log(`\n${pass} passed, ${fail} failed`); if (fail) process.exit(1);

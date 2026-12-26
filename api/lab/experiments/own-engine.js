@@ -82,6 +82,20 @@ export function buildIndex(rows) {
   for (const [k, ids] of map) shards[shardOf(k)][k] = encode(ids.sort((a, b) => a - b));
   return shards.map(o => JSON.stringify(o));
 }
+// Merge finished layers into the big shards. A closed layer (20,000 products, never rebuilt again) was still shipped whole
+// to every cold search, because layers aren't sharded: on 26 Dec at 19:55 the L0–L2 rows were 1.37MB of the 3.47MB index,
+// while a one-word search needs one 0.44–0.64MB shard. A layer's row numbers all come after the shards' (each layer starts
+// where the index ended), so a word's lists concatenate already sorted. Null when a merged shard would pass the size cap,
+// so the caller keeps the layers instead. Pure, so it can be tested on its own.
+export function mergeLayers(shardJsons, layerObjs) {
+  const shards = shardJsons.map(s => JSON.parse(s || '{}'));
+  for (const o of layerObjs) for (const [k, v] of Object.entries(o)) {
+    const sh = shards[shardOf(k)];
+    sh[k] = sh[k] ? encode([...decode(sh[k]), ...decode(v)]) : v;
+  }
+  const out = shards.map(o => JSON.stringify(o));
+  return out.some(s => s.length > MAX_SHARD) ? null : out;
+}
 // Row numbers of products containing every searched word. get(key) gives a word's encoded row numbers (or undefined). Pure.
 export function lookupWith(get, words) {
   let out = null;
@@ -151,7 +165,8 @@ async function indexedIds(env, words) {
     // One read brings everything the index needs: meta, the layers list, the shard rows this search's words hash to
     // (a 19:55 size read on 26 Dec put the index at 3.47MB — shards 0.44 to 0.64MB each, 2.10MB in all, layers L0–L2
     // 1.37MB — and a one-word search needs one shard, so fetching all four shipped ~1.6MB it never looked at), every
-    // layer row (a layer isn't sharded, so a search reads them all a few lines down) and the newest product number.
+    // layer row (a layer isn't sharded, so a search reads them all a few lines down; the merge below folds closed
+    // layers into the shards, so at most the one open layer remains here) and the newest product number.
     // Until 26 Dec these were 3 reads one after another, and the 16:18 "perfume" speed trial that day showed the own
     // engine as the live search's slowest source (1141ms, the whole wait): most of it was database reads queuing behind
     // one another. GLOB is case-sensitive, so 'own-index:L*' takes the L0, L1… layer rows and not 'own-index:layers'.
@@ -200,6 +215,29 @@ async function indexedIds(env, words) {
   const missing = layers.map((_, i) => i).filter(i => layerData[i] == null);
   if (missing.length) for (const r of await q(`SELECT k, v FROM lab_cache WHERE k IN (${missing.map(() => '?').join(',')})`, ...missing.map(i => IDX + 'L' + i))) { layerData[Number(r.k.slice(IDX.length + 1))] = r.v; got[r.k] = r.v; }
   if (missing.some(i => layerData[i] == null)) return { ids: null };
+  // Closed layers are folded into the shards (mergeLayers above), so cold searches stop reading them. Merging needs every
+  // shard, so it fetches the ones this search's words didn't; that read happens only while a closed layer exists — once the
+  // merge saves, its L rows are deleted and the remaining open layer (if any) becomes L0 — not on ordinary searches.
+  const openN = layers.length && layers[layers.length - 1].products < LAYER_MAX ? 1 : 0;
+  if (layers.length > openN) {
+    const want = Array.from({ length: SHARDS }, (_, n) => n).filter(n => got[IDX + n] == null);
+    if (want.length) for (const r of await q(`SELECT k, v FROM lab_cache WHERE k IN (${want.map(() => '?').join(',')})`, ...want.map(n => IDX + n))) got[r.k] = r.v;
+    const all = Array.from({ length: SHARDS }, (_, n) => got[IDX + n]);
+    const closed = layers.slice(0, layers.length - openN);
+    const merged = all.every(v => v != null) ? mergeLayers(all, closed.map((_, i) => JSON.parse(layerData[i] || '{}'))) : null;
+    if (merged) {
+      meta = { ...meta, maxRid: closed[closed.length - 1].to, products: (meta.products || 0) + closed.reduce((a, l) => a + (l.products || 0), 0), bytes: merged.reduce((a, s) => a + s.length, 0) };
+      const openLayers = openN ? [layers[layers.length - 1]] : [], openData = openN ? layerData[layers.length - 1] : null;
+      const del = k => env.DB.prepare('DELETE FROM lab_cache WHERE k = ?').bind(k);
+      await save([...merged.map((v, i) => put(IDX + i, v)), put(IDX + 'meta', JSON.stringify(meta)), put(IDX + 'layers', JSON.stringify(openLayers)),
+        ...(openN ? [put(IDX + 'L0', openData)] : [del(IDX + 'L0')]), ...layers.slice(1).map((_, i) => del(IDX + 'L' + (i + 1)))]);
+      merged.forEach((v, i) => { got[IDX + i] = v; });
+      got[IDX + 'meta'] = JSON.stringify(meta); got[IDX + 'layers'] = JSON.stringify(openLayers);
+      for (let i = 0; i < layers.length; i++) delete got[IDX + 'L' + i];
+      if (openN) got[IDX + 'L0'] = openData;
+      layers = openLayers; layerData = openN ? { 0: openData } : {};
+    }
+  }
   const shardJson = Object.fromEntries(need.map(n => [n, got[IDX + n]])), layerObjs = layers.map((_, i) => JSON.parse(layerData[i] || '{}')), ids = new Set();
   for (const v of vs) {
     const x = lookup(shardJson, v); if (x == null) return { ids: null }; x.forEach(n => ids.add(n));
