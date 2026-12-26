@@ -207,7 +207,12 @@ const app = {
       // "… Extension Cable Lead" for the word "cable"): searching any one of the three counts as searching the others. Same rule
       // as lab/experiments/lib.js.
       const CABLEISH = /^(leads?|cables?|cords?)$/;
-      const isAcc = name => (name.replace(CASE_OK, '').match(ACC) || []).some(w => !words.some(q => q === w || q + 's' === w || q === w + 's' || (CABLEISH.test(w) && CABLEISH.test(q))));
+      const isPart = name => (name.replace(CASE_OK, '').match(ACC) || []).some(w => !words.some(q => q === w || q + 's' === w || q === w + 's' || (CABLEISH.test(w) && CABLEISH.test(q))));
+      // Look-alikes move down with the accessories (api/engine/variant.mjs): an electric heat pad for "hot water bottle", a
+      // cold-and-flu combo for "paracetamol", a dog shampoo for "shampoo". The care check of 6 Dec found 5 of the top 8 "hot water
+      // bottle" results were heat pads; JP approved the Sandbox experiment "variant-not-item" in HQ on 26 Dec 2026 after 131+
+      // trials that all worked. Like accessories, they are moved below the real things, never removed.
+      const isAcc = name => isPart(name) || !!variantOf(name, words);
       // Rows imported before 17 Dec 2026 still carry feed HTML entities ("&amp;", "&#039;"): show the real character until
       // the next feed run rewrites them (the importer decodes on the way in since that date).
       const unent = s => String(s || '').replace(/&quot;/g, '"').replace(/&#0?39;|&apos;/g, "'").replace(/&lt;/g, '<').replace(/&gt;/g, '>').replace(/&amp;/g, '&');
@@ -522,6 +527,7 @@ const app = {
 import { checkFeed, googleRows, fromRow, parseCSV, sheetLink, fileType, hostOf, onSite, arrival, cutoffHour, dayList, feeOf, publicLink, CLOSED_MD } from './engine/direct.mjs';
 import { noClickReport } from './engine/noclick.mjs';
 import { rescueLinks } from './engine/rescue.mjs';
+import { variantOf } from './engine/variant.mjs';
 import ownEngine from './lab/experiments/own-engine.js';
 
 // A failed save (for example Cloudflare's free daily write limit) must answer politely, with CORS headers:
