@@ -171,20 +171,42 @@ async function download(url) {
 
 // ---------- understanding a feed row ----------
 const pick = (r, ...names) => { for (const n of names) if (r[n]) return r[n]; return ''; };
-const money = s => { const m = String(s).replace(/,/g, '').match(/\d+(\.\d+)?/); return m ? Math.round(parseFloat(m[0]) * 100) / 100 : null; };
-export const ruleFor = shop => RULES.find(r => shop.toLowerCase().includes(r.match)) || null;
+// "12,50" (a comma before two pence digits) is £12.50; until 26 Dec 2026 the comma was dropped and it read as £1,250.
+const money = s => { const m = String(s).replace(/^(\D*\d+),(\d{2})(\D*)$/, '$1.$2$3').replace(/,/g, '').match(/\d+(\.\d+)?/); return m ? Math.round(parseFloat(m[0]) * 100) / 100 : null; };
+// A rule's name must be a whole word of the shop's name. Until 26 Dec 2026 any shop containing the letters matched, so
+// "Largos Tapas Ltd" took Argos's name and "today, by 10pm", and "Betsy & Co" became Etsy (import-rows.test.mjs).
+export const ruleFor = shop => RULES.find(r => new RegExp('(^|[^a-z0-9])' + r.match.replace(/[.*+?^${}()|[\]\\]/g, '\\$&') + '([^a-z0-9]|$)').test(shop.toLowerCase())) || null;
 
 // How fast? The shop's own delivery text wins; otherwise our checked facts for that shop; otherwise unknown.
-export function speedOf(text) {
-  const t = String(text || '').toLowerCase();
-  if (!t) return null;
-  if (/same[\s-]?day|\btoday\b|within \d+\s*(h|hr|hrs|hour|hours|min|mins|minutes)\b|\b\d+\s*(min|mins|minutes)\b|\b1\s*hour/.test(t)) return 'today';
+// 26 Dec 2026 (import-rows.test.mjs): four kinds of wording gave a promise the shop never made, and are now read properly:
+// a speed the shop says it doesn't offer ("No same day delivery", "Next day delivery not available"); when to order
+// ("Order today for delivery in 3-5 days"); a long time limit ("within 48 hours" was "today"); and when the parcel is
+// sent rather than when it arrives ("Same day dispatch" was "today") — sent fast says nothing sure about arrival, so null.
+const FAST = '(?:same[\\s-]?day|next[\\s-]?(?:working |business )?day|tomorrow|today)';
+const NOT_OFFERED = [new RegExp('\\b(?:no|not|excludes?|excluding|except)\\b[^.;,]*?' + FAST + '[^.;,)]*', 'g'), new RegExp(FAST + '[^.;,]*?\\b(?:not available|unavailable|not offered)\\b', 'g')];
+function speedIn(t) {
+  if (/same[\s-]?day|\btoday\b|within \d+\s*(min|mins|minutes)\b|\b\d+\s*(min|mins|minutes)\b|\b1\s*hour/.test(t)) return 'today';
+  let m = t.match(/within (\d+)\s*(?:h|hr|hrs|hour|hours)\b/);
+  if (m) return +m[1] <= 12 ? 'today' : +m[1] <= 24 ? 'tomorrow' : 'later';
   if (/next[\s-]?(working |business )?day|tomorrow|\b24\s*(h|hr|hrs|hours)\b/.test(t)) return 'tomorrow';
-  let m = t.match(/(\d+)\s*(?:-|–|to)\s*(\d+)\s*(?:working |business )?(day|days|week|weeks)/);
+  m = t.match(/(\d+)\s*(?:-|–|to)\s*(\d+)\s*(?:working |business )?(day|days|week|weeks)/);
   if (m) return /week/.test(m[3]) || +m[2] > 1 ? 'later' : 'tomorrow';
   m = t.match(/(\d+)\s*(?:working |business )?(day|days|week|weeks)/);
   if (m) return /week/.test(m[2]) ? 'later' : +m[1] <= 1 ? 'tomorrow' : 'later';
   return null;
+}
+export function speedOf(text) {
+  let t = String(text || '').toLowerCase().slice(0, 300);
+  if (!t) return null;
+  if (!/\(not /.test(t)) for (const re of NOT_OFFERED) t = t.replace(re, ' '); // "(not Sundays)" is an exception, not a refusal
+  t = t.replace(/\border(?:ed)?\b[^.;,]*?\btoday\b/g, ' ');
+  // Clauses about sending ("dispatched same day") are set aside when another clause says when it arrives.
+  const SENT = /\b(?:dispatch|despatch|ship|sent out|leaves? (?:our|the) warehouse)/;
+  const parts = t.split(/[.;,]/), arriving = parts.filter(x => !SENT.test(x));
+  const a = speedIn(arriving.join(' . '));
+  if (a) return a;
+  const s = speedIn(parts.filter(x => SENT.test(x)).join(' . '));
+  return s === 'later' ? 'later' : null;
 }
 
 export function stockOf(r) {
@@ -202,8 +224,13 @@ export function productFrom(r, shopName, feedId) {
   // reaching shoppers with the entities still in them.
   const name = decode(pick(r, 'product_name', 'title')).replace(/\s+/g, ' ').slice(0, 200);
   const url = pick(r, 'aw_deep_link', 'deep_link', 'link', 'merchant_deep_link');
-  const price = money(pick(r, 'search_price', 'price', 'store_price', 'display_price', 'sale_price'));
+  const rawPrice = pick(r, 'search_price', 'price', 'store_price', 'display_price', 'sale_price'), price = money(rawPrice);
   if (!name || !url || price == null || price <= 0) return null;
+  // 26 Dec 2026 (import-rows.test.mjs): "-5" was shown as £5, "1.299,00" as £1.30 and a row marked EUR or USD as pounds.
+  // A price NoLag can't be sure of is left out rather than shown wrong.
+  if (/^\s*-/.test(rawPrice) || /\d\.\d{3},\d/.test(rawPrice)) return null;
+  const currency = pick(r, 'currency').trim().toUpperCase();
+  if (currency && currency !== 'GBP') return null;
   const cat = pick(r, 'category_name', 'merchant_category', 'merchant_product_category_path', 'google_product_category', 'product_type').slice(0, 120);
   if (SKIP.test(name) || SKIP.test(cat)) return null;
   const stock = stockOf(r);
@@ -226,7 +253,9 @@ export function productFrom(r, shopName, feedId) {
     speed: speedOf(dtext) || rule?.speed || 'unknown',
     cutoff: rule?.cutoff ?? null,
     arrive: (speedOf(dtext) ? dtext : rule?.arrive || dtext || '').slice(0, 80),
-    dfee: (() => { const c = pick(r, 'delivery_cost', 'shipping'); const v = money(c); return c === '' ? (rule?.fee || '') : v === 0 ? 'Free delivery' : v != null ? `£${v.toFixed(2)} delivery` : c.slice(0, 40); })(),
+    // A cell with words about a free-delivery level ("Free over £30") is kept as the shop wrote it, for feeOf to work out per
+    // item; until 26 Dec 2026 its first number was taken as the charge, so that one was stored as "£30.00 delivery".
+    dfee: (() => { const c = pick(r, 'delivery_cost', 'shipping'); const v = /free|over|above|spend|orders?\b/i.test(c) ? null : money(c); return c === '' ? (rule?.fee || '') : v === 0 ? 'Free delivery' : v != null ? `£${v.toFixed(2)} delivery` : c.slice(0, 40); })(),
   };
   p.h = createHash('sha1').update(JSON.stringify(p)).digest('hex').slice(0, 12);
   return p;
