@@ -90,6 +90,14 @@ const lay2 = await own.run({ env: { DB: D1 }, q: 'storm umbrella' });
 ok(lay2.items.length === 2 && layersOf().length === 1 && layersOf()[0].products === 2, 'the next new product is added to the same unfinished layer');
 const lay3 = await own.run({ env: { DB: D1 }, q: 'umbrella' });
 ok(!lay3.summary.indexBuilt && lay3.items.some(i => i.name === 'Golf umbrella, black') && lay3.items.some(i => i.name === 'Storm umbrella, yellow'), 'with nothing new, a search reuses the big index and the layer together');
+// 26 Dec: the 16:18 "perfume" speed trial timed the own engine at 1141ms, the whole live search's wait, because each search
+// made 6 database reads one after another. Now the two shop counts run alongside the index read, which brings meta, shards,
+// every layer row and the newest product number in one statement, so an ordinary indexed search makes 4 reads and only the
+// products read waits for another.
+let reads = 0;
+const countingDB = { prepare(sql) { const p = D1.prepare(sql); return { bind(...x) { p.bind(...x); return this; }, async all() { reads++; return p.all(); }, async run() { return p.run(); } }; } };
+const quick = await own.run({ env: { DB: countingDB }, q: 'storm umbrella' });
+ok(reads === 4 && quick.summary.indexed && !quick.summary.indexBuilt && quick.items.length === 2, 'an ordinary indexed search makes 4 database reads in 2 waits (counts and index together, then the products)');
 const big = Array.from({ length: 45000 }, (_, i) => ({ rid: 1001 + i, name: 'thing ' + (i % 7 ? 'lamp' : 'kettle') }));
 const ls = addLayers([], big, 1000, 50000, false);
 ok(ls.length === 3 && ls[0].products === 20000 && ls[0].from === 1000 && ls[1].from === ls[0].to && ls[2].to === 46000 && JSON.parse(ls[2].data).lamp, 'many new products are split into layers of at most 20,000, and a partial read ends at the last product read');

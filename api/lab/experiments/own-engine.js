@@ -126,12 +126,18 @@ async function indexedIds(env, words) {
   const need = [...new Set(vs.flat().map(w => shardOf(stem(w))))];
   const keys = [IDX + 'meta', IDX + 'layers', ...need.map(n => IDX + n)];
   const q = (sql, ...a) => env.DB.prepare(sql).bind(...a).all().then(r => r.results || []);
-  let got = Object.fromEntries((await q(`SELECT k, v FROM lab_cache WHERE k IN (${keys.map(() => '?').join(',')})`, ...keys)).map(r => [r.k, r.v]));
+  // One read brings everything the index needs: meta, the layers list, the shard rows this search's words live in, every
+  // layer row (a search reads them all anyway, a few lines down) and the newest product number. Until 26 Dec these were
+  // 3 reads one after another, and the 16:18 "perfume" speed trial that day showed the own engine as the live search's
+  // slowest source (1141ms, the whole wait): most of it was database reads queuing behind one another. GLOB is
+  // case-sensitive, so 'own-index:L*' takes the L0, L1… layer rows and not 'own-index:layers'.
+  const first = await q(`SELECT k, v FROM lab_cache WHERE k IN (${keys.map(() => '?').join(',')}) OR k GLOB '${IDX}L*'
+    UNION ALL SELECT '!maxRid', CAST(MAX(rowid) AS TEXT) FROM tracked_products`, ...keys);
+  let got = Object.fromEntries(first.map(r => [r.k, r.v]));
   let meta = null, layers = []; try { meta = JSON.parse(got[IDX + 'meta'] || 'null'); layers = JSON.parse(got[IDX + 'layers'] || '[]'); } catch {}
   if (meta && !(meta.maxRid >= 0)) meta = null;
   if (!meta) layers = [];
-  // Reading the newest product number costs one database read.
-  const maxRid = Number((await q('SELECT MAX(rowid) AS m FROM tracked_products'))[0]?.m) || 0;
+  const maxRid = Number(got['!maxRid']) || 0;
   const now = new Date().toISOString();
   const put = (k, v) => env.DB.prepare('INSERT OR REPLACE INTO lab_cache (k, ts, v) VALUES (?, ?, ?)').bind(k, now, v);
   // If the database is refusing saves (the free plan's daily limit), a fresh index still works from memory for this search;
@@ -160,6 +166,8 @@ async function indexedIds(env, words) {
       built = true;
     }
   }
+  // Layers rebuilt this search (layerData already set) are newer than the first read's rows, so ??= keeps them.
+  layers.forEach((_, i) => { layerData[i] ??= got[IDX + 'L' + i]; });
   const missing = layers.map((_, i) => i).filter(i => layerData[i] == null);
   if (missing.length) for (const r of await q(`SELECT k, v FROM lab_cache WHERE k IN (${missing.map(() => '?').join(',')})`, ...missing.map(i => IDX + 'L' + i))) layerData[Number(r.k.slice(IDX.length + 1))] = r.v;
   if (missing.some(i => layerData[i] == null)) return { ids: null };
@@ -391,20 +399,24 @@ export default {
       const plug = words.some(w => /^usb[abc]$/.test(w));
       const like = words.map(likeOf).filter(Boolean).slice(0, 4);
       const since = new Date(Date.now() - FRESH_MS).toISOString(), seen = new Date(Date.now() - SEEN_MS).toISOString();
-      const st = ((await env.DB.prepare("SELECT COUNT(DISTINCT CASE WHEN r.status = 'ok' AND r.ts >= ? AND s.id IS NOT NULL AND COALESCE(s.hidden, 0) = 0 THEN r.shop END) AS n, MAX(r.ts) AS last FROM tracker_runs r LEFT JOIN shop_routes s ON s.id = r.shop").bind(since).all()).results || [])[0] || {};
-      shops = Number(st.n) || 0;
+      // These three reads don't depend on one another, so they go to the database together rather than one after another:
+      // the 16:18 "perfume" speed trial on 26 Dec timed the own engine at 1141ms, the live search's whole wait, and its
+      // reads ran in single file. The index read (indexedIds) still comes back before the product read, which needs it.
+      const stP = env.DB.prepare("SELECT COUNT(DISTINCT CASE WHEN r.status = 'ok' AND r.ts >= ? AND s.id IS NOT NULL AND COALESCE(s.hidden, 0) = 0 THEN r.shop END) AS n, MAX(r.ts) AS last FROM tracker_runs r LEFT JOIN shop_routes s ON s.id = r.shop").bind(since).all();
       // 10 Dec 19:35: the tracker's log said it "read 126 shops" while only 33 were read that run (23 with products), because
       // the daily database allowance ran out and the rest wait for the next run. So the trial also counts the shops the
       // permission scan allows (same rules as the tracker: green, scanned in the last 9 days, a Direct fit, not hidden) that
       // haven't been read in the last 3 days. One read of about 1,000 small rows.
-      try {
-        const w = ((await env.DB.prepare(`SELECT COUNT(*) AS n FROM lab_cache c JOIN shop_routes s ON s.id = json_extract(c.v, '$.id')
+      const waitP = env.DB.prepare(`SELECT COUNT(*) AS n FROM lab_cache c JOIN shop_routes s ON s.id = json_extract(c.v, '$.id')
           WHERE c.k LIKE 'permscan|%' AND c.k != 'permscan|summary' AND json_extract(c.v, '$.overall') = 'green' AND COALESCE(s.site, '') != ''
             AND COALESCE(s.hidden, 0) = 0 AND COALESCE(s.direct_fit, 0) != 0 AND COALESCE(json_extract(c.v, '$.checked'), c.ts) >= ?
-            AND s.id NOT IN (SELECT shop FROM tracker_runs WHERE status = 'ok' AND ts >= ?)`).bind(new Date(Date.now() - 9 * 864e5).toISOString(), since).all()).results || [])[0];
-        waiting = Number(w?.n) || 0;
-      } catch { waiting = null; }
-      try { const x = await indexedIds(env, words); if (x.ids) { candidates = x.ids.slice(0, MAX_CANDIDATES); indexed = true; built = !!x.built; } } catch { /* fall back to the full read */ }
+            AND s.id NOT IN (SELECT shop FROM tracker_runs WHERE status = 'ok' AND ts >= ?)`).bind(new Date(Date.now() - 9 * 864e5).toISOString(), since).all()
+        .then(r => Number(((r.results || [])[0] || {}).n) || 0).catch(() => null);
+      const idxP = indexedIds(env, words).catch(() => null); /* on any index trouble, fall back to the full read */
+      const st = ((await stP).results || [])[0] || {};
+      shops = Number(st.n) || 0;
+      waiting = await waitP;
+      const x = await idxP; if (x && x.ids) { candidates = x.ids.slice(0, MAX_CANDIDATES); indexed = true; built = !!x.built; }
       const base = `SELECT t.id, t.shop, t.name, t.price, t.was, t.url, t.last_seen, s.name AS shop_name, s.delivery, s.cutoff, s.fee,
           (SELECT p.price FROM tracked_prices p WHERE p.pid = t.id AND p.price > t.price ORDER BY p.ts DESC LIMIT 1) AS prev
         FROM tracked_products t JOIN shop_routes s ON s.id = t.shop
