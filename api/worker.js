@@ -1011,16 +1011,22 @@ async function ebayAbroad(env, q, area) {
 function ukTotal(p) {
   if (p.prime) return p.price;
   const d = feeOf(p.fee, p.price);
-  return p.price + (d != null ? d : 3.99);
+  // To the penny: £32.99 + £3.99 adds up to 36.980000000000004 here, so until 26 Dec 2026 an overseas listing at exactly
+  // £36.98 all-in was shown as costing less than it (abroad-sums.test.mjs).
+  return r2(p.price + (d != null ? d : 3.99));
 }
 // Keep overseas items that cost less all-in than the cheapest UK option (or everything, cheapest first, when no UK shop has it).
 // When eBay's catalogue says it's the very same product as a UK listing (same epid), say exactly how much less it is.
 function pickAbroad(list, uk, acc) {
   if (!list.length) return { items: [], cheapest: null };
   let c = list.map(p => ({ ...p, accessory: !!(acc && acc(p.name.toLowerCase())) }));
+  const ukReal = uk.filter(p => !p.accessory);
   if (c.some(p => !p.accessory)) c = c.filter(p => !p.accessory);
+  // Only accessories abroad while the UK has the real thing: a £5 barometer case is not a cheaper barometer, so nothing is
+  // offered (until 26 Dec 2026 the case was compared with the UK's £60 barometer and shown; abroad-sums.test.mjs).
+  else if (ukReal.length) return { items: [], cheapest: null };
   c.sort((a, b) => a.total - b.total);
-  const ukReal = uk.filter(p => !p.accessory), ukMin = ukReal.length ? Math.min(...ukReal.map(ukTotal)) : null;
+  const ukMin = ukReal.length ? Math.min(...ukReal.map(ukTotal)) : null;
   const same = new Map();
   uk.forEach(p => { if (p.epid) { const t = ukTotal(p); if (!same.has(p.epid) || t < same.get(p.epid)) same.set(p.epid, t); } });
   const items = c.map(p => { const s = p.epid != null ? same.get(p.epid) : undefined; return { ...p, save: s != null && s - p.total >= 1 ? r2(s - p.total) : undefined }; })
