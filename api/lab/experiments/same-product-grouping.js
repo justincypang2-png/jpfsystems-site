@@ -19,11 +19,16 @@
 // rows sharing a result's barcode are read through the partial index idx_products_barcode and shown as offers too. Their
 // delivery charge is the feed's own text, worked out per item by feeOf, and their arrival only a "probably" from the feed's
 // speed word — never a promised date, because a feed is the shop's claim, not a checked cut-off.
-// It reads only NoLag's own database — nothing outside NoLag is called and it costs nothing.
+// eBay rows join by barcode too (26 Dec, item 1's third leg): the Browse API's gtin search — the official API, the same
+// keys as the live engine — returns UK listings the seller filed under exactly that GTIN, so eBay's catalogue keys the
+// match, never a title. Only new, GB, GBP, fixed-price listings with a stated postage price count (ebayGroupOffer), at
+// most 2 barcodes asked for the hour's search and 1 per probe, 3 cheapest listings each: a trial costs at most ~5 of the
+// 5,000 daily eBay calls, and a failed call adds nothing rather than failing the trial.
+// Beyond those capped official eBay calls, it reads only NoLag's own database.
 // Publishing plan (only if JP approves in HQ): live search folds same-barcode results into one card, cheapest-with-delivery
 // first, "also at <shop> for £X" underneath — never hiding any shop, never merging without a barcode.
 import own, { vatFix } from './own-engine.js';
-import { cleanText, r2 } from './lib.js';
+import { cleanText, r2, ebayGtinSearch, ebayOffer } from './lib.js';
 import { feeOf, arrival } from '../../engine/direct.mjs';
 
 // A saved barcode as a comparable key, or null. Digits only (a stray space or hyphen is forgiven), GTIN-8/12/13/14 length,
@@ -53,6 +58,25 @@ export function offerOf(row, at) {
   return { shop: cleanText(row.shop_name, 60), shopId: row.shop, name: cleanText(row.name, 140), price,
     total: r2(price + (fee ?? 0)), feeKnown: fee != null, arrives: a ? a.date : null,
     arrivesLabel: a ? (row.cutoff ? '' : 'probably ') + day(a.date) : 'Delivery time not known', url: row.url, vatAdded: k !== 1 };
+}
+
+// The arrival day as shoppers read it ("Tue 29 Dec"), shared by the eBay offer below (offerOf keeps its own copy).
+const dayOf = d => new Date(d + 'T12:00:00Z').toLocaleDateString('en-GB', { weekday: 'short', day: 'numeric', month: 'short', timeZone: 'UTC' });
+
+// One offer from an eBay listing found by barcode (the Browse API gtin search, 26 Dec: item 1's third leg). eBay's own
+// catalogue says which GTIN a listing is filed under, so only that keys the group — never the title. Only new (conditionId
+// 1000, checked again here although the API filter already asks), GB-located, GBP listings with a stated postage price
+// count, because the group claims "the same product, all-in": a used or imported listing is a different offer, and one
+// without postage has no honest total. The day is eBay's own delivery estimate, labelled as such.
+export function ebayGroupOffer(it) {
+  if (String(it?.conditionId || '') !== '1000') return null;
+  const o = ebayOffer(it);
+  if (!o || o.from !== 'GB') return null;
+  const seller = cleanText(it.seller?.username || '', 40);
+  return { shop: 'eBay' + (seller ? ' (' + seller + ')' : ''), shopId: 'ebay:' + (seller || cleanText(it.itemId, 40)),
+    name: cleanText(o.name, 140), price: o.price, total: r2(o.price + o.ship), feeKnown: true,
+    arrives: o.arrive, arrivesLabel: o.arrive ? 'eBay estimates ' + dayOf(o.arrive) : 'Delivery time not known',
+    url: o.url, vatAdded: false };
 }
 
 // The raw forms a feed may have saved for a 14-digit key: barcodes are stored as the feed wrote them (8/12/13/14 digits),
@@ -85,7 +109,7 @@ export function buildGroups(items, keyed, extras) {
     const key = (Number(t.variants) || 1) <= 1 ? gtinKey(t.gtin) : null;
     if (key) { withBarcode++; put(key, i, 'result'); }
   }
-  for (const e of extras) if (e && e.key) put(e.key, e.offer, 'tracked');
+  for (const e of extras) if (e && e.key) put(e.key, e.offer, e.from || 'tracked');
   const all = [...groups.values()].map(g => ({ ...g, offers: g.offers.sort((a, b) => a.total - b.total) }));
   const shown = all.filter(g => g.offers.length > 1)
     .map(g => ({ ...g, saving: r2(g.offers[g.offers.length - 1].total - g.offers[0].total) }))
@@ -107,12 +131,14 @@ export const probeOrder = hour => [0, 1, 2].map(i => PROBES[(hour + i) % PROBES.
 const groupLine = g => { const b = g.offers[0], w = g.offers[g.offers.length - 1];
   return `${b.name} — ${g.offers.length} shops: ${g.offers.map(o => `${o.shop} £${o.total.toFixed(2)}${o.feeKnown ? '' : ' plus delivery'}${o.arrivesLabel && o.arrivesLabel !== 'Delivery time not known' ? ', ' + o.arrivesLabel : ''}`).join('; ')}${g.saving >= 0.01 ? ` (£${g.saving.toFixed(2)} apart${w.feeKnown && b.feeKnown ? ', delivery counted' : ''})` : ''}`; };
 
-// One search, grouped. Returns { res, grouped } ; grouped is null when the search itself failed.
-async function groupedSearch(env, q, now) {
+// One search, grouped. Returns { res, grouped, ebay } ; grouped is null when the search itself failed. ebayCap says for
+// how many of the search's barcodes eBay is asked (0 = not at all).
+async function groupedSearch(env, q, now, ebayCap = 0) {
+  const ebay = { asked: 0, added: 0 };
   const res = await own.run({ env, q });
-  if (!res.ok || !Array.isArray(res.items)) return { res, grouped: null };
+  if (!res.ok || !Array.isArray(res.items)) return { res, grouped: null, ebay };
   const items = res.items.slice(0, 15);
-  if (!items.length) return { res, grouped: { withBarcode: 0, groups: 0, shown: [] } };
+  if (!items.length) return { res, grouped: { withBarcode: 0, groups: 0, shown: [] }, ebay };
   // The results' saved barcodes: one read by shop (indexed) and link, as price-history-badges does.
   const shops = [...new Set(items.map(i => i.shopId))], urls = items.map(i => i.url);
   const rows = (await env.DB.prepare('SELECT shop, url, gtin, variants FROM tracked_products WHERE shop IN (SELECT value FROM json_each(?)) AND url IN (SELECT value FROM json_each(?))')
@@ -144,24 +170,38 @@ async function groupedSearch(env, q, now) {
       .bind(JSON.stringify(keys.flatMap(rawForms))).all()).results || [];
     for (const r of frows) { const key = gtinKey(r.barcode), offer = key && want.has(key) ? feedOfferOf(r) : null;
       if (offer) extras.push({ key, offer }); }
+    // eBay joins by barcode too (item 1's third leg, 26 Dec sprint): the Browse API's gtin search finds UK listings the
+    // seller filed under exactly this barcode — an official route, the same keys as the live engine. Capped at ebayCap
+    // barcodes a search and the 3 cheapest listings a barcode, so a trial costs at most a handful of the 5,000 daily
+    // eBay calls; a failed call (ebayGtinSearch never throws) simply adds nothing and never fails the trial.
+    if (ebayCap > 0 && env.EBAY_CLIENT_ID && env.EBAY_CLIENT_SECRET) {
+      for (const key of keys.slice(0, ebayCap)) {
+        ebay.asked++;
+        const raw = rawForms(key).filter(f => f.length <= 13).pop() || key; // eBay files EANs/UPCs as written, not 14-digit
+        const r = await ebayGtinSearch(env, raw, 10);
+        const got = (r.items || []).map(ebayGroupOffer).filter(Boolean).sort((a, b) => a.total - b.total).slice(0, 3);
+        for (const offer of got) { extras.push({ key, offer, from: 'ebay' }); ebay.added++; }
+      }
+    }
   }
-  return { res, grouped: buildGroups(items, keyed, extras) };
+  return { res, grouped: buildGroups(items, keyed, extras), ebay };
 }
 
 export default {
   id: 'same-product-grouping',
   async run({ env, q, probe, now }) {
-    const m = await groupedSearch(env, q, now);
+    const m = await groupedSearch(env, q, now, 2); // the hour's search may ask eBay for up to 2 barcodes
     if (!m.grouped) return { ...m.res, verdict: m.res.error || m.res.verdict };
     const g = m.grouped;
+    let ebayCalls = m.ebay.asked, ebayOffers = m.ebay.added;
     // The probe: a search where same-barcode pairs are known, so the trial shows grouping even when the hour's everyday
     // search has none. A probe failing must never fail the trial.
     const self = String(q || '').toLowerCase().trim();
     const list = (probe !== undefined ? (Array.isArray(probe) ? probe : [probe]) : probeOrder(new Date().getUTCHours())).filter(x => x && x !== self);
     let p = null; const skipped = [];
     for (const pq of list) {
-      try { const c = await groupedSearch(env, pq, now);
-        if (c.grouped) p = { q: pq, ...c.grouped };
+      try { const c = await groupedSearch(env, pq, now, 1); // a probe asks eBay for at most 1 barcode
+        if (c.grouped) { p = { q: pq, ...c.grouped }; ebayCalls += c.ebay.asked; ebayOffers += c.ebay.added; }
       } catch { p = null; }
       if (p && p.shown.length) break;
       if (p) skipped.push(pq);
@@ -177,7 +217,7 @@ export default {
         : `None of the results carries a valid barcode yet (most shops' pages don't publish one, and seller codes like "CLE5026" don't count), so nothing can be grouped honestly.`;
     return { ok: true, items,
       summary: { found: m.res.items?.length || 0, withBarcode: g.withBarcode, groups: g.shown.length,
-        biggestSaving: g.shown.length ? g.shown[0].saving : null,
+        biggestSaving: g.shown.length ? g.shown[0].saving : null, ebayCalls, ebayOffers,
         probe: p ? p.q : null, probeGroups: p ? p.shown.length : 0, probeBest: p && p.shown.length ? cleanText(groupLine(p.shown[0]), 300) : '', probeSkipped: skipped.join(', ') },
       verdict: main + probeLine };
   },

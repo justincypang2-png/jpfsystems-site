@@ -2,7 +2,7 @@
 // only, never by name. Evidence for the rules: the 26 Dec read of tracked_products (1,776 in-stock rows with a barcode;
 // the Canon PIXMA PRO-200S at £367.99/onlinepaper and £459.95/permajet; seller codes like "CLE5026" saved as barcodes).
 import { DatabaseSync } from 'node:sqlite'; import { readFileSync } from 'node:fs';
-import exp, { gtinKey, offerOf, feedOfferOf, rawForms, buildGroups, PROBES, probeOrder } from '../../lab/experiments/same-product-grouping.js';
+import exp, { gtinKey, offerOf, feedOfferOf, ebayGroupOffer, rawForms, buildGroups, PROBES, probeOrder } from '../../lab/experiments/same-product-grouping.js';
 import { EXPERIMENTS } from '../../lab/experiments/index.js';
 let pass = 0, fail = 0; const ok = (c, m) => { if (c) { pass++; console.log('ok   ' + m); } else { fail++; console.log('FAIL ' + m); } };
 
@@ -40,6 +40,19 @@ ok(fo.total === 10 && fo.feeKnown && fo.arrivesLabel === 'probably today', 'free
 fo = feedOfferOf({ shop: 'S', name: 'X', price: 10, url: 'u', dfee: 'Free over £30', speed: 'later' });
 ok(fo.total === 10 && !fo.feeKnown && fo.arrivesLabel === 'Delivery time not known', 'an under-threshold free-over charge is honestly "plus delivery", and a "later" feed promises no day');
 ok(feedOfferOf({ shop: 'S', name: 'X', price: 0, url: 'u', dfee: '', speed: 'today' }) === null, 'no price, no feed offer');
+
+// (b3) an offer from an eBay listing found by barcode (the Browse API gtin search): new, GB, GBP, with stated postage only
+const ebItem = { conditionId: '1000', title: 'Canvas Stapling Gun 71 Series', itemId: 'v1|123|0', seller: { username: 'artsuppliesuk' },
+  itemLocation: { country: 'GB' }, price: { value: '42.50', currency: 'GBP' },
+  shippingOptions: [{ shippingCost: { value: '3.49', currency: 'GBP' }, maxEstimatedDeliveryDate: '2026-12-29T12:00:00Z' }],
+  itemWebUrl: 'https://www.ebay.co.uk/itm/123' };
+let eo = ebayGroupOffer(ebItem);
+ok(eo && eo.total === 45.99 && eo.feeKnown && eo.shop === 'eBay (artsuppliesuk)' && eo.shopId === 'ebay:artsuppliesuk'
+  && eo.arrives === '2026-12-29' && eo.arrivesLabel === 'eBay estimates Tue 29 Dec', 'a new GB listing becomes an all-in offer with eBay\'s own day estimate — ' + JSON.stringify(eo));
+ok(ebayGroupOffer({ ...ebItem, conditionId: '3000' }) === null, 'a used listing is a different offer and never joins a group');
+ok(ebayGroupOffer({ ...ebItem, itemLocation: { country: 'DE' } }) === null, 'a listing abroad never joins (its total would need an import guess)');
+ok(ebayGroupOffer({ ...ebItem, shippingOptions: [] }) === null, 'no stated postage, no honest total, no offer');
+ok(ebayGroupOffer({ ...ebItem, price: { value: '42.50', currency: 'EUR' } }) === null, 'another currency never joins');
 
 // (c) grouping: barcode only, never names
 const item = (shopId, url, name, total) => ({ shopId, shop: shopId, url, name, price: total, total, feeKnown: true, arrives: null, arrivesLabel: 'Delivery time not known' });
@@ -98,6 +111,21 @@ db.exec('COMMIT');
 add('zz:1', 'zz', 'Heavy Duty Canvas Stapler', 40.00, '5055150292008');
 r = await exp.run({ env, q: 'stapling gun', probe: '', now: monday });
 ok(r.items.some(o => o.shop === 'Zed Art' && o.total === 43), 'a matching row past the first 2,000 barcode rows still joins the group — ' + r.items.map(o => o.shop).join(', '));
+// With eBay keys saved, the run asks eBay by barcode (the gtin parameter, 13-digit written form) and the listings join
+// the group; without keys (every test above), no eBay call is ever made.
+const realFetch = globalThis.fetch; const asked = [];
+globalThis.fetch = async (u, opts) => {
+  const s = String(u);
+  if (s.includes('/identity/v1/oauth2/token')) return { ok: true, status: 200, json: async () => ({ access_token: 't', expires_in: 7200 }) };
+  asked.push(s);
+  return { ok: true, status: 200, json: async () => ({ itemSummaries: [ebItem, { ...ebItem, conditionId: '3000' }] }) };
+};
+try {
+  r = await exp.run({ env: { DB: D1, EBAY_CLIENT_ID: 'id', EBAY_CLIENT_SECRET: 'secret' }, q: 'stapling gun', probe: '', now: monday });
+} finally { globalThis.fetch = realFetch; }
+ok(asked.length === 1 && asked[0].includes('gtin=5055150292008'), 'one eBay call, by the barcode\'s 13-digit written form — ' + asked.join(' '));
+ok(r.summary.ebayCalls === 1 && r.summary.ebayOffers === 1 && r.items.some(o => o.shop === 'eBay (artsuppliesuk)' && o.total === 45.99),
+  'the new GB listing joins the group all-in; the used one never does — ' + JSON.stringify(r.summary));
 r = await exp.run({ env, q: '', probe: '' });
 ok(!r.ok, 'an empty search fails cleanly like the own engine');
 ok(PROBES.length >= 4 && probeOrder(7).length === 3 && probeOrder(7).every(p => PROBES.includes(p)), 'there are probe searches, three tried per hour');
