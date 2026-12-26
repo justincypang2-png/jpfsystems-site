@@ -138,6 +138,11 @@ td a{color:var(--blue)}
 {
 const API=(/^(localhost|127\.0\.0\.1)$/.test(location.hostname) && new URLSearchParams(location.search).get('api')) || 'https://nolag-api.justincypang2.workers.dev';
 const $=id=>document.getElementById(id);
+const BRAND='NoLag'; // the shopper-visible brand name; a future rename is this one line (sprint item 6, 26 Dec 2026; the rename itself is JP's call, on hold while networks review)
+const brandText=s=>(BRAND==='NoLag'||typeof s!=='string')?s:s.replace(/NoLag/g,BRAND);
+(function applyBrand(){ if(BRAND==='NoLag') return; document.title=brandText(document.title);
+  const w=document.createTreeWalker(document.body,NodeFilter.SHOW_TEXT);
+  for(let n;(n=w.nextNode());) if(n.nodeValue.includes('NoLag')) n.nodeValue=brandText(n.nodeValue); })();
 const esc=v=>String(v??'').replace(/[&<>"']/g,c=>({'&':'&amp;','<':'&lt;','>':'&gt;','"':'&quot;',"'":'&#39;'}[c]));
 const GBP=n=>'£'+Number(n).toFixed(2);
 const ago=iso=>{ if(!iso) return 'never'; const m=Math.round((Date.now()-Date.parse(iso))/6e4); return m<1?'just now':m<60?m+' min ago':m<1440?Math.round(m/60)+' h ago':Math.round(m/1440)+' days ago'; };

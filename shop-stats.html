@@ -66,26 +66,31 @@ fieldset.f{border:0;padding:0}.opts{display:flex;flex-wrap:wrap;gap:8px}.opts la
 {
 const API=(/^(localhost|127\.0\.0\.1)$/.test(location.hostname) && new URLSearchParams(location.search).get('api')) || 'https://nolag-api.justincypang2.workers.dev';
 const $=id=>document.getElementById(id);
+const BRAND='NoLag'; // the shopper-visible brand name; a future rename is this one line (sprint item 6, 26 Dec 2026; the rename itself is JP's call, on hold while networks review)
+const brandText=s=>(BRAND==='NoLag'||typeof s!=='string')?s:s.replace(/NoLag/g,BRAND);
+(function applyBrand(){ if(BRAND==='NoLag') return; document.title=brandText(document.title);
+  const w=document.createTreeWalker(document.body,NodeFilter.SHOW_TEXT);
+  for(let n;(n=w.nextNode());) if(n.nodeValue.includes('NoLag')) n.nodeValue=brandText(n.nodeValue); })();
 const esc=v=>String(v??'').replace(/[&<>"']/g,c=>({'&':'&amp;','<':'&lt;','>':'&gt;','"':'&quot;',"'":'&#39;'}[c]));
 const day=iso=>iso?new Date(iso).toLocaleDateString('en-GB',{day:'numeric',month:'short',year:'numeric'}):'';
 const when=iso=>iso?new Date(iso).toLocaleString('en-GB',{day:'numeric',month:'short',hour:'2-digit',minute:'2-digit'}):'never';
 const DEL={same_day:'Same-day delivery',next_day:'Next-day delivery',standard:'Standard delivery'};
 const WD=['Sun','Mon','Tue','Wed','Thu','Fri','Sat'];
-const PLAN={free:'Free while NoLag launches',cpc:'Price per click',subscription:'Monthly listing',commission:'Commission on sales'};
-const VERD={good:'Good: ready for NoLag',fix:'Usable, with things to fix',bad:'Can’t be used yet'};
+const PLAN={free:`Free while ${BRAND} launches`,cpc:'Price per click',subscription:'Monthly listing',commission:'Commission on sales'};
+const VERD={good:`Good: ready for ${BRAND}`,fix:'Usable, with things to fix',bad:'Can’t be used yet'};
 async function load(){
   const q=new URLSearchParams(location.search), shop=q.get('shop')||'', t=q.get('t')||'';
   let j; try{ j=await fetch(`${API}/direct/stats?shop=${encodeURIComponent(shop)}&t=${encodeURIComponent(t)}`,{cache:'no-store'}).then(r=>r.json()); }
   catch(e){ $('body').innerHTML='<p>We couldn’t load your page just now. Check your connection and try again in a minute.</p>'; return; }
   if(!j.ok){ $('title').textContent='This link isn’t right'; $('body').innerHTML=`<p>${esc(j.error||'Use the link from your application, or email enquiries@jpfsystems.co for a new one.')}</p>`; return; }
   const s=j.shop, c=j.clicks, ch=s.check||{};
-  document.title=s.name+' on NoLag'; $('title').textContent=s.name+' on NoLag';
+  document.title=s.name+' on '+BRAND; $('title').textContent=s.name+' on '+BRAND;
   const state={applied:['applied',`Application received ${day(s.applied)}. We’re checking it and will email you within 2 working days.`],
-    live:['live',`Live on NoLag since ${day(s.approved)}. Your products show in searches for things you sell.`],
-    paused:['paused',s.pausedBy==='shop'?'Paused by you: your products aren’t showing right now. You can put them back below.':'Paused by NoLag: your products aren’t showing right now. Email enquiries@jpfsystems.co if you didn’t expect this.'],
-    left:['rejected',`You left NoLag on ${day(s.leftAt)}. Your products no longer show. You’re welcome to apply again at jpfsystems.co/#sell.`],
+    live:['live',`Live on ${BRAND} since ${day(s.approved)}. Your products show in searches for things you sell.`],
+    paused:['paused',s.pausedBy==='shop'?'Paused by you: your products aren’t showing right now. You can put them back below.':`Paused by ${BRAND}: your products aren’t showing right now. Email enquiries@jpfsystems.co if you didn’t expect this.`],
+    left:['rejected',`You left ${BRAND} on ${day(s.leftAt)}. Your products no longer show. You’re welcome to apply again at jpfsystems.co/#sell.`],
     rejected:['rejected','Not approved this time'+(s.reason?': '+s.reason:'.')+' Reply to our email if you’d like us to look again.'],
-    test:['test','Test shop: only used to check NoLag works. Never shown to shoppers.']}[s.status]||['applied',''];
+    test:['test',`Test shop: only used to check ${BRAND} works. Never shown to shoppers.`]}[s.status]||['applied',''];
   // the last 30 days, oldest first
   const map=Object.fromEntries((c.byDay||[]).map(x=>[x.day,x.n])), days=[...Array(30)].map((_,i)=>{ const d=new Date(Date.now()-(29-i)*864e5).toISOString().slice(0,10); return [d,map[d]||0]; });
   const max=Math.max(1,...days.map(d=>d[1]));
@@ -110,7 +115,7 @@ async function load(){
     <p><span class="v ${esc(ch.verdict||'fix')}">${esc(VERD[ch.verdict]||'Not checked yet')}</span>
     ${s.feedOk?` Last read ${esc(when(s.feedOk))}.`:' Not read in full yet: that happens within 2 hours of going live.'}</p>
     ${ch.items!=null?`<p>${ch.partial?'In the first part we read, ':''}${ch.items} item${ch.items===1?'':'s'} in the file, ${ch.usable} can be shown${ch.usablePct!=null?` (${ch.usablePct}%)`:''}.</p>`:''}
-    ${s.feedError?`<p><b>Last time we tried, we couldn’t read it:</b> ${esc(s.feedError)}. If this lasts 48 hours your products come off NoLag until it works again.</p>`:''}
+    ${s.feedError?`<p><b>Last time we tried, we couldn’t read it:</b> ${esc(s.feedError)}. If this lasts 48 hours your products come off ${BRAND} until it works again.</p>`:''}
     ${(ch.problems||[]).length?`<p><b>To fix:</b></p><ul class="p">${ch.problems.map(p=>`<li>${esc(p)}</li>`).join('')}</ul>`:''}
     ${(ch.sample||[]).length?`<div class="samples">${ch.sample.slice(0,6).map(x=>`<div>${x.img?`<img src="${esc(x.img)}" alt="" loading="lazy" onerror="this.replaceWith(Object.assign(document.createElement('span'),{className:'nophoto',textContent:'Photo didn’t load'}))">`:'<span class="nophoto">No photo</span>'}<div>${esc(x.name)}</div><b>£${Number(x.price).toFixed(2)}</b></div>`).join('')}</div>`:''}
   </div>
@@ -133,11 +138,11 @@ async function load(){
   <h2>Your plan</h2>
   <p>${esc(PLAN[s.plan]||PLAN.free)}.${s.plan==='free'?' We’ll email you at least 30 days before any charge, and nothing is charged unless you agree.':''}</p>
   ${['live','paused','applied'].includes(s.status)?`<h2>Your listing</h2>
-  <div class="row">${s.status==='live'?'<button type="button" id="b-pause">Pause my listing</button>':''}${s.status==='paused'&&s.pausedBy==='shop'?'<button type="button" class="main" id="b-resume">Put my listing back on NoLag</button>':''}
-    <button type="button" class="danger" id="b-leave">${s.status==='applied'?'Withdraw my application':'Leave NoLag'}</button></div>
-  <p class="muted">${s.status==='live'?'Pausing hides your products from searches straight away; put them back whenever you like. ':''}Leaving takes your products off NoLag for good; you can apply again later.</p>
-  <div class="confirm" id="leaveask" hidden><p><b>${s.status==='applied'?'Withdraw your application?':'Leave NoLag?'}</b> ${s.status==='applied'?'We won’t look at it any more.':'Your products come off NoLag straight away and your listing ends. Your click history stays on this page.'}</p>
-    <div class="row"><button type="button" class="danger" id="b-leave-yes">${s.status==='applied'?'Yes, withdraw it':'Yes, leave NoLag'}</button><button type="button" id="b-leave-no">Keep my listing</button></div></div>
+  <div class="row">${s.status==='live'?'<button type="button" id="b-pause">Pause my listing</button>':''}${s.status==='paused'&&s.pausedBy==='shop'?`<button type="button" class="main" id="b-resume">Put my listing back on ${BRAND}</button>`:''}
+    <button type="button" class="danger" id="b-leave">${s.status==='applied'?'Withdraw my application':`Leave ${BRAND}`}</button></div>
+  <p class="muted">${s.status==='live'?'Pausing hides your products from searches straight away; put them back whenever you like. ':''}Leaving takes your products off ${BRAND} for good; you can apply again later.</p>
+  <div class="confirm" id="leaveask" hidden><p><b>${s.status==='applied'?'Withdraw your application?':`Leave ${BRAND}?`}</b> ${s.status==='applied'?'We won’t look at it any more.':`Your products come off ${BRAND} straight away and your listing ends. Your click history stays on this page.`}</p>
+    <div class="row"><button type="button" class="danger" id="b-leave-yes">${s.status==='applied'?'Yes, withdraw it':`Yes, leave ${BRAND}`}</button><button type="button" id="b-leave-no">Keep my listing</button></div></div>
   <p class="msg" id="lst-msg" role="status" aria-live="polite"></p>`:''}`;
   wire(s, shop, t);
 }
@@ -154,10 +159,10 @@ function wire(s, shop, t){
   const simple=async (btn,action,done)=>{ btn.disabled=true; const j=await act(shop,t,{action}); btn.disabled=false;
     if(j.ok){ say('lst-msg',done,true); setTimeout(load,1200); } else say('lst-msg',j.error||'That didn’t work. Please try again.',false); };
   if($('b-pause')) $('b-pause').onclick=e=>simple(e.currentTarget,'pause','Paused: your products are hidden from searches.');
-  if($('b-resume')) $('b-resume').onclick=e=>simple(e.currentTarget,'resume','Back on NoLag: your products show again in searches.');
+  if($('b-resume')) $('b-resume').onclick=e=>simple(e.currentTarget,'resume',`Back on ${BRAND}: your products show again in searches.`);
   if($('b-leave')){ $('b-leave').onclick=()=>{ $('leaveask').hidden=false; $('b-leave-yes').focus(); };
     $('b-leave-no').onclick=()=>{ $('leaveask').hidden=true; $('b-leave').focus(); };
-    $('b-leave-yes').onclick=e=>simple(e.currentTarget,'leave',s.status==='applied'?'Your application is withdrawn.':'You’ve left NoLag. Your products are off NoLag now.'); }
+    $('b-leave-yes').onclick=e=>simple(e.currentTarget,'leave',s.status==='applied'?'Your application is withdrawn.':`You’ve left ${BRAND}. Your products are off ${BRAND} now.`); }
   const f=$('ed'); if(!f) return;
   f.addEventListener('change',e=>{ if(e.target.name==='edel'){ const std=e.target.value==='standard'; $('e-cutoff').style.opacity=std?.6:1; } });
   f.addEventListener('submit',async e=>{

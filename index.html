@@ -1371,9 +1371,27 @@
     OPERATOR_DETAIL: '',
     FORM_ENDPOINT: 'https://formsubmit.co/ajax/enquiries@jpfsystems.co',
     CONTACT_LINE: 'enquiries@jpfsystems.co',
-    BOROUGHS: 'Southwark and Lambeth'
+    BOROUGHS: 'Southwark and Lambeth',
+    // The shopper-visible brand name, gathered here so a future rename is this one line (sprint item 6, 26 Dec 2026).
+    // The rename itself is JP's decision, on hold while networks review: this stays 'NoLag' until he changes it.
+    BRAND: 'NoLag'
   };
   const $ = id => document.getElementById(id);
+  // While BRAND is 'NoLag' everything below is a no-op, so nothing shoppers see changes today.
+  // On a rename: static text is rewritten once at load (applyBrand), dynamic text uses ${BRAND},
+  // and translated text is rewritten as tr() returns it. Translations are keyed on the English
+  // strings, so after a rename some may fall back to English until the translation files are redone.
+  const BRAND = CONFIG.BRAND;
+  const brandText = s => (BRAND==='NoLag' || typeof s!=='string') ? s : s.replace(/NoLag/g, BRAND);
+  function applyBrand(){
+    if(BRAND==='NoLag') return;
+    document.title = brandText(document.title);
+    document.querySelectorAll('meta[name="description"],meta[property^="og:"],meta[name^="twitter:"]').forEach(m=>{ if(m.content) m.content=brandText(m.content); });
+    const w = document.createTreeWalker(document.body, NodeFilter.SHOW_TEXT);
+    for(let n; (n=w.nextNode()); ) if(n.nodeValue.includes('NoLag')) n.nodeValue = brandText(n.nodeValue);
+    document.querySelectorAll('[aria-label],[title],[placeholder],[alt]').forEach(e=>['aria-label','title','placeholder','alt'].forEach(a=>{ const v=e.getAttribute(a); if(v && v.includes('NoLag')) e.setAttribute(a, brandText(v)); }));
+  }
+  applyBrand();
   document.querySelectorAll('.contactline').forEach(e=>{const a=document.createElement('a');a.href='mailto:'+CONFIG.CONTACT_LINE;a.textContent=CONFIG.CONTACT_LINE;e.replaceChildren(a);});
   document.querySelectorAll('.borough').forEach(e=>e.textContent=CONFIG.BOROUGHS);
   document.querySelectorAll('.opname').forEach(e=>e.textContent=CONFIG.OPERATOR||'its founder');
@@ -1443,7 +1461,7 @@
     try{
       if(!DEMO && !looksLikeBot(form)){
         const r=await fetch(CONFIG.FORM_ENDPOINT,{method:'POST',headers:{'Accept':'application/json','Content-Type':'application/json'},
-          body:JSON.stringify({...data,_subject:`NoLag request: ${data.item.slice(0,60)} → ${data.postcode} (${data.by})`,_template:'table',_captcha:'false',_honey:form.querySelector('[name=_honey]').value})});
+          body:JSON.stringify({...data,_subject:`${BRAND} request: ${data.item.slice(0,60)} → ${data.postcode} (${data.by})`,_template:'table',_captcha:'false',_honey:form.querySelector('[name=_honey]').value})});
         const j=await r.json().catch(()=>({}));
         if(!r.ok || String(j.success)==='false') throw new Error('send failed');
       }
@@ -1894,7 +1912,7 @@
     if(td.pc && !pc){ pc=td.pc; $('qpc').value=pc; }
     if(q!==raw && q.length>=2) $('q').value=q;   // "kettle SE5" -> item "kettle", postcode SE5
     if(/^(tesco|sainsbury'?s?|asda|morrisons|waitrose|aldi|lidl|co ?op|primark|ikea|b ?& ?q|b and q|screwfix|next|m ?& ?s|marks and spencer|h ?& ?m|zara|argos|currys|john lewis|amazon|boots|superdrug|ebay|uber ?eats|deliveroo|just ?eat)$/i.test(q)){
-      err.textContent='NoLag searches all the shops for you, so type the item you need, for example “kettle” or “phone charger”.'; err.classList.add('show'); $('q').select(); return; }
+      err.textContent=`${BRAND} searches all the shops for you, so type the item you need, for example “kettle” or “phone charger”.`; err.classList.add('show'); $('q').select(); return; }
     if(q.length<2){ err.textContent='Type what you need, for example "USB-C laptop charger".'; err.classList.add('show'); $('q').focus(); return; }
     if(pc && !/^[A-Z]{1,2}\d[A-Z\d]?\s*\d[A-Z]{2}$/i.test(pc) && !/^[A-Z]{1,2}\d[A-Z\d]?$/i.test(pc)){ err.textContent='That postcode doesn\'t look right. Try one like SE15 4AB, or leave it blank.'; err.classList.add('show'); $('qpc').focus(); return; }
     closeSugg();
@@ -2014,7 +2032,7 @@
       ? `We don't recognise “${label}” yet, so these are general shops that might have it. Try the exact product name, or let us find it for you.`
       : (pc?`Delivering to ${pc}. `+(remote?'Fewer same-day services reach this area, so we only show the ones that do. ':''):'Add your postcode to see only shops that reach you. ') + (n ? (likely?'':'None of these are known to stock it, so check each one. ') : 'Try first thing tomorrow, or ask us to find another way.'));
     $('results').classList.toggle('unknown', unknown);
-    document.title = banned ? 'Not available | NoLag' : unknown ? `${label} | NoLag` : `${label}: ${n} way${n===1?'':'s'} today | NoLag`;
+    document.title = banned ? `Not available | ${BRAND}` : unknown ? `${label} | ${BRAND}` : `${label}: ${n} way${n===1?'':'s'} today | ${BRAND}`;
     $('qclear').hidden=!qIn.value;
     $('results').hidden=false;
     if(jump){
@@ -2223,7 +2241,7 @@
     if(!e.target.closest('#openallbtn') || !OE_LINKS.length) return;
     OE_LINKS.forEach(s=>{ try{ window.open(s.url,'_blank','noopener'); }catch(err){} });
     if(lastSearch) track('click',{shop:'openall', understood:lastSearch.q, area:lastSearch.pc||null, position:OE_LINKS.length, sort:'openall'});
-    toast('Opening '+OE_LINKS.length+' shops. If only one opened, your browser blocked the rest: allow pop-ups for NoLag, or use the links below.');
+    toast('Opening '+OE_LINKS.length+' shops. If only one opened, your browser blocked the rest: allow pop-ups for '+BRAND+', or use the links below.');
   });
   // ---------- search assistant: asks one short question when a search is vague ----------
   // With the live API it uses AI (Cloudflare Workers AI) to understand any wording and ask up to 2 questions;
@@ -2519,14 +2537,14 @@
   // Shareable searches: jpfsystems.co/?q=ps5 opens the results; Back returns to the previous search.
   let fromHistory=false;
   // Separate pages (#board, #doit, #help) so the home page stays short. Old links like #how, #faq and #ask still work.
-  const PAGES={board:'Open now',doit:'Do it for me',help:'How it works',about:'About',shops:'List your shop',apply:'Apply to list your shop',privacy:'Privacy and how we make money',sell:'Sell on NoLag'}, ALIAS={sellform:'sell',sellterms:'sell',direct:'sell',how:'help',faq:'help',fees:'doit',cover:'doit',ask:'doit',lterms:'shops',listcard:'apply'};
+  const PAGES={board:'Open now',doit:'Do it for me',help:'How it works',about:'About',shops:'List your shop',apply:'Apply to list your shop',privacy:'Privacy and how we make money',sell:`Sell on ${BRAND}`}, ALIAS={sellform:'sell',sellterms:'sell',direct:'sell',how:'help',faq:'help',fees:'doit',cover:'doit',ask:'doit',lterms:'shops',listcard:'apply'};
   function showPage(p,anchor){
     const was=document.body.dataset.page;
     if(p) document.body.dataset.page=p; else delete document.body.dataset.page;
     document.querySelectorAll('header nav a[data-page]').forEach(a=>{ if(a.dataset.page===p) a.setAttribute('aria-current','page'); else a.removeAttribute('aria-current'); });
     if(!p){ if(was) document.title=lastTitle||HOME_TITLE; return; }
     if(!was) lastTitle=document.title;
-    document.title=PAGES[p]+' | NoLag'; closeSugg();
+    document.title=PAGES[p]+' | '+BRAND; closeSugg();
     const target=anchor && anchor!==p && $(anchor) ? $(anchor) : null;
     requestAnimationFrame(()=>{
       if(target){ target.scrollIntoView({block:'start'}); if(anchor==='ask') $('item').focus({preventScroll:true}); }
@@ -2703,17 +2721,17 @@
     const pc=esc(d.postcode), item=esc(d.item), by=esc(d.by), name=esc(d.name), fee=esc(d.fee), total=(ex.price+ex.del).toFixed(2);
     dsteps=[
       {t:'A new request arrives in your inbox', w:'Seconds after the customer presses "Send my request", this email lands at enquiries@jpfsystems.co.',
-       b:`<div class="mail"><div class="mh">Subject: <b>NoLag request: ${item.slice(0,60)} → ${pc} (${by})</b></div>
+       b:`<div class="mail"><div class="mh">Subject: <b>${BRAND} request: ${item.slice(0,60)} → ${pc} (${by})</b></div>
           <table><tr><td>Item</td><td>${item}</td></tr><tr><td>Postcode</td><td>${pc}</td></tr><tr><td>When</td><td>${by}</td></tr><tr><td>Fee</td><td>${fee}</td></tr><tr><td>Name</td><td>${name}</td></tr><tr><td>Contact</td><td>${esc(d.contact)}</td></tr></table></div>`},
       {t:'You check every same-day option', w:`Who can get this exact item to ${pc}? Start a timer: aim for under 10 minutes.`,
        b:`<div class="src">${ex.src.map(s=>`<div class="${s[3]?'win':'no'}">${s[3]?'✓ ':''}${s[0]}</div><div class="${s[3]?'win':'no'}">${s[1]}</div><div class="no">${s[2]}</div>`).join('')}</div><p class="ex">Example results. In a real run you check these yourself for that postcode.</p>`},
       {t:'You send the quote', w:'Reply within 15 minutes: one clear answer and a payment link for the item only.',
-       b:`<div class="bubble">Hi ${name}, it's NoLag. Found it.\n\n${item}\nFrom: ${ex.win}\nArrives: ${ex.eta}\nItem £${ex.price.toFixed(2)} + delivery £${ex.del.toFixed(2)} = £${total}\n\nPay here and I'll order it straight away. Our ${fee} fee comes after it arrives, and is £0 if it's late or wrong.</div>
+       b:`<div class="bubble">Hi ${name}, it's ${BRAND}. Found it.\n\n${item}\nFrom: ${ex.win}\nArrives: ${ex.eta}\nItem £${ex.price.toFixed(2)} + delivery £${ex.del.toFixed(2)} = £${total}\n\nPay here and I'll order it straight away. Our ${fee} fee comes after it arrives, and is £0 if it's late or wrong.</div>
           <div class="paycard"><div><div class="ex" style="margin:0">Payment link: item only</div><b>£${total}</b></div><span>Pay</span></div>`},
       {t:'They pay, you order', w:`Once the payment comes in, you order from ${esc(ex.win)} to their address and watch the tracking.`,
        b:`<div class="bubble them">Paid, thanks!</div><div class="bubble" style="margin-top:10px">Ordered. It's arriving ${ex.eta}. I'll message you if anything changes.</div>`},
       {t:'It arrives: now the fee', w:'Only once it has arrived, on time and correct, you send the fee link. Late or wrong means no fee.',
-       b:`<div class="bubble them">Got it!</div><div class="bubble" style="margin-top:10px">Great. Here's the ${fee} NoLag fee. Next time you need something today, just ask.</div>
+       b:`<div class="bubble them">Got it!</div><div class="bubble" style="margin-top:10px">Great. Here's the ${fee} ${BRAND} fee. Next time you need something today, just ask.</div>
           <div class="paycard"><div><div class="ex" style="margin:0">Payment link: fee</div><b>${fee}</b></div><span>Pay</span></div>`},
       {t:'You log the order', w:'Every row counts towards the 9 December check: did a stranger pay, did your search beat the obvious app, how long did it take?',
        b:`<table class="logrow"><tr><th>Item</th><th>Fee</th><th>Stranger</th><th>Paid</th><th>Search won</th><th>Minutes</th></tr>
@@ -2847,7 +2865,7 @@
     try{
       if(!DEMO && !looksLikeBot(lf)){
         const r=await fetch(CONFIG.FORM_ENDPOINT,{method:'POST',headers:{'Accept':'application/json','Content-Type':'application/json'},
-          body:JSON.stringify({...data,_subject:`NoLag shop listing: ${data.shop.slice(0,60)} (${data.postcode})`,_replyto:data.email,_template:'table',_captcha:'false',_honey:lf.querySelector('[name=_honey]').value})});
+          body:JSON.stringify({...data,_subject:`${BRAND} shop listing: ${data.shop.slice(0,60)} (${data.postcode})`,_replyto:data.email,_template:'table',_captcha:'false',_honey:lf.querySelector('[name=_honey]').value})});
         const j=await r.json().catch(()=>({})); if(!r.ok || String(j.success)==='false') throw new Error('send failed');
       }
       lf.hidden=true; const d=$('ldone'); d.hidden=false; d.focus();
@@ -2894,7 +2912,7 @@
   });
   function showDone(j){
     const c=j.check||{}, v=c.verdict||'fix';
-    $('dcheck').innerHTML=`<div class="dcheck ${esc(v)}"><p><b>${esc(VERDICT[v]||VERDICT.fix)}</b> ${c.items?`We read ${c.partial?'the first ':''}${esc(c.items)} item${c.items===1?'':'s'}: ${esc(c.usable)} can be shown on NoLag.`:''}</p>${(c.problems||[]).length?`<ul>${c.problems.map(p=>`<li>${esc(p)}</li>`).join('')}</ul>`:''}</div>`;
+    $('dcheck').innerHTML=`<div class="dcheck ${esc(v)}"><p><b>${esc(VERDICT[v]||VERDICT.fix)}</b> ${c.items?`We read ${c.partial?'the first ':''}${esc(c.items)} item${c.items===1?'':'s'}: ${esc(c.usable)} can be shown on ${BRAND}.`:''}</p>${(c.problems||[]).length?`<ul>${c.problems.map(p=>`<li>${esc(p)}</li>`).join('')}</ul>`:''}</div>`;
     const a=$('dstatslink'); a.href=j.statsLink||'#';
     $('dcopy').onclick=async()=>{ try{ await navigator.clipboard.writeText(new URL(a.href,location.href).href); toast('Link copied.'); }catch(e){ toast('Copy didn’t work: press and hold the link to copy it.'); } };
     df.hidden=true; const d=$('ddone'); d.hidden=false; d.focus();
@@ -2932,7 +2950,8 @@
   }
   // Whole text first if it's a known phrase; otherwise sentence by sentence, so a template like "Delivering to {0}."
   // can't swallow the sentence after it as its {0}.
-  function tr(s){
+  function tr(s){ return brandText(trPlain(s)); } // brand-substituted at output so translated text follows a rename too
+  function trPlain(s){
     if(I18N.x[s]!=null) return I18N.x[s];
     const parts=splitSent(s);
     if(parts.length>1){ let any=false; const out=parts.map(p=>{ const q=tr1(p); if(q!=null){ any=true; return q; } return p; });
