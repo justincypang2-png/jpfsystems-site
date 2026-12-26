@@ -57,6 +57,8 @@ CREATE INDEX IF NOT EXISTS idx_lab_runs_exp ON lab_runs (experiment, ts);
 CREATE TABLE IF NOT EXISTS lab_log (id INTEGER PRIMARY KEY AUTOINCREMENT, ts TEXT, experiment TEXT, who TEXT, text TEXT);
 CREATE INDEX IF NOT EXISTS idx_lab_log_ts ON lab_log (ts);
 CREATE TABLE IF NOT EXISTS lab_cache (k TEXT PRIMARY KEY, ts TEXT, v TEXT);
+-- Why nobody clicked: the live engine's hourly check of one no-click search (published from no-click-why, 26 Dec 2026).
+CREATE TABLE IF NOT EXISTS noclick_checks (k TEXT PRIMARY KEY, search TEXT, ts TEXT, reason TEXT, nums TEXT);
 
 -- Source finder: shops NoLag could connect and the permitted route for each (filled by the source finder research task).
 -- routes: JSON list of {via (ebay, amazon, awin, cj, kelkoo, rakuten, impact, webgains, partnerize, tradedoubler, sovrn, api, file, link), detail, url (source), status (found, applied, approved, connected)}

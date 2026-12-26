@@ -306,7 +306,12 @@ async function loadNoClick(){
   const k=getKey(), el=$('noclick'); let j;
   try{ j=await fetch(`${API}/noclick${k?'?key='+encodeURIComponent(k):''}`,{cache:'no-store'}).then(r=>r.json()); }catch(e){ j={error:'The engine didn’t answer ('+e.message+').'}; }
   if(j.locked||j.error){ el.innerHTML=`<p class="empty">${esc(j.locked?'Locked: save your control key in Settings.':j.error)}</p>`; return; }
-  const row=r=>`<li class="item"><h3>${esc(r.search)} <span class="cap">(${Number(r.times)}×)</span></h3><p>${esc(r.hint)}</p></li>`;
+  // 26 Dec: each search also shows the engine's own hourly re-check (published from the Sandbox's "Why did nobody click?").
+  const chk=c=>{ if(!c) return '<p class="cap">Not re-checked yet: one search on the list is re-run each hour.</p>';
+    const when=new Date(c.ts).toLocaleString('en-GB',{day:'numeric',month:'short',hour:'2-digit',minute:'2-digit',timeZone:'Europe/London'});
+    const n=`${Number(c.real)||0} real result${Number(c.real)===1?'':'s'}, ${Number(c.fast)||0} by tomorrow`+(c.cheapest!=null?`, cheapest £${Number(c.cheapest).toFixed(2)}`:'');
+    return `<p><b>Checked ${esc(when)}:</b> ${esc(n)}. ${esc(c.reason)}</p>`; };
+  const row=r=>`<li class="item"><h3>${esc(r.search)} <span class="cap">(${Number(r.times)}×)</span></h3><p>${esc(r.hint)}</p>${chk(r.checked)}</li>`;
   el.innerHTML=`<p>${Number(j.searches)} searches and ${Number(j.clicks)} clicks to shops. ${Number(j.noClickTotal)} different searches showed results but got no click; ${Number(j.nothingFoundTotal)} found nothing.</p>
     <h3>Showed results, no click</h3><ul class="list">${j.noClick.map(row).join('')||'<li class="empty">None this week.</li>'}</ul>
     <h3>Found nothing</h3><ul class="list">${j.nothingFound.map(row).join('')||'<li class="empty">None this week.</li>'}</ul>`;

@@ -110,3 +110,11 @@ ok(h.lastRun && h.lastRun < new Date(Date.now() + 1000).toISOString(), 'last run
   const { default: w5 } = await import('../../worker.js?reg2=' + Date.now()); const j2 = []; await w5.scheduled({}, env, { waitUntil: p => j2.push(p) }); await Promise.all(j2);
   ok(byName(await health()).registry.status === 'ok', 'shop rules checked 20 days ago are not flagged');
   Object.assign(a, keepA); Object.assign(b, keepB); }
+
+// The :17 timer (26 Dec, "Why did nobody click?" published): it re-runs one no-click search and writes no watchdog checks.
+{ const before = db.prepare('SELECT count(*) n FROM checks').get().n;
+  db.prepare("INSERT INTO events (ts, type, typed, understood, results) VALUES (?, 'search', 'cordless drill', 'cordless drill', 2)").run(new Date().toISOString());
+  const jobs = []; await worker.scheduled({ cron: '17 * * * *' }, env, { waitUntil: p => jobs.push(p) }); const [r] = await Promise.all(jobs);
+  ok(db.prepare('SELECT count(*) n FROM checks').get().n === before, 'the :17 timer does not run the watchdog');
+  const row = db.prepare('SELECT * FROM noclick_checks').get();
+  ok(row && row.search === 'cordless drill' && /real result|finds nothing|accessories/.test(row.reason), 'the :17 timer saves one checked reason (' + JSON.stringify(r) + ')'); }

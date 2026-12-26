@@ -375,7 +375,7 @@ const app = {
     if (url.pathname === '/noclick' && req.method === 'GET') {
       const reply = (b, status = 200) => new Response(JSON.stringify(b), { status, headers: { 'Content-Type': 'application/json', 'Access-Control-Allow-Origin': '*', 'Cache-Control': 'no-store' } });
       if (!env.REPORT_KEY || url.searchParams.get('key') !== env.REPORT_KEY) return reply({ locked: true, error: 'Needs your control key (type it once in HQ, Settings, on this device).' }, 401);
-      try { return reply(await noClickReport(env, 7)); } catch { return reply({ error: 'Couldn’t read the search log.' }, 500); }
+      try { return reply(await noClickReportChecked(env, 7)); } catch { return reply({ error: 'Couldn’t read the search log.' }, 500); }
     }
 
     // ---------- reports (protected by your secret key) ----------
@@ -525,7 +525,7 @@ const app = {
   },
 };
 import { checkFeed, googleRows, fromRow, parseCSV, sheetLink, fileType, hostOf, onSite, arrival, cutoffHour, dayList, feeOf, publicLink, CLOSED_MD } from './engine/direct.mjs';
-import { noClickReport } from './engine/noclick.mjs';
+import { noClickReportChecked, checkOneNoClick } from './engine/noclick.mjs';
 import { rescueLinks } from './engine/rescue.mjs';
 import { variantOf } from './engine/variant.mjs';
 import ownEngine from './lab/experiments/own-engine.js';
@@ -543,8 +543,15 @@ export default {
     catch (e) { return errorReply(e, '*'); }
   },
   // Every 30 minutes (wrangler.toml): check every part, fix what can be fixed safely, log the rest.
-  scheduled: (event, env, ctx) => ctx.waitUntil(watchdog(env, ctx, app)),
+  // The :17 timer (added 26 Dec when JP approved "Why did nobody click?") checks one no-click search; it has its own run so its
+  // searches don't eat into the watchdog's allowance of outside calls.
+  scheduled: (event, env, ctx) => ctx.waitUntil(event && event.cron === NOCLICK_CRON ? noClickHour(env, ctx) : watchdog(env, ctx, app)),
 };
+const NOCLICK_CRON = '17 * * * *';
+async function noClickHour(env, ctx) {
+  const live = async path => (await app.fetch(new Request('https://noclick.internal' + path), env, ctx)).json();
+  try { return await checkOneNoClick(env, live); } catch (e) { return { skipped: 'Failed: ' + String(e && e.message || e).slice(0, 120) }; }
+}
 
 // ---------- watchdog ----------
 // Each check answers: is this part working right now? ok / warn (working but needs attention) / fail (broken) / info (just a number).
