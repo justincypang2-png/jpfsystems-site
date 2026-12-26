@@ -397,7 +397,13 @@ async function getText(url, ms = 20000) { // one quick try: a shop's list that f
 const getJSON = async url => JSON.parse(await getText(url));
 export function sheetLink(url) { // a normal Google Sheets link becomes its CSV download link
   const u = String(url).trim();
-  if (/docs\.google\.com\/spreadsheets\/d\/e\//.test(u)) return u.replace(/\/pubhtml.*$/, '/pub?output=csv').replace(/\/pub(\?(?!.*output=csv).*)?$/, '/pub?output=csv');
+  // A "publish to web" link. Its tab (gid) is kept: until 26 Dec 2026 it was dropped, so a shop that published its second
+  // tab had its first tab read instead (direct-rows.test.mjs).
+  if (/docs\.google\.com\/spreadsheets\/d\/e\//.test(u)) {
+    if (/[?&]output=csv/.test(u)) return u;
+    const tab = (u.match(/[#&?]gid=(\d+)/) || [])[1];
+    return u.replace(/\/pub(html)?([?#].*)?$/, '/pub') + (tab ? `?gid=${tab}&single=true&output=csv` : '?output=csv');
+  }
   const m = u.match(/docs\.google\.com\/spreadsheets\/d\/([\w-]+)/);
   if (m) { const gid = (u.match(/[#&?]gid=(\d+)/) || [])[1]; return `https://docs.google.com/spreadsheets/d/${m[1]}/export?format=csv${gid ? '&gid=' + gid : ''}`; }
   return u;

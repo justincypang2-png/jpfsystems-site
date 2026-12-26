@@ -43,7 +43,10 @@ export function googleRows(text, max = Infinity) { // Google Shopping file: XML 
   return out;
 }
 export const pick = (r, ...names) => { for (const n of names) if (r[n]) return r[n]; return ''; };
-export const money = s => { const m = String(s).replace(/,/g, '').match(/\d+(\.\d+)?/); return m ? Math.round(parseFloat(m[0]) * 100) / 100 : null; };
+// 26 Dec 2026 (direct-rows.test.mjs): "32,50" (a comma before two pence digits) was read as £3,250 and "-3" as £3.
+// The first is now £32.50; a negative number is no price at all.
+export const money = s => { const t = String(s); if (/^\s*[-−]/.test(t)) return null;
+  const m = t.replace(/^(\D*\d+),(\d{2})(\D*)$/, '$1.$2$3').replace(/,/g, '').match(/\d+(\.\d+)?/); return m ? Math.round(parseFloat(m[0]) * 100) / 100 : null; };
 const currencyOf = s => { const m = String(s || '').toUpperCase().match(/\b([A-Z]{3})\b/); return m ? m[1] : /€/.test(s) ? 'EUR' : /\$/.test(s) ? 'USD' : 'GBP'; };
 export const yesNo = v => { const t = String(v || '').trim().toLowerCase(); if (!t) return null; const n = Number(t);
   if (Number.isFinite(n)) return n <= 0 ? 'out' : n < 5 ? 'low' : 'in';
@@ -61,7 +64,13 @@ export const fromRow = r => ({ // a sheet row or a Google Shopping row, in whate
 });
 export function sheetLink(url) { // a normal Google Sheets link becomes its CSV download link
   const u = String(url).trim();
-  if (/docs\.google\.com\/spreadsheets\/d\/e\//.test(u)) return u.replace(/\/pubhtml.*$/, '/pub?output=csv').replace(/\/pub(\?(?!.*output=csv).*)?$/, '/pub?output=csv');
+  // A "publish to web" link. Its tab (gid) is kept: until 26 Dec 2026 it was dropped, so a shop that published its second
+  // tab had its first tab read instead (direct-rows.test.mjs).
+  if (/docs\.google\.com\/spreadsheets\/d\/e\//.test(u)) {
+    if (/[?&]output=csv/.test(u)) return u;
+    const tab = (u.match(/[#&?]gid=(\d+)/) || [])[1];
+    return u.replace(/\/pub(html)?([?#].*)?$/, '/pub') + (tab ? `?gid=${tab}&single=true&output=csv` : '?output=csv');
+  }
   const m = u.match(/docs\.google\.com\/spreadsheets\/d\/([\w-]+)/);
   if (m) { const gid = (u.match(/[#&?]gid=(\d+)/) || [])[1]; return `https://docs.google.com/spreadsheets/d/${m[1]}/export?format=csv${gid ? '&gid=' + gid : ''}`; }
   return u;
