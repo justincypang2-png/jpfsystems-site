@@ -21,7 +21,17 @@ export const UA = 'NoLagBot/0.1 (+https://www.jpfsystems.co/; reads products onl
 export const MAX_SHOPIFY_PAGES = 120, MAX_PAGES = 400, PACE = Number(env.TRACKER_PACE_MS ?? 1500), SCAN_MAX_AGE = 9 * 864e5;
 
 // ---------- reading what shops publish (pure, tested in api/engine/test/tracker.test.mjs) ----------
-const num = v => { const n = parseFloat(String(v ?? '').replace(/[^0-9.]/g, '')); return Number.isFinite(n) && n > 0 ? Math.round(n * 100) / 100 : null; };
+// A price as a shop publishes it. Until 26 Dec 2026 every character but digits and dots was simply dropped, so "19,99" was
+// saved as £1,999, "-5" as £5, "10 - 20" as £1,020 and "1.299,00" as £1.30 (tracker-prices.test.mjs). Now: a comma before
+// two final digits is the pence, other commas are thousands, the first number of a range counts, and a negative price or
+// one in continental thousands ("1.299,00") is no price, so that product is skipped rather than saved wrong.
+const num = v => {
+  const s = String(v ?? '').trim();
+  if (/^[-\u2212]/.test(s) || /\d\.\d{3}[.,]\d/.test(s)) return null;
+  const m = s.replace(/^(\D*\d+),(\d{2})(\D*)$/, '$1.$2$3').replace(/,/g, '').match(/\d+(?:\.\d+)?/);
+  const n = m ? parseFloat(m[0]) : NaN;
+  return Number.isFinite(n) && n > 0 ? Math.round(n * 100) / 100 : null;
+};
 // Shops publish names with HTML entities the old one-off replaces missed. Real tracked_products rows on 15 Dec (overnight check,
 // 01:30): biketart "Shimano&#174; rear thru-ax" (numeric), buykingston "iPad Pro 11&#039;&#039;", lakeland "Mash & Pur&eacute;e Kit"
 // (named accent), and tuffspot "Glitter Glue &amp; 50PC Felt Tip Pen Set" — encoded twice at the source, so one decoding pass still
