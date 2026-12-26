@@ -89,6 +89,15 @@ r = await exp.run({ env, q: 'staples pack', probe: '', now: monday });
 ok(r.ok && r.summary.groups === 0 && r.summary.withBarcode === 0 && /seller codes like "CLE5026"/.test(r.verdict), 'seller codes never group, and the verdict says why — ' + r.verdict);
 r = await exp.run({ env, q: 'stapling gun', probe: 'staples pack', now: monday });
 ok(r.summary.probe === 'staples pack' && r.summary.probeGroups === 0, 'a probe runs and reports, and its finding nothing never fails the trial');
+// 26 Dec (13:35 R&D run): the extra read asks only for the results' barcodes, so a third shop's matching row still joins
+// when thousands of other barcode rows exist (the old read took the first 2,000 barcode rows and filtered in code).
+db.prepare("INSERT INTO shop_routes (id, name, site, delivery, cutoff, fee) VALUES ('zz', 'Zed Art', 'https://zz.test', 'next_day', '13:00', '£3.00')").run();
+db.exec('BEGIN');
+for (let i = 0; i < 2100; i++) add('pj:n' + i, 'pj', 'Unrelated paper ' + i, 5, String(400000000000 + i));
+db.exec('COMMIT');
+add('zz:1', 'zz', 'Heavy Duty Canvas Stapler', 40.00, '5055150292008');
+r = await exp.run({ env, q: 'stapling gun', probe: '', now: monday });
+ok(r.items.some(o => o.shop === 'Zed Art' && o.total === 43), 'a matching row past the first 2,000 barcode rows still joins the group — ' + r.items.map(o => o.shop).join(', '));
 r = await exp.run({ env, q: '', probe: '' });
 ok(!r.ok, 'an empty search fails cleanly like the own engine');
 ok(PROBES.length >= 4 && probeOrder(7).length === 3 && probeOrder(7).every(p => PROBES.includes(p)), 'there are probe searches, three tried per hour');

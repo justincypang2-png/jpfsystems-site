@@ -97,7 +97,11 @@ export function buildGroups(items, keyed, extras) {
 // product at permajet and onlinepaper, e.g. the PIXMA PRO-200S above, the £46.96 Canvas Stapling Gun, the PermaAIR anti-dust
 // spray), so trials show the grouping working even while everyday searches rarely share barcodes yet. Picked by the hour,
 // the next tried when one finds nothing, same shape as price-history-badges' probes (17 Dec).
-export const PROBES = ['inkjet printer', 'canvas stapling gun', 'anti-dust spray', 'swatchbook', 'varnishing kit', 'scanner cover'];
+// "inkjet printer" replaced by "imageprograf" (13:35 R&D run, 26 Dec): at the 12:17 trial "inkjet printer" found no group
+// (its top 15 NoLag Direct results missed the paired Canons), while the biggest real gaps are two imagePROGRAF printers, the
+// PRO-1100 (£1,083.95 at Online Paper, £879.98 at PermaJet) and the PRO-310 (£694.99 / £559.99), the only 4 in-stock rows
+// with that word. The other probes only ever showed £1.00 gaps (same price, different delivery), which undersold the idea.
+export const PROBES = ['imageprograf', 'canvas stapling gun', 'anti-dust spray', 'swatchbook', 'varnishing kit', 'scanner cover'];
 export const probeOrder = hour => [0, 1, 2].map(i => PROBES[(hour + i) % PROBES.length]);
 
 const groupLine = g => { const b = g.offers[0], w = g.offers[g.offers.length - 1];
@@ -117,6 +121,10 @@ async function groupedSearch(env, q, now) {
   // Other in-stock rows sharing those barcodes, from any shop the tracker read in the last 14 days. The "gtin != ''" term
   // lets the partial index idx_tracked_gtin (schema.sql, 26 Dec) answer this from its ~2,000 barcode rows instead of a scan
   // of all ~190,000 (measured 26 Dec: the unindexed read cost ~195,000 rows, too many for an hourly trial).
+  // Changed 26 Dec (13:35 R&D run): the read now asks only for the results' own barcodes (each key's raw forms, as the feed
+  // read below does). Before, it fetched every barcode row with LIMIT 2000 and filtered in code; there were already 1,776
+  // in-stock barcode rows that morning, so once the tracker saved a few hundred more, real matches past row 2,000 would have
+  // been dropped silently and the trial would have said "no other shop sells this" when one did.
   const keys = [...new Set(items.map(i => { const t = keyed.get(i.shopId + '|' + i.url);
     return t && (Number(t.variants) || 1) <= 1 ? gtinKey(t.gtin) : null; }).filter(Boolean))];
   let extras = [];
@@ -124,7 +132,8 @@ async function groupedSearch(env, q, now) {
     const seen = new Date(Date.now() - 14 * 864e5).toISOString();
     const cand = (await env.DB.prepare(`SELECT t.shop, t.name, t.price, t.url, t.gtin, t.variants, s.name AS shop_name, s.delivery, s.cutoff, s.fee
         FROM tracked_products t JOIN shop_routes s ON s.id = t.shop
-        WHERE t.gtin != '' AND t.stock = 'in' AND t.last_seen >= ? AND COALESCE(s.hidden, 0) = 0 LIMIT 2000`).bind(seen).all()).results || [];
+        WHERE t.gtin != '' AND t.gtin IN (SELECT value FROM json_each(?)) AND t.stock = 'in' AND t.last_seen >= ? AND COALESCE(s.hidden, 0) = 0 LIMIT 500`)
+      .bind(JSON.stringify(keys.flatMap(rawForms)), seen).all()).results || [];
     const want = new Set(keys);
     extras = cand.filter(r => (Number(r.variants) || 1) <= 1).map(r => ({ key: gtinKey(r.gtin), offer: offerOf(r, now) }))
       .filter(e => e.key && want.has(e.key) && e.offer);
