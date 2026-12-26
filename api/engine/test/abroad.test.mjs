@@ -91,8 +91,13 @@ const off = await (await worker.fetch(new Request('https://api.test/search?q=sun
 ok(Array.isArray(off.products) && off.products.length === 0, 'without eBay keys nothing changes');
 
 // Idea 2: also one search per seller country (Japan, China, Hong Kong), so the row isn't empty when the worldwide answer is all UK sellers.
-const cf = filters.filter(f => /itemLocationCountry:(JP|CN|HK)/.test(f));
+const cf = filters.filter(f => /itemLocationCountry:(JP|CN|HK|KR|TW)/.test(f));
 ok(['JP', 'CN', 'HK'].every(c => cf.some(f => f.includes('itemLocationCountry:' + c) && f.includes('deliveryCountry:GB'))), 'asks Japan, China and Hong Kong separately, each posting to the UK');
+// 26 Dec: ebay-asia approved in HQ, so South Korea and Taiwan are asked too: 6 eBay calls per search (worldwide + 5 countries).
+ok(['KR', 'TW'].every(c => cf.some(f => f.includes('itemLocationCountry:' + c) && f.includes('deliveryCountry:GB'))), 'also asks South Korea and Taiwan separately, each posting to the UK');
+{ const first = filters.length; await s('ebay asia call count ' + Date.now());
+  const n = filters.slice(first).filter(f => /itemLocationRegion:WORLDWIDE|itemLocationCountry:(JP|CN|HK|KR|TW)/.test(f)).length;
+  ok(n === 6, 'one new search makes exactly 6 overseas eBay calls (got ' + n + ')'); }
 FAIL.add('HK');
 const st = await s('phone stand'), sa = st.filter(p => p.abroad);
 ok(sa.length === 2 && sa.map(p => p.from).sort().join() === 'CN,JP', 'finds overseas sellers the worldwide search missed (got ' + sa.map(p => p.name).join(', ') + ')');

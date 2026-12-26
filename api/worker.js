@@ -978,7 +978,10 @@ const COUNTRY = { JP: 'Japan', CN: 'China', HK: 'Hong Kong', KR: 'South Korea', 
   TH: 'Thailand', MY: 'Malaysia', IN: 'India', VN: 'Vietnam' };
 const countryName = c => { if (COUNTRY[c]) return COUNTRY[c]; try { return new Intl.DisplayNames(['en'], { type: 'region' }).of(c) || c; } catch { return c; } };
 // Seller countries searched one by one as well as the worldwide search (idea 2; tried first in the lab's eBay Asia experiment).
-const ABROAD_COUNTRIES = ['JP', 'CN', 'HK'];
+// South Korea and Taiwan added 26 Dec 2026 when JP approved "Sellers in Asia on eBay" in HQ: its 385 trials (5 to 23 Dec) asked all
+// five countries at 7 calls a search with no errors, and found a real saving in about 1 search in 12 (matcha, ink, perfume).
+// That is 6 eBay calls a search here, cached 15 minutes, well inside eBay's 5,000 a day.
+const ABROAD_COUNTRIES = ['JP', 'CN', 'HK', 'KR', 'TW'];
 async function ebayAbroad(env, q, area) {
   if (!env.EBAY_CLIENT_ID || !env.EBAY_CLIENT_SECRET || !q) return [];
   const key = 'abroad|' + q + '|' + area, hit = LIVE_CACHE.get(key);
