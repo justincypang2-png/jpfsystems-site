@@ -399,3 +399,28 @@ ok(ps5 && /Never showed more than 1 result and 1 of 2 times it found nothing/.te
   ok(hasWords('Fashy Hot Water Bottles 2L with cover', wordsOf('hot water bottle')), 'plural "Bottles" still matches "bottle"');
   ok(hasWords('Casio F-91W digital watch', wordsOf('watch')) && hasWords('Café-crème mug', wordsOf('crème')), 'plain and accented words still match');
 }
+
+// search-speed: times the live /search per source so the foundation sprint can read the wait from lab_runs (26 Dec:
+// unattended runs cannot fetch the live URL, so the trace comes from the lab's in-process live engine instead).
+{
+  const { speedReport, default: ss } = await import('../../lab/experiments/search-speed.js');
+  const trace = { q: 'kettle', words: ['kettle'], area: 'SE1', ms: 1200, sources: [
+    { id: 'feeds', on: true, ms: 150, found: 40, kept: 9 },
+    { id: 'local', on: true, ms: 150, found: 0, kept: 0 },
+    { id: 'ebay', on: true, ms: 800, found: 20, kept: 5 },
+    { id: 'amazon', on: false, ms: 2, found: 0, kept: 0 },
+    { id: 'cj', on: false, ms: 1, found: 0, kept: 0, error: 'no token' },
+    { id: 'abroad', on: true, ms: 700, found: 3, kept: 1 },
+    { id: 'own', on: true, ms: 90, found: 6, kept: 4 },
+  ] };
+  const s = speedReport({ products: new Array(15), trace });
+  ok(s.totalMs === 1200 && s.slowest === 'ebay' && s.slowestMs === 800, 'the slowest switched-on source is named with its milliseconds');
+  ok(s.afterMs === 400, 'work not hidden behind the slowest source is total minus that source (1200 − 800)');
+  ok(s.feedsMs === 150 && s.ebayMs === 800 && s.ownMs === 90 && s.sourcesOn === 5 && s.products === 15, 'per-source milliseconds and counts are plain summary numbers');
+  ok(/amazon 2ms \(off\)/.test(s.perSource) && /cj 1ms \(off\) error: no token/.test(s.perSource), 'switched-off sources and errors are readable in one line');
+  ok(speedReport({ products: [] }) === null && speedReport(null) === null, 'no trace means nothing to time');
+  const r = await ss.run({ q: 'kettle', area: 'SE1', live: async path => (ok(/trace=1/.test(path) && /q=kettle/.test(path), 'the live call asks for the trace'), { products: new Array(15), trace }) });
+  ok(r.ok && r.summary.found === 15 && r.summary.slowest === 'ebay' && /slowest source ebay at 800ms/.test(r.verdict) && /400ms was work not hidden behind it/.test(r.verdict), 'the verdict says where the wait went in plain words');
+  const none = await ss.run({ q: 'kettle', area: 'SE1', live: async () => ({ products: [] }) });
+  ok(!none.ok && /no trace/.test(none.error), 'a live answer without a trace fails plainly instead of timing nothing');
+}
