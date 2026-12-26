@@ -38,6 +38,10 @@ S = await svc('SE15', '2026-12-24T15:00:00Z');
 ok(S.currys.state === 'closed' && /bank holiday/.test(S.currys.why) && S.argos.state === 'open', 'Christmas Eve 3pm: no Currys next-day (25th is a bank holiday); Argos still open');
 S = await svc('SE15', '2026-12-25T12:00:00Z');
 ok(S.argos.state === 'closed' && S.amazon.state === 'closed' && S.boots.state === 'closed', 'Christmas Day: Argos, Amazon and Boots closed');
+// Boxing Day itself: John Lewis keeps nearly all shops shut (34 of 36 in 2026, per the sources on its registry entry,
+// checked 26 Dec 2026), so its rapid delivery — picked from the shops — can't run; Argos and Boots do trade on 26 Dec.
+S = await svc('SE15', '2026-12-26T12:00:00Z');
+ok(S.johnlewis.state === 'closed' && S.argos.state === 'open' && S.boots.state === 'open', 'Boxing Day: John Lewis rapid closed (shops shut); Argos and Boots open');
 S = await svc('SE15', '2026-12-27T12:00:00Z');
 ok(S.currys.state === 'closed', 'Sunday 27 Dec: no Currys next-day, Monday 28th is the Boxing Day bank holiday');
 S = await svc('SE15', '2026-12-02T07:00:00Z');
