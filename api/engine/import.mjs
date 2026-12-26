@@ -340,8 +340,14 @@ async function importAwin() {
     for (let attempt = 1; attempt <= 3 && !done; attempt++) {
       const mark = { changes, nextRid };
       const feedSeen = new Set(), stmts = []; let kept = 0, shop = null, complete = true;
+      // 26 Dec 2026: IT-Supplies' product_name arrives cut at ~55 chars ("...MacBook Pro 14" Messen"),
+      // hiding the words the ranking needs. Log each feed's real columns and how often the name looks
+      // cut, so the sprint can pick a fuller name column and the barcode column from the run's log.
+      let cols = null, nameCut = 0, nameSeen = 0;
       try {
         for await (const r of feedRows(f.url)) {
+          if (!cols) { cols = Object.keys(r); log(`  feed columns: ${cols.join(', ')}`); }
+          if (nameSeen < 500) { nameSeen++; if ((r.product_name || '').length >= 55) nameCut++; }
           const p = productFrom(r, shopName, f['feed id']);
           if (!p || seen.has(p.id) || feedSeen.has(p.id)) continue;
           feedSeen.add(p.id); kept++; shop = shop || p.shop;
@@ -354,6 +360,7 @@ async function importAwin() {
           stmts.push(`INSERT INTO pfts (rowid,name,brand,cat) VALUES (${rid},${lit(p.name)},${lit(p.brand)},${lit(p.cat)})`);
           changes++;
         }
+        if (nameSeen) log(`  ${nameCut} of the first ${nameSeen} product_name values are 55+ characters (cut names look like this)`);
         done = { feedSeen, stmts, kept, shop, complete };
       } catch (e) {
         changes = mark.changes; nextRid = mark.nextRid;
