@@ -82,6 +82,10 @@ CREATE INDEX IF NOT EXISTS idx_direct_changes_shop ON direct_changes (shop, ts);
 -- with a price history row whenever a price or stock changes, and one run row per shop
 CREATE TABLE IF NOT EXISTS tracked_products (id TEXT PRIMARY KEY, shop TEXT, name TEXT, brand TEXT, category TEXT, price REAL, was REAL, stock TEXT, url TEXT, sku TEXT, gtin TEXT, variants INTEGER, first_seen TEXT, last_seen TEXT, last_changed TEXT);
 CREATE INDEX IF NOT EXISTS idx_tracked_shop ON tracked_products (shop, last_seen);
+-- Partial, on purpose (26 Dec): only ~2,000 tracked rows carry a barcode, so this index costs about 2,000 row writes to
+-- build (well inside D1's 100,000/day), while a full one would cost ~190,000 and blow the whole day's allowance. A query
+-- must say "gtin != ''" in its WHERE for SQLite to use it (same-product-grouping does).
+CREATE INDEX IF NOT EXISTS idx_tracked_gtin ON tracked_products (gtin) WHERE gtin != '';
 CREATE TABLE IF NOT EXISTS tracked_prices (id INTEGER PRIMARY KEY AUTOINCREMENT, pid TEXT, ts TEXT, price REAL, stock TEXT);
 CREATE INDEX IF NOT EXISTS idx_tracked_prices ON tracked_prices (pid, ts);
 CREATE TABLE IF NOT EXISTS tracker_runs (id INTEGER PRIMARY KEY AUTOINCREMENT, ts TEXT, shop TEXT, method TEXT, status TEXT, found INTEGER, added INTEGER, changed INTEGER, removed INTEGER, note TEXT);

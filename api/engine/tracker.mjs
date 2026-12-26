@@ -243,6 +243,8 @@ export async function trackShop(shop, { now = new Date().toISOString() } = {}) {
 // Cloudflare counts every index entry it touches as another row written, so each kind of save is counted at its real cost:
 // a new product is its row + 2 index entries (id, shop/last_seen) + a price row + 1 index entry = 5; a change is 2 + 2 = 4;
 // a refresh (last_seen moves, so its index entry moves) is 2; marking an item gone is 1; the run row is 1.
+// The partial barcode index (idx_tracked_gtin, 26 Dec) is not counted: it holds only rows with a barcode (about 1,800 of
+// 190,000 that day), so it adds a write only on those rows — the allowance's slack covers it.
 export const COST = { fresh: 5, change: 4, refresh: 2, gone: 1, run: 1 };
 export const WRITE_BUDGET = Number(env.TRACKER_WRITE_BUDGET || 6000);
 // The allowance is for the whole UTC day (Cloudflare's limit resets at midnight UTC), not for each run: on 12 Dec the tracker

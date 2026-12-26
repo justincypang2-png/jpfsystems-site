@@ -13,5 +13,6 @@ import themeNotItem from './theme-not-item.js';
 import noClickWhy from './no-click-why.js';
 import partsNotProducts from './parts-not-products.js';
 import variantNotItem from './variant-not-item.js';
+import sameProductGrouping from './same-product-grouping.js';
 
-export const EXPERIMENTS = Object.fromEntries([ebayAsia, openEveryShop, claudeWebSearch, shopPermissions, noMatchRescue, webgainsBoxFeed, noClickList, ownEngine, priceHistoryBadges, themeNotItem, noClickWhy, partsNotProducts, variantNotItem].map(e => [e.id, e]));
+export const EXPERIMENTS = Object.fromEntries([ebayAsia, openEveryShop, claudeWebSearch, shopPermissions, noMatchRescue, webgainsBoxFeed, noClickList, ownEngine, priceHistoryBadges, themeNotItem, noClickWhy, partsNotProducts, variantNotItem, sameProductGrouping].map(e => [e.id, e]));
