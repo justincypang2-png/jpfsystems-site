@@ -134,7 +134,8 @@ const groupLine = g => { const b = g.offers[0], w = g.offers[g.offers.length - 1
 // One search, grouped. Returns { res, grouped, ebay } ; grouped is null when the search itself failed. ebayCap says for
 // how many of the search's barcodes eBay is asked (0 = not at all).
 async function groupedSearch(env, q, now, ebayCap = 0) {
-  const ebay = { asked: 0, added: 0 };
+  const ebay = { asked: 0, found: 0, added: 0 }; // found counts raw listings eBay returned, so a trial shows whether
+  // "0 offers" means eBay found nothing or the all-in filters dropped everything (the 20:17 trial on 26 Dec couldn't tell).
   const res = await own.run({ env, q });
   if (!res.ok || !Array.isArray(res.items)) return { res, grouped: null, ebay };
   const items = res.items.slice(0, 15);
@@ -179,6 +180,7 @@ async function groupedSearch(env, q, now, ebayCap = 0) {
         ebay.asked++;
         const raw = rawForms(key).filter(f => f.length <= 13).pop() || key; // eBay files EANs/UPCs as written, not 14-digit
         const r = await ebayGtinSearch(env, raw, 10);
+        ebay.found += (r.items || []).length;
         const got = (r.items || []).map(ebayGroupOffer).filter(Boolean).sort((a, b) => a.total - b.total).slice(0, 3);
         for (const offer of got) { extras.push({ key, offer, from: 'ebay' }); ebay.added++; }
       }
@@ -193,7 +195,7 @@ export default {
     const m = await groupedSearch(env, q, now, 2); // the hour's search may ask eBay for up to 2 barcodes
     if (!m.grouped) return { ...m.res, verdict: m.res.error || m.res.verdict };
     const g = m.grouped;
-    let ebayCalls = m.ebay.asked, ebayOffers = m.ebay.added;
+    let ebayCalls = m.ebay.asked, ebayFound = m.ebay.found, ebayOffers = m.ebay.added;
     // The probe: a search where same-barcode pairs are known, so the trial shows grouping even when the hour's everyday
     // search has none. A probe failing must never fail the trial.
     const self = String(q || '').toLowerCase().trim();
@@ -201,7 +203,7 @@ export default {
     let p = null; const skipped = [];
     for (const pq of list) {
       try { const c = await groupedSearch(env, pq, now, 1); // a probe asks eBay for at most 1 barcode
-        if (c.grouped) { p = { q: pq, ...c.grouped }; ebayCalls += c.ebay.asked; ebayOffers += c.ebay.added; }
+        if (c.grouped) { p = { q: pq, ...c.grouped }; ebayCalls += c.ebay.asked; ebayFound += c.ebay.found; ebayOffers += c.ebay.added; }
       } catch { p = null; }
       if (p && p.shown.length) break;
       if (p) skipped.push(pq);
@@ -217,7 +219,7 @@ export default {
         : `None of the results carries a valid barcode yet (most shops' pages don't publish one, and seller codes like "CLE5026" don't count), so nothing can be grouped honestly.`;
     return { ok: true, items,
       summary: { found: m.res.items?.length || 0, withBarcode: g.withBarcode, groups: g.shown.length,
-        biggestSaving: g.shown.length ? g.shown[0].saving : null, ebayCalls, ebayOffers,
+        biggestSaving: g.shown.length ? g.shown[0].saving : null, ebayCalls, ebayFound, ebayOffers,
         probe: p ? p.q : null, probeGroups: p ? p.shown.length : 0, probeBest: p && p.shown.length ? cleanText(groupLine(p.shown[0]), 300) : '', probeSkipped: skipped.join(', ') },
       verdict: main + probeLine };
   },

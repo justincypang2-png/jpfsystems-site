@@ -78,8 +78,12 @@ export async function ebayGtinSearch(env, gtin, limit = 10) {
   try {
     const token = await ebayToken(env);
     const filter = 'buyingOptions:{FIXED_PRICE},itemLocationCountry:GB,priceCurrency:GBP,conditions:{NEW}';
+    // The contextual location header, as every live eBay call sends (worker.js). Without it the Browse API often returns
+    // shippingOptions with no shippingCost, and a listing without a stated postage price is dropped by ebayOffer — the
+    // likely reason every grouping trial through 26 Dec 20:17 ("office chair", 3 barcodes asked) counted ebayOffers: 0.
+    const ctx = 'contextualLocation=' + encodeURIComponent('country=GB,zip=SE1');
     const r = await fetch(`https://api.ebay.com/buy/browse/v1/item_summary/search?limit=${limit}&gtin=${encodeURIComponent(gtin)}&filter=${encodeURIComponent(filter)}`, {
-      headers: { Authorization: 'Bearer ' + token, 'X-EBAY-C-MARKETPLACE-ID': 'EBAY_GB' },
+      headers: { Authorization: 'Bearer ' + token, 'X-EBAY-C-MARKETPLACE-ID': 'EBAY_GB', 'X-EBAY-C-ENDUSERCTX': ctx },
     });
     const j = await r.json().catch(() => ({}));
     if (!r.ok) return { ok: false, status: r.status, items: [], warning: cleanText((j.errors || [])[0]?.message || 'eBay answered ' + r.status, 160) };

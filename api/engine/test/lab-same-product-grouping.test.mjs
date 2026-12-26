@@ -113,17 +113,22 @@ r = await exp.run({ env, q: 'stapling gun', probe: '', now: monday });
 ok(r.items.some(o => o.shop === 'Zed Art' && o.total === 43), 'a matching row past the first 2,000 barcode rows still joins the group — ' + r.items.map(o => o.shop).join(', '));
 // With eBay keys saved, the run asks eBay by barcode (the gtin parameter, 13-digit written form) and the listings join
 // the group; without keys (every test above), no eBay call is ever made.
-const realFetch = globalThis.fetch; const asked = [];
+const realFetch = globalThis.fetch; const asked = []; const askedHeaders = [];
 globalThis.fetch = async (u, opts) => {
   const s = String(u);
   if (s.includes('/identity/v1/oauth2/token')) return { ok: true, status: 200, json: async () => ({ access_token: 't', expires_in: 7200 }) };
-  asked.push(s);
+  asked.push(s); askedHeaders.push(opts?.headers || {});
   return { ok: true, status: 200, json: async () => ({ itemSummaries: [ebItem, { ...ebItem, conditionId: '3000' }] }) };
 };
 try {
   r = await exp.run({ env: { DB: D1, EBAY_CLIENT_ID: 'id', EBAY_CLIENT_SECRET: 'secret' }, q: 'stapling gun', probe: '', now: monday });
 } finally { globalThis.fetch = realFetch; }
 ok(asked.length === 1 && asked[0].includes('gtin=5055150292008'), 'one eBay call, by the barcode\'s 13-digit written form — ' + asked.join(' '));
+// The contextual location header must be sent, as every live eBay call does (worker.js): without it the Browse API often
+// returns shippingOptions with no shippingCost, so every listing was dropped for lacking a stated postage price — the
+// hourly trials through 26 Dec 20:17 all counted ebayOffers: 0 for exactly that reason.
+ok(String(askedHeaders[0]['X-EBAY-C-ENDUSERCTX'] || '').includes('country%3DGB'), 'the eBay gtin search names the buyer\'s country, so postage prices come back');
+ok(r.summary.ebayFound === 2, 'the trial counts the raw listings eBay returned, so "0 offers" can be told apart from "0 found" — ' + JSON.stringify(r.summary));
 ok(r.summary.ebayCalls === 1 && r.summary.ebayOffers === 1 && r.items.some(o => o.shop === 'eBay (artsuppliesuk)' && o.total === 45.99),
   'the new GB listing joins the group all-in; the used one never does — ' + JSON.stringify(r.summary));
 r = await exp.run({ env, q: '', probe: '' });
