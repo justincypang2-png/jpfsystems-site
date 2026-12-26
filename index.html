@@ -2104,18 +2104,26 @@
     prodList=null; calSel=null; $('prods').hidden=true; $('rescue').hidden=true; $('shopshead').hidden=true; $('pgroups').innerHTML=''; $('pcalwrap').hidden=true;
     if(BANNED.test(spec.q)){ $('moreshops').hidden=true; $('openall').hidden=true; return; }
     loadMoreShops(label,area,seq);
-    let list=PCACHE[key];
+    let list=PCACHE[key], failed=false;
     if(!list){
       if(DEMO) list=spec.w ? sampleProducts(label) : [];
-      else if(CONFIG.API_URL){ showSkeleton(); try{ const ac=new AbortController(), t=setTimeout(()=>ac.abort(),3500);
+      else if(CONFIG.API_URL){ showSkeleton(); try{ const ac=new AbortController(), t=setTimeout(()=>ac.abort(),10000); // 26 Dec 2026: 3.5s silently hid every product for shoppers far from the UK or on slow connections (a Hong Kong search of "laptop" showed none while the engine had 13); the search itself can take 2s+ before the network
           const r=await fetch(CONFIG.API_URL.replace(/\/$/,'')+'/search?q='+encodeURIComponent(label)+(area?'&area='+area:'')+(TESTSHOPS?'&test=1':''),{signal:ac.signal}); clearTimeout(t);
-          const j=r.ok ? await r.json() : null; list=(j&&j.products)||[]; RESCUE[key]=(j&&j.rescue)||[]; }catch(e){ list=[]; } }
+          const j=r.ok ? await r.json() : null; list=(j&&j.products)||[]; RESCUE[key]=(j&&j.rescue)||[]; if(!r.ok) failed=true; }catch(e){ list=[]; failed=true; } }
       else list=[];
       if(!list.length && !DEMO && CONFIG.SAMPLE_PRODUCTS && spec.w) list=sampleProducts(label);
-      PCACHE[key]=list;
+      if(!failed) PCACHE[key]=list; // a failed load is never cached, so trying again really tries again
     }
     if(seq!==pSeq) return;
-    if(!list.length){ $('prods').hidden=true; drawRescue(label,RESCUE[key]||[]); return; }
+    if(!list.length){
+      if(failed){ // say so instead of showing nothing
+        $('pgroups').innerHTML='<div class="pgroup"><h3>Products are taking too long to load</h3><p>Your connection or our engine is slow right now. The shops above still work.</p></div>';
+        const b=document.createElement('button'); b.type='button'; b.className='go'; b.style.maxWidth='240px'; b.textContent='Try again';
+        b.addEventListener('click',()=>loadProducts(spec));
+        $('pgroups').firstChild.appendChild(b);
+        $('prods').hidden=false; return;
+      }
+      $('prods').hidden=true; drawRescue(label,RESCUE[key]||[]); return; }
     prodList=list; drawProducts();
     if($('results').classList.contains('unknown')){ $('results').classList.remove('unknown'); $('r-title').textContent=`Products for “${label}”`; }
   }
