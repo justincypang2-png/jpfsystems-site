@@ -7,7 +7,7 @@ name: Deploy lab
 on:
   push:
     branches: [main]
-    paths: ['api/lab/**', 'api/worker.js', '.github/workflows/deploy-lab.yml']
+    paths: ['api/lab/**', 'api/worker.js', 'api/engine/variant.mjs', '.github/workflows/deploy-lab.yml']
   workflow_dispatch: {}
 jobs:
   deploy:
