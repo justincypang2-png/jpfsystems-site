@@ -199,7 +199,12 @@ const app = {
       // spare, privacy, service and the IEC connector names (iec, c13, c14, c15) join the list (here and in
       // lab/experiments/lib.js). Not "plug": real chargers are titled "… Charger Plug" (amazon.test.mjs) and the abroad
       // check counts air fryers "with EU plug" (abroad.test.mjs) — both broke when plug was tried first that night.
-      const ACC = /\b(case|cases|cover|covers|cable|cables|lead|leads|charger|chargers|charging|controller|strap|protector|skin|stand|mount|adapter|replacement|refill|sleeve|holder|bag|grip|dock|docking|tips|decal|sticker|compatible|backpack|backpacks|rucksack|rucksacks|riser|risers|lock|locks|pouch|pouches|satchel|satchels|sodimm|dimm|motherboard|motherboards|hinge|hinges|bezel|bezels|hub|hubs|bracket|brackets|transmitter|transmitters|headphone|headphones|folio|folios|atomiser|atomisers|atomizer|atomizers|liner|liners|footrest|footrests|blanket|blankets|cord|cords|antenna|antennas|aerial|aerials|amplifier|amplifiers|spare|spares|privacy|service|services|iec|c13|c14|c15)\b/g;
+      // 26 Dec sprint, from that day's hourly selfCheck trials: three "Mens PU Leather Belts … For Jeans Trousers" led the
+      // 22:17 "jeans" results, "Laptop Keyboard Stickers" and "Laptop LCD Screen Adhesive Strips" passed for a laptop (12:17),
+      // "LCD Heat Sink Back Plate Pad for iPhone XR" for an iphone (14:17) and a "Silicone Milk Hose Cleaning Brush Tube" for a
+      // coffee machine (17:17) — so belt, hose, pad, stickers and strips join the list (here and in lab/experiments/lib.js).
+      // Not "lcd" or "battery": real monitors are titled "… LCD Monitor" and real fairy lights "Battery Operated …".
+      const ACC = /\b(case|cases|cover|covers|belt|belts|hose|hoses|pad|pads|stickers|strips|cable|cables|lead|leads|charger|chargers|charging|controller|strap|protector|skin|stand|mount|adapter|replacement|refill|sleeve|holder|bag|grip|dock|docking|tips|decal|sticker|compatible|backpack|backpacks|rucksack|rucksacks|riser|risers|lock|locks|pouch|pouches|satchel|satchels|sodimm|dimm|motherboard|motherboards|hinge|hinges|bezel|bezels|hub|hubs|bracket|brackets|transmitter|transmitters|headphone|headphones|folio|folios|atomiser|atomisers|atomizer|atomizers|liner|liners|footrest|footrests|blanket|blankets|cord|cords|antenna|antennas|aerial|aerials|amplifier|amplifiers|spare|spares|privacy|service|services|iec|c13|c14|c15)\b/g;
       // "Stainless Steel Case" is how watchmakers describe the watch body, not a phone-style case: the 17 Dec sweep found the
       // real "Apple Watch Series 9 … Graphite Stainless Steel Case" (£621.32) demoted below straps. Material + "case" doesn't count.
       const CASE_OK = /\b(?:stainless steel|steel|aluminium|aluminum|titanium|ceramic|gold|silver|\d+ ?mm)[ -]case\b/g;
@@ -207,7 +212,10 @@ const app = {
       // "… Extension Cable Lead" for the word "cable"): searching any one of the three counts as searching the others. Same rule
       // as lab/experiments/lib.js.
       const CABLEISH = /^(leads?|cables?|cords?)$/;
-      const isPart = name => (name.replace(CASE_OK, '').match(ACC) || []).some(w => !words.some(q => q === w || q + 's' === w || q === w + 's' || (CABLEISH.test(w) && CABLEISH.test(q))));
+      // A belt sander (or grinder, or a belt-drive machine) is a tool whose name has "belt" in it, not a clothing accessory:
+      // "Makita 9911 Belt Sander" must stay a real sander (26 Dec, same sweep that added "belt" above).
+      const BELT_OK = /\bbelt[ -](?:sander|grinder|drive|driven)s?\b/g;
+      const isPart = name => (name.replace(CASE_OK, '').replace(BELT_OK, '').match(ACC) || []).some(w => !words.some(q => q === w || q + 's' === w || q === w + 's' || (CABLEISH.test(w) && CABLEISH.test(q))));
       // Look-alikes move down with the accessories (api/engine/variant.mjs): an electric heat pad for "hot water bottle", a
       // cold-and-flu combo for "paracetamol", a dog shampoo for "shampoo". The care check of 6 Dec found 5 of the top 8 "hot water
       // bottle" results were heat pads; JP approved the Sandbox experiment "variant-not-item" in HQ on 26 Dec 2026 after 131+

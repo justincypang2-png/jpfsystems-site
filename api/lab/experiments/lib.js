@@ -22,7 +22,12 @@ export const cleanText = (v, max) => String(v ?? '').replace(/[<>]/g, '').replac
 // "WESTCOAST ETCHING SERVICE -IPAD IPHONE IPOD" came first for "iphone" — cord, antenna, aerial, amplifier, privacy, service
 // and the IEC connector names (iec, c13, c14, c15) join the list here and in the live engine's copy (spare was already here;
 // it joins the live copy the same night). Not "plug": real chargers are titled "… Charger Plug" (amazon.test.mjs).
-const ACC = /\b(case|cases|cover|covers|cable|cables|lead|leads|charger|chargers|charging|controller|strap|protector|skin|stand|mount|adapter|replacement|refill|sleeve|holder|bag|grip|dock|docking|tips|decal|sticker|compatible|feet|foot|rack|racks|liner|liners|paper|tray|trays|basket|baskets|mat|mats|pad|pads|lid|lids|knob|knobs|handle|handles|seal|gasket|filter|filters|spare|spares|part|parts|accessory|accessories|insert|inserts|backpack|backpacks|rucksack|rucksacks|riser|risers|lock|locks|pouch|pouches|satchel|satchels|sodimm|dimm|motherboard|motherboards|hinge|hinges|bezel|bezels|hub|hubs|bracket|brackets|transmitter|transmitters|headphone|headphones|ridecase|ridecases|folio|folios|atomiser|atomisers|atomizer|atomizers|cord|cords|antenna|antennas|aerial|aerials|amplifier|amplifiers|privacy|service|services|iec|c13|c14|c15)\b/g;
+// 26 Dec sprint, from that day's hourly selfCheck trials: three "Mens PU Leather Belts … For Jeans Trousers" led the 22:17
+// "jeans" results, "Laptop Keyboard Stickers" and "Laptop LCD Screen Adhesive Strips" passed for a laptop (12:17) and a
+// "Silicone Milk Hose Cleaning Brush Tube" for a coffee machine (17:17) — belt, hose, stickers and strips join the list here
+// and in the live copy (pad was already here; it joins the live copy the same night). Not "lcd" or "battery": real monitors
+// are titled "… LCD Monitor" and real fairy lights "Battery Operated …".
+const ACC = /\b(case|cases|cover|covers|belt|belts|hose|hoses|stickers|strips|cable|cables|lead|leads|charger|chargers|charging|controller|strap|protector|skin|stand|mount|adapter|replacement|refill|sleeve|holder|bag|grip|dock|docking|tips|decal|sticker|compatible|feet|foot|rack|racks|liner|liners|paper|tray|trays|basket|baskets|mat|mats|pad|pads|lid|lids|knob|knobs|handle|handles|seal|gasket|filter|filters|spare|spares|part|parts|accessory|accessories|insert|inserts|backpack|backpacks|rucksack|rucksacks|riser|risers|lock|locks|pouch|pouches|satchel|satchels|sodimm|dimm|motherboard|motherboards|hinge|hinges|bezel|bezels|hub|hubs|bracket|brackets|transmitter|transmitters|headphone|headphones|ridecase|ridecases|folio|folios|atomiser|atomisers|atomizer|atomizers|cord|cords|antenna|antennas|aerial|aerials|amplifier|amplifiers|privacy|service|services|iec|c13|c14|c15)\b/g;
 // "Stainless Steel Case" is how watchmakers describe the watch body, not a phone-style case: the 17 Dec sweep found the real
 // "Apple Watch Series 9 … Graphite Stainless Steel Case" (£621.32) flagged as an accessory. Material + "case" doesn't count.
 const CASE_OK = /\b(?:stainless steel|steel|aluminium|aluminum|titanium|ceramic|gold|silver|\d+ ?mm)[ -]case\b/g;
@@ -31,7 +36,10 @@ const CASE_OK = /\b(?:stainless steel|steel|aluminium|aluminum|titanium|ceramic|
 // (£36.99, Direct Computers) for the word "cable", leaving surge protectors as most of the list. Searching any one of the three
 // words counts as searching the others; "kettle" alone still filters a "Kettle Lead".
 const CABLEISH = /^(leads?|cables?|cords?)$/;
-export const isAccessory = (name, words) => (String(name || '').toLowerCase().replace(CASE_OK, '').match(ACC) || []).some(w => !words.some(q => q === w || q + 's' === w || q === w + 's' || (CABLEISH.test(w) && CABLEISH.test(q))));
+// A belt sander (or grinder, or a belt-drive machine) is a tool whose name has "belt" in it, not a clothing accessory:
+// "Makita 9911 Belt Sander" must stay a real sander (26 Dec, same sweep that added "belt" above). Same rule as the live copy.
+const BELT_OK = /\bbelt[ -](?:sander|grinder|drive|driven)s?\b/g;
+export const isAccessory = (name, words) => (String(name || '').toLowerCase().replace(CASE_OK, '').replace(BELT_OK, '').match(ACC) || []).some(w => !words.some(q => q === w || q + 's' === w || q === w + 's' || (CABLEISH.test(w) && CABLEISH.test(q))));
 // Waits at most ms for a slow call; gives back null (and calls onLate) instead of making the shopper wait.
 export const withTimeout = (p, ms, onLate) => {
   let t;
