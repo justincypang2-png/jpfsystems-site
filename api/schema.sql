@@ -17,6 +17,10 @@ CREATE INDEX IF NOT EXISTS idx_events_type_ts ON events (type, ts);
 
 -- Product engine: filled every night by engine/import.mjs from the shops' own product feeds.
 CREATE TABLE IF NOT EXISTS products (rid INTEGER PRIMARY KEY, id TEXT UNIQUE NOT NULL, shop TEXT, name TEXT, brand TEXT, cat TEXT, price REAL, was REAL, img TEXT, url TEXT, stock TEXT, speed TEXT, cutoff REAL, arrive TEXT, dfee TEXT, h TEXT, updated TEXT, barcode TEXT);
+-- Partial, like idx_tracked_gtin below (26 Dec): created while no feed row carries a barcode yet (the importer only started
+-- storing them on 26 Dec), so building it is free, and it grows a row at a time as feeds refresh. A query must say
+-- "barcode != ''" in its WHERE for SQLite to use it (same-product-grouping does), and NULL barcodes stay out of it too.
+CREATE INDEX IF NOT EXISTS idx_products_barcode ON products (barcode) WHERE barcode != '';
 CREATE VIRTUAL TABLE IF NOT EXISTS pfts USING fts5(name, brand, cat, tokenize = 'porter unicode61');
 CREATE TABLE IF NOT EXISTS shops (name TEXT PRIMARY KEY, feed_id TEXT, products INTEGER, speed TEXT, updated TEXT);
 

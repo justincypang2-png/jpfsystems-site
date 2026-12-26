@@ -2,7 +2,7 @@
 // only, never by name. Evidence for the rules: the 26 Dec read of tracked_products (1,776 in-stock rows with a barcode;
 // the Canon PIXMA PRO-200S at £367.99/onlinepaper and £459.95/permajet; seller codes like "CLE5026" saved as barcodes).
 import { DatabaseSync } from 'node:sqlite'; import { readFileSync } from 'node:fs';
-import exp, { gtinKey, offerOf, buildGroups, PROBES, probeOrder } from '../../lab/experiments/same-product-grouping.js';
+import exp, { gtinKey, offerOf, feedOfferOf, rawForms, buildGroups, PROBES, probeOrder } from '../../lab/experiments/same-product-grouping.js';
 import { EXPERIMENTS } from '../../lab/experiments/index.js';
 let pass = 0, fail = 0; const ok = (c, m) => { if (c) { pass++; console.log('ok   ' + m); } else { fail++; console.log('FAIL ' + m); } };
 
@@ -28,6 +28,18 @@ ok(o.arrives === null && /not known/.test(o.arrivesLabel), 'a shop with no known
 o = offerOf({ shop: 'lakeland', shop_name: 'Lakeland', name: 'Kettle', price: 20.83, url: 'u', delivery: 'next_day', cutoff: '', fee: '£2.99' }, monday);
 ok(o.price === 25 && o.vatAdded && /probably/.test(o.arrivesLabel), 'the VAT fix and the "probably" of a guessed cut-off carry over from the own engine');
 ok(offerOf({ shop: 'ws', shop_name: 'W', name: 'X', price: 0, url: 'u' }, monday) === null, 'no price, no offer');
+
+// (b2) an offer from a feeds row, and the raw barcode forms a feed may have saved
+ok(rawForms('05055150290073').join(' ') === '5055150290073 05055150290073', 'a key matches its 13- and 14-digit written forms');
+ok(rawForms('00036000291452').join(' ') === '036000291452 0036000291452 00036000291452', 'a UPC key matches 12-, 13- and 14-digit forms');
+ok(rawForms('04549292240047').length === 2, 'a key with one leading zero never matches an 8- or 12-digit form');
+let fo = feedOfferOf({ shop: 'Crafty Feeds', name: 'Canvas Stapling Gun 71 Series', price: 44, url: 'https://cf.test/p/1', dfee: '£3.99 delivery', speed: 'tomorrow' });
+ok(fo.total === 47.99 && fo.feeKnown && fo.arrivesLabel === 'probably tomorrow' && fo.shopId === 'feed:Crafty Feeds', 'a feed offer adds its stated delivery charge and only promises "probably" — ' + JSON.stringify(fo));
+fo = feedOfferOf({ shop: 'S', name: 'X', price: 10, url: 'u', dfee: 'Free delivery', speed: 'today' });
+ok(fo.total === 10 && fo.feeKnown && fo.arrivesLabel === 'probably today', 'free delivery counts as a known £0 charge');
+fo = feedOfferOf({ shop: 'S', name: 'X', price: 10, url: 'u', dfee: 'Free over £30', speed: 'later' });
+ok(fo.total === 10 && !fo.feeKnown && fo.arrivesLabel === 'Delivery time not known', 'an under-threshold free-over charge is honestly "plus delivery", and a "later" feed promises no day');
+ok(feedOfferOf({ shop: 'S', name: 'X', price: 0, url: 'u', dfee: '', speed: 'today' }) === null, 'no price, no feed offer');
 
 // (c) grouping: barcode only, never names
 const item = (shopId, url, name, total) => ({ shopId, shop: shopId, url, name, price: total, total, feeKnown: true, arrives: null, arrivesLabel: 'Delivery time not known' });
@@ -62,11 +74,17 @@ add('pj:2', 'pj', 'Canvas Staples Pack', 13.96, 'CLE5026');
 add('op:2', 'op', 'Canvas Staples Pack', 13.96, 'CLE5026');
 db.prepare("INSERT INTO tracker_runs (ts, shop, method, status, found) VALUES (?, 'pj', 'shopify', 'ok', 2)").run(at(0));
 db.prepare("INSERT INTO tracker_runs (ts, shop, method, status, found) VALUES (?, 'op', 'shopify', 'ok', 2)").run(at(0));
+// Feed rows (products): one sharing the staplers' barcode in its 13-digit written form joins the group; an out-of-stock
+// row and a seller-code row never do (importer stores feed barcodes since 26 Dec; read via idx_products_barcode).
+db.prepare("INSERT INTO products (id, shop, name, price, url, stock, speed, dfee, barcode) VALUES ('f:1', 'Crafty Feeds', 'Canvas Stapling Gun 71 Series', 44.00, 'https://cf.test/p/1', 'in', 'tomorrow', '£3.99 delivery', '5055150292008')").run();
+db.prepare("INSERT INTO products (id, shop, name, price, url, stock, speed, dfee, barcode) VALUES ('f:2', 'Gone Shop', 'Canvas Stapling Gun', 9.00, 'https://gs.test/p/1', 'out', 'today', '', '5055150292008')").run();
+db.prepare("INSERT INTO products (id, shop, name, price, url, stock, speed, dfee, barcode) VALUES ('f:3', 'Code Shop', 'Canvas Staples Pack', 9.00, 'https://cs.test/p/1', 'in', 'today', '', 'CLE5026')").run();
 const env = { DB: D1 };
 let r = await exp.run({ env, q: 'stapling gun', probe: '', now: monday });
 ok(r.ok && r.summary.groups === 1 && r.summary.withBarcode >= 1, 'the two shops\' identical staplers group by barcode — ' + JSON.stringify(r.summary));
-ok(r.items.length === 2 && r.items[0].total <= r.items[1].total && r.items[0].gtin === '05055150292008', 'the group lists both shops\' offers, cheapest first');
-ok(/same product at several shops/.test(r.verdict) && /PermaJet £51\.91/.test(r.verdict) && /On Line Paper £52\.90/.test(r.verdict), 'the verdict shows each shop\'s all-in total — ' + r.verdict);
+ok(r.items.length === 3 && r.items[0].total <= r.items[1].total && r.items[1].total <= r.items[2].total && r.items[0].gtin === '05055150292008', 'the group lists all three shops\' offers, cheapest first');
+ok(r.items[0].shop === 'Crafty Feeds' && r.items[0].total === 47.99, 'the feed row sharing the barcode (13-digit written form) joins the group; the out-of-stock one never does');
+ok(/same product at several shops/.test(r.verdict) && /PermaJet £51\.91/.test(r.verdict) && /On Line Paper £52\.90/.test(r.verdict) && /Crafty Feeds £47\.99, probably tomorrow/.test(r.verdict), 'the verdict shows each shop\'s all-in total — ' + r.verdict);
 r = await exp.run({ env, q: 'staples pack', probe: '', now: monday });
 ok(r.ok && r.summary.groups === 0 && r.summary.withBarcode === 0 && /seller codes like "CLE5026"/.test(r.verdict), 'seller codes never group, and the verdict says why — ' + r.verdict);
 r = await exp.run({ env, q: 'stapling gun', probe: 'staples pack', now: monday });

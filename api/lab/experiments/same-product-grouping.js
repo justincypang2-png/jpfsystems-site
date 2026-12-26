@@ -15,7 +15,10 @@
 // compared as the same barcode whatever their written length (a 13-digit EAN equals its 14-digit form with a leading 0).
 // Products sold in several sizes or colours are not grouped: the tracker saves the product's cheapest option, and its
 // JSON-LD barcode may belong to a different option than the saved price (same caution as price-history-badges, 14 Dec).
-// The feeds' products table has no barcode column yet; once the importer stores one (sprint item 3), feed rows join here.
+// Feed rows (products) join groups the same way: the importer stores each feed's barcode since 26 Dec (sprint item 3), so
+// rows sharing a result's barcode are read through the partial index idx_products_barcode and shown as offers too. Their
+// delivery charge is the feed's own text, worked out per item by feeOf, and their arrival only a "probably" from the feed's
+// speed word — never a promised date, because a feed is the shop's claim, not a checked cut-off.
 // It reads only NoLag's own database — nothing outside NoLag is called and it costs nothing.
 // Publishing plan (only if JP approves in HQ): live search folds same-barcode results into one card, cheapest-with-delivery
 // first, "also at <shop> for £X" underneath — never hiding any shop, never merging without a barcode.
@@ -52,6 +55,24 @@ export function offerOf(row, at) {
     arrivesLabel: a ? (row.cutoff ? '' : 'probably ') + day(a.date) : 'Delivery time not known', url: row.url, vatAdded: k !== 1 };
 }
 
+// The raw forms a feed may have saved for a 14-digit key: barcodes are stored as the feed wrote them (8/12/13/14 digits),
+// so "05055150290073" must also match rows saved as "5055150290073". Only lengths whose missing lead is all zeros qualify.
+export const rawForms = key => [8, 12, 13, 14].filter(L => /^0*$/.test(key.slice(0, 14 - L))).map(L => key.slice(14 - L));
+
+// One offer from a feeds row (products). The delivery charge is the feed's text ("£2.99 delivery", "Free delivery", "Free
+// over £30"), worked out per item by feeOf exactly as the live engine does; when it can't be, the total is the item price
+// and the line says "plus delivery". Arrival is only the feed's speed word, so the label says "probably" — a feed is the
+// shop's claim, not a checked cut-off, and promising a date from it would be invented certainty.
+export function feedOfferOf(r) {
+  const price = r.price > 0 ? r2(r.price) : 0;
+  if (!(price > 0)) return null;
+  const fee = feeOf(r.dfee, price);
+  return { shop: cleanText(r.shop, 60), shopId: 'feed:' + cleanText(r.shop, 60), name: cleanText(r.name, 140), price,
+    total: r2(price + (fee ?? 0)), feeKnown: fee != null, arrives: null,
+    arrivesLabel: r.speed === 'today' ? 'probably today' : r.speed === 'tomorrow' ? 'probably tomorrow' : 'Delivery time not known',
+    url: r.url, vatAdded: false };
+}
+
 // Groups from the search's results plus the extra same-barcode rows. keyed: Map of "shop|url" -> { gtin, variants } for the
 // search's results; extras: offers (offerOf) each with its gtin key. Only barcodes group; one-offer groups are counted, not shown.
 export function buildGroups(items, keyed, extras) {
@@ -80,7 +101,7 @@ export const PROBES = ['inkjet printer', 'canvas stapling gun', 'anti-dust spray
 export const probeOrder = hour => [0, 1, 2].map(i => PROBES[(hour + i) % PROBES.length]);
 
 const groupLine = g => { const b = g.offers[0], w = g.offers[g.offers.length - 1];
-  return `${b.name} — ${g.offers.length} shops: ${g.offers.map(o => `${o.shop} £${o.total.toFixed(2)}${o.feeKnown ? '' : ' plus delivery'}${o.arrives ? ', ' + o.arrivesLabel : ''}`).join('; ')}${g.saving >= 0.01 ? ` (£${g.saving.toFixed(2)} apart${w.feeKnown && b.feeKnown ? ', delivery counted' : ''})` : ''}`; };
+  return `${b.name} — ${g.offers.length} shops: ${g.offers.map(o => `${o.shop} £${o.total.toFixed(2)}${o.feeKnown ? '' : ' plus delivery'}${o.arrivesLabel && o.arrivesLabel !== 'Delivery time not known' ? ', ' + o.arrivesLabel : ''}`).join('; ')}${g.saving >= 0.01 ? ` (£${g.saving.toFixed(2)} apart${w.feeKnown && b.feeKnown ? ', delivery counted' : ''})` : ''}`; };
 
 // One search, grouped. Returns { res, grouped } ; grouped is null when the search itself failed.
 async function groupedSearch(env, q, now) {
@@ -107,6 +128,13 @@ async function groupedSearch(env, q, now) {
     const want = new Set(keys);
     extras = cand.filter(r => (Number(r.variants) || 1) <= 1).map(r => ({ key: gtinKey(r.gtin), offer: offerOf(r, now) }))
       .filter(e => e.key && want.has(e.key) && e.offer);
+    // Feed rows sharing those barcodes join too (importer stores them since 26 Dec). The IN list holds each key's possible
+    // raw forms, so the partial index idx_products_barcode answers this from barcode rows alone, never a 180,000-row scan.
+    const frows = (await env.DB.prepare(`SELECT shop, name, price, url, barcode, dfee, speed FROM products
+        WHERE barcode != '' AND barcode IN (SELECT value FROM json_each(?)) AND COALESCE(stock, '') != 'out'`)
+      .bind(JSON.stringify(keys.flatMap(rawForms))).all()).results || [];
+    for (const r of frows) { const key = gtinKey(r.barcode), offer = key && want.has(key) ? feedOfferOf(r) : null;
+      if (offer) extras.push({ key, offer }); }
   }
   return { res, grouped: buildGroups(items, keyed, extras) };
 }
