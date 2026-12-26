@@ -22,6 +22,9 @@ const s=async q=>(await (await worker.fetch(new Request('https://api.test/search
 const r=await s('PS5 console');
 console.log(r.map(p=>`${p.speed} | ${p.shop} (${p.seller}) | ${p.name} | £${p.price} | ${p.fee} | ${p.arrive}${p.accessory?' | accessory':''}`).join('\n'));
 ok(r.length===4, 'keeps PS5 consoles and the stand, drops the Xbox (got '+r.length+')');
+// 26 Dec 2026: the UK and abroad eBay searches start together, and on a fresh Worker each fetched its own OAuth token —
+// two identical sign-in calls per cold search. The in-flight call is shared now, so one cold search signs in once.
+ok(calls.filter(u=>u.includes('oauth2/token')).length===1, 'one eBay sign-in per cold search, though the UK and abroad searches start together (got '+calls.filter(u=>u.includes('oauth2/token')).length+')');
 ok(r[0].speed==='today' && r[0].url.includes('aff=1'), 'arrives-today item first, using the commission link when there is one');
 ok(r[1].speed==='tomorrow' && !r[1].accessory && r[2].accessory, 'tomorrow: the console comes before the stand (accessory)');
 ok(r.at(-1).speed==='later' && /by \w{3} \d+ \w{3}/.test(r.at(-1).arrive), '6-day delivery goes to "later" with its date');

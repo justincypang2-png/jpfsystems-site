@@ -908,19 +908,26 @@ export function soldOutTitle(t) {
 // ---------- live listings from eBay's free Browse API ----------
 // Items people can pay for straight away, with the seller's own delivery estimate to the searcher's area.
 // Switched on by three Worker secrets: EBAY_CLIENT_ID, EBAY_CLIENT_SECRET, and optionally EPN_CAMPAIGN_ID (eBay Partner Network, for commission).
-let EBAY_TOKEN = null, EBAY_EXP = 0;
+let EBAY_TOKEN = null, EBAY_EXP = 0, EBAY_GETTING = null;
 const LIVE_CACHE = new Map(); // 15-minute memory per search, to stay well inside 5,000 calls a day
+// 26 Dec 2026: the UK and abroad eBay searches start together (lines ~125-126), so on a fresh Worker both found no saved
+// token and each asked eBay to sign in — two identical OAuth calls per cold search. The call in flight is now shared:
+// whoever asks while one is running waits for that one. Results are unchanged; eBay just gets asked once (live.test.mjs).
 async function ebayToken(env) {
   if (EBAY_TOKEN && Date.now() < EBAY_EXP) return EBAY_TOKEN;
-  const r = await fetch('https://api.ebay.com/identity/v1/oauth2/token', {
-    method: 'POST',
-    headers: { 'Content-Type': 'application/x-www-form-urlencoded', Authorization: 'Basic ' + btoa(env.EBAY_CLIENT_ID + ':' + env.EBAY_CLIENT_SECRET) },
-    body: 'grant_type=client_credentials&scope=' + encodeURIComponent('https://api.ebay.com/oauth/api_scope'),
-  });
-  const j = await r.json();
-  if (!j.access_token) throw new Error('eBay sign-in failed');
-  EBAY_TOKEN = j.access_token; EBAY_EXP = Date.now() + (j.expires_in - 120) * 1000;
-  return EBAY_TOKEN;
+  if (EBAY_GETTING) return EBAY_GETTING;
+  EBAY_GETTING = (async () => {
+    const r = await fetch('https://api.ebay.com/identity/v1/oauth2/token', {
+      method: 'POST',
+      headers: { 'Content-Type': 'application/x-www-form-urlencoded', Authorization: 'Basic ' + btoa(env.EBAY_CLIENT_ID + ':' + env.EBAY_CLIENT_SECRET) },
+      body: 'grant_type=client_credentials&scope=' + encodeURIComponent('https://api.ebay.com/oauth/api_scope'),
+    });
+    const j = await r.json();
+    if (!j.access_token) throw new Error('eBay sign-in failed');
+    EBAY_TOKEN = j.access_token; EBAY_EXP = Date.now() + (j.expires_in - 120) * 1000;
+    return EBAY_TOKEN;
+  })().finally(() => { EBAY_GETTING = null; }); // a failed sign-in clears too, so the next search tries afresh
+  return EBAY_GETTING;
 }
 const londonDate = d => new Intl.DateTimeFormat('en-CA', { timeZone: 'Europe/London' }).format(d); // 2026-11-25
 // The UK date n days after today's (or after the moment "at"), counted in calendar days. Adding n × 24 hours to the clock
