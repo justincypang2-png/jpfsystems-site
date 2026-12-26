@@ -330,4 +330,18 @@ ok(!variantsOf(['phone', 'charger']).some(v => v.includes('ridecase')) && !varia
     .map((name, i) => ({ id: i, shop: 'x', shop_name: 'X', name, price: 4 + i, delivery: 'next_day', cutoff: '12:00', fee: '' }));
   const got = rank(rows, 'watch').map(r => r.name);
   ok(got.length === 1 && /Oregon/.test(got[0]), 'a watch search drops a "Watch Me Grow" blanket and keeps a real watch: ' + JSON.stringify(got)); }
+{ // 26 Dec: after the reads were combined, the 18:18 "toaster" speed trial still timed the own engine at 1677ms (86ms at
+  // 17:17) — a search ships ~1.9MB of index rows out of the database, and that transfer swings with where the Worker runs.
+  // With OWN_IDX_CACHE_MS set (wrangler.toml, 5 minutes) the rows are kept in Worker memory between searches.
+  const env = { DB: D1, OWN_IDX_CACHE_MS: 60000 };
+  const warm = await own.run({ env, q: 'umbrella' });
+  ok(warm.summary.indexed, 'with the memory copy on, the first search still reads and uses the index');
+  db.prepare("DELETE FROM lab_cache WHERE k LIKE 'own-index:%'").run();
+  const fromMem = await own.run({ env, q: 'umbrella' });
+  ok(fromMem.summary.indexed && !fromMem.summary.indexBuilt && fromMem.items.map(i => i.name).join() === warm.items.map(i => i.name).join(),
+    'within the 5 minutes the index comes from Worker memory: the database copy was deleted and the search still answered from the index, unchanged');
+  add('uh:memnew', 'uh', 'Collapsible Travel Umbrella, red', 13.5);
+  const freshRun = await own.run({ env, q: 'travel umbrella' });
+  ok(freshRun.items.some(i => i.name === 'Collapsible Travel Umbrella, red'),
+    'a product added while the memory copy is live still appears at once, because the newest product number is read fresh every search'); }
 console.log(`\n${pass} passed, ${fail} failed`); if (fail) process.exit(1);

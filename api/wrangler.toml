@@ -9,6 +9,14 @@ binding = "DB"
 database_name = "nolag"
 database_id = "41be4cd8-59f5-4518-9196-1639c5fcd78c"
 
+# The own engine's word index (about 4MB of lab_cache rows) is kept in Worker memory this many milliseconds, because
+# shipping it from the database is the own engine's real cost: the 18:18 "toaster" speed trial on 26 Dec timed it at
+# 1677ms, the live search's whole wait. 5 minutes is the most staleness a direct speed fix may add; the newest product
+# number is still read fresh every search, so new products appear at once. Tests leave this unset, so they see every
+# database change immediately.
+[vars]
+OWN_IDX_CACHE_MS = "300000"
+
 # Cloudflare Workers AI, used by the search assistant (/ask). Free daily allowance.
 [ai]
 binding = "AI"

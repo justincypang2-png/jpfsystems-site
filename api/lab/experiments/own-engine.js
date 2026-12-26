@@ -118,26 +118,45 @@ export function addLayers(layers, rows, start, upTo, complete) {
   }
   return out;
 }
+// The index rows, kept in this Worker's memory between searches. Shipping them from the database is the own engine's real
+// cost, not the SQL: on 26 Dec, after the reads were already combined, the 18:18 "toaster" speed trial still timed the own
+// engine at 1677ms (the live search's whole wait, against 86ms for "coffee machine" at 17:17) — a one-word search moves
+// about 1.9MB of index out of the database (measured: own-index:0 + the three L rows + meta + layers), and how long that
+// takes swings with where Cloudflare runs the Worker. The copy is reused for OWN_IDX_CACHE_MS (set in wrangler.toml,
+// 5 minutes — the sprint's ceiling for staleness); the newest product number is still read fresh every search, so new
+// products keep triggering the layer rebuild, which also refreshes this copy. Off (0) when the variable isn't set, so
+// tests see every database change at once.
+let IDX_MEM = { t: 0, got: null };
 async function indexedIds(env, words) {
   // The index only holds words of 3+ letters (keysOf), so a search with a shorter word ("tv") can't use it: fall back
   // to the plain LIKE read rather than wrongly answering "nothing found" from an index that never held the word (14 Dec).
   if (words.some(w => stem(w).length < 3)) return { ids: null };
   const vs = variantsOf(words);
   const need = [...new Set(vs.flat().map(w => shardOf(stem(w))))];
-  const keys = [IDX + 'meta', IDX + 'layers', ...need.map(n => IDX + n)];
   const q = (sql, ...a) => env.DB.prepare(sql).bind(...a).all().then(r => r.results || []);
-  // One read brings everything the index needs: meta, the layers list, the shard rows this search's words live in, every
-  // layer row (a search reads them all anyway, a few lines down) and the newest product number. Until 26 Dec these were
-  // 3 reads one after another, and the 16:18 "perfume" speed trial that day showed the own engine as the live search's
-  // slowest source (1141ms, the whole wait): most of it was database reads queuing behind one another. GLOB is
-  // case-sensitive, so 'own-index:L*' takes the L0, L1… layer rows and not 'own-index:layers'.
-  const first = await q(`SELECT k, v FROM lab_cache WHERE k IN (${keys.map(() => '?').join(',')}) OR k GLOB '${IDX}L*'
-    UNION ALL SELECT '!maxRid', CAST(MAX(rowid) AS TEXT) FROM tracked_products`, ...keys);
-  let got = Object.fromEntries(first.map(r => [r.k, r.v]));
+  const ttl = Number(env.OWN_IDX_CACHE_MS ?? 0);
+  let got, maxRid;
+  if (ttl && IDX_MEM.got && Date.now() - IDX_MEM.t < ttl) {
+    got = IDX_MEM.got;
+    maxRid = Number((await q('SELECT CAST(MAX(rowid) AS TEXT) AS v FROM tracked_products'))[0]?.v) || 0;
+  } else {
+    // One read brings everything the index needs: meta, the layers list, every shard row (all of them, so the memory copy
+    // serves whatever is searched next, not just this search's words), every layer row (a search reads them all anyway,
+    // a few lines down) and the newest product number. Until 26 Dec these were 3 reads one after another, and the 16:18
+    // "perfume" speed trial that day showed the own engine as the live search's slowest source (1141ms, the whole wait):
+    // most of it was database reads queuing behind one another. GLOB is case-sensitive, so 'own-index:L*' takes the
+    // L0, L1… layer rows and not 'own-index:layers'.
+    const keys = [IDX + 'meta', IDX + 'layers', ...Array.from({ length: SHARDS }, (_, n) => IDX + n)];
+    const first = await q(`SELECT k, v FROM lab_cache WHERE k IN (${keys.map(() => '?').join(',')}) OR k GLOB '${IDX}L*'
+      UNION ALL SELECT '!maxRid', CAST(MAX(rowid) AS TEXT) FROM tracked_products`, ...keys);
+    got = Object.fromEntries(first.map(r => [r.k, r.v]));
+    maxRid = Number(got['!maxRid']) || 0;
+    delete got['!maxRid'];
+    IDX_MEM = { t: Date.now(), got };
+  }
   let meta = null, layers = []; try { meta = JSON.parse(got[IDX + 'meta'] || 'null'); layers = JSON.parse(got[IDX + 'layers'] || '[]'); } catch {}
   if (meta && !(meta.maxRid >= 0)) meta = null;
   if (!meta) layers = [];
-  const maxRid = Number(got['!maxRid']) || 0;
   const now = new Date().toISOString();
   const put = (k, v) => env.DB.prepare('INSERT OR REPLACE INTO lab_cache (k, ts, v) VALUES (?, ?, ?)').bind(k, now, v);
   // If the database is refusing saves (the free plan's daily limit), a fresh index still works from memory for this search;
@@ -152,7 +171,7 @@ async function indexedIds(env, words) {
     if (shards.some(s => s.length > MAX_SHARD)) return { ids: null };
     meta = { built: now, maxRid, products: rows.length, bytes: shards.reduce((a, s) => a + s.length, 0) };
     await save([...shards.map((v, i) => put(IDX + i, v)), put(IDX + 'meta', JSON.stringify(meta)), put(IDX + 'layers', '[]')]);
-    shards.forEach((v, i) => { got[IDX + i] = v; }); built = true;
+    shards.forEach((v, i) => { got[IDX + i] = v; }); got[IDX + 'meta'] = JSON.stringify(meta); got[IDX + 'layers'] = '[]'; built = true;
   } else {
     const top = layers.length ? layers[layers.length - 1].to : meta.maxRid;
     if (maxRid > top) {
@@ -163,13 +182,14 @@ async function indexedIds(env, words) {
       fresh.slice(firstNew).forEach((l, j) => { layerData[firstNew + j] = l.data; });
       layers = fresh.map(({ data, ...l }) => l);
       await save([...Object.entries(layerData).map(([i, v]) => put(IDX + 'L' + i, v)), put(IDX + 'layers', JSON.stringify(layers))]);
+      got[IDX + 'layers'] = JSON.stringify(layers); for (const [i, v] of Object.entries(layerData)) got[IDX + 'L' + i] = v;
       built = true;
     }
   }
   // Layers rebuilt this search (layerData already set) are newer than the first read's rows, so ??= keeps them.
   layers.forEach((_, i) => { layerData[i] ??= got[IDX + 'L' + i]; });
   const missing = layers.map((_, i) => i).filter(i => layerData[i] == null);
-  if (missing.length) for (const r of await q(`SELECT k, v FROM lab_cache WHERE k IN (${missing.map(() => '?').join(',')})`, ...missing.map(i => IDX + 'L' + i))) layerData[Number(r.k.slice(IDX.length + 1))] = r.v;
+  if (missing.length) for (const r of await q(`SELECT k, v FROM lab_cache WHERE k IN (${missing.map(() => '?').join(',')})`, ...missing.map(i => IDX + 'L' + i))) { layerData[Number(r.k.slice(IDX.length + 1))] = r.v; got[r.k] = r.v; }
   if (missing.some(i => layerData[i] == null)) return { ids: null };
   const shardJson = Object.fromEntries(need.map(n => [n, got[IDX + n]])), layerObjs = layers.map((_, i) => JSON.parse(layerData[i] || '{}')), ids = new Set();
   for (const v of vs) {
