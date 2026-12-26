@@ -41,6 +41,8 @@ ok(D.directProduct({ name: 'Lamp', price: 10, url: 'https://shop.co.uk/p' }, { .
 const STOCK = [['yes', 'in'], ['Y', 'in'], ['TRUE', 'in'], ['in stock', 'in'], ['in_stock', 'in'], ['available', 'in'], ['12', 'in'], ['5', 'in'],
   ['3', 'low'], ['Low stock', 'low'], ['limited', 'low'], ['few left', 'low'],
   ['no', 'out'], ['False', 'out'], ['0', 'out'], ['-2', 'out'], ['out of stock', 'out'], ['sold out', 'out'], ['unavailable', 'out'], ['discontinued', 'out'], ['preorder', 'out'], ['pre-order', 'out'], ['backorder', 'out'],
+  // 26 Dec: "Not available" read as "not said", and "allow" as low stock because it contains "low".
+  ['Not available', 'out'], ['not in stock', 'out'], ['back-order', 'out'], ['allow', null], ['Allowed', null], ['follow up', null],
   ['', null], [' ', null], ['made to order', null], ['ask in store', null]];
 ok(STOCK.every(([v, want]) => D.yesNo(v) === want), 'stock column: yes/no, numbers (under 5 is "low", 0 is out), Google’s words, pre-order counts as out, unknown wording is "not said"' + (STOCK.every(([v, want]) => D.yesNo(v) === want) ? '' : ' — wrong: ' + STOCK.filter(([v, want]) => D.yesNo(v) !== want).map(x => x[0]).join(', ')));
 

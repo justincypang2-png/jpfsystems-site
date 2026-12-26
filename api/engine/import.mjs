@@ -212,9 +212,11 @@ export function speedOf(text) {
 export function stockOf(r) {
   const s = pick(r, 'stock_status', 'availability', 'in_stock', 'is_for_sale').toLowerCase();
   const n = parseInt(pick(r, 'stock_quantity', 'number_available'), 10);
-  if (/out|^0$|^no$|^false$|unavailable|discontinued/.test(s) || n === 0) return 'out';
-  if (/pre-?order|backorder/.test(s)) return 'out';
-  if (/limited|low/.test(s) || (n > 0 && n < 5)) return 'low';
+  // 26 Dec 2026: "Not available", "Not in stock" and in_stock "N" came back as in stock (any wording not on the out list
+  // counted as in), and "Allow" (a feed's back-order setting) as low stock because it contains "low". Words now match whole.
+  if (/\bout\b|^0$|^no?$|^false$|unavailable|not available|not in stock|discontinued|out_of_stock|outofstock/.test(s) || n === 0) return 'out';
+  if (/pre-?order|back-?order/.test(s)) return 'out';
+  if (/\b(limited|low)\b/.test(s) || (n > 0 && n < 5)) return 'low';
   if (s || n > 0) return 'in';
   return null; // the shop didn't say
 }
@@ -408,10 +410,13 @@ export function sheetLink(url) { // a normal Google Sheets link becomes its CSV 
   if (m) { const gid = (u.match(/[#&?]gid=(\d+)/) || [])[1]; return `https://docs.google.com/spreadsheets/d/${m[1]}/export?format=csv${gid ? '&gid=' + gid : ''}`; }
   return u;
 }
-const yesNo = v => { const t = String(v || '').trim().toLowerCase(); if (!t) return null; const n = Number(t);
+export const yesNo = v => { const t = String(v || '').trim().toLowerCase(); if (!t) return null; const n = Number(t);
   if (Number.isFinite(n)) return n <= 0 ? 'out' : n < 5 ? 'low' : 'in';
-  if (/^(n|no|false|out|out of stock|sold out|out_of_stock|none|unavailable)$/.test(t)) return 'out';
-  if (/low|limited|few/.test(t)) return 'low';
+  // 26 Dec 2026: "Not available" read as "not said" and "allow" as low stock; pre-order and discontinued now count as out,
+  // the same as in a Sell on NoLag file (direct.mjs).
+  if (/^(n|no|false|out|out of stock|sold out|out_of_stock|none|unavailable|not available|not in stock|discontinued)$/.test(t)) return 'out';
+  if (/pre-?order|back-?order/.test(t)) return 'out';
+  if (/\b(low|limited|few)\b/.test(t)) return 'low';
   return /^(y|yes|true|in|in stock|in_stock|available|instock)$/.test(t) ? 'in' : null; };
 // Numeric entities added 17 Dec 2026: IT-Supplies' Awin CSV writes "&#039;" and "&quot;" inside product names, and 2,348
 // live rows showed them to shoppers ("Techair ... Chromebook case – it&#039;s"). Decimal and hex forms both appear in feeds.

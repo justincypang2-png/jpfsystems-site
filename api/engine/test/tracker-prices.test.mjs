@@ -48,5 +48,13 @@ ok(og({ 'og:title': 'Lamp', 'product:price:amount': '19.99', 'product:price:curr
 ok(og({ 'og:title': 'Lamp', 'product:price:amount': '19.99', 'product:price:currency': 'EUR' }) === null, 'Open Graph: euros are skipped');
 ok(og({ 'og:title': 'Lamp', 'product:price:amount': '19,99', 'product:price:currency': 'GBP' }).price === 19.99, '26 Dec: Open Graph "19,99" is £19.99; it was saved as £1,999');
 ok(og({ 'og:title': 'Lamp', 'product:price:amount': '19.99', 'product:availability': 'oos' }).stock === 'out' && og({ 'og:title': 'Lamp', 'product:price:amount': '19.99', 'product:availability': 'instock' }).stock === 'in', 'Open Graph: "oos" is out of stock');
+const ogStock = a => { const r = og({ 'og:title': 'Lamp', 'product:price:amount': '19.99', 'product:availability': a }); return r ? r.stock : null; };
+ok(ogStock('unavailable') === 'out' && ogStock('not available') === 'out' && ogStock('out of stock') === 'out' && ogStock('available for order') === 'in' && ogStock('in stock') === 'in' && ogStock('preorder') === null,
+  '26 Dec: Open Graph "unavailable" and "not available" are out of stock (they were saved as in stock: both contain "available"); a pre-order is skipped');
+const avail = a => page(gbp('19.99', { availability: a })).stock;
+ok(avail('https://schema.org/PreOrder') === 'out' && avail('PreOrder') === 'out' && avail('https://schema.org/BackOrder') === 'out' && avail('https://schema.org/OutOfStock') === 'out' && avail('https://schema.org/SoldOut') === 'out' && avail('https://schema.org/Discontinued') === 'out',
+  '26 Dec: a schema.org PreOrder is not in stock (it was): it can’t arrive today or tomorrow. Back-order, sold out and discontinued are out too');
+ok(avail('https://schema.org/InStock') === 'in' && avail('http://schema.org/LimitedAvailability') === 'in' && avail(undefined) === 'in', 'InStock, LimitedAvailability or no availability given: in stock');
+ok(page([gbp('8', { availability: 'https://schema.org/PreOrder' }), gbp('12', { availability: 'https://schema.org/InStock' })]).price === 12, '26 Dec: a £8 pre-order beside a £12 in-stock offer: the price is £12, the one that can be bought now');
 ok(og({ 'og:title': 'Lamp | Lumo Lighting', 'product:price:amount': '5' }).name === 'Lamp' && og({ 'product:price:amount': '5' }) === null, 'Open Graph: the shop’s name is cut from the end of the title; no title, no product');
 console.log(`\n${pass} passed, ${fail} failed`);

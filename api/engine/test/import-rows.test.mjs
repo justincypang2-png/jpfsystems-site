@@ -3,7 +3,7 @@
 // until 26 Dec 2026 it had four checks of speedOf (engine.test.mjs) and one of product names (import-entities.test.mjs).
 // The run on 26 Dec tried the delivery wordings, price formats and shop names below; the ones marked "26 Dec" gave a
 // wrong price, a wrong arrival group or another shop's delivery facts, and are fixed in import.mjs with this file.
-import { speedOf, stockOf, productFrom, ruleFor } from '../import.mjs';
+import { speedOf, stockOf, productFrom, ruleFor, yesNo } from '../import.mjs';
 let pass = 0, fail = 0; const ok = (c, m) => { if (c) { pass++; console.log('ok   ' + m); } else { fail++; console.log('FAIL ' + m); process.exitCode = 1; } };
 
 // ---------- how fast: the feed's delivery text -> today / tomorrow / later / null (not said) ----------
@@ -75,6 +75,15 @@ ok(row({ delivery_cost: 'See website for delivery charges and options' }).dfee.l
 ok(row({ in_stock: '0' }) === null && row({ stock_status: 'Out of stock' }) === null && row({ availability: 'preorder' }) === null && row({ stock_quantity: '0' }) === null, 'sold out, pre-order or none left: the product is left out');
 ok(row({ stock_quantity: '3' }).stock === 'low' && row({ stock_quantity: '50' }).stock === 'in' && row({ in_stock: '1' }).stock === 'in', 'stock: 3 left is "low", 50 is "in"');
 ok(stockOf({ availability: 'in stock', stock_quantity: '0' }) === 'out', 'a row that says "in stock" with 0 available counts as out (the number is the fresher fact)');
+// 26 Dec: stock wording that read wrongly. "Not available" and in_stock "N" were listed as in stock; "Allow" as low stock.
+const SW = [['Not available', 'out'], ['not in stock', 'out'], ['N', 'out'], ['n', 'out'], ['No', 'out'], ['OutOfStock', 'out'], ['out_of_stock', 'out'], ['Sold out', 'out'],
+  ['Unavailable', 'out'], ['Discontinued', 'out'], ['back-order', 'out'], ['Allow', 'in'], ['Low stock', 'low'], ['Limited availability', 'low'], ['Available', 'in'], ['In stock', 'in'],
+  ['Y', 'in'], ['1', 'in'], ['', null]];
+const swWrong = SW.filter(([v, want]) => stockOf({ availability: v }) !== want).map(x => x[0]);
+ok(!swWrong.length, '26 Dec: "Not available", "not in stock" and "N" are out; "Allow" is not low stock' + (swWrong.length ? ' — wrong: ' + swWrong.join(', ') : ''));
+const lsWrong = [['Not available', 'out'], ['not in stock', 'out'], ['allow', null], ['pre-order', 'out'], ['discontinued', 'out'], ['Low stock', 'low'], ['few left', 'low'], ['yes', 'in'], ['made to order', null]]
+  .filter(([v, want]) => yesNo(v) !== want).map(x => x[0]);
+ok(!lsWrong.length, '26 Dec: a local shop’s list reads the same words the same way (pre-order and discontinued are out)' + (lsWrong.length ? ' — wrong: ' + lsWrong.join(', ') : ''));
 // what NoLag doesn't list
 ok(row({ product_name: 'Red wine glasses set' }) === null && row({ category_name: 'Vaping' }) === null && row({ product_name: 'Virgin wool scarf' }) !== null && row({ product_name: 'Essex map print' }) !== null, 'alcohol and vape rows are left out; "Virgin wool" and "Essex" are not caught by "gin" and "sex"');
 ok(row({ product_name: '' }) === null && productFrom({ product_name: 'Lamp', search_price: '5' }, 'S', '1') === null, 'no name or no link: left out');

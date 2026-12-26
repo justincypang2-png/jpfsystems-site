@@ -89,7 +89,9 @@ export function jsonLdProduct(html, pageUrl) {
     const offers = [].concat(p.offers || []).flatMap(o => (o && o['@type'] === 'AggregateOffer' ? [{ ...o, price: o.lowPrice ?? o.price }] : o && o.offers ? [].concat(o.offers) : [o])).filter(Boolean);
     const gbp = offers.filter(o => !o.priceCurrency || /^GBP$/i.test(o.priceCurrency)).map(o => ({ ...o, p: num(o.price ?? o.priceSpecification?.price) })).filter(o => o.p);
     if (!gbp.length || !p.name) continue;
-    const inStock = gbp.filter(o => /InStock|LimitedAvailability|PreOrder/i.test(String(o.availability || 'InStock')));
+    // 26 Dec 2026: PreOrder no longer counts as in stock. A pre-order can't arrive today or tomorrow, and feeds and
+    // Sell on NoLag files already treat it as out.
+    const inStock = gbp.filter(o => /InStock|LimitedAvailability/i.test(String(o.availability || 'InStock')));
     const pick = (inStock.length ? inStock : gbp).reduce((a, b) => (b.p < a.p ? b : a));
     const brand = typeof p.brand === 'string' ? p.brand : p.brand?.name;
     return { key: clean(p.sku || p.productID || p.mpn || pageUrl, 120), name: clean(p.name), brand: clean(brand, 80), category: clean(p.category, 80),
@@ -109,9 +111,11 @@ export function ogProduct(html, pageUrl) {
   const name = clean(meta('og:title') || '', 200).replace(/\s*[|\u2013-]\s*[^|\u2013-]{0,60}$/, '');
   if (!price || !name || (cur && !/^GBP$/i.test(cur))) return null;
   const avail = (meta('product:availability') || meta('og:availability') || 'instock').toLowerCase();
-  if (!/instock|in stock|available/.test(avail) && avail) { if (!/oos|out/.test(avail)) return null; }
+  // 26 Dec 2026: "unavailable" and "not available" were saved as in stock, because both contain "available".
+  const out = /oos|out|unavailable|not available|discontinued/.test(avail);
+  if (!out && !/instock|in stock|available/.test(avail)) return null;
   return { key: clean(pageUrl, 120), name, brand: '', category: '', price, was: null,
-    stock: /oos|out/.test(avail) ? 'out' : 'in', sku: null, gtin: null, url: clean(meta('og:url') || pageUrl, 500), variants: 1 };
+    stock: out ? 'out' : 'in', sku: null, gtin: null, url: clean(meta('og:url') || pageUrl, 500), variants: 1 };
 }
 
 // Page addresses listed in a sitemap (or the child sitemaps listed in a sitemap index).

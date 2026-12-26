@@ -50,9 +50,10 @@ export const money = s => { const t = String(s); if (/^\s*[-−]/.test(t)) retur
 const currencyOf = s => { const m = String(s || '').toUpperCase().match(/\b([A-Z]{3})\b/); return m ? m[1] : /€/.test(s) ? 'EUR' : /\$/.test(s) ? 'USD' : 'GBP'; };
 export const yesNo = v => { const t = String(v || '').trim().toLowerCase(); if (!t) return null; const n = Number(t);
   if (Number.isFinite(n)) return n <= 0 ? 'out' : n < 5 ? 'low' : 'in';
-  if (/^(n|no|false|out|out of stock|sold out|out_of_stock|none|unavailable|discontinued)$/.test(t)) return 'out';
-  if (/pre-?order|backorder/.test(t)) return 'out';
-  if (/low|limited|few/.test(t)) return 'low';
+  // 26 Dec 2026: "Not available" read as "not said" and "allow" as low stock (it contains "low"). Words now match whole.
+  if (/^(n|no|false|out|out of stock|sold out|out_of_stock|none|unavailable|not available|not in stock|discontinued)$/.test(t)) return 'out';
+  if (/pre-?order|back-?order/.test(t)) return 'out';
+  if (/\b(low|limited|few)\b/.test(t)) return 'low';
   return /^(y|yes|true|in|in stock|in_stock|available|instock)$/.test(t) ? 'in' : null; };
 export const fromRow = r => ({ // a sheet row or a Google Shopping row, in whatever column names the shop used
   id: pick(r, 'id', 'sku', 'product id', 'item id', 'code'), name: pick(r, 'name', 'product', 'product name', 'item', 'title', 'description'),
