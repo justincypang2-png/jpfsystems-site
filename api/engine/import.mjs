@@ -221,10 +221,27 @@ export function stockOf(r) {
   return null; // the shop didn't say
 }
 
+// 26 Dec 2026: IT-Supplies' product_name arrives cut at ~55 characters ("Tucano IDEA Notebook 13"/14" and MacBook Pro
+// 14" Messen"), hiding the words the ranking needs. When the name looks cut and a longer column (product_short_description,
+// description) begins with the same words, that fuller text is the real name: its first 200 characters, cut at a word.
+// A column that starts differently is prose about the product, not its name, and never replaces it.
+export function fullerName(r, name) {
+  if (name.length < 55) return name;
+  const base = name.replace(/\s+\S*$/, '').toLowerCase(); // without the last word, which may itself be cut mid-word
+  if (base.length < 20) return name;
+  for (const c of ['product_short_description', 'description']) {
+    const t = decode(String(r[c] || '')).replace(/\s+/g, ' ').trim();
+    if (t.length > name.length && t.toLowerCase().startsWith(base)) {
+      return t.length > 200 ? t.slice(0, 200).replace(/\s+\S*$/, '') : t;
+    }
+  }
+  return name;
+}
+
 export function productFrom(r, shopName, feedId) {
   // Decoded since 17 Dec 2026: the overnight sweep found names like "StarTech.com 13-inch MacBook Pro &amp; MacBook Air…"
   // reaching shoppers with the entities still in them.
-  const name = decode(pick(r, 'product_name', 'title')).replace(/\s+/g, ' ').slice(0, 200);
+  const name = fullerName(r, decode(pick(r, 'product_name', 'title')).replace(/\s+/g, ' ').slice(0, 200));
   const url = pick(r, 'aw_deep_link', 'deep_link', 'link', 'merchant_deep_link');
   const rawPrice = pick(r, 'search_price', 'price', 'store_price', 'display_price', 'sale_price'), price = money(rawPrice);
   if (!name || !url || price == null || price <= 0) return null;
@@ -259,6 +276,12 @@ export function productFrom(r, shopName, feedId) {
     // item; until 26 Dec 2026 its first number was taken as the charge, so that one was stored as "£30.00 delivery".
     dfee: (() => { const c = pick(r, 'delivery_cost', 'shipping'); const v = /free|over|above|spend|orders?\b/i.test(c) ? null : money(c); return c === '' ? (rule?.fee || '') : v === 0 ? 'Free delivery' : v != null ? `£${v.toFixed(2)} delivery` : c.slice(0, 40); })(),
   };
+  // 26 Dec 2026: the barcode a feed publishes (ean / product_GTIN / upc) is stored, so the Sandbox's same-product-grouping
+  // can group one product across shops once feed rows join it. Digits of GTIN length only; anything else a feed writes
+  // there (a seller code, "N/A") is not a barcode and is left out. Set only when present, so rows without one keep the
+  // hash they had and are not all rewritten against the daily write allowance.
+  const bc = pick(r, 'ean', 'product_gtin', 'gtin', 'upc', 'barcode').replace(/[\s-]/g, '');
+  if (/^(\d{8}|\d{12,14})$/.test(bc)) p.barcode = bc;
   p.h = createHash('sha1').update(JSON.stringify(p)).digest('hex').slice(0, 12);
   return p;
 }
@@ -289,7 +312,7 @@ async function run(statements) { // send in chunks under D1's statement-size lim
 }
 
 const SCHEMA = readFileSync(join(HERE, '..', 'schema.sql'), 'utf8');
-const COLS = ['shop', 'name', 'brand', 'cat', 'price', 'was', 'img', 'url', 'stock', 'speed', 'cutoff', 'arrive', 'dfee', 'h'];
+const COLS = ['shop', 'name', 'brand', 'cat', 'price', 'was', 'img', 'url', 'stock', 'speed', 'cutoff', 'arrive', 'dfee', 'h', 'barcode'];
 
 export async function main() {
   if (!env.LOCAL_DB && !(env.CLOUDFLARE_API_TOKEN && env.CLOUDFLARE_ACCOUNT_ID && env.D1_DATABASE_ID)) { log('No Cloudflare keys saved yet, so there is nowhere to save products. Nothing to do.'); return { changes: 0, removed: 0 }; }

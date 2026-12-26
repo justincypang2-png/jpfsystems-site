@@ -105,4 +105,25 @@ ok(ruleFor('Argos') && ruleFor('Argos UK').name === 'Argos' && ruleFor('ARGOS LI
 ok(ruleFor('Largos Tapas Ltd') === null && ruleFor('Betsy & Co') === null && ruleFor('Sheinside') === null && ruleFor('Letsy') === null, '26 Dec: "Largos Tapas Ltd" is not Argos and "Betsy & Co" is not Etsy');
 p = row({ merchant_name: 'Largos Tapas Ltd' });
 ok(p.shop === 'Largos Tapas Ltd' && p.speed === 'unknown' && p.dfee === '', '26 Dec: so its products keep their own shop name and get no borrowed delivery promise');
+
+// ---------- a cut name takes the fuller column that starts the same (26 Dec: IT-Supplies product_name cut at ~55) ----------
+const CUT = 'Tucano IDEA Notebook 13"/14" and MacBook Pro 14" Messen'; // 55 characters, as the feed sent it on 26 Dec
+const FULL = 'Tucano IDEA Notebook 13"/14" and MacBook Pro 14" Messenger Bag with Shoulder Strap, Black';
+p = row({ product_name: CUT, description: FULL });
+ok(p.name === FULL, 'a 55-character name takes the description that starts with the same words — ' + p.name);
+p = row({ product_name: CUT, product_short_description: FULL, description: 'Carry your laptop in style with this bag.' });
+ok(p.name === FULL, 'product_short_description is preferred, and prose that starts differently is never taken');
+p = row({ product_name: CUT, description: 'A roomy messenger bag for 13 to 14 inch laptops.' });
+ok(p.name === CUT, 'with only prose on offer, the cut name is kept rather than replaced with the wrong text');
+p = row({ product_name: 'Desk lamp brass', description: 'Desk lamp brass with a longer tail that is not needed' });
+ok(p.name === 'Desk lamp brass', 'a short name is never touched');
+p = row({ product_name: CUT, description: FULL + ' ' + 'extra '.repeat(40) });
+ok(p.name.length <= 200 && !/\s$/.test(p.name) && p.name.startsWith('Tucano IDEA'), 'a very long fuller name is cut at a word inside 200 characters');
+
+// ---------- the feed's barcode is stored for same-product grouping (26 Dec) ----------
+ok(row({ ean: '5055150290073' }).barcode === '5055150290073', 'an EAN-13 is stored');
+ok(row({ product_gtin: '04549292240047' }).barcode === '04549292240047', 'a product_GTIN column counts too (feed headers arrive lowercased by rowsFromChunks)');
+ok(row({ ean: '5055150-290073' }).barcode === '5055150290073', 'stray hyphens are dropped');
+ok(row({ ean: 'CLE5026' }).barcode === undefined && row({ ean: 'N/A' }).barcode === undefined && row({}).barcode === undefined, 'a seller code or "N/A" is not a barcode, and no column means none');
+ok(row({ ean: '123456789' }).barcode === undefined, 'nine digits is no GTIN length');
 console.log(`\n${pass} passed, ${fail} failed`);
