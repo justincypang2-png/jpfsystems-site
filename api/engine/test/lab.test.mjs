@@ -439,7 +439,8 @@ ok(ps5 && /Never showed more than 1 result and 1 of 2 times it found nothing/.te
   ok(/amazon 2ms \(off\)/.test(s.perSource) && /cj 1ms \(off\) error: no token/.test(s.perSource), 'switched-off sources and errors are readable in one line');
   ok(speedReport({ products: [] }) === null && speedReport(null) === null, 'no trace means nothing to time');
   const r = await ss.run({ q: 'kettle', area: 'SE1', live: async path => (ok(/trace=1/.test(path) && /q=kettle/.test(path), 'the live call asks for the trace'), { products: new Array(15), trace }) });
-  ok(r.ok && r.summary.found === 15 && r.summary.slowest === 'ebay' && /slowest source ebay at 800ms/.test(r.verdict) && /400ms was work not hidden behind it/.test(r.verdict), 'the verdict says where the wait went in plain words');
+  ok(r.ok && r.summary.found === 15 && r.summary.slowest === 'ebay' && /took 1\.2 s\. The wait was live eBay \(0\.8 s\); next was From abroad \(0\.7 s\), so making live eBay instant would save about 0\.1 s/.test(r.verdict) && /further 0\.4 s was NoLag's own work/.test(r.verdict), 'the verdict says where the wait went in plain words, with what fixing the slowest would save');
+  ok(s.runnerUp === 'abroad' && s.runnerUpMs === 700, 'the runner-up source is recorded so one trial shows what fixing the slowest could save');
   const none = await ss.run({ q: 'kettle', area: 'SE1', live: async () => ({ products: [] }) });
   ok(!none.ok && /no trace/.test(none.error), 'a live answer without a trace fails plainly instead of timing nothing');
 }

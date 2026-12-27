@@ -18,11 +18,17 @@ export function speedReport(j) {
   // waits for the slowest one, not the sum. What is left of the total is work not hidden behind that source: matching,
   // delivery dates, local shops, grouping — the part only a code change here can cut.
   const after = Math.max(0, (Number(t.ms) || 0) - (slowest ? Number(slowest.ms) || 0 : 0));
+  // The runner-up says how much speeding up the slowest source alone could save: in the 15:17 "slippers" trial on
+  // 27 Dec eBay took 1.44 s but From abroad 1.10 s and NoLag Direct 0.87 s, so a faster eBay would cut only about a
+  // third of a second. Without this a reader of one trial would think fixing eBay halves the wait.
+  const second = slowest ? on.filter(s => s !== slowest).sort((a, b) => (Number(b.ms) || 0) - (Number(a.ms) || 0))[0] || null : null;
   return {
     totalMs: Number(t.ms) || 0,
     slowest: slowest ? slowest.id : '',
     slowestMs: slowest ? Number(slowest.ms) || 0 : 0,
     afterMs: after,
+    runnerUp: second ? second.id : '',
+    runnerUpMs: second ? Number(second.ms) || 0 : 0,
     products: Array.isArray(j.products) ? j.products.length : 0,
     sourcesOn: on.length,
     feedsMs: ms.feeds || 0, ebayMs: ms.ebay || 0, abroadMs: ms.abroad || 0,
@@ -32,14 +38,25 @@ export function speedReport(j) {
   };
 }
 
+// Plain names for JP: the trace ids mean nothing outside the code.
+const NAMES = { feeds: 'the shop feeds', local: 'local shops', ebay: 'live eBay', amazon: 'Amazon', cj: 'CJ shops', abroad: 'From abroad', own: 'NoLag Direct' };
+const sec = ms => `${(ms / 1000).toFixed(1)} s`;
+export function plainVerdict(q, s) {
+  const name = id => NAMES[id] || id;
+  let v = `"${q}" took ${sec(s.totalMs)}. The wait was ${name(s.slowest)} (${sec(s.slowestMs)})`;
+  if (s.runnerUp) v += `; next was ${name(s.runnerUp)} (${sec(s.runnerUpMs)}), so making ${name(s.slowest)} instant would save about ${sec(Math.max(0, s.slowestMs - s.runnerUpMs))}`;
+  v += '.';
+  if (s.afterMs >= 100) v += ` A further ${sec(s.afterMs)} was NoLag's own work after the sources answered.`;
+  return v;
+}
+
 export default {
   id: 'search-speed',
   async run({ q, area, live }) {
     const j = await live(`/search?trace=1&area=${area || 'SE1'}&q=${encodeURIComponent(q)}`);
     const s = speedReport(j);
     if (!s) return { ok: false, error: 'The live search returned no trace, so there is nothing to time.' };
-    const verdict = `"${q}" took ${s.totalMs}ms end to end: slowest source ${s.slowest} at ${s.slowestMs}ms (${s.perSource}); `
-      + `${s.afterMs}ms was work not hidden behind it. ${s.products} products shown.`
+    const verdict = plainVerdict(q, s) + ` ${s.products} products shown. (Each source: ${s.perSource}.)`
       + (s.errors ? ` Sources with errors: ${s.errors}.` : '');
     return { ok: true, items: [], summary: { found: s.products, ...s }, verdict };
   },
