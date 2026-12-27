@@ -164,11 +164,31 @@ export async function hourlyTry(env, at = new Date()) {
   // off (most likely the free plan's per-run limits), not one experiment hanging. Experiments that got no trial last hour now
   // go first, and the log says which experiment was the last one saved, so the gap is visible and points at the cause.
   rows = await missedFirst(env, rows, at);
-  for (const row of rows) {
-    const exp = EXPERIMENTS[row.id];
-    if (!exp || exp.paid || waitingFor(exp, env)) continue; // connectors waiting for their key don't fill the log with failed runs
-    await runExperiment(env, row.id, q, 'SE1', 'auto-hourly');
-  }
+  // connectors waiting for their key don't fill the log with failed runs
+  rows = rows.filter(row => { const exp = EXPERIMENTS[row.id]; return exp && !exp.paid && !waitingFor(exp, env); });
+  rows = await fewestFirst(env, rows, Number(env.LAB_HOURLY_MAX) || HOURLY_MAX);
+  for (const row of rows) await runExperiment(env, row.id, q, 'SE1', 'auto-hourly');
+}
+
+// Added 27 Dec (17:35 R&D run): even with missed experiments going first, the 17:17 hourly search saved nothing at all — not
+// one of the 6 runs, not even a failed one, though the line saying which go first was logged at 17:17:52. That is three
+// cut-offs in five hours (13:17, 16:17, 17:17), against none in the 8 hours before, and they began after the daily tracker
+// grew NoLag Direct's open index layer to 8,500 products at 11:30, so every search now parses more index. Each of the 6
+// experiments runs at least one full search (same-product-grouping up to four), all inside one cron run, so the run as a
+// whole most likely outgrew the free plan's per-run allowance, which ends it without any error the code can catch.
+// The hourly search now tries at most HOURLY_MAX experiments, the ones whose latest trial is oldest, so each run does about
+// half the work and every experiment still gets a trial at least every other hour (12 a day, plenty for the 5 trials
+// "ready" needs). When there are no more than HOURLY_MAX, nothing changes.
+export const HOURLY_MAX = 3;
+export async function fewestFirst(env, rows, max) {
+  if (rows.length <= max) return rows;
+  let runs = [];
+  try { runs = (await env.DB.prepare("SELECT experiment, MAX(ts) AS last FROM lab_runs WHERE source IN ('auto', 'auto-hourly') AND ts >= ? GROUP BY experiment")
+    .bind(new Date(Date.now() - 2 * 864e5).toISOString()).all()).results || []; } catch { return rows.slice(0, max); }
+  const last = Object.fromEntries(runs.map(r => [r.experiment, r.last]));
+  // Oldest latest trial first (never tried counts as oldest); ties keep the order above, so missed and rotated ones lead.
+  const pick = new Set(rows.map((r, i) => ({ r, i, t: last[r.id] || '' })).sort((a, b) => a.t.localeCompare(b.t) || a.i - b.i).slice(0, max).map(x => x.r));
+  return rows.filter(r => pick.has(r));
 }
 
 // Experiments with a trial in the hour before last but none last hour were cut off; they move to the front (order kept).

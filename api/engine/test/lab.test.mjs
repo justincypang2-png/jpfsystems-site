@@ -270,6 +270,19 @@ db.prepare("DELETE FROM experiments WHERE id = 'webgains-box-feed'").run();
   ok(fresh[0].id === 'brand-new', 'hourly: a newly built experiment is not mistaken for a cut-off one');
   db.prepare('DELETE FROM lab_runs WHERE id > ?').run(before); }
 
+// 5b1c) Added 27 Dec (17:35 run): the 17:17 hourly search saved nothing at all, the third cut-off in five hours. With more
+// than HOURLY_MAX experiments, each hour runs only the ones whose latest trial is oldest, so every run does less.
+{ const { fewestFirst, HOURLY_MAX } = await import('../../lab/lab.js?t=' + Date.now());
+  const before = db.prepare("SELECT COALESCE(MAX(id), 0) AS m FROM lab_runs").get().m;
+  const ins = db.prepare("INSERT INTO lab_runs (ts, experiment, q, ok, ms, found, paid, summary, source) VALUES (?, ?, 'x', 1, 1, 0, 0, '{}', 'auto-hourly')");
+  const t = m => new Date(Date.now() - m * 6e4).toISOString();
+  ins.run(t(10), 'zz-a'); ins.run(t(70), 'zz-b'); ins.run(t(130), 'zz-c'); ins.run(t(20), 'zz-d'); // zz-e never tried
+  const rows = ['zz-a', 'zz-b', 'zz-c', 'zz-d', 'zz-e'].map(id => ({ id }));
+  const out = await fewestFirst(base, rows, 3);
+  ok(HOURLY_MAX === 3 && out.map(r => r.id).join() === 'zz-b,zz-c,zz-e', 'hourly: with too many experiments, only the 3 longest without a trial run, in the usual order');
+  ok((await fewestFirst(base, rows.slice(0, 3), 3)).map(r => r.id).join() === 'zz-a,zz-b,zz-c', 'hourly: with 3 or fewer, all run and nothing is reordered');
+  db.prepare('DELETE FROM lab_runs WHERE id > ?').run(before); }
+
 // 5b2) Added 11 Dec: the morning trial is spread over 06:17 to 10:17 UTC, one sample search per experiment each hour, so no single
 // run goes over the free plan's 50 outside calls; the last step saves the summary from all five.
 db.prepare("DELETE FROM lab_runs WHERE source = 'auto'").run();
