@@ -101,6 +101,11 @@ ok(!sameName('Samsung EVO 32GB microSD A1', 'Samsung EVO 32GB microSD A2 Card'),
 // every imageprograf probe, but A2 is the printer's paper size — an extra paper-size word alone is no clash.
 ok(sameName('Canon imagePROGRAF PRO-1100 A2 Printer', 'Canon imagePROGRAF PRO-1100 Printer'), 'an extra paper size (A2) alone is no clash (10:17 trial, 27 Dec)');
 ok(!sameName('Canon imagePROGRAF PRO-1100 A2 Printer', 'Canon imagePROGRAF PRO-1100 A3 Printer'), 'A2 vs A3 written in both names still clashes');
+ok(sameName('SanDisk Ultra USB flash drive 64 GB USB Type-A 3.2 Gen 1 (3.1 Gen 1) B', 'SanDisk Ultra USB 3.0 Pen Drive 130MB/s 64GB'), 'USB 3.0 and 3.2 Gen 1 wording of the same drive is no clash (20:17 trial, 27 Dec)');
+ok(!sameName('SanDisk Ultra USB 2.0 Flash Drive 64GB', 'SanDisk Ultra USB 3.0 Flash Drive 64GB'), 'USB 2.0 vs 3.0 still clashes');
+ok(!sameName('SanDisk Ultra USB 3.2 Gen 1 Flash Drive 64GB', 'SanDisk Ultra USB 3.2 Gen 2 Flash Drive 64GB'), 'Gen 1 vs Gen 2 still clashes');
+ok(!sameName('SanDisk Ultra USB 3.0 Flash Drive 64GB', 'SanDisk Ultra USB 3.0 Flash Drive 128GB'), 'different USB drive sizes still clash');
+ok(!sameName('SanDisk Ultra USB 3.0 Flash Drive 64GB', 'SanDisk Extreme Pro USB 3.0 Flash Drive 64GB'), 'different USB drive models still clash');
 ok(!sameName('Kingston Canvas 32GB microSD', 'Lexar Canvas 32GB microSD Card'), 'a different brand still clashes');
 ok(!sameName('Apple iPhone 14 128GB Black', 'Apple iPhone 15 128GB Black Phone'), 'different plain numbers in both names still clash');
 // (c3) eBay seller wording alone is no clash; a different model word or size still is (14:17 trial, 27 Dec, probe "sandisk ultra").

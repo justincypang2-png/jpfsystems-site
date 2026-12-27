@@ -220,11 +220,26 @@ const cardForm = k => /\bmicro ?sd/.test(k) ? 'micro' : /\bsd(hc|xc)?\b/.test(k)
 const codesOf = k => new Set(k.split(' ').filter(w => /\d/.test(w) && /[a-z]/.test(w) && !SIZE_WORD.test(w) && !/^\d+(gb|tb|mb|kb)$/.test(w)));
 const numsOf = k => new Set(k.split(' ').filter(w => /^\d+$/.test(w)));
 const eqSet = (p, q) => p.size === q.size && [...p].every(v => q.has(v));
-const sameSpec = (a, b) => { const x = nameKey(a), y = nameKey(b);
+// USB wording (added 27 Dec, 20:35 R&D run). The 20:17 trial on 27 Dec (probe "sandisk ultra") flagged the IT-Supplies
+// feed's "SanDisk Ultra USB flash drive 64 GB USB Type-A 3.2 Gen 1 (3.1 Gen 1) B" against Online Paper's "SanDisk Ultra
+// USB 3.0 Pen Drive 130MB/s 64GB" as a misfiling, only because "Type" and "Gen" read as model words. They are the USB
+// standard's own labels: USB 3.0, 3.1 Gen 1 and 3.2 Gen 1 are one speed (5Gbit/s) under three names, and Type-A is the
+// plug. So in names that mention USB, those labels become one speed tag before the model words are compared, and two
+// names that both state a speed must state the same one: USB 2.0 vs 3.0, or Gen 1 vs Gen 2, still clashes for a human.
+const usbSpeeds = k => { const out = new Set(); if (!/\busb\b/.test(k)) return { k, speeds: out };
+  k = k.replace(/\b3\.2 gen ?2 ?x ?2\b/g, () => (out.add('20g'), ' '))
+    .replace(/\b3\.[12] gen ?2\b/g, () => (out.add('10g'), ' '))
+    .replace(/\b3\.[12] gen ?1\b/g, () => (out.add('5g'), ' '))
+    .replace(/\busb ?3\.0\b/g, () => (out.add('5g'), ' usb '))
+    .replace(/\busb ?2(\.0)?\b/g, () => (out.add('2'), ' usb '))
+    .replace(/\btype ([ac])\b/g, 'usb$1').replace(/\s+/g, ' ').trim();
+  return { k, speeds: out }; };
+const sameSpec = (a, b) => { const ux = usbSpeeds(nameKey(a)), uy = usbSpeeds(nameKey(b)), x = ux.k, y = uy.k;
   if (!x || x.split(' ')[0] !== y.split(' ')[0]) return false;
+  if (ux.speeds.size && uy.speeds.size && !eqSet(ux.speeds, uy.speeds)) return false;
   const sx = sizesOf(a), sy = sizesOf(b);
   if (!sx.size || !eqSet(sx, sy)) return false;
-  if (!eqSet(modelWordsOf(a), modelWordsOf(b)) || cardForm(x) !== cardForm(y)) return false;
+  if (!eqSet(modelWordsOf(x), modelWordsOf(y)) || cardForm(x) !== cardForm(y)) return false;
   // Sizes written with a space ("32 GB") are joined first, so their digits never count as plain numbers or codes.
   const j = k => k.replace(/(\d+(?:\.\d+)?) (gb|tb|ml|cl|ltr|litre|kg|g|l|oz|lb)\b/g, '$1$2');
   if (!eqSet(codesOf(j(x)), codesOf(j(y)))) return false;
