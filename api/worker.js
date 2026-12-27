@@ -119,7 +119,12 @@ const app = {
       if (!words.length) return out({ products: [] });
       // Shops write "PlayStation 5" where people type "ps5", so each word also matches what shops call it.
       const SYN = { ps5: ['playstation 5'], ps4: ['playstation 4'], airpod: ['airpods'], telly: ['tv', 'television'], tv: ['television'], tele: ['tv'], hoover: ['vacuum'], nappies: ['nappy'], nappy: ['nappies'], phone: ['smartphone', 'mobile'], mobile: ['phone'], headphones: ['earphones', 'earbuds'], earbuds: ['earphones', 'headphones'], laptop: ['notebook', 'macbook', 'chromebook'], hairdryer: ['hair dryer'], straighteners: ['straightener'], fridge: ['refrigerator'], specs: ['glasses'], charger: ['adapter', 'plug'] };
-      const term = w => '(' + [`"${w}"*`, ...(SYN[w] || []).map(s => `"${s}"`)].join(' OR ') + ')';
+      // Whole words only, no prefix star: pfts stems with porter, so "kettle" already finds "kettles" without it,
+      // while the star let a word swallow a longer, different word — the 17:55 live sweep on 27 Dec showed "printer ink"
+      // listing whole inkjet printers (Epson C11CK77401BM £572.83, Canon PIXMA PRO-200s £512.51) because "ink"* matched
+      // "inkjet". A D1 check that evening put the cost at ~1% of matches across 10 common words (e.g. laptop 11,281 both
+      // ways, hdmi 3,522 → 3,490), all compound swallows of the same kind.
+      const term = w => '(' + [`"${w}"`, ...(SYN[w] || []).map(s => `"${s}"`)].join(' OR ') + ')';
       const find = match => env.DB.prepare('SELECT p.*, bm25(pfts, 10.0, 4.0, 1.0) AS score FROM pfts JOIN products p ON p.rid = pfts.rowid WHERE pfts MATCH ? ORDER BY score LIMIT 120').bind(match).all().then(r => r.results);
       const area = (url.searchParams.get('area') || '').toUpperCase().replace(/[^A-Z0-9]/g, '').match(/^[A-Z]{1,2}\d[A-Z\d]?/)?.[0] || '';
       const livePromise = time('ebay', ebayLive(env, q, area)); // runs while the database is searched
