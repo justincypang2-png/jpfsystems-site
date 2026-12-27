@@ -190,6 +190,12 @@ const SIZE_WORD = /^(\d+(\.\d+)?(ml|cl|l|ltr|litre|g|kg|mg|oz|lb|cm|mm|m|pk|pack
 // model marker (Pro, Ultra, Series, Max...), it is the same product described more fully. Any extra word with digits
 // that isn't a size, or any model marker, keeps the flag: "71 Series" and "Extreme Pro" still go to a human.
 const FILLER = new Set(['and', 'with', 'the', 'for', 'of', 'a', 'an', 'in', 'to', 'by']);
+// Paper sizes (A0-A7) added 27 Dec (19:51 sprint run): the 10:17 "phone charger" trial that day flagged "Canon
+// imagePROGRAF PRO-1100 A2 Printer" vs "Canon imagePROGRAF PRO-1100 Printer" as a misfiling on every imageprograf probe,
+// but A2 is the printer's paper size — the same machine, one shop naming the size. An EXTRA paper-size word is forgiven
+// here only (sameWords); sameSpec's code check is untouched, so "A1" vs "A2" written in BOTH names (SD-card speed
+// classes, different products) still clashes, as the Samsung EVO test has required since 26 Dec.
+const PAPER_SIZE = /^a[0-7]$/;
 const MODEL_WORD = new Set(['pro', 'plus', 'max', 'mini', 'lite', 'ultra', 'extreme', 'series', 'gen', 'generation', 'edition',
   'xl', 'xxl', 'se', 'air', 'deluxe', 'premium', 'elite', 'mk', 'mark', 'version', 'v', 'model', 'type', 'evo', 'turbo', 'neo', 'prime']);
 const stem = w => (w.length > 3 && w.endsWith('s') && !/(ss|ies|us)$/.test(w) ? w.slice(0, -1) : w); // "series" stays itself so it still reads as a model word
@@ -200,7 +206,7 @@ const sameWords = (x, y) => { const wx = wordsOf(x), wy = wordsOf(y);
   const ls = new Set(l), ss = new Set(s);
   if (!s.every(w => ls.has(w))) return false;
   const extra = l.filter(w => !ss.has(w));
-  return extra.length <= 4 && extra.every(w => SIZE_WORD.test(w) || (/^[a-z]{3,}$/.test(w) && !MODEL_WORD.has(w))); };
+  return extra.length <= 4 && extra.every(w => SIZE_WORD.test(w) || PAPER_SIZE.test(w) || (/^[a-z]{3,}$/.test(w) && !MODEL_WORD.has(w))); };
 // Same spec, different wording (added 27 Dec, 18:35 R&D run). The 18:17 trial on 27 Dec (probe "sandisk extreme pro")
 // flagged Online Paper's "SanDisk EXTREME PRO MicroSDXC SD Card 100MB/s 32GB" against the IT-Supplies feed's "SanDisk
 // Extreme Pro 32 GB MicroSDHC UHS-I Class 10" as a misfiling, yet both say the same brand, the same model (Extreme Pro),
@@ -335,7 +341,11 @@ async function groupedSearch(env, q, now, ebayCap = 0) {
 export default {
   id: 'same-product-grouping',
   async run({ env, q, probe, now }) {
-    const m = await groupedSearch(env, q, now, 2); // the hour's search may ask eBay for up to 2 barcodes
+    // Raised 2 -> 4 on 27 Dec (19:51 sprint run): the feeds hold only one barcode-bearing shop (a 27 Dec read found all
+    // 74,420 feed barcodes at IT-Supplies (UK)), so an everyday group can only form feed+tracked or feed+eBay — and the
+    // 18:17 "hdmi cable" trial that day had 12 valid feed barcodes but asked eBay about just 2. Four asks a search is
+    // ~25 calls a trial with the probe, ~600 a day of the 5,000 eBay allows, and adds at most ~2s to a ~2s trial.
+    const m = await groupedSearch(env, q, now, 4); // the hour's search may ask eBay for up to 4 barcodes
     if (!m.grouped) return { ...m.res, verdict: m.res.error || m.res.verdict };
     const g = m.grouped;
     let ebayCalls = m.ebay.asked, ebayFound = m.ebay.found, ebayOffers = m.ebay.added;
