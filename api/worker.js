@@ -147,7 +147,7 @@ const app = {
           const head = words.length <= 3 ? [...words].reverse().find(w => !/\d/.test(w)) || words[words.length - 1] : null;
           rows = (await find(words.map(term).join(' OR '))).filter(r => { const n = r.name.toLowerCase(); return (!head || has(n, head)) && words.filter(w => has(n, w)).length >= need; });
         }
-      } catch { rows = []; feedErr = 'product tables not created yet'; } // tables not filled yet
+      } catch (e) { rows = []; feedErr = 'feeds search failed: ' + ((e && e.message) || e); } // 28 Dec: a 6.5s D1 stall showed "product tables not created yet" while products held 182,957 rows — name the real error, because the old words sent the debugging to the wrong place
       const isLocal = r => String(r.id).startsWith('local:');
       TR.feeds = { ms: Date.now() - tf, found: rows.filter(r => !isLocal(r)).length, error: feedErr };
       TR.local = { ms: TR.feeds.ms, found: rows.filter(isLocal).length };

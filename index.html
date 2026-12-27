@@ -34,7 +34,9 @@
 <script>(function(){try{var R=document.documentElement,L=new URLSearchParams(location.search).get('lang')||localStorage.getItem('nolag-lang');if(L&&/^(fr|es|de|it|pt|pl|zh|yue|ja|ar|hi)$/.test(L)){R.lang={zh:'zh-Hans',yue:'zh-HK'}[L]||L;R.dir=L==='ar'?'rtl':'ltr';R.classList.add('i18n-wait');setTimeout(function(){R.classList.remove('i18n-wait')},2500);}}catch(e){}})();(function(){try{var A=JSON.parse(localStorage.getItem('nolag-a11y')||'{}'),R=document.documentElement;if(A.fs)R.dataset.fs=A.fs;['contrast','spacing','links','still','cursor'].forEach(function(k){if(A[k])R.classList.add('a11y-'+k)});if(A.theme==='dark'||(A.theme==='auto'&&matchMedia('(prefers-color-scheme: dark)').matches))R.classList.add('a11y-dark');}catch(e){}})();</script>
 <script>/* Vefra preview flag — see the comment beside html.vefra in the styles above. */
 (function(){try{
-  if(new URLSearchParams(location.search).get('brand')!=='vefra')return;
+  var on=new URLSearchParams(location.search).get('brand')==='vefra';
+  try{ if(on)sessionStorage.setItem('vefra-preview','1'); else on=sessionStorage.getItem('vefra-preview')==='1'; }catch(e){}
+  if(!on)return; // the flag follows the tab (searches rewrite the URL), and dies with it
   var R=document.documentElement;R.classList.add('vefra');
   var l=document.createElement('link');l.rel='stylesheet';
   l.href='https://fonts.googleapis.com/css2?family=Archivo:wght@500&family=Space+Grotesk:wght@500;700&display=swap';
