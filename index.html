@@ -77,7 +77,12 @@
   html.vefra input[type=text],html.vefra input[type=email],html.vefra input[type=tel],html.vefra input[type=url],html.vefra input[type=time],html.vefra textarea{border-radius:8px}
   html.vefra button.sgo,html.vefra .pbuy,html.vefra .openallbtn,html.vefra .donebtns .btn,html.vefra .aform button,html.vefra .aform input,html.vefra .dnav button{border-radius:8px}
   html.vefra .srow a.shop,html.vefra .opt a.shop,html.vefra .sum,html.vefra .pday,html.vefra .pgroup details>summary,html.vefra .morelist li,html.vefra .choice>span,html.vefra .dcheck,html.vefra .mail,html.vefra .holinote,html.vefra .toast{border-radius:8px}
-  html.vefra .logo{font-family:'Archivo',var(--font);font-weight:500;font-size:19px;letter-spacing:6px;text-transform:uppercase}
+  html.vefra .logo{font-family:'Archivo',var(--font);font-weight:500;font-size:26px;letter-spacing:7px;text-transform:uppercase}
+  /* JP, 28 Dec 01:30 HK: active category should be a shape, not an underline; typed search text in the brand face. */
+  html.vefra .cat{border-bottom:0;border-radius:10px;padding-bottom:10px}
+  html.vefra .cat:hover{background:var(--soft)}
+  html.vefra .cat[aria-pressed="true"]{background:var(--blue-tint);color:var(--blue-dark)}
+  html.vefra .search input{font-family:'Space Grotesk',var(--font);font-weight:500}
   html.vefra .logo .mark{display:none}
   html.vefra h1,html.vefra h2,html.vefra h3{font-family:'Space Grotesk',var(--font);letter-spacing:-.02em}
   *{box-sizing:border-box}
