@@ -69,8 +69,14 @@
   html.vefra:not(.a11y-dark){
     --ink:#23262B; --muted:#4E5157; --line:#DCD7CA; --soft:#ECE8DE; --paper:#F5F3EE;
     --blue:#7A1F2B; --blue-dark:#5E1621; --blue-tint:#F0E2DF;
-    --on-fill-muted:#E8D9D6; --r:10px;
+    --on-fill-muted:#E8D9D6; --r:8px;
   }
+  /* Vefra keeps edges crisper than NoLag (JP, 28 Dec: boxes should be sharp like the mock),
+     so the hardcoded 12px/18px radii above are brought down to 8-10px under the flag. */
+  html.vefra .search,html.vefra .card{border-radius:10px}
+  html.vefra input[type=text],html.vefra input[type=email],html.vefra input[type=tel],html.vefra input[type=url],html.vefra input[type=time],html.vefra textarea{border-radius:8px}
+  html.vefra button.sgo,html.vefra .pbuy,html.vefra .openallbtn,html.vefra .donebtns .btn,html.vefra .aform button,html.vefra .aform input,html.vefra .dnav button{border-radius:8px}
+  html.vefra .srow a.shop,html.vefra .opt a.shop,html.vefra .sum,html.vefra .pday,html.vefra .pgroup details>summary,html.vefra .morelist li,html.vefra .choice>span,html.vefra .dcheck,html.vefra .mail,html.vefra .holinote,html.vefra .toast{border-radius:8px}
   html.vefra .logo{font-family:'Archivo',var(--font);font-weight:500;font-size:19px;letter-spacing:6px;text-transform:uppercase}
   html.vefra .logo .mark{display:none}
   html.vefra h1,html.vefra h2,html.vefra h3{font-family:'Space Grotesk',var(--font);letter-spacing:-.02em}
