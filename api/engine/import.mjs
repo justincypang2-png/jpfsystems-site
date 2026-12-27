@@ -225,18 +225,27 @@ export function stockOf(r) {
 // 14" Messen"), hiding the words the ranking needs. When the name looks cut and a longer column (product_short_description,
 // description) begins with the same words, that fuller text is the real name: its first 200 characters, cut at a word.
 // A column that starts differently is prose about the product, not its name, and never replaces it.
-export function fullerName(r, name) {
-  if (name.length < 55) return name;
+// 27 Dec 2026 (11:50 sprint run): a read of the 50,000 rows the 10:14 import wrote found only 79 rescued, while 15,296
+// names still end mid-word at 69-71 characters — so in this feed the description almost never starts with the name.
+// fullerNameWhy says which case each row hit, and the import logs the counts plus one example pair, so the next run can
+// choose a better source on evidence instead of a guess. The name shoppers see is unchanged by the diagnosis.
+export function fullerNameWhy(r, name) {
+  if (name.length < 55) return { name, why: 'full' };
   const base = name.replace(/\s+\S*$/, '').toLowerCase(); // without the last word, which may itself be cut mid-word
-  if (base.length < 20) return name;
+  if (base.length < 20) return { name, why: 'full' };
+  let differs = '';
   for (const c of ['product_short_description', 'description']) {
     const t = decode(String(r[c] || '')).replace(/\s+/g, ' ').trim();
-    if (t.length > name.length && t.toLowerCase().startsWith(base)) {
-      return t.length > 200 ? t.slice(0, 200).replace(/\s+\S*$/, '') : t;
+    if (t.length > name.length) {
+      if (t.toLowerCase().startsWith(base)) {
+        return { name: t.length > 200 ? t.slice(0, 200).replace(/\s+\S*$/, '') : t, why: 'rescued' };
+      }
+      differs = differs || t;
     }
   }
-  return name;
+  return { name, why: differs ? 'differs' : 'no-longer-text', differs };
 }
+export function fullerName(r, name) { return fullerNameWhy(r, name).name; }
 
 export function productFrom(r, shopName, feedId) {
   // Decoded since 17 Dec 2026: the overnight sweep found names like "StarTech.com 13-inch MacBook Pro &amp; MacBook Air…"
@@ -388,11 +397,18 @@ async function importAwin() {
       // 26 Dec 2026: IT-Supplies' product_name arrives cut at ~55 chars ("...MacBook Pro 14" Messen"),
       // hiding the words the ranking needs. Log each feed's real columns and how often the name looks
       // cut, so the sprint can pick a fuller name column and the barcode column from the run's log.
-      let cols = null, nameCut = 0, nameSeen = 0;
+      // 27 Dec 2026 (11:50 sprint run): only 79 of the 50,000 rows the 10:14 import wrote were rescued by a longer
+      // column, so the diagnosis now also says WHY cut names stay cut (no longer text at all, or text that starts
+      // differently) and shows one differing pair, so the next run can see what this feed's description really holds.
+      let cols = null, nameSeen = 0, why = { full: 0, rescued: 0, differs: 0, 'no-longer-text': 0 }, example = '';
       try {
         for await (const r of feedRows(f.url)) {
           if (!cols) { cols = Object.keys(r); log(`  feed columns: ${cols.join(', ')}`); }
-          if (nameSeen < 500) { nameSeen++; if ((r.product_name || '').length >= 55) nameCut++; }
+          if (nameSeen < 500) { nameSeen++;
+            const raw = decode(pick(r, 'product_name', 'title')).replace(/\s+/g, ' ').slice(0, 200);
+            const d = fullerNameWhy(r, raw); why[d.why]++;
+            if (d.why === 'differs' && !example) example = `"${raw.slice(0, 90)}" vs "${d.differs.slice(0, 90)}"`;
+          }
           const p = productFrom(r, shopName, f['feed id']);
           if (!p || seen.has(p.id) || feedSeen.has(p.id)) continue;
           feedSeen.add(p.id); kept++; shop = shop || p.shop;
@@ -405,7 +421,7 @@ async function importAwin() {
           stmts.push(`INSERT INTO pfts (rowid,name,brand,cat) VALUES (${rid},${lit(p.name)},${lit(p.brand)},${lit(p.cat)})`);
           changes++;
         }
-        if (nameSeen) log(`  ${nameCut} of the first ${nameSeen} product_name values are 55+ characters (cut names look like this)`);
+        if (nameSeen) log(`  names, first ${nameSeen} rows: ${why.full} look full, ${why.rescued} rescued from a longer column, ${why['no-longer-text']} cut with no longer text, ${why.differs} cut with text that starts differently${example ? ` — e.g. ${example}` : ''}`);
         done = { feedSeen, stmts, kept, shop, complete };
       } catch (e) {
         changes = mark.changes; nextRid = mark.nextRid;

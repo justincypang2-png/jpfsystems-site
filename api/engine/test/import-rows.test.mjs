@@ -3,7 +3,7 @@
 // until 26 Dec 2026 it had four checks of speedOf (engine.test.mjs) and one of product names (import-entities.test.mjs).
 // The run on 26 Dec tried the delivery wordings, price formats and shop names below; the ones marked "26 Dec" gave a
 // wrong price, a wrong arrival group or another shop's delivery facts, and are fixed in import.mjs with this file.
-import { speedOf, stockOf, productFrom, ruleFor, yesNo } from '../import.mjs';
+import { speedOf, stockOf, productFrom, ruleFor, yesNo, fullerNameWhy } from '../import.mjs';
 let pass = 0, fail = 0; const ok = (c, m) => { if (c) { pass++; console.log('ok   ' + m); } else { fail++; console.log('FAIL ' + m); process.exitCode = 1; } };
 
 // ---------- how fast: the feed's delivery text -> today / tomorrow / later / null (not said) ----------
@@ -119,6 +119,17 @@ p = row({ product_name: 'Desk lamp brass', description: 'Desk lamp brass with a 
 ok(p.name === 'Desk lamp brass', 'a short name is never touched');
 p = row({ product_name: CUT, description: FULL + ' ' + 'extra '.repeat(40) });
 ok(p.name.length <= 200 && !/\s$/.test(p.name) && p.name.startsWith('Tucano IDEA'), 'a very long fuller name is cut at a word inside 200 characters');
+
+// ---------- the diagnosis says WHY a cut name stayed cut (27 Dec: only 79 of 50,000 rows were rescued, so the
+// feeds-run log now reports each case, with one example pair, before any new name source is trusted) ----------
+let d = fullerNameWhy({ description: FULL }, CUT);
+ok(d.why === 'rescued' && d.name === FULL, 'a description starting with the cut name reports "rescued"');
+d = fullerNameWhy({}, CUT);
+ok(d.why === 'no-longer-text' && d.name === CUT, 'a cut name with no longer column reports "no-longer-text"');
+d = fullerNameWhy({ description: 'A roomy messenger bag for 13 to 14 inch laptops, with a strap.' }, CUT);
+ok(d.why === 'differs' && d.name === CUT && d.differs.startsWith('A roomy'), 'prose that starts differently reports "differs" and keeps the text for the log example');
+d = fullerNameWhy({ description: FULL }, 'Desk lamp brass');
+ok(d.why === 'full' && d.name === 'Desk lamp brass', 'a short name reports "full" and is never touched');
 
 // ---------- the feed's barcode is stored for same-product grouping (26 Dec) ----------
 ok(row({ ean: '5055150290073' }).barcode === '5055150290073', 'an EAN-13 is stored');
