@@ -21,6 +21,9 @@ const answers = {
   'sander': [item('Makita 9911 Belt Sander 650W 240V', 119, 10)],
   'watch': [item('Battery Charge Tool DC2017 Activation For iPhone 6 to 13 Watch 1 to 6 Android', 29, 11),
     item('Casio F-91W Classic Digital Watch Black', 12.99, 12)],
+  'water bottle': [item('Long Handle Water Bottle Cleaning Brush Silicone Bottle Brush with Straw Brush', 5.87, 13),
+    item('Chilly\u2019s 500ml Stainless Steel Water Bottle Matte Black', 22, 14)],
+  'desk lamp': [item('Brushed Chrome Desk Lamp with Adjustable Arm', 24.99, 15)],
 };
 globalThis.fetch = async (u) => {
   const s = String(u);
@@ -56,4 +59,14 @@ const w = (await s('watch')).filter(p => p.shop === 'eBay');
 ok(w.length === 2, 'nothing is removed: both "watch" results stay (got ' + w.length + ')');
 ok(w[0] && /Casio F-91W/.test(w[0].name) && !w[0].accessory, 'the real watch comes first');
 ok(w[1] && /Battery Charge Tool/.test(w[1].name) && w[1].accessory, 'the battery activation tool moves below it (00:17 trial, 27 Dec)');
+
+// 00:17 "water bottle" trial on 26 Dec: a long-handle cleaning brush passed for a water bottle.
+const b = (await s('water bottle')).filter(p => p.shop === 'eBay');
+ok(b.length === 2, 'nothing is removed: both "water bottle" results stay (got ' + b.length + ')');
+ok(b[0] && /Chilly/.test(b[0].name) && !b[0].accessory, 'the real water bottle comes first');
+ok(b[1] && /Cleaning Brush/.test(b[1].name) && b[1].accessory, 'the bottle cleaning brush moves below it (00:17 trial, 26 Dec)');
+
+// "Brushed" must not trip the new word: a brushed chrome desk lamp is the real thing.
+const d = (await s('desk lamp')).filter(p => p.shop === 'eBay');
+ok(d.length === 1 && !d[0].accessory, 'a brushed chrome desk lamp stays a real desk lamp');
 console.log(`${pass} passed, ${fail} failed`);
