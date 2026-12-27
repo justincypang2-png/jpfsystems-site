@@ -2,7 +2,7 @@
 // only, never by name. Evidence for the rules: the 26 Dec read of tracked_products (1,776 in-stock rows with a barcode;
 // the Canon PIXMA PRO-200S at £367.99/onlinepaper and £459.95/permajet; seller codes like "CLE5026" saved as barcodes).
 import { DatabaseSync } from 'node:sqlite'; import { readFileSync } from 'node:fs';
-import exp, { gtinKey, offerOf, feedOfferOf, ebayGroupOffer, rawForms, buildGroups, PROBES, probeOrder } from '../../lab/experiments/same-product-grouping.js';
+import exp, { gtinKey, offerOf, feedOfferOf, ebayGroupOffer, rawForms, buildGroups, PROBES, probeOrder, headlineOf, groupNames } from '../../lab/experiments/same-product-grouping.js';
 import { EXPERIMENTS } from '../../lab/experiments/index.js';
 let pass = 0, fail = 0; const ok = (c, m) => { if (c) { pass++; console.log('ok   ' + m); } else { fail++; console.log('FAIL ' + m); } };
 
@@ -72,6 +72,18 @@ g = buildGroups([item('a', 'u1', 'Hot Water Bottle 2L', 9.99), item('b', 'u2', '
 ok(g.withBarcode === 0 && g.shown.length === 0, 'two identical NAMES without barcodes never group (barcode only, sprint rule 26 Dec)');
 ok(buildGroups([], new Map(), []).shown.length === 0, 'no results: no groups');
 
+// (c2) the headline name comes from a shop, never an eBay seller title, and name clashes are reported (06:17 trial,
+// 27 Dec: GTIN 619659155414 headlined "Genuine SanDisk Ultra 32GB…" from its cheapest offer, an eBay listing, while
+// Online Paper and the IT-Supplies feed both sell that barcode as the EXTREME PRO 32GB).
+const clashGroup = { gtin: '00619659155414', saving: 21.06, offers: [
+  { shopId: 'ebay:crocus48', shop: 'eBay (crocus48)', name: 'Genuine SanDisk Ultra 32GB microSDHC', total: 20.15, from: 'ebay' },
+  { shopId: 'onlinepaper', shop: 'Online Paper', name: 'SanDisk EXTREME PRO MicroSDXC SD Card 100MB/s 32GB', total: 34.39, from: 'result' },
+] };
+ok(headlineOf(clashGroup) === 'SanDisk EXTREME PRO MicroSDXC SD Card 100MB/s 32GB', 'the shop\'s own name headlines, not the cheaper eBay seller\'s title');
+ok(groupNames(clashGroup).length === 2 && groupNames(clashGroup)[0] === headlineOf(clashGroup), 'a group whose sources disagree reports both names, the shop\'s first');
+ok(groupNames({ gtin: 'x', offers: [{ shopId: 'a', name: 'Same Gun', from: 'result' }, { shopId: 'b', name: 'Same Gun', from: 'tracked' }] }).length === 1, 'identical names are no clash');
+ok(headlineOf({ gtin: 'x', offers: [{ shopId: 'ebay:a', name: 'Only eBay Knows It', from: 'ebay' }] }) === 'Only eBay Knows It', 'with no shop offer the eBay title still names the group rather than nothing');
+
 // (d) the whole run against a small database
 const db = new DatabaseSync(':memory:');
 for (const s of readFileSync(new URL('../../schema.sql', import.meta.url), 'utf8').split(';').map(x => x.trim()).filter(Boolean)) db.exec(s);
@@ -98,6 +110,8 @@ ok(r.ok && r.summary.groups === 1 && r.summary.withBarcode >= 1, 'the two shops\
 ok(r.items.length === 3 && r.items[0].total <= r.items[1].total && r.items[1].total <= r.items[2].total && r.items[0].gtin === '05055150292008', 'the group lists all three shops\' offers, cheapest first');
 ok(r.items[0].shop === 'Crafty Feeds' && r.items[0].total === 47.99, 'the feed row sharing the barcode (13-digit written form) joins the group; the out-of-stock one never does');
 ok(/same product at several shops/.test(r.verdict) && /PermaJet £51\.91/.test(r.verdict) && /On Line Paper £52\.90/.test(r.verdict) && /Crafty Feeds £47\.99, probably tomorrow/.test(r.verdict), 'the verdict shows each shop\'s all-in total — ' + r.verdict);
+ok(/^Canvas Stapling Gun 71 Series —/.test(r.verdict.split('Best: ')[1] || ''), 'the group headline is a shop\'s own name for the product (a feed is the shop\'s own data; the cheapest shop source leads)');
+ok(/Caution: the sources name this barcode differently/.test(r.verdict) && r.summary.nameClash.includes('71 Series'), 'the feed\'s different name for the same barcode is flagged for a human, never auto-resolved — ' + r.summary.nameClash);
 r = await exp.run({ env, q: 'staples pack', probe: '', now: monday });
 ok(r.ok && r.summary.groups === 0 && r.summary.withBarcode === 0 && /seller codes like "CLE5026"/.test(r.verdict), 'seller codes never group, and the verdict says why — ' + r.verdict);
 r = await exp.run({ env, q: 'stapling gun', probe: 'staples pack', now: monday });

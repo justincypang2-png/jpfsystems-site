@@ -135,8 +135,18 @@ export function buildGroups(items, keyed, extras) {
 export const PROBES = ['sandisk extreme pro', 'imageprograf', 'sandisk ultra', 'anti-dust spray', 'swatchbook', 'varnishing kit'];
 export const probeOrder = hour => [0, 1, 2].map(i => PROBES[(hour + i) % PROBES.length]);
 
+// The group's headline name comes from a shop NoLag reads (a tracked page or the shop's own feed), never from an eBay
+// listing while a shop offer exists: eBay titles are seller-written. The first full three-leg group (06:17 trial, 27 Dec,
+// probe "sandisk extreme pro") was headlined "Genuine SanDisk Ultra 32GB microSDHC…" by its cheapest offer, an eBay
+// listing filed under GTIN 619659155414 — the barcode Online Paper (tracked) and the IT-Supplies feed both sell as the
+// EXTREME PRO 32GB. Every shown group holds at least one search-result offer, so a shop name always exists.
+export const headlineOf = g => (g.offers.find(o => o.from !== 'ebay') || g.offers[0]).name;
+// Every distinct name the group's offers use, headline first. More than one means the sources disagree about what this
+// barcode is (that same 06:17 group: "EXTREME PRO" at the shops, "Ultra" on eBay — one of them filed it wrong), which a
+// human must see in the trial before grouping ever ships. Reported, never auto-resolved: the barcode still rules.
+export const groupNames = g => { const h = headlineOf(g); return [h, ...new Set(g.offers.map(o => o.name).filter(n => n !== h))]; };
 const groupLine = g => { const b = g.offers[0], w = g.offers[g.offers.length - 1];
-  return `${b.name} — ${g.offers.length} shops: ${g.offers.map(o => `${o.shop} £${o.total.toFixed(2)}${o.feeKnown ? '' : ' plus delivery'}${o.arrivesLabel && o.arrivesLabel !== 'Delivery time not known' ? ', ' + o.arrivesLabel : ''}`).join('; ')}${g.saving >= 0.01 ? ` (£${g.saving.toFixed(2)} apart${w.feeKnown && b.feeKnown ? ', delivery counted' : ''})` : ''}`; };
+  return `${headlineOf(g)} — ${g.offers.length} shops: ${g.offers.map(o => `${o.shop} £${o.total.toFixed(2)}${o.feeKnown ? '' : ' plus delivery'}${o.arrivesLabel && o.arrivesLabel !== 'Delivery time not known' ? ', ' + o.arrivesLabel : ''}`).join('; ')}${g.saving >= 0.01 ? ` (£${g.saving.toFixed(2)} apart${w.feeKnown && b.feeKnown ? ', delivery counted' : ''})` : ''}`; };
 
 // One search, grouped. Returns { res, grouped, ebay } ; grouped is null when the search itself failed. ebayCap says for
 // how many of the search's barcodes eBay is asked (0 = not at all).
@@ -218,6 +228,10 @@ export default {
     const probeLine = !p ? '' : p.shown.length
       ? ` Probe "${p.q}": ${p.shown.length} group${p.shown.length === 1 ? '' : 's'} of the same product at several shops. Best: ${groupLine(p.shown[0])}.`
       : ` Probe "${p.q}": no same-barcode group right now.`;
+    // When the best shown group's sources name its barcode differently, the trial says so plainly (the 06:17 case above):
+    // a shopper shown "also at eBay for £20.15" must be sure it is the same product, so a clash is a human-judgment flag.
+    const best = g.shown[0] || (p && p.shown[0]) || null, names = best ? groupNames(best) : [];
+    const clashLine = names.length > 1 ? ` Caution: the sources name this barcode differently (${names.slice(0, 2).map(n => `"${cleanText(n, 80)}"`).join(' vs ')}) — one of them filed it wrong, so a human should look before this ships.` : '';
     const items = g.shown.flatMap(x => x.offers.map(o => ({ ...o, gtin: x.gtin })));
     const main = g.shown.length
       ? `${g.shown.length} of the results are the same product at several shops; a shopper comparing them saves up to £${g.shown[0].saving.toFixed(2)}. Best: ${groupLine(g.shown[0])}.`
@@ -227,7 +241,8 @@ export default {
     return { ok: true, items,
       summary: { found: m.res.items?.length || 0, withBarcode: g.withBarcode, groups: g.shown.length,
         biggestSaving: g.shown.length ? g.shown[0].saving : null, ebayCalls, ebayFound, ebayOffers,
-        probe: p ? p.q : null, probeGroups: p ? p.shown.length : 0, probeBest: p && p.shown.length ? cleanText(groupLine(p.shown[0]), 300) : '', probeSkipped: skipped.join(', ') },
-      verdict: main + probeLine };
+        probe: p ? p.q : null, probeGroups: p ? p.shown.length : 0, probeBest: p && p.shown.length ? cleanText(groupLine(p.shown[0]), 300) : '', probeSkipped: skipped.join(', '),
+        nameClash: names.length > 1 ? cleanText(names.join(' / '), 240) : '' },
+      verdict: main + probeLine + clashLine };
   },
 };
