@@ -243,6 +243,26 @@ export function fullerNameWhy(r, name) {
       differs = differs || t;
     }
   }
+  // 27 Dec 2026 (21:50 sprint run): a read of products that evening found 54,419 of 182,953 IT-Supplies names ending at a
+  // 69-71 character plateau, mid-word ("...accessory Screen protec", "...1 TB Wi-Fi Blac", "...multi pack black / co") and
+  // only 114 names longer — the feed cuts product_name, and its description rarely starts with the name, so the rescue
+  // above almost never fires (79 of 50,000 on the 10:14 import). A half-word reads as broken and its FTS token matches
+  // nothing a shopper types. So when the row's OWN description says the last word continues — it contains a longer word
+  // starting with it and never uses the word itself whole — that word is a cut fragment: it is dropped and an ellipsis
+  // marks the name as continuing. Only the row's own text decides; a name whose last word the description repeats whole,
+  // or a row with no description, is left exactly as it is, so a naturally short last word ("pack", "set") never goes.
+  const tail = /([a-z0-9]+)[^a-z0-9]*$/i.exec(name);
+  const tailWord = tail ? tail[1].toLowerCase() : '';
+  if (tailWord) {
+    for (const c of ['product_short_description', 'description']) {
+      const t = decode(String(r[c] || '')).toLowerCase();
+      if (!t) continue;
+      if (new RegExp(`(^|[^a-z0-9])${tailWord}([^a-z0-9]|$)`).test(t)) break; // used whole: the name is complete
+      if (new RegExp(`(^|[^a-z0-9])${tailWord}[a-z0-9]`).test(t)) {
+        return { name: name.replace(/\s*\S+$/, '').replace(/[\s/,.&+-]+$/, '') + '…', why: 'trimmed' };
+      }
+    }
+  }
   return { name, why: differs ? 'differs' : 'no-longer-text', differs };
 }
 export function fullerName(r, name) { return fullerNameWhy(r, name).name; }
@@ -400,7 +420,7 @@ async function importAwin() {
       // 27 Dec 2026 (11:50 sprint run): only 79 of the 50,000 rows the 10:14 import wrote were rescued by a longer
       // column, so the diagnosis now also says WHY cut names stay cut (no longer text at all, or text that starts
       // differently) and shows one differing pair, so the next run can see what this feed's description really holds.
-      let cols = null, nameSeen = 0, why = { full: 0, rescued: 0, differs: 0, 'no-longer-text': 0 }, example = '';
+      let cols = null, nameSeen = 0, why = { full: 0, rescued: 0, trimmed: 0, differs: 0, 'no-longer-text': 0 }, example = '';
       try {
         for await (const r of feedRows(f.url)) {
           if (!cols) { cols = Object.keys(r); log(`  feed columns: ${cols.join(', ')}`); }
@@ -421,7 +441,7 @@ async function importAwin() {
           stmts.push(`INSERT INTO pfts (rowid,name,brand,cat) VALUES (${rid},${lit(p.name)},${lit(p.brand)},${lit(p.cat)})`);
           changes++;
         }
-        if (nameSeen) log(`  names, first ${nameSeen} rows: ${why.full} look full, ${why.rescued} rescued from a longer column, ${why['no-longer-text']} cut with no longer text, ${why.differs} cut with text that starts differently${example ? ` — e.g. ${example}` : ''}`);
+        if (nameSeen) log(`  names, first ${nameSeen} rows: ${why.full} look full, ${why.rescued} rescued from a longer column, ${why.trimmed} cut fragments trimmed on the description's evidence, ${why['no-longer-text']} cut with no longer text, ${why.differs} cut with text that starts differently${example ? ` — e.g. ${example}` : ''}`);
         done = { feedSeen, stmts, kept, shop, complete };
       } catch (e) {
         changes = mark.changes; nextRid = mark.nextRid;

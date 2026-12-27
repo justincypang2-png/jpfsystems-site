@@ -113,8 +113,8 @@ p = row({ product_name: CUT, description: FULL });
 ok(p.name === FULL, 'a 55-character name takes the description that starts with the same words — ' + p.name);
 p = row({ product_name: CUT, product_short_description: FULL, description: 'Carry your laptop in style with this bag.' });
 ok(p.name === FULL, 'product_short_description is preferred, and prose that starts differently is never taken');
-p = row({ product_name: CUT, description: 'A roomy messenger bag for 13 to 14 inch laptops.' });
-ok(p.name === CUT, 'with only prose on offer, the cut name is kept rather than replaced with the wrong text');
+p = row({ product_name: CUT, description: 'A roomy bag for 13 to 14 inch laptops.' });
+ok(p.name === CUT, 'with only prose on offer that says nothing about the last word, the cut name is kept rather than replaced with the wrong text');
 p = row({ product_name: 'Desk lamp brass', description: 'Desk lamp brass with a longer tail that is not needed' });
 ok(p.name === 'Desk lamp brass', 'a short name is never touched');
 p = row({ product_name: CUT, description: FULL + ' ' + 'extra '.repeat(40) });
@@ -126,10 +126,30 @@ let d = fullerNameWhy({ description: FULL }, CUT);
 ok(d.why === 'rescued' && d.name === FULL, 'a description starting with the cut name reports "rescued"');
 d = fullerNameWhy({}, CUT);
 ok(d.why === 'no-longer-text' && d.name === CUT, 'a cut name with no longer column reports "no-longer-text"');
-d = fullerNameWhy({ description: 'A roomy messenger bag for 13 to 14 inch laptops, with a strap.' }, CUT);
+d = fullerNameWhy({ description: 'A roomy shoulder bag for 13 to 14 inch laptops, with a strap.' }, CUT);
 ok(d.why === 'differs' && d.name === CUT && d.differs.startsWith('A roomy'), 'prose that starts differently reports "differs" and keeps the text for the log example');
 d = fullerNameWhy({ description: FULL }, 'Desk lamp brass');
 ok(d.why === 'full' && d.name === 'Desk lamp brass', 'a short name reports "full" and is never touched');
+
+// ---------- a cut last word is trimmed on the row's own evidence (27 Dec, 21:50 sprint: 54,419 of 182,953 IT-Supplies
+// names ended mid-word at a 69-71 character plateau, e.g. "...accessory Screen protec", "...1 TB Wi-Fi Blac") ----------
+const PROTEC = 'Honeywell CT45-SP-1PK handheld mobile computer accessory Screen protec'; // 70 chars, 27 Dec row
+d = fullerNameWhy({ description: 'A tough screen protector for the CT45 handheld, fitted in seconds.' }, PROTEC);
+ok(d.why === 'trimmed' && d.name === 'Honeywell CT45-SP-1PK handheld mobile computer accessory Screen…',
+  'a last word the description only continues ("protec" -> "protector") is a fragment: dropped, ellipsis added — ' + d.name);
+d = fullerNameWhy({ description: 'Includes a screen protec guard.' }, PROTEC);
+ok(d.why === 'no-longer-text' && d.name === PROTEC, 'the same word used whole in the description means the name is complete, so it stays');
+d = fullerNameWhy({}, PROTEC);
+ok(d.why === 'no-longer-text' && d.name === PROTEC, 'with no description there is no evidence, so nothing is trimmed');
+const BLACKCO = 'Canon 5225B019/PG-540+CL-541 Printhead cartridge multi pack black / co'; // 70 chars, 27 Dec row
+d = fullerNameWhy({ description: 'Multi pack with one black and one colour cartridge.' }, BLACKCO);
+ok(d.name === 'Canon 5225B019/PG-540+CL-541 Printhead cartridge multi pack black…' && d.why === 'trimmed',
+  'the dangling "/" left behind goes with the fragment — ' + d.name);
+d = fullerNameWhy({ description: 'A roomy messenger bag for 13 to 14 inch laptops, with a strap.' }, CUT);
+ok(d.why === 'trimmed' && d.name === 'Tucano IDEA Notebook 13"/14" and MacBook Pro 14"…',
+  'a differing description still evidences the fragment ("Messen" -> "messenger"), and trimming wins over the differs flag');
+p = row({ product_name: PROTEC, description: 'A tough screen protector for the CT45 handheld.' });
+ok(p.name.endsWith('Screen…'), 'the trimmed name is what gets stored for shoppers');
 
 // ---------- the feed's barcode is stored for same-product grouping (26 Dec) ----------
 ok(row({ ean: '5055150290073' }).barcode === '5055150290073', 'an EAN-13 is stored');
