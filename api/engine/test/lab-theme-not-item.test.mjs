@@ -1,6 +1,6 @@
 // Tests for the Sandbox's "theme, not the item" rule (a shirt or mug with the searched word on it is not the thing).
 import { DatabaseSync } from 'node:sqlite'; import { readFileSync } from 'node:fs';
-import exp, { themeOf, PROBES } from '../../lab/experiments/theme-not-item.js';
+import exp, { themeOf, PROBES, probeFor } from '../../lab/experiments/theme-not-item.js';
 import { EXPERIMENTS } from '../../lab/experiments/index.js';
 let pass = 0, fail = 0; const ok = (c, m) => { if (c) { pass++; console.log('ok   ' + m); } else { fail++; console.log('FAIL ' + m); } };
 
@@ -67,7 +67,7 @@ ok(themeOf('Camera Birthday Card', ['camera']) === 'card', 'a camera birthday ca
 ok(themeOf('Rhinegold Ladies Performance Horse Riding Socks', ['horse']) === null, 'riding socks are riding kit');
 ok(themeOf('HKM Hobby Horse Fly Rug Mesh Neck Blanket Toy', ['horse']) === null, 'a blanket that is a horse rug is horse kit');
 ok(themeOf('Fendi Boys Horse Print T-Shirt in White', ['horse']) === 't-shirt', 'a horse-print T-shirt is still left out');
-ok(PROBES.length === 24 && new Set(PROBES).size === 24 && ['golf', 'horse', 'camera'].every(w => PROBES.includes(w)), 'one probe word per hour, none repeated');
+ok(PROBES.length === 48 && new Set(PROBES).size === 48 && ['golf', 'horse', 'camera'].every(w => PROBES.includes(w)), 'one probe word per hour, none repeated');
 // 18 Dec (18:35 R&D run): the 18:17 "reindeer" probe left out a reindeer baby comforter, which is a reindeer soft toy.
 ok(themeOf('Reindeer Plush Comforter Blanket', ['reindeer']) === null, 'a plush reindeer comforter is a reindeer toy');
 ok(themeOf('MiniDream Soft Baby Comforter Blanket - Pink Bunny', ['bunny']) === null, 'a bunny named after the blanket is not caught');
@@ -81,5 +81,20 @@ ok(themeOf('Kids Christmas Jumper', ['kids', 'christmas']) === null, 'who-for pl
 ok(themeOf('Christmas Tree Card', ['christmas', 'tree']) === 'card', 'a christmas tree search still drops a card');
 ok(themeOf('Gift Bag Card', ['gift', 'bag']) === 'card', '"gift" alone does not make an occasion search');
 ok(themeOf('Reindeer Christmas Card', ['reindeer']) === 'card', 'a reindeer search still drops a Christmas card');
+// 27 Dec (10:35 R&D run): wrong catches found by running the rule over 6,000 real names for 23 new probe words.
+ok(themeOf('Gray Nicolls Matrix V2 Cricket Shirt Adult', ['cricket']) === null, 'a cricket shirt is cricket kit');
+ok(themeOf('Hrc+ Merino Wool Cycling Socks', ['cycling']) === null, 'cycling socks are cycling kit');
+ok(themeOf('SuperTee Carter Rugby Kicking Tee', ['rugby']) === null, 'a rugby kicking tee is rugby kit');
+ok(themeOf('Tommy Hilfiger Boys Rugby Sweatshirt in Beige', ['rugby']) === 'sweatshirt', 'a rugby sweatshirt is still left out');
+ok(themeOf('Rhino South Africa Supporters Mini Rugby Ball Keyring', ['rugby']) === 'keyring', 'a rugby keyring is still left out');
+ok(themeOf('Bullseye TV Game Show Custom Dart Shirt', ['tv']) === 'shirt', 'the dart shirt is still left out for tv');
+ok(themeOf('GIGABYTE Radeon RX 9070 XT GAMING OC 16G Graphics Card', ['gaming']) === null, 'a graphics card is not a greetings card');
+ok(themeOf('Ortofon Concorde Music Red Moving Magnet Cartridge', ['music']) === null, 'a moving magnet cartridge is a record-player part');
+ok(themeOf('Digby & Fox Cushion Web Slip Lead', ['fox']) === null, 'a cushion web lead is a dog lead');
+ok(themeOf('Cuddly Elephant Blanket 32cm - 100% Recycled', ['elephant']) === null, 'a cuddly elephant comforter is a soft toy');
+ok(themeOf('Elephant Family Mug, Large', ['elephant']) === 'mug', 'an elephant mug is still left out');
+ok(themeOf('Mini Rodini Unisex Organic Cotton Elephant T-Shirt', ['elephant']) === 't-shirt', 'an elephant T-shirt is still left out');
+{ const a = probeFor(new Date('2026-12-27T10:17:00Z')), b = probeFor(new Date('2026-12-28T10:17:00Z'));
+  ok(PROBES.includes(a) && PROBES.includes(b) && a !== b, `the same hour gets a different probe the next day (${a}, ${b})`); }
 ok(EXPERIMENTS['theme-not-item'] === exp, 'the lab lists the experiment');
 console.log(`${pass} passed, ${fail} failed`); if (fail) process.exit(1);
