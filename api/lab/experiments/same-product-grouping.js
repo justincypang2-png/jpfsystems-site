@@ -122,7 +122,7 @@ export function buildGroups(items, keyed, extras) {
   }
   for (const e of extras) if (e && e.key) put(e.key, e.offer, e.from || 'tracked');
   let ebayDropped = 0;
-  const all = [...groups.values()].map(g => { const kept = dropMisfiled(g.offers); ebayDropped += g.offers.length - kept.length;
+  const all = [...groups.values()].map(g => { const kept = dropOddPrice(dropMisfiled(g.offers)); ebayDropped += g.offers.length - kept.length;
     return { ...g, offers: kept.sort((a, b) => a.total - b.total) }; });
   const shown = all.filter(g => g.offers.length > 1)
     .map(g => ({ ...g, saving: r2(g.offers[g.offers.length - 1].total - g.offers[0].total) }))
@@ -144,6 +144,20 @@ export function dropMisfiled(offers) {
   if (!shopNames.length) return offers;
   const allowed = new Set(shopNames.flatMap(n => [...modelWordsOf(n)]));
   return offers.filter(o => o.from !== 'ebay' || [...modelWordsOf(o.name)].every(w => allowed.has(w)));
+}
+
+// eBay listings priced far from every shop's price for the same barcode are left out too (added 27 Dec, 22:35 R&D run).
+// The 22:17 "usb c cable" trial that day grouped a Cables Direct USB2-102 2 m cable as £6.95 at IT-Supplies (UK) and
+// £52.70 from an eBay seller, and headlined "a shopper comparing them saves up to £45.75". Nobody pays £52.70 for a £7
+// cable: a listing 7 times the shop price is a pack, a bundle or a mistake filed under the barcode, so the "saving" was
+// invented by one odd listing. An eBay total more than 3 times the dearest shop's, or under a third of the cheapest
+// shop's, goes; shop offers are never dropped (they are the shop's own word), and with no shop offer nothing is judged.
+export const ODD_PRICE = 3;
+export function dropOddPrice(offers) {
+  const shop = offers.filter(o => o.from !== 'ebay' && o.total > 0).map(o => o.total);
+  if (!shop.length) return offers;
+  const lo = Math.min(...shop) / ODD_PRICE, hi = Math.max(...shop) * ODD_PRICE;
+  return offers.filter(o => o.from !== 'ebay' || !(o.total > 0) || (o.total >= lo && o.total <= hi));
 }
 
 // Probe searches where same-barcode pairs are known to exist (26 Dec read: every current cross-shop pair is a photo-printing
@@ -396,6 +410,6 @@ export default {
         ebayDropped: (g.ebayDropped || 0) + (p ? p.ebayDropped || 0 : 0),
         probe: p ? p.q : null, probeGroups: p ? p.shown.length : 0, probeBest: p && p.shown.length ? cleanText(groupLine(p.shown[0]), 300) : '', probeSkipped: skipped.join(', '),
         nameClash: names.length > 1 ? cleanText(names.join(' / '), 240) : '' },
-      verdict: main + probeLine + clashLine + (dropped ? ` Left out ${dropped} eBay listing${dropped === 1 ? '' : 's'} whose title names a different model than the shop does.` : '') };
+      verdict: main + probeLine + clashLine + (dropped ? ` Left out ${dropped} eBay listing${dropped === 1 ? '' : 's'} that named a different model than the shop does or cost over 3 times (or under a third of) the shop price, so probably a pack or a mistake.` : '') };
   },
 };

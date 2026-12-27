@@ -2,7 +2,7 @@
 // only, never by name. Evidence for the rules: the 26 Dec read of tracked_products (1,776 in-stock rows with a barcode;
 // the Canon PIXMA PRO-200S at £367.99/onlinepaper and £459.95/permajet; seller codes like "CLE5026" saved as barcodes).
 import { DatabaseSync } from 'node:sqlite'; import { readFileSync } from 'node:fs';
-import exp, { gtinKey, offerOf, feedOfferOf, ebayGroupOffer, rawForms, buildGroups, PROBES, probeOrder, headlineOf, groupNames, sameName, ftsMatch, dropMisfiled } from '../../lab/experiments/same-product-grouping.js';
+import exp, { gtinKey, offerOf, feedOfferOf, ebayGroupOffer, rawForms, buildGroups, PROBES, probeOrder, headlineOf, groupNames, sameName, ftsMatch, dropMisfiled, dropOddPrice } from '../../lab/experiments/same-product-grouping.js';
 import { EXPERIMENTS } from '../../lab/experiments/index.js';
 let pass = 0, fail = 0; const ok = (c, m) => { if (c) { pass++; console.log('ok   ' + m); } else { fail++; console.log('FAIL ' + m); } };
 
@@ -131,6 +131,17 @@ ok(dropMisfiled([{ shopId: 'ebay:a', name: 'X Pro', from: 'ebay' }, { shopId: 'e
 g = buildGroups([item('a', 'u1', 'SanDisk EXTREME PRO 32GB', 34.39)], new Map([['a|u1', { gtin: '5055150290073', variants: 1 }]]),
   [{ key: '05055150290073', offer: { ...item('ebay:c', 'u7', 'Genuine SanDisk Ultra 32GB', 20.15) }, from: 'ebay' }]);
 ok(g.shown.length === 0 && g.ebayDropped === 1, 'a group held together only by a misfiled eBay listing is not shown, and the drop is counted');
+// (c4) an eBay listing priced far from the shops leaves the group (22:17 trial, 27 Dec: a £6.95 cable at IT-Supplies vs
+// £52.70 from eBay made "saves up to £45.75").
+const cable = [{ shopId: 'feed:IT', name: 'Cables Direct USB2-102 USB cable 2 m', total: 6.95, from: 'feed' },
+  { shopId: 'ebay:2014.milo', name: 'Cables Direct USB2-102 USB cable 2 m', total: 52.7, from: 'ebay' }];
+ok(dropOddPrice(cable).length === 1 && dropOddPrice(cable)[0].shopId === 'feed:IT', 'an eBay listing over 3 times the shop price leaves the group');
+ok(dropOddPrice([cable[0], { ...cable[1], total: 1.5 }]).length === 1, 'an eBay listing under a third of the shop price leaves too');
+ok(dropOddPrice([cable[0], { ...cable[1], total: 9.99 }]).length === 2, 'an ordinary eBay price gap stays');
+ok(dropOddPrice([{ ...cable[0], total: 6.95 }, { shopId: 'x', name: 'n', total: 60, from: 'result' }]).length === 2, 'shop offers are never dropped, however far apart');
+ok(dropOddPrice([cable[1], { ...cable[1], shopId: 'ebay:b', total: 5 }]).length === 2, 'with no shop price to trust, nothing is dropped');
+g = buildGroups([], new Map(), [{ key: '05055150290073', offer: cable[0], from: 'feed' }, { key: '05055150290073', offer: cable[1], from: 'ebay' }]);
+ok(g.shown.length === 0 && g.ebayDropped === 1, 'a group held together only by an odd-priced eBay listing is not shown, and the drop is counted');
 ok(headlineOf({ gtin: 'x', offers: [{ shopId: 'ebay:a', name: 'Only eBay Knows It', from: 'ebay' }] }) === 'Only eBay Knows It', 'with no shop offer the eBay title still names the group rather than nothing');
 
 // (d) the whole run against a small database
