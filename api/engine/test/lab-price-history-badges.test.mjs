@@ -12,7 +12,10 @@ ok(badgeFor({ price: 9.8, shopId: 'x' }, [{ ts: at(2), price: 9.99 }, { ts: at(0
 const low = badgeFor({ price: 20, shopId: 'x' }, [{ ts: at(6), price: 25 }, { ts: at(0), price: 20 }], at(12), now);
 ok(low && low.kind === 'drop', 'a recent drop is said as a drop first');
 const low2 = badgeFor({ price: 20, shopId: 'x' }, [{ ts: at(9), price: 25 }, { ts: at(8), price: 20 }], at(9), now);
-ok(low2 && low2.kind === 'lowest' && /^Lowest price since /.test(low2.text), 'an older fall to today’s price, never undercut, is the lowest seen');
+ok(low2 && low2.kind === 'lowest' && /^Lowest price in \d+ days$/.test(low2.text), 'an older fall to today’s price, never undercut, is the lowest seen');
+// 27 Dec: £13 on day 15, £12 from day 11 must not say "since" the first day (it was dearer then); it says how long NoLag watched.
+const sw = badgeFor({ price: 12, shopId: 'x' }, [{ ts: at(15), price: 13 }, { ts: at(11), price: 12 }], at(15), now);
+ok(sw && sw.kind === 'lowest' && sw.text === 'Lowest price in 15 days' && !/since/.test(sw.text), 'the lowest badge counts the days watched instead of naming a day it was dearer');
 ok(badgeFor({ price: 20, shopId: 'x' }, [{ ts: at(9), price: 20 }], at(9), now) === null, 'a price that never moved earns no badge');
 ok(badgeFor({ price: 20, shopId: 'x' }, [{ ts: at(9), price: 25 }, { ts: at(8), price: 18 }, { ts: at(1), price: 20 }], at(9), now)?.kind !== 'lowest', 'not “lowest” when it was cheaper before');
 ok(badgeFor({ price: 20, shopId: 'x' }, [{ ts: at(2), price: 21 }, { ts: at(1), price: 20 }], at(2), now) === null, 'fewer than 3 days of watching: no “lowest” badge, and a tiny drop is no badge either');

@@ -1,11 +1,11 @@
-// Experiment: price-history badges on NoLag Direct results ("Lowest price since 7 Dec", "£8 less than last week").
+// Experiment: price-history badges on NoLag Direct results ("Lowest price in 12 days", "£8 less than last week").
 // Why: JP asked on 14 Dec (00:03) to take ideas from price.com.hk and booking.com; price history is their signature feature, and
 // NoLag already holds it: the daily tracker has saved 151,409 price rows since 7 Dec 2026 (tracked_prices, read 14 Dec 00:50 UTC),
 // unused by shoppers so far.
 // How: runs the own engine's search (experiments/own-engine.js, unchanged), finds each result's tracked product by shop and link,
 // reads that product's saved prices, and gives a badge only when the history really shows it:
 //   - "£X less than on <day>" when the price fell in the last 7 days (at least £1 and 5%, so pennies don't count);
-//   - "Lowest price since <day>" when today's price is the lowest NoLag has seen AND it was higher before, after at least 3 days of
+//   - "Lowest price in <N> days" when today's price is the lowest NoLag has seen AND it was higher before, after at least 3 days of
 //     watching (a price that never moved, or moved by pennies, earns no badge: "lowest" would be true but meaningless).
 // Only for products sold in one version (one size, one colour). The tracker saves a product's cheapest option that can be bought
 // (api/engine/tracker.mjs, line 27), so for a jacket in five sizes the saved "price" jumps when the cheapest size sells out and
@@ -43,8 +43,12 @@ export function badgeFor(item, hist, firstSeen, now = Date.now(), variants = 1) 
   }
   // Same materiality as a drop: the highest earlier price must be at least £1 and 5% above today's, or "lowest" says nothing useful.
   const high = Math.max(...prices.map(h => h.p));
+  // Wording fixed 27 Dec (23:35 R&D run): it said "Lowest price since <first day watched>", but "lowest since a day" reads as
+  // "it was this cheap on that day, and not since". The 23:17 "stopwatch" probe badged a Tis Pro 018 stopwatch at Central Sports
+  // "Lowest price since Sat 12 Dec" when it cost £13 on 12 Dec and fell to £12 on 16 Dec: the reverse of what the words suggest.
+  // "Lowest price in N days" says only what NoLag saw: in all the days it has watched, the price was never lower.
   if (days >= MIN_WATCH_DAYS && high - cur >= 1 && (high - cur) / high >= 0.05 && prices.every(h => h.p >= cur))
-    return { kind: 'lowest', text: `Lowest price since ${dayLabel(new Date(start).toISOString())}`, days };
+    return { kind: 'lowest', text: `Lowest price in ${days} days`, days };
   return null;
 }
 
