@@ -92,6 +92,15 @@ ok(!sameName('Canvas Stapling Gun', 'Canvas Stapling Gun Pro Series'), 'model wo
 ok(!sameName('Air Fryer Basket Large', 'Air Fryer Basket Large Dual Zone Digital Window Black'), 'more than 4 added words still clash');
 ok(!sameName('Roller Foam Tray Kit', 'Roller Foam Tray Kit X200'), 'an added code with digits still clashes');
 ok(!sameName('Roller Foam Tray', 'Roller Sponge Tray Print Kit'), 'a missing word still clashes');
+// (c3) eBay seller wording alone is no clash; a different model word or size still is (14:17 trial, 27 Dec, probe "sandisk ultra").
+const usbGroup = ebayName => ({ gtin: 'x', offers: [
+  { shopId: 'feed:IT-Supplies (UK)', name: 'SanDisk Ultra USB flash drive 64 GB USB Type-A 3.2 Gen 1 (3.1 Gen 1) B', from: 'feed' },
+  { shopId: 'ebay:a', name: ebayName, from: 'ebay' }] });
+ok(groupNames(usbGroup('SanDisk Ultra 64GB USB 3.0 Flash Drive Memory Stick 130MB/s USB-A New Sealed')).length === 1, 'a padded eBay title for the same drive is no clash');
+ok(groupNames(usbGroup('SanDisk Ultra 64GB USB 3.0 Flash Drive 130MB/s Black Password Protection')).length === 1, 'eBay extras like colour and features are no clash');
+ok(groupNames(usbGroup('SanDisk Ultra 128GB USB 3.0 Flash Drive')).length === 2, 'an eBay title with a different size still clashes');
+ok(groupNames(usbGroup('SanDisk Extreme 64GB USB 3.0 Flash Drive')).length === 2, 'an eBay title with a model word the shop lacks still clashes');
+ok(groupNames({ gtin: 'x', offers: [{ shopId: 'ebay:a', name: 'SanDisk Ultra 64GB Stick', from: 'ebay' }, { shopId: 'ebay:b', name: 'Genuine SanDisk Flash Drive Black', from: 'ebay' }] }).length === 2, 'with no shop name, eBay titles are still compared word by word');
 // (c3) an eBay title naming a different model line leaves the group (12:17 trial, 27 Dec: the "Ultra" listing at £20.15
 // alone made the Extreme Pro group "£21.06 apart").
 const kept = dropMisfiled([

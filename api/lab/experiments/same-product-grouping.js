@@ -208,8 +208,23 @@ export const sameName = (a, b) => { const x = nameKey(a), y = nameKey(b); if (x 
   const i = (' ' + l + ' ').indexOf(' ' + s + ' '); if (i < 0) return false;
   const extra = (l.slice(0, i) + ' ' + l.slice(i + s.length)).trim().split(/\s+/).filter(Boolean);
   return extra.length > 0 && extra.every(w => SIZE_WORD.test(w)); };
+// eBay titles are judged by what they contradict, not by wording (added 27 Dec, 14:35 R&D run). The 14:17 trial on 27 Dec
+// (probe "sandisk ultra") flagged the IT-Supplies feed's "SanDisk Ultra USB flash drive 64 GB USB Type-A 3.2 Gen 1 (3.1 Gen 1) B"
+// against eBay titles like "SanDisk Ultra 64GB USB 3.0 Flash Drive Memory Stick 130MB/s USB-A New Sealed": the same drive
+// (USB 3.0 and 3.2 Gen 1 are one standard), just a seller's padded wording, so the "one of them filed it wrong" caution was
+// a false alarm. Sellers pad and shorten titles freely, so when a shop names the barcode, an eBay title only counts as a
+// clash if it names a model word (Ultra, Pro, Max...) or a size (64GB, 500ml, 2kg...) that no shop name has. Shop-vs-shop
+// names are still compared word by word as before, and a group with no shop name falls back to that comparison too.
+const sizesOf = n => new Set((nameKey(n).replace(/(\d+(?:\.\d+)?) (gb|tb|ml|cl|ltr|litre|kg|g|l|oz|lb)\b/g, '$1$2')
+  .match(/\b\d+(?:\.\d+)?(?:gb|tb|ml|cl|ltr|litre|kg|g|l|oz|lb)\b/g) || []).map(t => t.replace(/litre|ltr/, 'l')));
+const ebayContradicts = (title, shopNames) => {
+  const models = new Set(shopNames.flatMap(n => [...modelWordsOf(n)])), sizes = new Set(shopNames.flatMap(n => [...sizesOf(n)]));
+  return [...modelWordsOf(title)].some(w => !models.has(w)) || [...sizesOf(title)].some(t => !sizes.has(t)); };
 export const groupNames = g => { const h = headlineOf(g), out = [h];
-  for (const n of g.offers.map(o => o.name)) if (n && !out.some(k => sameName(k, n))) out.push(n);
+  const shopNames = g.offers.filter(o => o.from !== 'ebay').map(o => o.name).filter(Boolean);
+  for (const o of g.offers) { const n = o.name; if (!n || out.some(k => sameName(k, n))) continue;
+    if (o.from === 'ebay' && shopNames.length && !ebayContradicts(n, shopNames)) continue;
+    out.push(n); }
   return out; };
 const groupLine = g => { const b = g.offers[0], w = g.offers[g.offers.length - 1];
   return `${headlineOf(g)} — ${g.offers.length} shops: ${g.offers.map(o => `${o.shop} £${o.total.toFixed(2)}${o.feeKnown ? '' : ' plus delivery'}${o.arrivesLabel && o.arrivesLabel !== 'Delivery time not known' ? ', ' + o.arrivesLabel : ''}`).join('; ')}${g.saving >= 0.01 ? ` (£${g.saving.toFixed(2)} apart${w.feeKnown && b.feeKnown ? ', delivery counted' : ''})` : ''}`; };
