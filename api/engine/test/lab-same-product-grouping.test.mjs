@@ -87,6 +87,11 @@ ok(groupNames({ gtin: 'x', offers: [{ shopId: 'a', name: 'SanDisk Ultra 64GB', f
 ok(!sameName('SanDisk Ultra 32GB microSD', 'SanDisk Extreme Pro 32GB microSD'), 'different models still clash');
 ok(!sameName('Canvas Stapling Gun 71 Series', 'Canvas Stapling Gun'), 'extra words that may name a model ("71 Series") still clash');
 ok(sameName('Kettle Descaler Tablets 6 Pack', 'Kettle Descaler Tablets'), 'a pack count alone is no clash');
+ok(sameName('Roller, Foam and Tray Kit', 'Roller (6"), Foams & Tray Print Varnishing Kit'), 'a fuller description of the same kit is no clash (11:17 trial, 27 Dec)');
+ok(!sameName('Canvas Stapling Gun', 'Canvas Stapling Gun Pro Series'), 'model words added in a reworded name still clash');
+ok(!sameName('Air Fryer Basket Large', 'Air Fryer Basket Large Dual Zone Digital Window Black'), 'more than 4 added words still clash');
+ok(!sameName('Roller Foam Tray Kit', 'Roller Foam Tray Kit X200'), 'an added code with digits still clashes');
+ok(!sameName('Roller Foam Tray', 'Roller Sponge Tray Print Kit'), 'a missing word still clashes');
 ok(headlineOf({ gtin: 'x', offers: [{ shopId: 'ebay:a', name: 'Only eBay Knows It', from: 'ebay' }] }) === 'Only eBay Knows It', 'with no shop offer the eBay title still names the group rather than nothing');
 
 // (d) the whole run against a small database

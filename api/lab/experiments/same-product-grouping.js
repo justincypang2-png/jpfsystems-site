@@ -164,7 +164,27 @@ export const headlineOf = g => (g.offers.find(o => o.from !== 'ebay') || g.offer
 // stay flagged for a human, as the stapling-gun test has required since 27 Dec.
 const nameKey = n => String(n || '').toLowerCase().replace(/[^a-z0-9.]+/g, ' ').replace(/(^| )\.+|\.+( |$)/g, ' ').trim();
 const SIZE_WORD = /^(\d+(\.\d+)?(ml|cl|l|ltr|litre|g|kg|mg|oz|lb|cm|mm|m|pk|pack|x|pcs|w)?|ml|cl|l|g|kg|oz|pack|pk|pcs|x)$/;
+// Reworded names (added 27 Dec, 11:35 R&D run). The 11:17 trial on 27 Dec ("nappies", probe "varnishing kit") flagged
+// "Roller, Foam and Tray Kit" (PermaJet) vs "Roller (6"), Foams & Tray Print Varnishing Kit" (Online Paper) as a misfiling,
+// yet every word of the first is in the second (Foam/Foams, and "and" is filler); the extras only say what the kit is
+// for and its size. So: when every word of the shorter name (at least 3 real words) appears in the longer one, ignoring
+// plurals and filler words, and the longer adds at most 4 words that are each a size or a plain word that isn't a
+// model marker (Pro, Ultra, Series, Max...), it is the same product described more fully. Any extra word with digits
+// that isn't a size, or any model marker, keeps the flag: "71 Series" and "Extreme Pro" still go to a human.
+const FILLER = new Set(['and', 'with', 'the', 'for', 'of', 'a', 'an', 'in', 'to', 'by']);
+const MODEL_WORD = new Set(['pro', 'plus', 'max', 'mini', 'lite', 'ultra', 'extreme', 'series', 'gen', 'generation', 'edition',
+  'xl', 'xxl', 'se', 'air', 'deluxe', 'premium', 'elite', 'mk', 'mark', 'version', 'v', 'model', 'type', 'evo', 'turbo', 'neo', 'prime']);
+const stem = w => (w.length > 3 && w.endsWith('s') && !/(ss|ies|us)$/.test(w) ? w.slice(0, -1) : w); // "series" stays itself so it still reads as a model word
+const wordsOf = k => k.split(' ').filter(w => w && !FILLER.has(w)).map(stem);
+const sameWords = (x, y) => { const wx = wordsOf(x), wy = wordsOf(y);
+  const [s, l] = wx.length <= wy.length ? [wx, wy] : [wy, wx];
+  if (s.length < 3) return false;
+  const ls = new Set(l), ss = new Set(s);
+  if (!s.every(w => ls.has(w))) return false;
+  const extra = l.filter(w => !ss.has(w));
+  return extra.length <= 4 && extra.every(w => SIZE_WORD.test(w) || (/^[a-z]{3,}$/.test(w) && !MODEL_WORD.has(w))); };
 export const sameName = (a, b) => { const x = nameKey(a), y = nameKey(b); if (x === y) return true;
+  if (sameWords(x, y)) return true;
   const [s, l] = x.length <= y.length ? [x, y] : [y, x];
   if (s.split(' ').length < 3) return false;
   const i = (' ' + l + ' ').indexOf(' ' + s + ' '); if (i < 0) return false;
