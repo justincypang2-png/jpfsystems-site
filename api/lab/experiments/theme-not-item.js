@@ -63,6 +63,12 @@
 // - a theme word straight before a pet-gear word describes the gear: "Digby & Fox Cushion Web Lead" is a dog lead.
 // - cuddly comforters are soft toys: "Cuddly Elephant Blanket 32cm" and "Jellycat Smudge Elephant Blanket" for "elephant".
 // The probe list doubles to 48 words and rotates by day too, so each word comes round every other day with new ones between.
+// Improved 27 Dec (19:36 R&D run): the 19:17 "penguin" probe left out "Original Penguin Blocked Performance Tennis T-Shirt"
+// (£33.00). There the searched word is the maker's name, not a picture printed on the shirt, and a check of NoLag Direct's
+// tracked brands found the same for "fox" (5 Fox Head tees from the brand Fox, which has 688 products), "unicorn" (Unicorn dart
+// shirts; Unicorn is a darts brand with 249) and "horse" (a Just Horse Riders gift card). When the shop's own brand field
+// contains a searched word, the name now stays. IzzyBee's "Fox Socks-Kids" and "Make a Shark Keyring Kit" are still left out,
+// because IzzyBee's brand doesn't contain those words.
 // Publishing plan (only if JP approves in HQ): the same rule joins the live NoLag Direct filter (otherThing in own-engine.js).
 import own from './own-engine.js';
 
@@ -86,10 +92,13 @@ const esc = s => s.replace(/[.*+?^${}()|[\]\\]/g, '\\$&');
 const stem = w => w.replace(/-/g, '').replace(/(?:es|s)$/, '');
 
 // Pure, so the rule can be tested on its own. Returns the theme word ("shirt") when the name is merchandise, otherwise null.
-export function themeOf(name, words) {
+export function themeOf(name, words, brand) {
   const n = String(name || '').toLowerCase();
   const key = (words || []).map(w => String(w).toLowerCase()).filter(w => w.length > 1 && !/^(for|the|and|with)$/.test(w));
   if (!key.length || key.every(w => FOR_WHOM.test(w))) return null;
+  // The searched word is the maker's own name ("Original Penguin", "Fox", "Unicorn" darts): the product is that brand's, not merchandise.
+  const b = String(brand || '').toLowerCase();
+  if (b && key.some(w => b.split(/[^\p{L}\p{N}]+/u).some(x => x && stem(x) === stem(w)))) return null;
   // Occasion-only searches ("christmas", "birthday", "secret santa gift") keep everything; at least one occasion word is needed,
   // and "mothers"/"day"/"gift" alone are not enough to count, so "day bag" or "gift wrap" are judged normally.
   if (key.some(w => /^(christmas|xmas|birthday|easter|halloween|valentines?|valentine's|wedding|anniversary|diwali|eid|hanukkah|chanukah|thanksgiving|santa)$/.test(w))
@@ -131,9 +140,26 @@ async function check(env, q) {
   if (!res.ok) return { res };
   const words = wordsOf(q);
   const items = res.items || [];
-  const flagged = items.map(i => ({ name: i.name, shop: i.shop, total: i.total, theme: themeOf(i.name, words) })).filter(i => i.theme);
-  const kept = items.filter(i => !themeOf(i.name, words));
-  return { res, items, flagged, kept, topChanges: !!(items[0] && themeOf(items[0].name, words)) };
+  const brands = await brandsOf(env, items.filter(i => themeOf(i.name, words)));
+  const th = i => themeOf(i.name, words, brands.get(i.url));
+  const flagged = items.map(i => ({ name: i.name, shop: i.shop, total: i.total, theme: th(i) })).filter(i => i.theme);
+  const kept = items.filter(i => !th(i));
+  return { res, items, flagged, kept, topChanges: !!(items[0] && th(items[0])) };
+}
+
+// Reads the shop's brand for the few names the rule would leave out (one small read, by shop index, only when something is flagged).
+// A failed read keeps the old behaviour (no brand), so it can never break a trial.
+export async function brandsOf(env, list) {
+  const out = new Map();
+  const ok = list.filter(i => i.url && i.shopId).slice(0, 50);
+  if (!ok.length || !env || !env.DB) return out;
+  try {
+    const shops = [...new Set(ok.map(i => i.shopId))], urls = ok.map(i => i.url);
+    const r = await env.DB.prepare(`SELECT url, brand FROM tracked_products WHERE shop IN (${shops.map(() => '?').join(',')}) AND url IN (${urls.map(() => '?').join(',')})`)
+      .bind(...shops, ...urls).all();
+    for (const row of r.results || []) if (row.brand) out.set(row.url, row.brand);
+  } catch { /* keep going without brands */ }
+  return out;
 }
 
 export default {

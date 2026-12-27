@@ -1,6 +1,6 @@
 // Tests for the Sandbox's "theme, not the item" rule (a shirt or mug with the searched word on it is not the thing).
 import { DatabaseSync } from 'node:sqlite'; import { readFileSync } from 'node:fs';
-import exp, { themeOf, PROBES, probeFor } from '../../lab/experiments/theme-not-item.js';
+import exp, { themeOf, PROBES, probeFor, brandsOf } from '../../lab/experiments/theme-not-item.js';
 import { EXPERIMENTS } from '../../lab/experiments/index.js';
 let pass = 0, fail = 0; const ok = (c, m) => { if (c) { pass++; console.log('ok   ' + m); } else { fail++; console.log('FAIL ' + m); } };
 
@@ -58,6 +58,20 @@ const same = await exp.run({ env: { DB: D1 }, q: 'watch', probe: 'watch' });
 ok(same.summary.probe === null && !/Probe/.test(same.verdict), 'no probe when it is the same search as the trial');
 const off = await exp.run({ env: { DB: D1 }, q: 'watch', probe: '' });
 ok(off.summary.flagged === 1 && off.summary.probe === null, 'the main result is unchanged without a probe');
+// 27 Dec (19:36 R&D run): the searched word as the maker's name, from the 19:17 "penguin" probe and the tracked brands.
+ok(themeOf('Original Penguin Blocked Performance Tennis T-Shirt - Blue Grotto', ['penguin'], 'Original Penguin') === null, 'an Original Penguin T-shirt is the brand, not a penguin print');
+ok(themeOf('Fox Head Heavyweight SS Tee', ['fox'], 'Fox') === null, 'a Fox brand tee stays for "fox"');
+ok(themeOf('Unicorn Callan Rydz 2025 Dart Shirt', ['unicorn'], 'Unicorn') === null, 'a Unicorn darts shirt stays for "unicorn"');
+ok(themeOf('Fox Socks-Kids (Age 2-6)', ['fox'], 'IzzyBee') === 'socks', 'fox socks from another brand are still left out');
+ok(themeOf('Original Penguin Blocked Performance Tennis T-Shirt - Blue Grotto', ['penguin']) === 't-shirt', 'without a brand the old rule applies');
+ok(themeOf('Bee Happy Mug', ['bee'], 'Beehive Gifts') === 'mug', 'a brand only containing the word inside a longer word does not count');
+{ add('ws:3', 'Club Watch Poster', 5); db.prepare("UPDATE tracked_products SET brand = 'Watch Club' WHERE id = 'ws:3'").run();
+  const m = await brandsOf({ DB: D1 }, [{ url: 'https://ws.test/p/ws:3', shopId: 'ws' }, { url: 'https://ws.test/p/ws:2', shopId: 'ws' }]);
+  ok(m.get('https://ws.test/p/ws:3') === 'Watch Club' && !m.has('https://ws.test/p/ws:2'), 'brands are read from the tracked products');
+  const r3 = await exp.run({ env: { DB: D1 }, q: 'watch', probe: '' });
+  ok(r3.summary.checked === 3 && r3.summary.flagged === 1 && !/Club Watch/.test(r3.summary.flaggedNames), 'a run keeps the poster whose brand is the searched word — ' + JSON.stringify(r3.summary));
+  const bad = await brandsOf({ DB: { prepare() { throw new Error('down'); } } }, [{ url: 'x', shopId: 'ws' }]);
+  ok(bad.size === 0, 'a failed brand read is ignored'); }
 ok(PROBES.length >= 6 && PROBES.every(x => typeof x === 'string' && x), 'there is a list of probe searches');
 // 18 Dec (00:35 R&D run): wrong catches found by running the rule over real names for 11 new probe words.
 ok(themeOf('Golf Tee and Ball Holder with Carabiner Hook Holder Clasp in Yellow', ['golf']) === null, 'a golf tee is golf kit, not a T-shirt');
