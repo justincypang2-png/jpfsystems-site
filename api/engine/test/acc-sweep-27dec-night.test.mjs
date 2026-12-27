@@ -27,6 +27,7 @@ feed('InkLab E2991XL printer ink refill Compatible', 12.59);
 feed('Canon PGI-35BK Black Printer Ink Cartridge', 14.54);
 feed('Russell Hobbs Quiet Boil Kettles 1.7L Black', 32.99);
 feed('Deluxe Pirate Fancy Dress Costume Adult', 19.99);
+feed("groov-e GVBT595BE Kidz Bluetooth Wireless Children's Headphones", 24.99);
 const env = { EBAY_CLIENT_ID: 'id', EBAY_CLIENT_SECRET: 'secret', DB: { prepare(sql) { let a = []; const st = (() => { try { return db.prepare(sql); } catch { return null; } })(); return { bind(...x) { a = x; return this; }, async all() { if (!st) throw new Error('no table'); return { results: st.all(...a) }; }, async first() { return null; }, async run() { return {}; } }; } } };
 const s = async q => (await (await worker.fetch(new Request('https://api.test/search?q=' + encodeURIComponent(q) + '&area=SE15 4AB'), env)).json()).products || [];
 
@@ -39,5 +40,8 @@ ok(ke.length === 1 && /Kettles/.test(ke[0].name), 'porter still finds the plural
 
 const fan = await s('desk fan');
 ok(fan.length === 0, '"fan" no longer swallows "Fancy Dress" (got ' + fan.map(x => x.name).join('; ') + ')');
+
+const kh = await s('kids headphones');
+ok(kh.length === 1 && /Kidz/.test(kh[0].name), '"kids headphones" still finds the groov-e Kidz children\'s headphones via the kidz/children synonyms (got ' + kh.map(x => x.name).join('; ') + ')');
 
 console.log(`${pass} passed, ${fail} failed`);

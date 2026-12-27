@@ -118,7 +118,10 @@ const app = {
       const words = q.split(/\s+/).filter(w => w.length > 1).slice(0, 6);
       if (!words.length) return out({ products: [] });
       // Shops write "PlayStation 5" where people type "ps5", so each word also matches what shops call it.
-      const SYN = { ps5: ['playstation 5'], ps4: ['playstation 4'], airpod: ['airpods'], telly: ['tv', 'television'], tv: ['television'], tele: ['tv'], hoover: ['vacuum'], nappies: ['nappy'], nappy: ['nappies'], phone: ['smartphone', 'mobile'], mobile: ['phone'], headphones: ['earphones', 'earbuds'], earbuds: ['earphones', 'headphones'], laptop: ['notebook', 'macbook', 'chromebook'], hairdryer: ['hair dryer'], straighteners: ['straightener'], fridge: ['refrigerator'], specs: ['glasses'], charger: ['adapter', 'plug'] };
+      const SYN = { ps5: ['playstation 5'], ps4: ['playstation 4'], airpod: ['airpods'], telly: ['tv', 'television'], tv: ['television'], tele: ['tv'], hoover: ['vacuum'], nappies: ['nappy'], nappy: ['nappies'], phone: ['smartphone', 'mobile'], mobile: ['phone'], headphones: ['earphones', 'earbuds'], earbuds: ['earphones', 'headphones'], laptop: ['notebook', 'macbook', 'chromebook'], hairdryer: ['hair dryer'], straighteners: ['straightener'], fridge: ['refrigerator'], specs: ['glasses'], charger: ['adapter', 'plug'],
+        // kids → kidz/children: the 27 Dec whole-words check found 4 real groov-e children's headphones ("Kidz DJ-Style…",
+        // "Kidz Bluetooth … Children's Headphones") that only ever matched "kids" through a quirk of the old prefix star.
+        kids: ['kidz', 'children'] };
       // Whole words only, no prefix star: pfts stems with porter, so "kettle" already finds "kettles" without it,
       // while the star let a word swallow a longer, different word — the 17:55 live sweep on 27 Dec showed "printer ink"
       // listing whole inkjet printers (Epson C11CK77401BM £572.83, Canon PIXMA PRO-200s £512.51) because "ink"* matched
