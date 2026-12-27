@@ -134,5 +134,8 @@ ok(r.summary.ebayCalls === 1 && r.summary.ebayOffers === 1 && r.items.some(o => 
 r = await exp.run({ env, q: '', probe: '' });
 ok(!r.ok, 'an empty search fails cleanly like the own engine');
 ok(PROBES.length >= 4 && probeOrder(7).length === 3 && probeOrder(7).every(p => PROBES.includes(p)), 'there are probe searches, three tried per hour');
+// 27 Dec: the first import with barcodes (03:54) made tracked+feed pairs real (SanDisk cards at Online Paper, tracked,
+// and IT-Supplies (UK), feed — e.g. Extreme Pro 32GB £26.40 vs £41.21). The probes must exercise that feed leg.
+ok(PROBES.filter(p => p.startsWith('sandisk')).length === 2, 'two probes cover the tracked+feed SanDisk pairs — ' + PROBES.join(', '));
 ok(EXPERIMENTS['same-product-grouping'] === exp, 'the lab lists the experiment');
 console.log(`${pass} passed, ${fail} failed`); if (fail) process.exit(1);

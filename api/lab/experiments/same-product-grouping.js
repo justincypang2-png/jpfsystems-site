@@ -125,7 +125,14 @@ export function buildGroups(items, keyed, extras) {
 // (its top 15 NoLag Direct results missed the paired Canons), while the biggest real gaps are two imagePROGRAF printers, the
 // PRO-1100 (£1,083.95 at Online Paper, £879.98 at PermaJet) and the PRO-310 (£694.99 / £559.99), the only 4 in-stock rows
 // with that word. The other probes only ever showed £1.00 gaps (same price, different delivery), which undersold the idea.
-export const PROBES = ['imageprograf', 'canvas stapling gun', 'anti-dust spray', 'swatchbook', 'varnishing kit', 'scanner cover'];
+// "sandisk extreme pro" and "sandisk ultra" added 27 Dec (04:50 sprint run): the first full Awin import that stored barcodes
+// (03:54 that morning) created the first real tracked+feed pairs — a 27 Dec read found 10 SanDisk cards and drives at
+// Online Paper (tracked, with GS1-valid UPCs) also in the IT-Supplies (UK) feed under the same barcode, e.g. the Extreme Pro
+// 32GB MicroSDHC at £26.40 tracked vs £41.21 in the feed (£14.81 apart) and the Ultra 64GB drive £14.69 vs £19.97. The old
+// probes could only ever show tracked+tracked groups (both shops PermaJet/Online Paper, mostly £1.00 apart), so trials never
+// exercised the feed leg; these two do, with honest gaps. They replace "canvas stapling gun" and "scanner cover", the two
+// that had shown the least (same-price £1.00-delivery gaps only).
+export const PROBES = ['sandisk extreme pro', 'imageprograf', 'sandisk ultra', 'anti-dust spray', 'swatchbook', 'varnishing kit'];
 export const probeOrder = hour => [0, 1, 2].map(i => PROBES[(hour + i) % PROBES.length]);
 
 const groupLine = g => { const b = g.offers[0], w = g.offers[g.offers.length - 1];
