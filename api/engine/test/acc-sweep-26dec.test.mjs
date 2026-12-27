@@ -2,6 +2,7 @@
 // (never removed): three leather belts led the 22:17 "jeans" results, keyboard stickers and LCD screen adhesive strips
 // passed for a laptop (12:17), a heat-sink back plate pad for an iphone (14:17) and a milk-hose cleaning brush for a
 // coffee machine (17:17). A belt sander stays a real sander. eBay's API is mocked; no network.
+// 27 Dec: "Battery Charge Tool DC2017 Activation …" led the 00:17 "watch" trial, so "activation" marks a repair tool too.
 import { DatabaseSync } from 'node:sqlite';
 const { default: worker } = await import('../../worker.js');
 let pass = 0, fail = 0;
@@ -18,6 +19,8 @@ const answers = {
   'coffee machine': [item('3PCS Silicone Milk Hose Cleaning Brush Tube For Siemens EQ6 Coffee Machine Set', 6.83, 8),
     item('De\u2019Longhi Magnifica S Bean to Cup Coffee Machine', 299, 9)],
   'sander': [item('Makita 9911 Belt Sander 650W 240V', 119, 10)],
+  'watch': [item('Battery Charge Tool DC2017 Activation For iPhone 6 to 13 Watch 1 to 6 Android', 29, 11),
+    item('Casio F-91W Classic Digital Watch Black', 12.99, 12)],
 };
 globalThis.fetch = async (u) => {
   const s = String(u);
@@ -48,4 +51,9 @@ ok(c[1] && /Milk Hose/.test(c[1].name) && c[1].accessory, 'the milk-hose cleanin
 
 const m = (await s('sander')).filter(p => p.shop === 'eBay');
 ok(m.length === 1 && !m[0].accessory, 'a belt sander is a real sander, not a clothing accessory');
+
+const w = (await s('watch')).filter(p => p.shop === 'eBay');
+ok(w.length === 2, 'nothing is removed: both "watch" results stay (got ' + w.length + ')');
+ok(w[0] && /Casio F-91W/.test(w[0].name) && !w[0].accessory, 'the real watch comes first');
+ok(w[1] && /Battery Charge Tool/.test(w[1].name) && w[1].accessory, 'the battery activation tool moves below it (00:17 trial, 27 Dec)');
 console.log(`${pass} passed, ${fail} failed`);
