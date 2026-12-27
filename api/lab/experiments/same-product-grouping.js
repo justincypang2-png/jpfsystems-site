@@ -16,7 +16,11 @@
 // Products sold in several sizes or colours are not grouped: the tracker saves the product's cheapest option, and its
 // JSON-LD barcode may belong to a different option than the saved price (same caution as price-history-badges, 14 Dec).
 // Feed rows (products) join groups the same way: the importer stores each feed's barcode since 26 Dec (sprint item 3), so
-// rows sharing a result's barcode are read through the partial index idx_products_barcode and shown as offers too. Their
+// rows sharing a result's barcode are read through the partial index idx_products_barcode and shown as offers too. Since
+// 27 Dec (06:50 sprint run) feed rows matching the search itself also SEED groups: every everyday trial through 06:17 that
+// day showed withBarcode 0 (groups could only start from a NoLag Direct result, and tracked pages rarely publish barcodes),
+// while the feeds index held 24,886 barcode rows (27 Dec read of products) that could never start one. The same FTS index
+// the live /search uses (pfts) finds the query's feed rows; only GS1-valid barcodes seed, by barcode only, as everywhere. Their
 // delivery charge is the feed's own text, worked out per item by feeOf, and their arrival only a "probably" from the feed's
 // speed word — never a promised date, because a feed is the shop's claim, not a checked cut-off.
 // eBay rows join by barcode too (26 Dec, item 1's third leg): the Browse API's gtin search — the official API, the same
@@ -79,6 +83,13 @@ export function ebayGroupOffer(it) {
     url: o.url, vatAdded: false };
 }
 
+// The search as an FTS5 match over the feeds index (pfts): the live engine's word-cleaning, without its synonym list —
+// feed rows only seed groups, so a missed synonym costs nothing shown, while a copy of the live list here would drift.
+export const ftsMatch = q => {
+  const words = String(q || '').toLowerCase().replace(/[^a-z0-9 ]+/g, ' ').trim().split(/\s+/).filter(w => w.length > 1).slice(0, 6);
+  return words.length ? words.map(w => `"${w}"*`).join(' AND ') : null;
+};
+
 // The raw forms a feed may have saved for a 14-digit key: barcodes are stored as the feed wrote them (8/12/13/14 digits),
 // so "05055150290073" must also match rows saved as "5055150290073". Only lengths whose missing lead is all zeros qualify.
 export const rawForms = key => [8, 12, 13, 14].filter(L => /^0*$/.test(key.slice(0, 14 - L))).map(L => key.slice(14 - L));
@@ -139,7 +150,8 @@ export const probeOrder = hour => [0, 1, 2].map(i => PROBES[(hour + i) % PROBES.
 // listing while a shop offer exists: eBay titles are seller-written. The first full three-leg group (06:17 trial, 27 Dec,
 // probe "sandisk extreme pro") was headlined "Genuine SanDisk Ultra 32GB microSDHC…" by its cheapest offer, an eBay
 // listing filed under GTIN 619659155414 — the barcode Online Paper (tracked) and the IT-Supplies feed both sell as the
-// EXTREME PRO 32GB. Every shown group holds at least one search-result offer, so a shop name always exists.
+// EXTREME PRO 32GB. Every shown group starts from a tracked result or a feed seed — both shop sources — so a shop name
+// exists unless eBay alone remains after dedup, and then the fallback below still names the group rather than nothing.
 export const headlineOf = g => (g.offers.find(o => o.from !== 'ebay') || g.offers[0]).name;
 // Every distinct name the group's offers use, headline first. More than one means the sources disagree about what this
 // barcode is (that same 06:17 group: "EXTREME PRO" at the shops, "Ultra" on eBay — one of them filed it wrong), which a
@@ -155,13 +167,15 @@ async function groupedSearch(env, q, now, ebayCap = 0) {
   // "0 offers" means eBay found nothing or the all-in filters dropped everything (the 20:17 trial on 26 Dec couldn't tell).
   const res = await own.run({ env, q });
   if (!res.ok || !Array.isArray(res.items)) return { res, grouped: null, ebay };
-  const items = res.items.slice(0, 15);
-  if (!items.length) return { res, grouped: { withBarcode: 0, groups: 0, shown: [] }, ebay };
+  const items = res.items.slice(0, 15); // may be empty: feed seeds below can still group without a tracked result
   // The results' saved barcodes: one read by shop (indexed) and link, as price-history-badges does.
-  const shops = [...new Set(items.map(i => i.shopId))], urls = items.map(i => i.url);
-  const rows = (await env.DB.prepare('SELECT shop, url, gtin, variants FROM tracked_products WHERE shop IN (SELECT value FROM json_each(?)) AND url IN (SELECT value FROM json_each(?))')
-    .bind(JSON.stringify(shops), JSON.stringify(urls)).all()).results || [];
-  const keyed = new Map(rows.map(r => [r.shop + '|' + r.url, r]));
+  let keyed = new Map();
+  if (items.length) {
+    const shops = [...new Set(items.map(i => i.shopId))], urls = items.map(i => i.url);
+    const rows = (await env.DB.prepare('SELECT shop, url, gtin, variants FROM tracked_products WHERE shop IN (SELECT value FROM json_each(?)) AND url IN (SELECT value FROM json_each(?))')
+      .bind(JSON.stringify(shops), JSON.stringify(urls)).all()).results || [];
+    keyed = new Map(rows.map(r => [r.shop + '|' + r.url, r]));
+  }
   // Other in-stock rows sharing those barcodes, from any shop the tracker read in the last 14 days. The "gtin != ''" term
   // lets the partial index idx_tracked_gtin (schema.sql, 26 Dec) answer this from its ~2,000 barcode rows instead of a scan
   // of all ~190,000 (measured 26 Dec: the unindexed read cost ~195,000 rows, too many for an hourly trial).
@@ -169,9 +183,28 @@ async function groupedSearch(env, q, now, ebayCap = 0) {
   // read below does). Before, it fetched every barcode row with LIMIT 2000 and filtered in code; there were already 1,776
   // in-stock barcode rows that morning, so once the tracker saved a few hundred more, real matches past row 2,000 would have
   // been dropped silently and the trial would have said "no other shop sells this" when one did.
-  const keys = [...new Set(items.map(i => { const t = keyed.get(i.shopId + '|' + i.url);
+  const trackedKeys = [...new Set(items.map(i => { const t = keyed.get(i.shopId + '|' + i.url);
     return t && (Number(t.variants) || 1) <= 1 ? gtinKey(t.gtin) : null; }).filter(Boolean))];
-  let extras = [];
+  // Feed rows matching the search seed groups too (27 Dec, see the header): the pfts FTS index finds the query's feed
+  // rows the way the live /search does, and those with a GS1-valid barcode become offers AND group keys, so an everyday
+  // search can group even when no tracked page published a barcode. Only barcodes ever group; a seed alone shows nothing
+  // (buildGroups hides one-offer groups), so a wrongly-matched feed row costs nothing a shopper sees.
+  let extras = [], feedSeeds = 0;
+  const feedKeys = [];
+  const match = ftsMatch(q);
+  if (match) {
+    const fseeds = (await env.DB.prepare(`SELECT p.shop, p.name, p.price, p.url, p.barcode, p.dfee, p.speed
+        FROM pfts JOIN products p ON p.rid = pfts.rowid
+        WHERE pfts MATCH ? AND p.barcode != '' AND COALESCE(p.stock, '') != 'out'
+        ORDER BY bm25(pfts, 10.0, 4.0, 1.0) LIMIT 12`).bind(match).all()).results || [];
+    for (const r of fseeds) {
+      const key = gtinKey(r.barcode), offer = key ? feedOfferOf(r) : null;
+      if (offer) { extras.push({ key, offer, from: 'feed' }); if (!feedKeys.includes(key)) feedKeys.push(key); feedSeeds++; }
+    }
+  }
+  // Tracked results' barcodes first, then the feed seeds': the eBay cap below asks for the first few keys, and a barcode
+  // a tracked shop published is the surer centre of a group than a feed row's.
+  const keys = [...new Set([...trackedKeys, ...feedKeys])];
   if (keys.length) {
     const seen = new Date(Date.now() - 14 * 864e5).toISOString();
     const cand = (await env.DB.prepare(`SELECT t.shop, t.name, t.price, t.url, t.gtin, t.variants, s.name AS shop_name, s.delivery, s.cutoff, s.fee
@@ -179,8 +212,8 @@ async function groupedSearch(env, q, now, ebayCap = 0) {
         WHERE t.gtin != '' AND t.gtin IN (SELECT value FROM json_each(?)) AND t.stock = 'in' AND t.last_seen >= ? AND COALESCE(s.hidden, 0) = 0 LIMIT 500`)
       .bind(JSON.stringify(keys.flatMap(rawForms)), seen).all()).results || [];
     const want = new Set(keys);
-    extras = cand.filter(r => (Number(r.variants) || 1) <= 1).map(r => ({ key: gtinKey(r.gtin), offer: offerOf(r, now) }))
-      .filter(e => e.key && want.has(e.key) && e.offer);
+    extras.push(...cand.filter(r => (Number(r.variants) || 1) <= 1).map(r => ({ key: gtinKey(r.gtin), offer: offerOf(r, now) }))
+      .filter(e => e.key && want.has(e.key) && e.offer));
     // Feed rows sharing those barcodes join too (importer stores them since 26 Dec). The IN list holds each key's possible
     // raw forms, so the partial index idx_products_barcode answers this from barcode rows alone, never a 180,000-row scan.
     const frows = (await env.DB.prepare(`SELECT shop, name, price, url, barcode, dfee, speed FROM products
@@ -203,7 +236,7 @@ async function groupedSearch(env, q, now, ebayCap = 0) {
       }
     }
   }
-  return { res, grouped: buildGroups(items, keyed, extras), ebay };
+  return { res, grouped: { ...buildGroups(items, keyed, extras), feedSeeds }, ebay };
 }
 
 export default {
@@ -235,11 +268,11 @@ export default {
     const items = g.shown.flatMap(x => x.offers.map(o => ({ ...o, gtin: x.gtin })));
     const main = g.shown.length
       ? `${g.shown.length} of the results are the same product at several shops; a shopper comparing them saves up to £${g.shown[0].saving.toFixed(2)}. Best: ${groupLine(g.shown[0])}.`
-      : g.withBarcode
-        ? `${g.withBarcode} of ${m.res.items?.length || 0} results carry a valid barcode, but no other tracked shop sells those exact products right now, so nothing groups.`
+      : g.withBarcode || g.feedSeeds
+        ? `${g.withBarcode + (g.feedSeeds || 0)} of the search's products carry a valid barcode (${g.withBarcode} tracked, ${g.feedSeeds || 0} from feeds), but no other shop sells those exact products right now, so nothing groups.`
         : `None of the results carries a valid barcode yet (most shops' pages don't publish one, and seller codes like "CLE5026" don't count), so nothing can be grouped honestly.`;
     return { ok: true, items,
-      summary: { found: m.res.items?.length || 0, withBarcode: g.withBarcode, groups: g.shown.length,
+      summary: { found: m.res.items?.length || 0, withBarcode: g.withBarcode, feedSeeds: g.feedSeeds || 0, groups: g.shown.length,
         biggestSaving: g.shown.length ? g.shown[0].saving : null, ebayCalls, ebayFound, ebayOffers,
         probe: p ? p.q : null, probeGroups: p ? p.shown.length : 0, probeBest: p && p.shown.length ? cleanText(groupLine(p.shown[0]), 300) : '', probeSkipped: skipped.join(', '),
         nameClash: names.length > 1 ? cleanText(names.join(' / '), 240) : '' },

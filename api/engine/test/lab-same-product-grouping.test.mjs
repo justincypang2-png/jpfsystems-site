@@ -2,7 +2,7 @@
 // only, never by name. Evidence for the rules: the 26 Dec read of tracked_products (1,776 in-stock rows with a barcode;
 // the Canon PIXMA PRO-200S at £367.99/onlinepaper and £459.95/permajet; seller codes like "CLE5026" saved as barcodes).
 import { DatabaseSync } from 'node:sqlite'; import { readFileSync } from 'node:fs';
-import exp, { gtinKey, offerOf, feedOfferOf, ebayGroupOffer, rawForms, buildGroups, PROBES, probeOrder, headlineOf, groupNames } from '../../lab/experiments/same-product-grouping.js';
+import exp, { gtinKey, offerOf, feedOfferOf, ebayGroupOffer, rawForms, buildGroups, PROBES, probeOrder, headlineOf, groupNames, ftsMatch } from '../../lab/experiments/same-product-grouping.js';
 import { EXPERIMENTS } from '../../lab/experiments/index.js';
 let pass = 0, fail = 0; const ok = (c, m) => { if (c) { pass++; console.log('ok   ' + m); } else { fail++; console.log('FAIL ' + m); } };
 
@@ -145,6 +145,27 @@ ok(String(askedHeaders[0]['X-EBAY-C-ENDUSERCTX'] || '').includes('country%3DGB')
 ok(r.summary.ebayFound === 2, 'the trial counts the raw listings eBay returned, so "0 offers" can be told apart from "0 found" — ' + JSON.stringify(r.summary));
 ok(r.summary.ebayCalls === 1 && r.summary.ebayOffers === 1 && r.items.some(o => o.shop === 'eBay (artsuppliesuk)' && o.total === 45.99),
   'the new GB listing joins the group all-in; the used one never does — ' + JSON.stringify(r.summary));
+// (e) feed rows matching the search seed groups themselves (27 Dec, 06:50 sprint run): every everyday trial through
+// 06:17 that day showed withBarcode 0, because groups could only start from a tracked result while the feeds index held
+// 24,886 barcode rows. Two feed shops sharing an EAN must now group on a search no tracked shop answers.
+ok(ftsMatch('Air  Fryer, 5L!') === '"air"* AND "fryer"* AND "5l"*', 'the search becomes a prefix FTS match, cleaned the live engine\'s way — ' + ftsMatch('Air  Fryer, 5L!'));
+ok(ftsMatch('a') === null && ftsMatch('') === null, 'one-letter or empty searches never query the index');
+db.prepare("INSERT INTO products (id, shop, name, price, url, stock, speed, dfee, barcode) VALUES ('f:4', 'Feed Shop A', 'Mega Air Fryer 5L', 49.00, 'https://fa.test/p/1', 'in', 'tomorrow', 'Free delivery', '5055150290073')").run();
+db.prepare("INSERT INTO products (id, shop, name, price, url, stock, speed, dfee, barcode) VALUES ('f:5', 'Feed Shop B', 'Mega Air Fryer 5 Litre', 49.00, 'https://fb.test/p/1', 'in', 'today', '£2.99 delivery', '05055150290073')").run();
+db.prepare("INSERT INTO products (id, shop, name, price, url, stock, speed, dfee, barcode) VALUES ('f:6', 'Feed Shop A', 'Lonely Pizza Oven', 120.00, 'https://fa.test/p/2', 'in', 'tomorrow', 'Free delivery', '4549292240047')").run();
+db.exec("INSERT INTO pfts (rowid, name, brand, cat) SELECT rid, name, '', '' FROM products");
+r = await exp.run({ env, q: 'air fryer', probe: '', now: monday });
+ok(r.ok && r.summary.groups === 1 && r.summary.withBarcode === 0 && r.summary.feedSeeds === 2,
+  'two feed shops sharing an EAN (13- and 14-digit written forms) group on a search no tracked shop answers — ' + JSON.stringify(r.summary));
+ok(r.items.length === 2 && r.items[0].shop === 'Feed Shop A' && r.items[0].total === 49 && r.items[1].total === 51.99,
+  'the group lists both feed shops all-in, cheapest first — ' + JSON.stringify(r.items.map(o => [o.shop, o.total])));
+ok(/same product at several shops/.test(r.verdict), 'the verdict reads the same as a tracked group\'s');
+r = await exp.run({ env, q: 'pizza oven', probe: '', now: monday });
+ok(r.ok && r.summary.groups === 0 && r.summary.feedSeeds === 1 && /1 of the search's products carry a valid barcode \(0 tracked, 1 from feeds\)/.test(r.verdict),
+  'a lone feed seed shows nothing but the verdict counts it honestly — ' + r.verdict);
+r = await exp.run({ env, q: 'stapling gun', probe: '', now: monday });
+ok(r.summary.groups === 1 && r.items.filter(o => o.shop === 'Crafty Feeds').length === 1,
+  'a feed row that is both a seed and a barcode match appears once, never doubled — ' + r.items.map(o => o.shop).join(', '));
 r = await exp.run({ env, q: '', probe: '' });
 ok(!r.ok, 'an empty search fails cleanly like the own engine');
 ok(PROBES.length >= 4 && probeOrder(7).length === 3 && probeOrder(7).every(p => PROBES.includes(p)), 'there are probe searches, three tried per hour');
