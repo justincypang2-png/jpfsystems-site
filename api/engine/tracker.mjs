@@ -14,6 +14,7 @@ import { join, dirname } from 'node:path';
 import { fileURLToPath } from 'node:url';
 import { rulesFor, allowed } from '../lab/experiments/shop-permissions.js';
 import { blocked } from './permscan.mjs';
+import { gtinOf } from './direct.mjs';
 
 const env = process.env;
 const HERE = dirname(fileURLToPath(import.meta.url));
@@ -73,8 +74,13 @@ export function shopifyItem(p, base) {
   const buyable = priced.filter(v => v.available !== false);
   const pick = (buyable.length ? buyable : priced).reduce((a, b) => (b.p < a.p ? b : a));
   const was = num(pick.compare_at_price);
+  // 27 Dec 2026: Shopify's public product list carries each variant's barcode, but gtin was hard-coded null, so every
+  // Shopify-read row lost it — the same-product-grouping trials on 27 Dec (08:17 to 12:17) all logged withBarcode: 0 from
+  // tracked rows while the tracker's 11:36 run had read 44,972 products. The picked variant's barcode is stored when it is
+  // a plausible GTIN (8 or 12-14 digits, same gate as the feeds importer); "N/A" and seller codes are not. The grouping
+  // experiment re-checks the GS1 check digit and only groups single-variant rows, so a multi-variant row's barcode is inert.
   return { key: String(p.id || p.handle), name: clean(p.title), brand: clean(p.vendor, 80), category: clean(p.product_type, 80),
-    price: pick.p, was: was && was > pick.p ? was : null, stock: buyable.length ? 'in' : 'out', sku: clean(pick.sku, 60) || null, gtin: null,
+    price: pick.p, was: was && was > pick.p ? was : null, stock: buyable.length ? 'in' : 'out', sku: clean(pick.sku, 60) || null, gtin: gtinOf(pick.barcode) || null,
     url: new URL('/products/' + encodeURIComponent(p.handle), base).toString(), variants: vs.length };
 }
 
@@ -257,7 +263,7 @@ export function spentToday(rows) {
     + (r.method === 'sitemap' ? Math.max(0, (Number(r.found) || 0) - (Number(r.added) || 0) - (Number(r.changed) || 0)) * COST.refresh : 0), 0);
 }
 export async function save(shop, res, now, budget = WRITE_BUDGET) {
-  const have = new Map((await d1(`SELECT id, name, url, price, stock FROM tracked_products WHERE shop = ${lit(shop.id)}`)).map(r => [r.id, r]));
+  const have = new Map((await d1(`SELECT id, name, url, price, stock, gtin FROM tracked_products WHERE shop = ${lit(shop.id)}`)).map(r => [r.id, r]));
   const changes = [], refresh = [], fresh = [], seen = new Set();
   for (const it of res.items) {
     const id = shop.id + ':' + it.key; if (seen.has(id)) continue; seen.add(id); const old = have.get(id);
@@ -268,7 +274,11 @@ export async function save(shop, res, now, budget = WRITE_BUDGET) {
     else if (old.price !== it.price || old.stock !== it.stock) changes.push([
       `UPDATE tracked_products SET ${cols}, last_seen = ${lit(now)}, last_changed = ${lit(now)} WHERE id = ${lit(id)}`,
       `INSERT INTO tracked_prices (pid, ts, price, stock) VALUES (${lit(id)}, ${lit(now)}, ${lit(it.price)}, ${lit(it.stock)})`]);
-    else if (old.name !== it.name || old.url !== it.url || res.method === 'sitemap') refresh.push(`UPDATE tracked_products SET ${cols}, last_seen = ${lit(now)} WHERE id = ${lit(id)}`);
+    // 27 Dec 2026: a newly read barcode also refreshes the row. Before this, a Shopify row whose price and stock never
+    // moved kept gtin NULL for weeks after the barcode fix above, so the grouping experiment stayed at withBarcode: 0 from
+    // tracked rows. Only a read that HAS a barcode the row lacks triggers it (a shop dropping its barcode causes no churn),
+    // and the backfill wave stays inside the daily write budget: changes are queued first, held-back rows follow next runs.
+    else if (old.name !== it.name || old.url !== it.url || (it.gtin && it.gtin !== old.gtin) || res.method === 'sitemap') refresh.push(`UPDATE tracked_products SET ${cols}, last_seen = ${lit(now)} WHERE id = ${lit(id)}`);
   }
   const st = []; let used = 0, skipped = 0;
   let changed = 0;

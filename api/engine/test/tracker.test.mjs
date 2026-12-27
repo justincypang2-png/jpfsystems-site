@@ -23,6 +23,15 @@ ok(it.price === 39.5 && it.was === 49 && it.stock === 'in' && it.name === 'Brass
 ok(T.shopifyItem({ id: 8, title: 'Sold out mug', handle: 'mug', variants: [{ price: '9', available: false }] }, base).stock === 'out', 'Shopify: nothing to buy means out of stock');
 ok(!('img' in it) && !('image' in it) && !('description' in it), 'facts only: no photo or description is kept');
 
+// Barcodes from Shopify lists (27 Dec 2026): gtin was hard-coded null, so the grouping trials that day (08:17 to 12:17)
+// all logged withBarcode: 0 from tracked rows. The picked variant's barcode is kept when it is a plausible GTIN.
+const bc = T.shopifyItem({ id: 9, title: 'SD card', handle: 'sd', variants: [
+  { price: '12.00', available: true, barcode: '5055150290073' }, { price: '19.00', available: true, barcode: '0619659147693' }] }, base);
+ok(bc.gtin === '5055150290073' && bc.price === 12, 'Shopify: the picked (cheapest buyable) variant\'s barcode is stored as gtin');
+ok(T.shopifyItem({ id: 10, title: 'Mug', handle: 'mug2', variants: [{ price: '9', available: true, barcode: 'N/A' }] }, base).gtin === null, 'Shopify: "N/A" in the barcode field is not a barcode');
+ok(T.shopifyItem({ id: 11, title: 'Pen', handle: 'pen', variants: [{ price: '2', available: true, barcode: 'CLE5026' }] }, base).gtin === null, 'Shopify: a seller code in the barcode field is not a barcode');
+ok(T.shopifyItem({ id: 12, title: 'Cap', handle: 'cap', variants: [{ price: '8', available: true }] }, base).gtin === null, 'Shopify: no barcode field means gtin stays null');
+
 // Entity decoding: real tracked_products rows found in the 15 Dec overnight check (01:30) still carried entities shoppers would
 // see verbatim — biketart "Shimano&#174;", buykingston "11&#039;&#039;", lakeland "Pur&eacute;e", tuffspot "&amp;" (encoded twice).
 ok(T.clean('HR-15 wrench for Shimano&#174; rear thru-ax') === 'HR-15 wrench for Shimano® rear thru-ax', 'names: numeric entity &#174; becomes ®');
@@ -183,6 +192,18 @@ n = await T.save({ id: 'tinyshop', name: 'Tiny', site: 'https://tiny.test' }, { 
 ok(n.added === 2 && n.used <= 12 + T.COST.run, 'a small allowance is never overspent');
 tiny.forEach(t => t.price += 1); n = await T.save({ id: 'tinyshop', name: 'Tiny', site: 'https://tiny.test' }, { shop: 'tinyshop', method: 'shopify', status: 'ok', complete: true, items: tiny }, '2026-12-10T03:00:00.000Z', 4);
 ok(n.changed === 1 && n.skipped >= 1, 'changes are limited by the allowance too (they used to be saved without limit)');
+
+// Barcode backfill (27 Dec 2026): a Shopify row saved before the barcode fix has gtin NULL; when the same unchanged item is
+// re-read now carrying a barcode, the row must be refreshed rather than wait weeks for a price move (the grouping trials on
+// 27 Dec, 08:17 to 12:17, all logged withBarcode: 0 from tracked rows). A later read with the same barcode changes nothing.
+const bcShop = { id: 'bcshop', name: 'BC', site: 'https://bc.test' };
+const bcItem = () => T.shopifyItem(prod(3000, 15), 'https://bc.test');
+await T.save(bcShop, { shop: 'bcshop', method: 'shopify', status: 'ok', complete: true, items: [bcItem()] }, '2026-12-26T03:00:00.000Z');
+const withBc = { ...bcItem(), gtin: '5055150290073' };
+await T.save(bcShop, { shop: 'bcshop', method: 'shopify', status: 'ok', complete: true, items: [withBc] }, '2026-12-27T03:00:00.000Z');
+ok(db.prepare("SELECT gtin FROM tracked_products WHERE id = 'bcshop:3000'").get().gtin === '5055150290073', 'a newly read barcode lands on an otherwise unchanged row');
+n = await T.save(bcShop, { shop: 'bcshop', method: 'shopify', status: 'ok', complete: true, items: [{ ...bcItem(), gtin: '5055150290073' }] }, '2026-12-28T03:00:00.000Z');
+ok(n.used === T.COST.run, 'the same barcode again writes nothing');
 
 // ---------- which shops ----------
 const scan = (id, overall, daysOld = 1) => db.prepare('INSERT OR REPLACE INTO lab_cache (k, ts, v) VALUES (?, ?, ?)').run('permscan|' + id, new Date().toISOString(), JSON.stringify({ id, overall, checked: new Date(Date.now() - daysOld * 864e5).toISOString() }));
