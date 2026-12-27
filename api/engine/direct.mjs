@@ -136,18 +136,31 @@ export function feeOf(fee, price) {
 
 // ---------- the product, as NoLag shows it ----------
 // shop: a direct_shops row. Returns null when the item can't be shown (no price, not in pounds, sold out, not on the shop's own site...).
+// A barcode as GS1 writes them (EAN-8, UPC/EAN-13, GTIN-14): digits only, once spaces and hyphens go. Anything else a
+// shop types in that column (a seller code, "N/A") is not a barcode and is left out, so same-product grouping never
+// joins two different products on a made-up key. One definition for every import route (27 Dec 2026: productFrom,
+// localProduct and directProduct each needed it; until then only the Awin path kept barcodes, so the whole products
+// table's 24,886 barcodes came from one shop and nothing could ever group across feeds).
+export const gtinOf = raw => { const bc = String(raw || '').replace(/[\s-]/g, ''); return /^(\d{8}|\d{12,14})$/.test(bc) ? bc : ''; };
+
 export function directProduct(it, shop) {
   const name = String(it.name || '').replace(/\s+/g, ' ').trim().slice(0, 200);
   if (!name || !(it.price > 0) || (it.currency && it.currency !== 'GBP') || it.stock === 'out' || SKIP.test(name) || SKIP.test(it.cat || '')) return null;
   if (!/^https:\/\//.test(it.url || '') || !onSite(it.url, shop.host)) return null;
   const speed = shop.delivery === 'same_day' ? 'today' : shop.delivery === 'next_day' ? 'tomorrow' : 'later';
   const rawId = String(it.id || '').replace(/[^\w.-]+/g, '-').slice(0, 60) || hash(name + it.url);
-  return {
+  const p = {
     id: `direct:${shop.id}:${rawId}`.slice(0, 120), shop: String(shop.name).slice(0, 60), name,
     brand: String(it.brand || '').slice(0, 60), cat: String(it.cat || '').slice(0, 120), price: it.price, was: it.was > it.price ? it.was : null,
     img: /^https:\/\//.test(it.img || '') ? it.img : '', url: it.url, stock: it.stock || null, speed,
     cutoff: cutoffHour(shop.cutoff), arrive: String(shop.delivery_text || '').slice(0, 80), dfee: String(shop.fee || 'Delivery charge shown at checkout').slice(0, 40),
   };
+  // 27 Dec 2026: fromRow and shopifyItems were already reading the shop's barcode column, but it was dropped here, so a
+  // Direct shop's products could never join a same-product group. Set only when present, so rows without one keep the
+  // hash they had and are not all rewritten against the daily write allowance.
+  const bc = gtinOf(it.barcode);
+  if (bc) p.barcode = bc;
+  return p;
 }
 export function hash(s) { let h = 2166136261; for (const c of String(s)) { h ^= c.codePointAt(0); h = Math.imul(h, 16777619); } return (h >>> 0).toString(36); }
 

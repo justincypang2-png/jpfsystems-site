@@ -25,6 +25,14 @@ const shop = { id: 's', name: 'Shop', host: 'shop.co.uk', delivery: 'next_day', 
 const dp = it => D.directProduct({ name: 'Lamp', price: 10, url: 'https://shop.co.uk/p', ...it }, shop);
 ok(dp({ was: 15 }).was === 15 && dp({ was: 5 }).was === null && dp({ was: 10 }).was === null, 'a "was" price shows only when it is higher than the price');
 
+// ---------- barcodes (gtinOf, directProduct) ----------
+// 27 Dec 2026: fromRow read the shop's barcode column but directProduct dropped it, so a Direct shop could never join a
+// same-product group (that morning every barcode in the products table came from the single Awin shop).
+ok(D.gtinOf('5012345678900') === '5012345678900' && D.gtinOf('50123456') === '50123456' && D.gtinOf(' 501-2345 678900 ') === '5012345678900', 'EAN-13, EAN-8 and a spaced/hyphenated barcode are kept, cleaned');
+ok(D.gtinOf('CLE5026') === '' && D.gtinOf('N/A') === '' && D.gtinOf('') === '' && D.gtinOf(null) === '' && D.gtinOf('12345') === '', 'seller codes, "N/A", blanks and wrong-length digits are not barcodes');
+ok(D.fromRow({ title: 'Lamp', price: '10', gtin: '5012345678900' }).barcode === '5012345678900', 'fromRow reads the barcode column (barcode, gtin, ean, upc)');
+ok(dp({ barcode: '5012345678900' }).barcode === '5012345678900' && !('barcode' in dp({})) && !('barcode' in dp({ barcode: 'CLE5026' })), 'directProduct keeps a real barcode and sets nothing otherwise, so unchanged rows keep their hash');
+
 // ---------- what can be shown (directProduct) ----------
 ok(dp({}) && dp({}).speed === 'tomorrow' && dp({}).cutoff === 20 && dp({}).dfee === '£3' && dp({}).arrive === 'DPD', 'a good row carries the shop’s promise: next day, order by 20:00, £3, "DPD"');
 ok(dp({ url: 'https://www.shop.co.uk/p' }) && dp({ url: 'https://sub.shop.co.uk/p' }), 'links on www. or another part of the shop’s own site are fine');

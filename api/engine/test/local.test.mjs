@@ -9,13 +9,13 @@ const ok=(c,m)=>{ if(!c){ console.error('FAIL',m); process.exitCode=1;} else con
 const DBFILE='/tmp/nolag-local-test.sqlite', SHOPS='/tmp/nolag-local-shops.json'; rmSync(DBFILE,{force:true});
 const sheet='Name,Price,In stock,Link,Image,Category\nBouquet of seasonal flowers,25.00,yes,,https://img.test/b.jpg,Flowers\nHelium balloon number 30,4.50,12,,,Party\nRed wine gift box,20,yes,,,Gifts\nVase,12,no,,,Home\n';
 const shopify={products:[
-  {id:11,title:'USB-C Phone Charger 20W',handle:'usb-c-charger',vendor:'Anker',product_type:'Chargers',images:[{src:'https://cdn.test/c.jpg'}],variants:[{price:'14.99',compare_at_price:'19.99',available:true},{price:'12.99',available:false}]},
+  {id:11,title:'USB-C Phone Charger 20W',handle:'usb-c-charger',vendor:'Anker',product_type:'Chargers',images:[{src:'https://cdn.test/c.jpg'}],variants:[{price:'14.99',compare_at_price:'19.99',available:true,barcode:'5012345678900'},{price:'12.99',available:false}]},
   {id:12,title:'iPhone 15 Screen Protector',handle:'protector',vendor:'X',product_type:'Accessories',images:[],variants:[{price:'7.99',available:false}]},
 ]};
 const woo=[{id:21,name:'Claw Hammer &amp; Nails Set',permalink:'https://hardware.test/p/hammer',prices:{price:'1299',regular_price:'1499',currency_minor_unit:2},images:[{src:'https://hardware.test/h.jpg'}],is_in_stock:true,categories:[{name:'Tools'}]},
   {id:22,name:'Extension lead 4 way',permalink:'https://hardware.test/p/lead',prices:{price:'899',regular_price:'899',currency_minor_unit:2},images:[],is_in_stock:true,low_stock_remaining:2,categories:[]}];
 const xml=`<?xml version="1.0"?><rss xmlns:g="http://base.google.com/ns/1.0" version="2.0"><channel><title>Cakes</title>
-<item><g:id>c1</g:id><g:title><![CDATA[Chocolate birthday cake (8")]]></g:title><g:link>https://cakes.test/choc</g:link><g:price>32.00 GBP</g:price><g:availability>in_stock</g:availability><g:image_link>https://cakes.test/c.jpg</g:image_link><g:brand>Peckham Bakes</g:brand></item>
+<item><g:id>c1</g:id><g:title><![CDATA[Chocolate birthday cake (8")]]></g:title><g:link>https://cakes.test/choc</g:link><g:price>32.00 GBP</g:price><g:availability>in_stock</g:availability><g:image_link>https://cakes.test/c.jpg</g:image_link><g:brand>Peckham Bakes</g:brand><g:gtin>5000169050224</g:gtin></item>
 <item><g:id>c2</g:id><g:title>Lemon drizzle loaf</g:title><g:link>https://cakes.test/lemon</g:link><g:price>9.50 GBP</g:price><g:sale_price>8.00 GBP</g:sale_price><g:availability>in stock</g:availability></item>
 </channel></rss>`;
 let files={'/flowers.csv':sheet,'/phones/products.json':JSON.stringify(shopify),'/hw/wp-json/wc/store/v1/products':JSON.stringify(woo),'/cakes/feed.xml':xml};
@@ -48,6 +48,11 @@ const r3=await main(); ok(r3.local.changes===2 && r3.local.removed===2,'price ch
 const db=new DatabaseSync(DBFILE);
 ok(db.prepare("SELECT COUNT(*) n FROM products WHERE id LIKE 'local:hw:%'").get().n===2,'hardware list failed to load: its products are kept, not wiped');
 ok(db.prepare("SELECT COUNT(*) n FROM products WHERE name LIKE '%wine%'").get().n===0,'wine never imported');
+// 27 Dec 2026: local shops' barcodes were read from their files but dropped before the database, so a local shop could
+// never join a same-product group. Shopify variant barcode and a Google file's g:gtin both land; rows without one stay NULL.
+ok(db.prepare("SELECT barcode FROM products WHERE id LIKE 'local:phone-fix:%'").get().barcode==='5012345678900','Shopify variant barcode stored on the products row');
+ok(db.prepare("SELECT barcode FROM products WHERE name LIKE 'Chocolate%'").get().barcode==='5000169050224','Google Shopping file g:gtin stored on the products row');
+ok(db.prepare("SELECT COUNT(*) n FROM products WHERE name LIKE '%Bouquet%' AND barcode IS NOT NULL").get().n===0,'a sheet without a barcode column stores none (no made-up keys)');
 // search through the worker
 const { default: worker } = await import('../../worker.js');
 globalThis.fetch=async()=>new Response('{}');

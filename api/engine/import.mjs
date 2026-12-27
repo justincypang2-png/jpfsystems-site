@@ -280,8 +280,8 @@ export function productFrom(r, shopName, feedId) {
   // can group one product across shops once feed rows join it. Digits of GTIN length only; anything else a feed writes
   // there (a seller code, "N/A") is not a barcode and is left out. Set only when present, so rows without one keep the
   // hash they had and are not all rewritten against the daily write allowance.
-  const bc = pick(r, 'ean', 'product_gtin', 'gtin', 'upc', 'barcode').replace(/[\s-]/g, '');
-  if (/^(\d{8}|\d{12,14})$/.test(bc)) p.barcode = bc;
+  const bc = DIRECT.gtinOf(pick(r, 'ean', 'product_gtin', 'gtin', 'upc', 'barcode'));
+  if (bc) p.barcode = bc;
   p.h = createHash('sha1').update(JSON.stringify(p)).digest('hex').slice(0, 12);
   return p;
 }
@@ -541,6 +541,11 @@ export function localProduct(it, s) {
     img: /^https?:\/\//.test(it.img || '') ? it.img : '', url, stock: it.stock || null, speed: 'today', cutoff: s.cutoff ?? null,
     arrive: d ? DELIVERS[d] : 'Collect today', dfee: d ? (s.fee || 'Delivery charge set by the shop') : 'Free to collect',
   };
+  // 27 Dec 2026: fromRow, shopifyItems and googleRows were already reading the shop's barcode column, but it was dropped
+  // here, so a local shop's products could never join a same-product group (that morning every one of the products
+  // table's 24,886 barcodes came from the single Awin shop). Set only when present, as productFrom does.
+  const bc = DIRECT.gtinOf(it.barcode);
+  if (bc) p.barcode = bc;
   p.h = createHash('sha1').update(JSON.stringify(p)).digest('hex').slice(0, 12);
   return p;
 }
