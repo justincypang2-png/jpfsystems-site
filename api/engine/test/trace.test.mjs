@@ -1,6 +1,6 @@
 // Live engine view: /search?trace=1 says what each source did, /status says which sources are on. Real SQLite stands in for D1; eBay is mocked.
 import { DatabaseSync } from 'node:sqlite'; import { readFileSync } from 'node:fs';
-const { default: worker } = await import('../../worker.js');
+const { default: worker, SEARCH_CACHE } = await import('../../worker.js');
 const ok = (c, m) => { if (!c) { console.error('FAIL', m); process.exitCode = 1; } else console.log('ok  ', m); };
 const db = new DatabaseSync(':memory:');
 readFileSync(new URL('../../schema.sql', import.meta.url), 'utf8').split(';').map(s => s.trim()).filter(Boolean).forEach(s => db.exec(s));
@@ -58,6 +58,7 @@ ok(!/secret-id|secret-value/.test(JSON.stringify(st)), 'status never shows a key
 // Accessories depend on what was typed: for "phone charger" a charger cable goes below; for "hdmi cable" the cables stay up.
 add(3, 'aw:3', 'Argos', 'Phone charger cable 2m USB C', 6.99, 'today', '£3.95 delivery');
 add(4, 'aw:4', 'Argos', 'HDMI cable 2m 4K', 5.99, 'today', '£3.95 delivery');
+SEARCH_CACHE.clear(); // the plain "phone charger" search above was saved for 5 minutes; the database just changed under it
 const pc = (await (await call('/search?q=phone%20charger', { DB: D1 })).json()).products;
 ok(pc.find(p => p.name.startsWith('Phone charger cable')).accessory === true && pc.find(p => p.name.startsWith('USB C phone charger')).accessory === false, '"phone charger": the charger cable is an accessory, the chargers are not');
 const td = pc.filter(p => p.speed === 'today').map(p => p.name);

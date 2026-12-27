@@ -112,7 +112,21 @@ const app = {
     if (url.pathname === '/search' && req.method === 'GET') {
       // ?trace=1 also returns what each source did (switched on, found, kept, milliseconds): the live engine view at /engine.html shows it.
       const trace = url.searchParams.get('trace') === '1', T0 = Date.now(), TR = {};
-      const out = body => new Response(JSON.stringify(body), { headers: { 'Content-Type': 'application/json', 'Access-Control-Allow-Origin': '*', 'Cache-Control': trace ? 'no-store' : 'public, max-age=300' } });
+      // A repeat of the same search within 5 minutes is answered from memory (27 Dec 2026 sprint): the hourly search-speed
+      // trials that day took 782-1444 ms end to end ("pram" 782, "hdmi cable" 1391, "slippers" 1444), all of it waiting on
+      // sources in parallel — and on a repeat the eBay legs were already saved (LIVE_CACHE, 15 min), so the wait was the
+      // D1 reads (own 309-870 ms in those trials). The response header below has promised "public, max-age=300" since the
+      // engine shipped, so a shopper's browser already re-serves a search unchanged for 5 minutes; this holds the same
+      // response for the same 5 minutes inside the Worker, so OTHER shoppers (and the same shopper on a new device) asking
+      // the same thing get it at memory speed too. Same staleness as already declared, nothing shoppers see changes.
+      // Traced searches never read or write it (they exist to measure the real sources), and the key is every query
+      // parameter except trace, sorted, so q/area/at/test variants never collide (search-cache.test.mjs).
+      const JSON_HDRS = { 'Content-Type': 'application/json', 'Access-Control-Allow-Origin': '*', 'Cache-Control': trace ? 'no-store' : 'public, max-age=300' };
+      const ckey = [...url.searchParams].filter(([k]) => k !== 'trace').sort().map(p => p.join('=')).join('&');
+      if (!trace) { const hit = SEARCH_CACHE.get(ckey); if (hit && Date.now() - hit.t < 300000) return new Response(hit.body, { headers: JSON_HDRS }); }
+      const out = body => { const s = JSON.stringify(body);
+        if (!trace) { if (SEARCH_CACHE.size > 200) SEARCH_CACHE.clear(); SEARCH_CACHE.set(ckey, { t: Date.now(), body: s }); }
+        return new Response(s, { headers: JSON_HDRS }); };
       const time = (k, p) => { const t = Date.now(); return p.then(v => { TR[k] = { ms: Date.now() - t, found: v.length }; return v; }, e => { TR[k] = { ms: Date.now() - t, found: 0, error: String((e && e.message) || e).slice(0, 120) }; return []; }); };
       const q = (url.searchParams.get('q') || '').toLowerCase().replace(/[^a-z0-9 ]+/g, ' ').trim().slice(0, 80);
       const words = q.split(/\s+/).filter(w => w.length > 1).slice(0, 6);
@@ -649,7 +663,7 @@ async function runChecks(env, ctx, app) {
       if (!ebayOn) return { status: 'warn', detail: 'Not connected: eBay keys missing' };
       const once = async () => { LIVE_CACHE.delete(canary + '|SE1'); return ebayLive(env, canary, 'SE1').catch(() => []); };
       let list = await once(), fixed;
-      if (!list.length) { EBAY_TOKEN = null; EBAY_EXP = 0; LIVE_CACHE.clear(); list = await once(); if (list.length) fixed = 'Got a fresh eBay sign-in and cleared saved results'; }
+      if (!list.length) { EBAY_TOKEN = null; EBAY_EXP = 0; LIVE_CACHE.clear(); SEARCH_CACHE.clear(); list = await once(); if (list.length) fixed = 'Got a fresh eBay sign-in and cleared saved results'; }
       return list.length ? { status: 'ok', detail: `"${canary}": ${list.length} live listings`, fixed } : { status: 'fail', detail: `"${canary}": eBay returned nothing, even after a fresh sign-in` };
     }),
     timed('abroad', async () => {
@@ -661,7 +675,7 @@ async function runChecks(env, ctx, app) {
     timed('search', async () => {
       const go = async () => (await app.fetch(new Request(`https://watchdog.internal/search?trace=1&area=SE1&q=${encodeURIComponent(canary)}`), env, ctx)).json();
       let j = await go(), fixed;
-      if (ebayOn && !(j.products || []).length) { LIVE_CACHE.clear(); j = await go(); if ((j.products || []).length) fixed = 'Cleared saved results and searched again'; }
+      if (ebayOn && !(j.products || []).length) { LIVE_CACHE.clear(); SEARCH_CACHE.clear(); j = await go(); if ((j.products || []).length) fixed = 'Cleared saved results and searched again'; }
       const n = (j.products || []).length, ms = j.trace ? j.trace.ms : null;
       if (!n) return { status: ebayOn ? 'fail' : 'warn', detail: `"${canary}": no products came back` + (ebayOn ? '' : ' (no product source switched on)'), fixed };
       return { status: ms > 4000 ? 'warn' : 'ok', detail: `"${canary}": ${n} products in ${ms} ms` + (ms > 4000 ? ' (slow)' : ''), fixed };
@@ -969,6 +983,9 @@ export function soldOutTitle(t) {
 // Switched on by three Worker secrets: EBAY_CLIENT_ID, EBAY_CLIENT_SECRET, and optionally EPN_CAMPAIGN_ID (eBay Partner Network, for commission).
 let EBAY_TOKEN = null, EBAY_EXP = 0, EBAY_GETTING = null;
 const LIVE_CACHE = new Map(); // 15-minute memory per search, to stay well inside 5,000 calls a day
+// Whole /search responses, held 5 minutes (the staleness the Cache-Control header has always declared); see the /search
+// handler for the 27 Dec 2026 timings that justify it. Exported so tests can empty it between searches of a changed database.
+export const SEARCH_CACHE = new Map();
 // 26 Dec 2026: the UK and abroad eBay searches start together (lines ~125-126), so on a fresh Worker both found no saved
 // token and each asked eBay to sign in — two identical OAuth calls per cold search. The call in flight is now shared:
 // whoever asks while one is running waits for that one. Results are unchanged; eBay just gets asked once (live.test.mjs).

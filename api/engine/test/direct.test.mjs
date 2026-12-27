@@ -109,7 +109,8 @@ db.prepare("UPDATE direct_shops SET feed_ok = ? WHERE id = 'gadget-hub'").run(ne
 await call('/direct/admin?key=k3y'); // (any admin call is fine; the shop list cache is cleared by decisions)
 await post({ id: 'gadget-hub', action: 'note', notes: 'stale test' });
 // stale prices: hidden at search time even before the importer removes them
-const fresh = async () => { const { default: w2 } = await import('../../worker.js?fresh=' + Math.random()); return w2; };
+let mod; // the latest fresh import, so its 5-minute search memory can be emptied when the database changes under it
+const fresh = async () => { mod = await import('../../worker.js?fresh=' + Math.random()); return mod.default; };
 let w2 = await fresh();
 r = { j: await (await w2.fetch(new Request('https://nolag-api.test/search?q=air%20fryer&area=SE15'), env, { waitUntil() {} })).json() };
 ok(!r.j.products.some(x => x.direct), 'prices over 48 hours old are never shown');
@@ -208,12 +209,15 @@ db.prepare("INSERT OR REPLACE INTO experiments (id, title, status) VALUES ('own-
 let sr = await (await w2.fetch(new Request('https://nolag-api.test/search?q=watering+can&area=SE1'), env, { waitUntil() {} })).json();
 ok(!(sr.products || []).some(p => p.name === 'Copper watering can'), 'before JP approves: the engine’s products stay out of live search');
 db.prepare("UPDATE experiments SET status = 'approved' WHERE id = 'own-engine'").run();
+mod.SEARCH_CACHE.clear(); // the search above was saved for 5 minutes; the approval just changed what it should show
 sr = await (await w2.fetch(new Request('https://nolag-api.test/search?q=watering+can&area=SE1'), env, { waitUntil() {} })).json();
 const ep = (sr.products || []).find(p => p.name === 'Copper watering can');
 ok(!!ep && ep.shop === 'Engine Test Shop' && ep.price === 24.5 && /£3\.95/.test(ep.fee || '') && (ep.speed === 'tomorrow' || ep.speed === 'later'), 'after Approve: the engine’s products join live search with the shop’s delivery charge — ' + JSON.stringify(ep || null).slice(0, 140));
 db.prepare("UPDATE experiments SET status = 'published' WHERE id = 'own-engine'").run();
+mod.SEARCH_CACHE.clear();
 sr = await (await w2.fetch(new Request('https://nolag-api.test/search?q=watering+can&area=SE1'), env, { waitUntil() {} })).json();
 ok((sr.products || []).some(p => p.name === 'Copper watering can'), 'once marked published: the engine stays in live search');
 db.prepare("UPDATE experiments SET status = 'testing' WHERE id = 'own-engine'").run();
+mod.SEARCH_CACHE.clear();
 sr = await (await w2.fetch(new Request('https://nolag-api.test/search?q=watering+can&area=SE1'), env, { waitUntil() {} })).json();
 ok(!(sr.products || []).some(p => p.name === 'Copper watering can'), 'set back to testing: the engine leaves live search again');
