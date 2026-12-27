@@ -38,9 +38,6 @@
   try{ if(on)sessionStorage.setItem('vefra-preview','1'); else on=sessionStorage.getItem('vefra-preview')==='1'; }catch(e){}
   if(!on)return; // the flag follows the tab (searches rewrite the URL), and dies with it
   var R=document.documentElement;R.classList.add('vefra');
-  var l=document.createElement('link');l.rel='stylesheet';
-  l.href='https://fonts.googleapis.com/css2?family=Archivo:wght@500&family=Space+Grotesk:wght@500;700&display=swap';
-  document.head.appendChild(l);
   document.addEventListener('DOMContentLoaded',function(){
     var a=document.querySelector('.logo');if(!a)return;
     for(var i=0;i<a.childNodes.length;i++){var n=a.childNodes[i];
@@ -48,6 +45,14 @@
     a.setAttribute('aria-label','Vefra home (preview)');
   });
 }catch(e){}})();</script>
+<!-- Space Grotesk (headings) and Archivo (the flagged Vefra wordmark). TO SELF-HOST like the
+     Atkinson files below: the cloud workspace can't reach font hosts, but a GitHub Action can —
+     download the woff2s into fonts/ and swap this link for @font-face rules (sprint follow-up,
+     28 Dec; the site self-hosted fonts for privacy since 27 Nov and should again). Until then
+     --head falls back to Atkinson if the request fails, so nothing breaks offline. -->
+<link rel="preconnect" href="https://fonts.googleapis.com">
+<link rel="preconnect" href="https://fonts.gstatic.com" crossorigin>
+<link rel="stylesheet" href="https://fonts.googleapis.com/css2?family=Space+Grotesk:wght@500;700&family=Archivo:wght@500&display=swap">
 <style>
   /* Design notes
      - One typeface: Atkinson Hyperlegible Next (built for legibility).
@@ -55,36 +60,22 @@
      - Body 18px, muted text #4A5363 (8.0:1 on white), every target at least 48px tall.
      - Choices are native radio buttons styled as large cards: keyboard and screen-reader friendly. */
   :root{
-    --ink:#121826; --muted:#4A5363; --line:#D5DAE3; --soft:#F2F5FA; --paper:#FFFFFF;
-    --blue:#0B5CD5; --blue-dark:#0847A6; --blue-tint:#E7EFFC;
-    --ok:#0E7A47; --ok-tint:#E5F4EC; --err:#B3261E; --err-tint:#FCEDEC;
-    --focus:#FFB000; --on-fill:#fff; --on-fill-muted:#D3D8E2; --warn:#8A4B00;
-    --font:'Atkinson Hyperlegible Next','Atkinson Hyperlegible',system-ui,-apple-system,'Segoe UI',sans-serif;
-    --r:14px; --max:1080px;
-  }
-  /* Vefra preview (28 Dec, JP in chat: "implement it to our web and i want to see how it does"):
-     add ?brand=vefra to the URL to see the candidate rebrand (Meridian×Orbit: ivory, charcoal,
-     burgundy, tracked-caps wordmark) on the real page with live results. The default stays NoLag
-     for everyone — no public flip while Awin's pending programmes and Kelkoo review that name
-     (project log, 16 Dec). Going live later = making this skin and name the default, one line.
-     Dark mode (a11y-dark) keeps its own palette, so the preview only restyles the light theme. */
-  html.vefra:not(.a11y-dark){
+    /* The Meridian × Orbit look went public on 28 Dec 2026 (JP in chat: "lets make it go live" —
+       the look only; the Vefra NAME stays behind ?brand=vefra until his trademark, Companies House
+       and domain checks clear and the Awin/Kelkoo reviews settle). Old NoLag palette for reference:
+       ink #121826, blue #0B5CD5, paper #FFFFFF. Dark mode (a11y-dark) overrides all of these. */
     --ink:#23262B; --muted:#4E5157; --line:#DCD7CA; --soft:#ECE8DE; --paper:#F5F3EE;
     --blue:#7A1F2B; --blue-dark:#5E1621; --blue-tint:#F0E2DF;
-    --on-fill-muted:#E8D9D6; --r:8px;
+    --ok:#0E7A47; --ok-tint:#E5F4EC; --err:#B3261E; --err-tint:#FCEDEC;
+    --focus:#FFB000; --on-fill:#fff; --on-fill-muted:#E8D9D6; --warn:#8A4B00;
+    --font:'Atkinson Hyperlegible Next','Atkinson Hyperlegible',system-ui,-apple-system,'Segoe UI',sans-serif;
+    --head:'Space Grotesk','Atkinson Hyperlegible Next',system-ui,sans-serif;
+    --r:8px; --max:1080px;
   }
-  /* Vefra keeps edges crisper than NoLag (JP, 28 Dec: boxes should be sharp like the mock),
-     so the hardcoded 12px/18px radii above are brought down to 8-10px under the flag. */
-  html.vefra .search,html.vefra .card{border-radius:10px}
-  html.vefra input[type=text],html.vefra input[type=email],html.vefra input[type=tel],html.vefra input[type=url],html.vefra input[type=time],html.vefra textarea{border-radius:8px}
-  html.vefra button.sgo,html.vefra .pbuy,html.vefra .openallbtn,html.vefra .donebtns .btn,html.vefra .aform button,html.vefra .aform input,html.vefra .dnav button{border-radius:8px}
-  html.vefra .srow a.shop,html.vefra .opt a.shop,html.vefra .sum,html.vefra .pday,html.vefra .pgroup details>summary,html.vefra .morelist li,html.vefra .choice>span,html.vefra .dcheck,html.vefra .mail,html.vefra .holinote,html.vefra .toast{border-radius:8px}
+  /* ?brand=vefra now carries only the NAME (the look went public on 28 Dec — see :root): the
+     tracked-caps Vefra wordmark replaces the NoLag one for this tab. It flips publicly only after
+     JP's trademark, Companies House and domain checks clear and the Awin/Kelkoo reviews settle. */
   html.vefra .logo{font-family:'Archivo',var(--font);font-weight:500;font-size:26px;letter-spacing:7px;text-transform:uppercase}
-  /* JP, 28 Dec 01:30 HK: active category should be a shape, not an underline; typed search text in the brand face. */
-  html.vefra .cat{border-bottom:0;border-radius:10px;padding-bottom:10px}
-  html.vefra .cat:hover{background:var(--soft)}
-  html.vefra .cat[aria-pressed="true"]{background:var(--blue-tint);color:var(--blue-dark)}
-  html.vefra .search input{font-family:'Space Grotesk',var(--font);font-weight:500}
   /* Fluid interactions (JP, 28 Dec: "the 60hz-to-144hz feeling"). Everything here is feedback,
      not decoration: press compression, a small card lift, fast spring-like easing. The
      prefers-reduced-motion gate and the a11y Stop-motion switch (a11y-still, further down)
@@ -103,7 +94,6 @@
   .pgrid>li{content-visibility:auto;contain-intrinsic-size:auto 440px}
   /* A cursor ring was tried here on 28 Dec and scrapped the same night — JP: "quite weird". */
   html.vefra .logo .mark{display:none}
-  html.vefra h1,html.vefra h2,html.vefra h3{font-family:'Space Grotesk',var(--font);letter-spacing:-.02em}
   *{box-sizing:border-box}
   html{scroll-behavior:smooth}
   body{margin:0;background:var(--paper);color:var(--ink);font-family:var(--font);font-size:calc((18px) * var(--fs,1));line-height:1.6;-webkit-text-size-adjust:100%}
@@ -782,6 +772,16 @@
   html.a11y-dark .t1{background:#1C2B45;color:#B5CFFF}
   html.a11y-dark .bar{background:var(--line)}
   @media(prefers-reduced-motion:reduce){html{scroll-behavior:auto}}
+  /* ---------- The Meridian × Orbit look, public since 28 Dec 2026 (palette lives in :root).
+     These sit last so they win the cascade over the component rules above. The Vefra NAME
+     stays behind the ?brand=vefra flag (see html.vefra near the top). ---------- */
+  h1,h2,h3{font-family:var(--head);letter-spacing:-.02em}
+  .search input{font-family:var(--head);font-weight:500}
+  .search,.card{border-radius:10px}
+  input[type=text],input[type=email],input[type=tel],input[type=url],input[type=time],textarea,button.sgo,.pbuy,.openallbtn,.donebtns .btn,.aform button,.aform input,.dnav button,.srow a.shop,.opt a.shop,.sum,.pday,.pgroup details>summary,.morelist li,.choice>span,.dcheck,.mail,.holinote,.toast{border-radius:8px}
+  .cat{border-bottom:0;border-radius:10px;padding-bottom:10px}
+  .cat:hover{background:var(--soft)}
+  .cat[aria-pressed="true"]{background:var(--blue-tint);color:var(--blue-dark)}
 </style>
 </head>
 <body>
