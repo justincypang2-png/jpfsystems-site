@@ -314,10 +314,30 @@ async function run(statements) { // send in chunks under D1's statement-size lim
 const SCHEMA = readFileSync(join(HERE, '..', 'schema.sql'), 'utf8');
 const COLS = ['shop', 'name', 'brand', 'cat', 'price', 'was', 'img', 'url', 'stock', 'speed', 'cutoff', 'arrive', 'dfee', 'h', 'barcode'];
 
+// GitHub skipped the 03:17 nightly — the only run that reads the Awin feeds — on 24, 25 and 26 Dec 2026
+// (the runs around 01:50 each night were delayed daytime runs: the 26 Dec 01:49 log shows LOCAL_ONLY=1),
+// so the Awin catalogue went stale for three days with nobody noticing. The workflow already restarts the
+// skipped permission scan and tracker; this is the same rescue for the nightly import itself: a daytime run
+// after 3am UTC runs the full import when none has run in the last 22 hours. lab_cache 'awin-full-run'
+// remembers the last attempt (written even when D1 write limits stopped it early), so at most one a day.
+export function needsFullRun(lastTs, now) {
+  if (now.getUTCHours() < 3) return false; // before 3am the nightly may still be coming, as the workflow's own rescue assumes
+  if (!lastTs) return true;
+  return !(now - new Date(lastTs) < 22 * 3600 * 1000); // a bad ts compares as NaN, which also means "run it"
+}
+
 export async function main() {
   if (!env.LOCAL_DB && !(env.CLOUDFLARE_API_TOKEN && env.CLOUDFLARE_ACCOUNT_ID && env.D1_DATABASE_ID)) { log('No Cloudflare keys saved yet, so there is nowhere to save products. Nothing to do.'); return { changes: 0, removed: 0 }; }
   await run(SCHEMA.split(';').map(s => s.trim()).filter(Boolean));
-  const a = env.LOCAL_ONLY ? { changes: 0, removed: 0 } : await importAwin();
+  let full = !env.LOCAL_ONLY;
+  if (!full && env.FEED_LIST_URL) {
+    const last = (await d1("SELECT ts FROM lab_cache WHERE k = 'awin-full-run'").catch(() => []))[0]?.ts;
+    if (needsFullRun(last, new Date())) { log(`The nightly full run was skipped (last full run: ${last || 'none recorded'}). Running the full import now.`); full = true; }
+  }
+  const a = full && env.FEED_LIST_URL ? await (async () => {
+    await d1(`INSERT INTO lab_cache (k, ts, v) VALUES ('awin-full-run', '${new Date().toISOString()}', 'import.mjs') ON CONFLICT(k) DO UPDATE SET ts = excluded.ts, v = excluded.v`).catch(e => log('could not record the full run: ' + e.message));
+    return importAwin();
+  })() : full ? await importAwin() : { changes: 0, removed: 0 };
   const l = await importLocal();
   const dr = await importDirect();
   return { changes: a.changes + l.changes + dr.changes, removed: a.removed + l.removed + dr.removed, stoppedEarly: a.stoppedEarly, local: l, direct: dr };
