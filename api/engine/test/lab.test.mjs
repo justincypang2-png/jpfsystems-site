@@ -268,6 +268,11 @@ db.prepare("DELETE FROM experiments WHERE id = 'webgains-box-feed'").run();
   ok(same.map(r => r.id).join() === 'ebay-asia,own-engine' && db.prepare("SELECT COUNT(*) AS n FROM lab_log").get().n === n, 'hourly: nothing moves and nothing is logged when every experiment got its trial');
   const fresh = await missedFirst(base, [{ id: 'brand-new' }, ...rows], new Date('2026-12-07T16:17:00Z'));
   ok(fresh[0].id === 'brand-new', 'hourly: a newly built experiment is not mistaken for a cut-off one');
+  // Added 27 Dec (21:35 run): an hour that saved its full share (HOURLY_MAX) skipped the rest on purpose, not because it stopped.
+  for (const id of ['zz-x', 'zz-y']) ins.run('2026-12-07T16:17:51Z', id);
+  const n2 = db.prepare("SELECT COUNT(*) AS n FROM lab_log").get().n;
+  const capped = await missedFirst(base, rows, new Date('2026-12-07T17:17:00Z'));
+  ok(capped.map(r => r.id).join() === 'ebay-asia,own-engine' && db.prepare("SELECT COUNT(*) AS n FROM lab_log").get().n === n2, 'hourly: skipping experiments over the hourly cap is not logged as a cut-off');
   db.prepare('DELETE FROM lab_runs WHERE id > ?').run(before); }
 
 // 5b1c) Added 27 Dec (17:35 run): the 17:17 hourly search saved nothing at all, the third cut-off in five hours. With more

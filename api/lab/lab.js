@@ -199,7 +199,12 @@ export async function missedFirst(env, rows, at) {
     .bind(from, new Date(hourStart).toISOString()).all()).results || []; } catch { return rows; }
   const last = Object.fromEntries(runs.map(r => [r.experiment, r.last]));
   const missed = rows.filter(r => last[r.id] && last[r.id] < prev && EXPERIMENTS[r.id] && !EXPERIMENTS[r.id].paid && !waitingFor(EXPERIMENTS[r.id], env));
-  if (!missed.length) return rows;
+  // Added 27 Dec (21:35 R&D run): since the hourly search runs only HOURLY_MAX of the 6 experiments, half of them skip each
+  // hour on purpose, so this logged a false "stopped before" every hour (20:17 saved all 3 of its trials, yet the 21:17 line
+  // said it stopped before theme-not-item, parts-not-products and price-history-badges). An hour that saved its full share
+  // was not cut off.
+  const savedLastHour = runs.filter(r => r.last >= prev).length;
+  if (!missed.length || savedLastHour >= (Number(env.LAB_HOURLY_MAX) || HOURLY_MAX)) return rows;
   const lastSaved = runs.filter(r => r.last >= prev).sort((a, b) => b.last.localeCompare(a.last))[0];
   const hh = new Date(hourStart - 3600e3).toISOString().slice(11, 13) + ':17';
   await logLine(env, null, 'Lab', `The ${hh} hourly search stopped before ${missed.map(r => r.id).join(', ')} got a trial` +
