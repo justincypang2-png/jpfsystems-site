@@ -159,11 +159,32 @@ export async function hourlyTry(env, at = new Date()) {
   // Added 27 Dec: start with a different experiment each hour, so if a run is ever cut short (13:17 on 27 Dec lost the
   // last 3 of 6) it is not always the same experiments that go without a trial, and the gap shows which one was running.
   rows = rows.map((r, i, a) => a[(i + hour) % a.length]);
+  // Added 27 Dec: rotating was not enough. The 16:17 hourly search ("cashmere shawl") again stopped silently after 4 of 6,
+  // right after price-history-badges, as at 13:17; even the time limit above wrote no failed row, so the whole run was cut
+  // off (most likely the free plan's per-run limits), not one experiment hanging. Experiments that got no trial last hour now
+  // go first, and the log says which experiment was the last one saved, so the gap is visible and points at the cause.
+  rows = await missedFirst(env, rows, at);
   for (const row of rows) {
     const exp = EXPERIMENTS[row.id];
     if (!exp || exp.paid || waitingFor(exp, env)) continue; // connectors waiting for their key don't fill the log with failed runs
     await runExperiment(env, row.id, q, 'SE1', 'auto-hourly');
   }
+}
+
+// Experiments with a trial in the hour before last but none last hour were cut off; they move to the front (order kept).
+export async function missedFirst(env, rows, at) {
+  const hourStart = Math.floor(at.getTime() / 3600e3) * 3600e3, prev = new Date(hourStart - 3600e3).toISOString(), from = new Date(hourStart - 2 * 3600e3).toISOString();
+  let runs = [];
+  try { runs = (await env.DB.prepare("SELECT experiment, MAX(ts) AS last FROM lab_runs WHERE source IN ('auto', 'auto-hourly') AND ts >= ? AND ts < ? GROUP BY experiment")
+    .bind(from, new Date(hourStart).toISOString()).all()).results || []; } catch { return rows; }
+  const last = Object.fromEntries(runs.map(r => [r.experiment, r.last]));
+  const missed = rows.filter(r => last[r.id] && last[r.id] < prev && EXPERIMENTS[r.id] && !EXPERIMENTS[r.id].paid && !waitingFor(EXPERIMENTS[r.id], env));
+  if (!missed.length) return rows;
+  const lastSaved = runs.filter(r => r.last >= prev).sort((a, b) => b.last.localeCompare(a.last))[0];
+  const hh = new Date(hourStart - 3600e3).toISOString().slice(11, 13) + ':17';
+  await logLine(env, null, 'Lab', `The ${hh} hourly search stopped before ${missed.map(r => r.id).join(', ')} got a trial` +
+    (lastSaved ? ` (the last one saved was ${lastSaved.experiment})` : ' (nothing was saved that hour)') + ', so they go first this hour.');
+  return [...missed, ...rows.filter(r => !missed.includes(r))];
 }
 
 async function report(env) {

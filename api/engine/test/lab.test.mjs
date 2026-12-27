@@ -252,6 +252,24 @@ db.prepare("DELETE FROM experiments WHERE id = 'webgains-box-feed'").run();
   ok(got2.length === 3 && got2[0] !== got[0] && [...got2].sort().join() === [...got].sort().join(), 'hourly: each hour starts with a different experiment');
   db.prepare("DELETE FROM experiments WHERE id = 'zz-stuck'").run(); db.prepare('DELETE FROM lab_runs WHERE id > ?').run(before); delete EXPERIMENTS['zz-stuck']; }
 
+// 5b1b) Added 27 Dec: the 16:17 hourly search stopped silently after 4 of 6 (no failed row either). Experiments that had a trial
+// the hour before last but none last hour now go first, and the log names the last one saved.
+{ const { missedFirst } = await import('../../lab/lab.js?t=' + Date.now());
+  const before = db.prepare("SELECT COALESCE(MAX(id), 0) AS m FROM lab_runs").get().m;
+  const ins = db.prepare("INSERT INTO lab_runs (ts, experiment, q, ok, ms, found, paid, summary, source) VALUES (?, ?, 'x', 1, 1, 0, 0, '{}', 'auto-hourly')");
+  for (const id of ['ebay-asia', 'own-engine']) ins.run('2026-12-07T15:17:50Z', id);
+  ins.run('2026-12-07T16:17:50Z', 'ebay-asia');
+  const rows = [{ id: 'ebay-asia' }, { id: 'own-engine' }];
+  const out = await missedFirst(base, rows, new Date('2026-12-07T17:17:00Z'));
+  const line = db.prepare("SELECT text FROM lab_log ORDER BY id DESC LIMIT 1").get().text;
+  ok(out.map(r => r.id).join() === 'own-engine,ebay-asia' && /16:17 hourly search stopped before own-engine.*last one saved was ebay-asia/.test(line), 'hourly: an experiment cut off last hour goes first and the log says so');
+  const n = db.prepare("SELECT COUNT(*) AS n FROM lab_log").get().n;
+  const same = await missedFirst(base, rows, new Date('2026-12-07T16:17:00Z'));
+  ok(same.map(r => r.id).join() === 'ebay-asia,own-engine' && db.prepare("SELECT COUNT(*) AS n FROM lab_log").get().n === n, 'hourly: nothing moves and nothing is logged when every experiment got its trial');
+  const fresh = await missedFirst(base, [{ id: 'brand-new' }, ...rows], new Date('2026-12-07T16:17:00Z'));
+  ok(fresh[0].id === 'brand-new', 'hourly: a newly built experiment is not mistaken for a cut-off one');
+  db.prepare('DELETE FROM lab_runs WHERE id > ?').run(before); }
+
 // 5b2) Added 11 Dec: the morning trial is spread over 06:17 to 10:17 UTC, one sample search per experiment each hour, so no single
 // run goes over the free plan's 50 outside calls; the last step saves the summary from all five.
 db.prepare("DELETE FROM lab_runs WHERE source = 'auto'").run();
