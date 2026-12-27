@@ -142,7 +142,13 @@ const app = {
         // for "hot water bottle" — "hot" + "water" made 2 of 3 words, and no feed sells a real hot water bottle to
         // outrank it. Longer searches ("apple airpods pro 2nd gen white") end in qualifiers, so they keep the plain
         // most-words rule (engine.test.mjs).
-        if (!rows.length && words.length > 1) {
+        // Two-word searches get no such slack (27 Dec sprint): "most of them" is ceil(2/2) = 1, so only the head word
+        // counted, and the 17:55 live sweep that day showed "water bottle" filling 4 of its top 8 with printer bottles —
+        // "Data Direct Kyocera TA6500 6550 Waste Toner Bottle" (£22.85), "Alphacool 14467 … Filling bottle" (£11.99)
+        // and two "InkLab Bottle-Magenta/LightCyan Compatible" ink bottles — because no feed sells a real water bottle
+        // and "water" was simply ignored. A result missing half of a two-word search is a different thing, so the feeds
+        // show nothing instead (eBay still answers with real ones; it requires every word).
+        if (!rows.length && words.length > 2) {
           const need = Math.ceil(words.length / 2);
           const head = words.length <= 3 ? [...words].reverse().find(w => !/\d/.test(w)) || words[words.length - 1] : null;
           rows = (await find(words.map(term).join(' OR '))).filter(r => { const n = r.name.toLowerCase(); return (!head || has(n, head)) && words.filter(w => has(n, w)).length >= need; });
@@ -204,6 +210,10 @@ const app = {
       // "LCD Heat Sink Back Plate Pad for iPhone XR" for an iphone (14:17) and a "Silicone Milk Hose Cleaning Brush Tube" for a
       // coffee machine (17:17) — so belt, hose, pad, stickers and strips join the list (here and in lab/experiments/lib.js).
       // Not "lcd" or "battery": real monitors are titled "… LCD Monitor" and real fairy lights "Battery Operated …".
+      // 27 Dec sprint, evening: the 17:55 live sweep listed "Memory Foam Lumbar Back Support Cushion Pillow for Office
+      // Chair Car Seat Black" (£11.86) 7th of 8 for "office chair" — a cushion is a thing you put ON a chair, not the
+      // chair — so cushion and pillow join the list (here and in lab/experiments/lib.js). Searching "cushion",
+      // "pillow", "sofa cushion" or "memory foam pillow" has the word, so real cushions and pillows stay real.
       // 27 Dec sprint: "Battery Charge Tool DC2017 Activation For iPhone 6 to 13 Watch 1 to 6 Android" (£29.00) led the
       // 00:17 "watch" trial's live results (also flagged as the "watch" probe on 26 Dec at 04:17 and 17:17) — "activation"
       // is a repair-bench word, never on the product itself, so it joins the list (here and in lab/experiments/lib.js).
@@ -216,7 +226,7 @@ const app = {
       // Topper Set" (£9.00) and the 05:17 "football" probe "PME Football Match Cake Topper Set - 9 Piece Set" (£7.99) —
       // so topper joins the list (here and in lab/experiments/lib.js). A mattress topper is likewise not a mattress, and
       // searching "cake topper" or "mattress topper" has the word, so those stay real.
-      const ACC = /\b(case|cases|cover|covers|belt|belts|hose|hoses|brush|brushes|pad|pads|topper|toppers|stickers|strips|activation|activations|cable|cables|lead|leads|charger|chargers|charging|controller|strap|protector|skin|stand|mount|adapter|replacement|refill|sleeve|holder|bag|grip|dock|docking|tips|decal|sticker|compatible|backpack|backpacks|rucksack|rucksacks|riser|risers|lock|locks|pouch|pouches|satchel|satchels|sodimm|dimm|motherboard|motherboards|hinge|hinges|bezel|bezels|hub|hubs|bracket|brackets|transmitter|transmitters|headphone|headphones|folio|folios|atomiser|atomisers|atomizer|atomizers|liner|liners|footrest|footrests|blanket|blankets|cord|cords|antenna|antennas|aerial|aerials|amplifier|amplifiers|spare|spares|privacy|service|services|iec|c13|c14|c15)\b/g;
+      const ACC = /\b(case|cases|cover|covers|belt|belts|hose|hoses|brush|brushes|cushion|cushions|pillow|pillows|pad|pads|topper|toppers|stickers|strips|activation|activations|cable|cables|lead|leads|charger|chargers|charging|controller|strap|protector|skin|stand|mount|adapter|replacement|refill|sleeve|holder|bag|grip|dock|docking|tips|decal|sticker|compatible|backpack|backpacks|rucksack|rucksacks|riser|risers|lock|locks|pouch|pouches|satchel|satchels|sodimm|dimm|motherboard|motherboards|hinge|hinges|bezel|bezels|hub|hubs|bracket|brackets|transmitter|transmitters|headphone|headphones|folio|folios|atomiser|atomisers|atomizer|atomizers|liner|liners|footrest|footrests|blanket|blankets|cord|cords|antenna|antennas|aerial|aerials|amplifier|amplifiers|spare|spares|privacy|service|services|iec|c13|c14|c15)\b/g;
       // "Stainless Steel Case" is how watchmakers describe the watch body, not a phone-style case: the 17 Dec sweep found the
       // real "Apple Watch Series 9 … Graphite Stainless Steel Case" (£621.32) demoted below straps. Material + "case" doesn't count.
       const CASE_OK = /\b(?:stainless steel|steel|aluminium|aluminum|titanium|ceramic|gold|silver|\d+ ?mm)[ -]case\b/g;
