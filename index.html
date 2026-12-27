@@ -46,6 +46,16 @@
     for(var i=0;i<a.childNodes.length;i++){var n=a.childNodes[i];
       if(n.nodeType===3&&/\S/.test(n.nodeValue)){n.nodeValue='Vefra';break;}}
     a.setAttribute('aria-label','Vefra home (preview)');
+    // The cursor ring: glides after the native cursor (lerp on animation frames), shrinks on
+    // press. Fine pointers only; skipped under reduced motion or the Stop-motion switch.
+    if(!matchMedia('(hover:hover) and (pointer:fine)').matches)return;
+    if(matchMedia('(prefers-reduced-motion: reduce)').matches||R.classList.contains('a11y-still'))return;
+    var ring=document.createElement('div');ring.id='vring';ring.setAttribute('aria-hidden','true');document.body.appendChild(ring);
+    var tx=-100,ty=-100,x=-100,y=-100,seen=false;
+    addEventListener('mousemove',function(e){tx=e.clientX;ty=e.clientY;if(!seen){x=tx;y=ty;seen=true;}},{passive:true});
+    addEventListener('mousedown',function(){ring.classList.add('press');},{passive:true});
+    addEventListener('mouseup',function(){ring.classList.remove('press');},{passive:true});
+    (function glide(){x+=(tx-x)*0.22;y+=(ty-y)*0.22;ring.style.transform='translate('+x+'px,'+y+'px)';requestAnimationFrame(glide);})();
   });
 }catch(e){}})();</script>
 <style>
@@ -85,6 +95,29 @@
   html.vefra .cat:hover{background:var(--soft)}
   html.vefra .cat[aria-pressed="true"]{background:var(--blue-tint);color:var(--blue-dark)}
   html.vefra .search input{font-family:'Space Grotesk',var(--font);font-weight:500}
+  /* Fluid interactions (JP, 28 Dec: "the 60hz-to-144hz feeling"). Everything here is feedback,
+     not decoration: press compression, a small card lift, fast spring-like easing. The
+     prefers-reduced-motion gate and the a11y Stop-motion switch (a11y-still, further down)
+     turn all of it off, so the accessibility promise is untouched. */
+  @media (prefers-reduced-motion: no-preference){
+    :is(button,.btn,a.shop,.door,.sub,.cat,.pbuy,.langbtn,.a11ybtn,.quick button){transition:transform .13s cubic-bezier(.2,.8,.2,1),box-shadow .13s cubic-bezier(.2,.8,.2,1),background-color .13s ease,border-color .13s ease,color .13s ease}
+    :is(button,.btn,a.shop,.door,.pbuy):active{transform:scale(.97)}
+    .pcard{transition:transform .16s cubic-bezier(.2,.8,.2,1),box-shadow .16s cubic-bezier(.2,.8,.2,1)}
+    ::view-transition-old(root){animation-duration:.12s}
+    ::view-transition-new(root){animation-duration:.18s}
+  }
+  @media (prefers-reduced-motion: no-preference) and (hover:hover) and (pointer:fine){
+    .pcard:hover{transform:translateY(-3px);box-shadow:0 10px 24px rgba(18,24,38,.10)}
+    :is(.srow a.shop,.opt a.shop,.door):hover{transform:translateY(-2px)}
+  }
+  .pgrid>li{content-visibility:auto;contain-intrinsic-size:auto 440px}
+  /* Vefra flourish: a soft ring gliding after the native cursor (never replacing it) on fine
+     pointers only. The flag script creates and moves #vring; off under reduced motion. */
+  #vring{display:none}
+  @media (hover:hover) and (pointer:fine){
+    html.vefra #vring{display:block;position:fixed;left:0;top:0;width:30px;height:30px;margin:-15px 0 0 -15px;border:1.6px solid rgba(122,31,43,.7);border-radius:50%;pointer-events:none;z-index:9999;transform:translate(-100px,-100px);will-change:transform;transition:width .12s,height .12s,margin .12s}
+    html.vefra #vring.press{width:20px;height:20px;margin:-10px 0 0 -10px}
+  }
   html.vefra .logo .mark{display:none}
   html.vefra h1,html.vefra h2,html.vefra h3{font-family:'Space Grotesk',var(--font);letter-spacing:-.02em}
   *{box-sizing:border-box}
@@ -1946,7 +1979,9 @@
     const parts=new Intl.DateTimeFormat('en-GB',{timeZone:'Europe/London',hour:'2-digit',minute:'2-digit',hourCycle:'h23'}).formatToParts(new Date());
     const g=t=>+parts.find(p=>p.type===t).value; return g('hour')+g('minute')/60;
   }
-  function left(h){ const m=Math.round(h*60); return m>=60 ? `${Math.floor(m/60)} h ${m%60} min` : `${m} min`; }
+  // Under 10 minutes the seconds show and tick (the updaters run every second): a countdown that
+  // visibly moves reads as alive, and the last minutes before a cut-off are when it matters (JP, 28 Dec).
+  function left(h){ const t=Math.max(0,Math.round(h*3600)), m=Math.floor(t/60); return m>=60 ? `${Math.floor(m/60)} h ${m%60} min` : m>=10 ? `${m} min` : `${m} min ${t%60} s`; }
   function clock(h){ const H=Math.floor(h), M=Math.round((h-H)*60); const ap=H>=12?'pm':'am'; const h12=((H+11)%12)+1; return M?`${h12}:${String(M).padStart(2,'0')}${ap}`:`${h12}${ap}`; }
 
   $('sf').addEventListener('submit', e=>{
@@ -2103,7 +2138,7 @@
     const now=londonHours(); let closed=false;
     document.querySelectorAll('.cd').forEach(el=>{ const d=+el.dataset.cut-now; if(d<=0) closed=true; else el.textContent=left(d); el.closest('.promise').classList.toggle('soon',d<1.5); });
     if(closed) draw(false);
-  },30000);
+  },1000);
   // ---------- Product cards: real products from the shops' own feeds (made-up sample products in the preview only) ----------
   const PCACHE={}; let pSeq=0, prodList=null;
   const GBP=n=>'£'+(Number.isInteger(n)?n:Number(n).toFixed(2));
@@ -2541,7 +2576,7 @@
   // local shops are drawn with the shop list (see drawLocal)
   setInterval(()=>{ if(!prodList || $('prods').hidden) return; const now=londonHours(); let closed=false;
     document.querySelectorAll('.pcd').forEach(el=>{ const d=+el.dataset.cut-now; if(d<=0) closed=true; else el.textContent=left(d); });
-    if(closed) drawProducts(); },30000);
+    if(closed) drawProducts(); },1000);
   // ---------- holidays: big shops don't deliver on Christmas Day; other dates get a warning ----------
   const londonDay=(offset=0)=>new Intl.DateTimeFormat('en-GB',{timeZone:'Europe/London',month:'2-digit',day:'2-digit'}).format(new Date(Date.now()+offset*864e5)).split('/').reverse().join('-'); // "12-25"
   const HOLIDAYS={
@@ -2586,7 +2621,12 @@
   let fromHistory=false;
   // Separate pages (#board, #doit, #help) so the home page stays short. Old links like #how, #faq and #ask still work.
   const PAGES={board:'Open now',doit:'Do it for me',help:'How it works',about:'About',shops:'List your shop',apply:'Apply to list your shop',privacy:'Privacy and how we make money',sell:`Sell on ${BRAND}`}, ALIAS={sellform:'sell',sellterms:'sell',direct:'sell',how:'help',faq:'help',fees:'doit',cover:'doit',ask:'doit',lterms:'shops',listcard:'apply'};
+  // Page changes ride the View Transitions API where the browser has it: a 120-180ms cross-fade
+  // instead of a hard swap. Reduced-motion users and the Stop-motion switch get the instant swap.
   function showPage(p,anchor){
+    if(document.startViewTransition && !stillMode()){ document.startViewTransition(()=>showPageNow(p,anchor)); } else showPageNow(p,anchor);
+  }
+  function showPageNow(p,anchor){
     const was=document.body.dataset.page;
     if(p) document.body.dataset.page=p; else delete document.body.dataset.page;
     document.querySelectorAll('header nav a[data-page]').forEach(a=>{ if(a.dataset.page===p) a.setAttribute('aria-current','page'); else a.removeAttribute('aria-current'); });
