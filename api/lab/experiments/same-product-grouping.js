@@ -121,11 +121,29 @@ export function buildGroups(items, keyed, extras) {
     if (key) { withBarcode++; put(key, i, 'result'); }
   }
   for (const e of extras) if (e && e.key) put(e.key, e.offer, e.from || 'tracked');
-  const all = [...groups.values()].map(g => ({ ...g, offers: g.offers.sort((a, b) => a.total - b.total) }));
+  let ebayDropped = 0;
+  const all = [...groups.values()].map(g => { const kept = dropMisfiled(g.offers); ebayDropped += g.offers.length - kept.length;
+    return { ...g, offers: kept.sort((a, b) => a.total - b.total) }; });
   const shown = all.filter(g => g.offers.length > 1)
     .map(g => ({ ...g, saving: r2(g.offers[g.offers.length - 1].total - g.offers[0].total) }))
     .sort((a, b) => b.saving - a.saving);
-  return { withBarcode, groups: all.length, shown };
+  return { withBarcode, groups: all.length, shown, ebayDropped };
+}
+
+// eBay listings that name a different model line are left out of the group (added 27 Dec, 12:35 R&D run). The 12:17
+// trial on 27 Dec (probe "sandisk extreme pro") grouped barcode 619659155414 as the EXTREME PRO 32GB at Online Paper and
+// the IT-Supplies feed, but its cheapest offer was an eBay listing titled "Genuine SanDisk Ultra 32GB microSDHC…" at
+// £20.15, and that one listing made the group's whole "£21.06 apart". Ultra is a cheaper, slower card than Extreme Pro,
+// so a shopper shown that gap would be comparing two different products. eBay titles are seller-written, while shop
+// pages and shop feeds are the shop's own word, so when a shop names the product and an eBay title adds a model word
+// (Ultra, Pro, Max, Series...) the shop name lacks, that eBay offer goes; the shop offers stay and a shop-vs-shop clash
+// is still only flagged for a human. A title missing a model word is not a contradiction (sellers shorten titles), so it stays.
+const modelWordsOf = n => new Set(wordsOf(nameKey(n)).filter(w => MODEL_WORD.has(w)));
+export function dropMisfiled(offers) {
+  const shopNames = offers.filter(o => o.from !== 'ebay').map(o => o.name).filter(Boolean);
+  if (!shopNames.length) return offers;
+  const allowed = new Set(shopNames.flatMap(n => [...modelWordsOf(n)]));
+  return offers.filter(o => o.from !== 'ebay' || [...modelWordsOf(o.name)].every(w => allowed.has(w)));
 }
 
 // Probe searches where same-barcode pairs are known to exist (26 Dec read: every current cross-shop pair is a photo-printing
@@ -301,6 +319,7 @@ export default {
     // a shopper shown "also at eBay for £20.15" must be sure it is the same product, so a clash is a human-judgment flag.
     const best = g.shown[0] || (p && p.shown[0]) || null, names = best ? groupNames(best) : [];
     const clashLine = names.length > 1 ? ` Caution: the sources name this barcode differently (${names.slice(0, 2).map(n => `"${cleanText(n, 80)}"`).join(' vs ')}) — one of them filed it wrong, so a human should look before this ships.` : '';
+    const dropped = (g.ebayDropped || 0) + (p ? p.ebayDropped || 0 : 0);
     const items = g.shown.flatMap(x => x.offers.map(o => ({ ...o, gtin: x.gtin })));
     const main = g.shown.length
       ? `${g.shown.length} of the results are the same product at several shops; a shopper comparing them saves up to £${g.shown[0].saving.toFixed(2)}. Best: ${groupLine(g.shown[0])}.`
@@ -310,8 +329,9 @@ export default {
     return { ok: true, items,
       summary: { found: m.res.items?.length || 0, withBarcode: g.withBarcode, feedSeeds: g.feedSeeds || 0, groups: g.shown.length,
         biggestSaving: g.shown.length ? g.shown[0].saving : null, ebayCalls, ebayFound, ebayOffers,
+        ebayDropped: (g.ebayDropped || 0) + (p ? p.ebayDropped || 0 : 0),
         probe: p ? p.q : null, probeGroups: p ? p.shown.length : 0, probeBest: p && p.shown.length ? cleanText(groupLine(p.shown[0]), 300) : '', probeSkipped: skipped.join(', '),
         nameClash: names.length > 1 ? cleanText(names.join(' / '), 240) : '' },
-      verdict: main + probeLine + clashLine };
+      verdict: main + probeLine + clashLine + (dropped ? ` Left out ${dropped} eBay listing${dropped === 1 ? '' : 's'} whose title names a different model than the shop does.` : '') };
   },
 };

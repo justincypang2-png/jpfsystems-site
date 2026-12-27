@@ -2,7 +2,7 @@
 // only, never by name. Evidence for the rules: the 26 Dec read of tracked_products (1,776 in-stock rows with a barcode;
 // the Canon PIXMA PRO-200S at £367.99/onlinepaper and £459.95/permajet; seller codes like "CLE5026" saved as barcodes).
 import { DatabaseSync } from 'node:sqlite'; import { readFileSync } from 'node:fs';
-import exp, { gtinKey, offerOf, feedOfferOf, ebayGroupOffer, rawForms, buildGroups, PROBES, probeOrder, headlineOf, groupNames, sameName, ftsMatch } from '../../lab/experiments/same-product-grouping.js';
+import exp, { gtinKey, offerOf, feedOfferOf, ebayGroupOffer, rawForms, buildGroups, PROBES, probeOrder, headlineOf, groupNames, sameName, ftsMatch, dropMisfiled } from '../../lab/experiments/same-product-grouping.js';
 import { EXPERIMENTS } from '../../lab/experiments/index.js';
 let pass = 0, fail = 0; const ok = (c, m) => { if (c) { pass++; console.log('ok   ' + m); } else { fail++; console.log('FAIL ' + m); } };
 
@@ -92,6 +92,20 @@ ok(!sameName('Canvas Stapling Gun', 'Canvas Stapling Gun Pro Series'), 'model wo
 ok(!sameName('Air Fryer Basket Large', 'Air Fryer Basket Large Dual Zone Digital Window Black'), 'more than 4 added words still clash');
 ok(!sameName('Roller Foam Tray Kit', 'Roller Foam Tray Kit X200'), 'an added code with digits still clashes');
 ok(!sameName('Roller Foam Tray', 'Roller Sponge Tray Print Kit'), 'a missing word still clashes');
+// (c3) an eBay title naming a different model line leaves the group (12:17 trial, 27 Dec: the "Ultra" listing at £20.15
+// alone made the Extreme Pro group "£21.06 apart").
+const kept = dropMisfiled([
+  { shopId: 'ebay:crocus48', name: 'Genuine SanDisk Ultra 32GB microSDHC UHS-I with adapter, 120MB/s Speed', total: 20.15, from: 'ebay' },
+  { shopId: 'ebay:r', name: 'SanDisk Extreme Pro 32 GB microSDHC Memory Card + SD Adapter', total: 33.27, from: 'ebay' },
+  { shopId: 'ebay:z', name: 'SanDisk 32GB microSDHC card', total: 30, from: 'ebay' },
+  { shopId: 'onlinepaper', name: 'SanDisk EXTREME PRO MicroSDXC SD Card 100MB/s 32GB', total: 34.39, from: 'result' },
+  { shopId: 'feed:IT', name: 'SanDisk MicroSDHC Extreme Pro 32 GB - UHS-I Class 10', total: 41.21, from: 'feed' }]);
+ok(kept.length === 4 && !kept.some(o => o.shopId === 'ebay:crocus48'), 'the eBay "Ultra" listing leaves an Extreme Pro group; matching and shortened eBay titles stay — ' + kept.map(o => o.shopId).join(','));
+ok(dropMisfiled([{ shopId: 'a', name: 'SanDisk Ultra 64GB', from: 'result' }, { shopId: 'b', name: 'SanDisk Extreme 64GB', from: 'feed' }]).length === 2, 'shop-vs-shop clashes are never dropped, only flagged');
+ok(dropMisfiled([{ shopId: 'ebay:a', name: 'X Pro', from: 'ebay' }, { shopId: 'ebay:b', name: 'X Ultra', from: 'ebay' }]).length === 2, 'with no shop name to trust, nothing is dropped');
+g = buildGroups([item('a', 'u1', 'SanDisk EXTREME PRO 32GB', 34.39)], new Map([['a|u1', { gtin: '5055150290073', variants: 1 }]]),
+  [{ key: '05055150290073', offer: { ...item('ebay:c', 'u7', 'Genuine SanDisk Ultra 32GB', 20.15) }, from: 'ebay' }]);
+ok(g.shown.length === 0 && g.ebayDropped === 1, 'a group held together only by a misfiled eBay listing is not shown, and the drop is counted');
 ok(headlineOf({ gtin: 'x', offers: [{ shopId: 'ebay:a', name: 'Only eBay Knows It', from: 'ebay' }] }) === 'Only eBay Knows It', 'with no shop offer the eBay title still names the group rather than nothing');
 
 // (d) the whole run against a small database
