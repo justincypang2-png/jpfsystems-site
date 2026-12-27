@@ -212,7 +212,11 @@ const app = {
       // water bottle in the 00:17 trial on 26 Dec — brush joins the list (here and in lab/experiments/lib.js). Word-boundary
       // matching keeps "Brushed Chrome Desk Lamp" and "Brushless Combi Drill" as the real thing, and a search for
       // "makeup brush" has the word, so its brushes stay.
-      const ACC = /\b(case|cases|cover|covers|belt|belts|hose|hoses|brush|brushes|pad|pads|stickers|strips|activation|activations|cable|cables|lead|leads|charger|chargers|charging|controller|strap|protector|skin|stand|mount|adapter|replacement|refill|sleeve|holder|bag|grip|dock|docking|tips|decal|sticker|compatible|backpack|backpacks|rucksack|rucksacks|riser|risers|lock|locks|pouch|pouches|satchel|satchels|sodimm|dimm|motherboard|motherboards|hinge|hinges|bezel|bezels|hub|hubs|bracket|brackets|transmitter|transmitters|headphone|headphones|folio|folios|atomiser|atomisers|atomizer|atomizers|liner|liners|footrest|footrests|blanket|blankets|cord|cords|antenna|antennas|aerial|aerials|amplifier|amplifiers|spare|spares|privacy|service|services|iec|c13|c14|c15)\b/g;
+      // 27 Dec sprint, afternoon: cake toppers pass for the thing on them — the 12:18 "golf" probe flagged "PME Golf Cake
+      // Topper Set" (£9.00) and the 05:17 "football" probe "PME Football Match Cake Topper Set - 9 Piece Set" (£7.99) —
+      // so topper joins the list (here and in lab/experiments/lib.js). A mattress topper is likewise not a mattress, and
+      // searching "cake topper" or "mattress topper" has the word, so those stay real.
+      const ACC = /\b(case|cases|cover|covers|belt|belts|hose|hoses|brush|brushes|pad|pads|topper|toppers|stickers|strips|activation|activations|cable|cables|lead|leads|charger|chargers|charging|controller|strap|protector|skin|stand|mount|adapter|replacement|refill|sleeve|holder|bag|grip|dock|docking|tips|decal|sticker|compatible|backpack|backpacks|rucksack|rucksacks|riser|risers|lock|locks|pouch|pouches|satchel|satchels|sodimm|dimm|motherboard|motherboards|hinge|hinges|bezel|bezels|hub|hubs|bracket|brackets|transmitter|transmitters|headphone|headphones|folio|folios|atomiser|atomisers|atomizer|atomizers|liner|liners|footrest|footrests|blanket|blankets|cord|cords|antenna|antennas|aerial|aerials|amplifier|amplifiers|spare|spares|privacy|service|services|iec|c13|c14|c15)\b/g;
       // "Stainless Steel Case" is how watchmakers describe the watch body, not a phone-style case: the 17 Dec sweep found the
       // real "Apple Watch Series 9 … Graphite Stainless Steel Case" (£621.32) demoted below straps. Material + "case" doesn't count.
       const CASE_OK = /\b(?:stainless steel|steel|aluminium|aluminum|titanium|ceramic|gold|silver|\d+ ?mm)[ -]case\b/g;
@@ -229,8 +233,22 @@ const app = {
       // halogen, or a lamp cap code — and searching for bulbs, lights or lamps keeps them real. Same rule as lab/experiments/lib.js.
       const LIGHTBULB = /\b(?:led|filament|halogen|incandescent|dimmable|e14|e27|b22|gu10)\b[^]*\bbulbs?\b|\bbulbs?\b[^]*\b(?:e14|e27|b22|gu10)\b/;
       const BULBISH = /^(?:bulbs?|lightbulbs?|lights?|lamps?|spotlights?)$/;
+      // A greeting card themed on the thing searched: "Alhamdulillah New Arrival Pram Card" (£4.00) topped the 12:18 "pram"
+      // trial's NoLag Direct results on 27 Dec 2026. Bare "card" can't join ACC — the feeds are full of real cards
+      // ("Transcend SD Card SDXC", "Paxton Proximity 50 card pack", network and sound cards) — so, like LIGHTBULB, a card
+      // only counts when the name also carries an occasion word, and searching for cards keeps them. Same rule as
+      // lab/experiments/lib.js.
+      const GREETCARD = /\b(?:greetings?|birthday|anniversary|wedding|christening|congratulations|new arrival|new baby|thank you|get well|sympathy|valentines?)\b[^]*\bcards?\b|\bcards?\b[^]*\b(?:greetings?|birthday|anniversary|wedding|christening|congratulations|new arrival|new baby|thank you|get well|sympathy|valentines?)\b/;
+      const CARDISH = /^(?:cards?|postcards?)$/;
+      // A thing sold as fitting another is that thing's accessory or spare, never the thing itself: the 10:17 "lego" trial
+      // on 27 Dec 2026 listed "Power Functions All Parts Technic Motor Remote Receiver Battery Box Fit For Lego" (£5.64)
+      // among real sets, and the feeds hold "HP IDE HARD DRIVE disk Fit For HP Designjet T1100". The word boundary keeps "Slim Fit
+      // Formal Shirt" a real shirt ("for" runs straight into "formal") and "GRIP FIT Fork" a fork. Same rule as lab/experiments/lib.js.
+      const FITFOR = /\bfits? for\b/;
       const isPart = name => (name.replace(CASE_OK, '').replace(BELT_OK, '').match(ACC) || []).some(w => !words.some(q => q === w || q + 's' === w || q === w + 's' || (CABLEISH.test(w) && CABLEISH.test(q))))
-        || (LIGHTBULB.test(name) && !words.some(q => BULBISH.test(q)));
+        || (LIGHTBULB.test(name) && !words.some(q => BULBISH.test(q)))
+        || (GREETCARD.test(name) && !words.some(q => CARDISH.test(q)))
+        || FITFOR.test(name);
       // Look-alikes move down with the accessories (api/engine/variant.mjs): an electric heat pad for "hot water bottle", a
       // cold-and-flu combo for "paracetamol", a dog shampoo for "shampoo". The care check of 6 Dec found 5 of the top 8 "hot water
       // bottle" results were heat pads; JP approved the Sandbox experiment "variant-not-item" in HQ on 26 Dec 2026 after 131+

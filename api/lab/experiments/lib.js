@@ -34,7 +34,10 @@ export const cleanText = (v, max) => String(v ?? '').replace(/[<>]/g, '').replac
 // Also 27 Dec: "Long Handle Water Bottle Cleaning Brush Silicone Bottle Brush with Straw Brush" (£5.87) passed for a water
 // bottle in the 00:17 trial on 26 Dec — brush joins the list here and in the live copy. Word-boundary matching keeps
 // "Brushed Chrome Desk Lamp" and "Brushless Combi Drill" as the real thing; a "makeup brush" search has the word.
-const ACC = /\b(case|cases|cover|covers|belt|belts|hose|hoses|brush|brushes|stickers|strips|activation|activations|cable|cables|lead|leads|charger|chargers|charging|controller|strap|protector|skin|stand|mount|adapter|replacement|refill|sleeve|holder|bag|grip|dock|docking|tips|decal|sticker|compatible|feet|foot|rack|racks|liner|liners|paper|tray|trays|basket|baskets|mat|mats|pad|pads|lid|lids|knob|knobs|handle|handles|seal|gasket|filter|filters|spare|spares|part|parts|accessory|accessories|insert|inserts|backpack|backpacks|rucksack|rucksacks|riser|risers|lock|locks|pouch|pouches|satchel|satchels|sodimm|dimm|motherboard|motherboards|hinge|hinges|bezel|bezels|hub|hubs|bracket|brackets|transmitter|transmitters|headphone|headphones|ridecase|ridecases|folio|folios|atomiser|atomisers|atomizer|atomizers|cord|cords|antenna|antennas|aerial|aerials|amplifier|amplifiers|privacy|service|services|iec|c13|c14|c15)\b/g;
+// 27 Dec sprint, afternoon: cake toppers pass for the thing on them — the 12:18 "golf" probe flagged "PME Golf Cake Topper
+// Set" (£9.00) and the 05:17 "football" probe "PME Football Match Cake Topper Set - 9 Piece Set" (£7.99) — so topper joins
+// the list here and in the live copy. A mattress topper is likewise not a mattress; "cake topper" searched has the word.
+const ACC = /\b(case|cases|cover|covers|belt|belts|hose|hoses|brush|brushes|topper|toppers|stickers|strips|activation|activations|cable|cables|lead|leads|charger|chargers|charging|controller|strap|protector|skin|stand|mount|adapter|replacement|refill|sleeve|holder|bag|grip|dock|docking|tips|decal|sticker|compatible|feet|foot|rack|racks|liner|liners|paper|tray|trays|basket|baskets|mat|mats|pad|pads|lid|lids|knob|knobs|handle|handles|seal|gasket|filter|filters|spare|spares|part|parts|accessory|accessories|insert|inserts|backpack|backpacks|rucksack|rucksacks|riser|risers|lock|locks|pouch|pouches|satchel|satchels|sodimm|dimm|motherboard|motherboards|hinge|hinges|bezel|bezels|hub|hubs|bracket|brackets|transmitter|transmitters|headphone|headphones|ridecase|ridecases|folio|folios|atomiser|atomisers|atomizer|atomizers|cord|cords|antenna|antennas|aerial|aerials|amplifier|amplifiers|privacy|service|services|iec|c13|c14|c15)\b/g;
 // "Stainless Steel Case" is how watchmakers describe the watch body, not a phone-style case: the 17 Dec sweep found the real
 // "Apple Watch Series 9 … Graphite Stainless Steel Case" (£621.32) flagged as an accessory. Material + "case" doesn't count.
 const CASE_OK = /\b(?:stainless steel|steel|aluminium|aluminum|titanium|ceramic|gold|silver|\d+ ?mm)[ -]case\b/g;
@@ -52,8 +55,21 @@ const BELT_OK = /\bbelt[ -](?:sander|grinder|drive|driven)s?\b/g;
 // searching for bulbs, lights or lamps keeps them real. Same rule as the live copy.
 const LIGHTBULB = /\b(?:led|filament|halogen|incandescent|dimmable|e14|e27|b22|gu10)\b[^]*\bbulbs?\b|\bbulbs?\b[^]*\b(?:e14|e27|b22|gu10)\b/;
 const BULBISH = /^(?:bulbs?|lightbulbs?|lights?|lamps?|spotlights?)$/;
+// A greeting card themed on the thing searched: "Alhamdulillah New Arrival Pram Card" (£4.00) topped the 12:18 "pram" trial's
+// NoLag Direct results on 27 Dec 2026 (theme-not-item flagged it; topChanges was true). Bare "card" can't join ACC — the
+// feeds are full of real cards ("Transcend SD Card SDXC", "Paxton Proximity 50 card pack") — so, like LIGHTBULB, a card only
+// counts when the name also carries an occasion word, and searching for cards keeps them. Same rule as the live copy.
+const GREETCARD = /\b(?:greetings?|birthday|anniversary|wedding|christening|congratulations|new arrival|new baby|thank you|get well|sympathy|valentines?)\b[^]*\bcards?\b|\bcards?\b[^]*\b(?:greetings?|birthday|anniversary|wedding|christening|congratulations|new arrival|new baby|thank you|get well|sympathy|valentines?)\b/;
+const CARDISH = /^(?:cards?|postcards?)$/;
+// A thing sold as fitting another is that thing's accessory or spare, never the thing itself: the 10:17 "lego" trial on
+// 27 Dec 2026 listed "Power Functions All Parts Technic Motor Remote Receiver Battery Box Fit For Lego" (£5.64) among real
+// sets, and the feeds hold "HP IDE HARD DRIVE disk Fit For HP Designjet T1100". The word boundary keeps "Slim Fit Formal
+// Shirt" a real shirt ("for" runs straight into "formal"). Same rule as the live copy.
+const FITFOR = /\bfits? for\b/;
 export const isAccessory = (name, words) => (String(name || '').toLowerCase().replace(CASE_OK, '').replace(BELT_OK, '').match(ACC) || []).some(w => !words.some(q => q === w || q + 's' === w || q === w + 's' || (CABLEISH.test(w) && CABLEISH.test(q))))
-  || (LIGHTBULB.test(String(name || '').toLowerCase()) && !words.some(q => BULBISH.test(q)));
+  || (LIGHTBULB.test(String(name || '').toLowerCase()) && !words.some(q => BULBISH.test(q)))
+  || (GREETCARD.test(String(name || '').toLowerCase()) && !words.some(q => CARDISH.test(q)))
+  || FITFOR.test(String(name || '').toLowerCase());
 // Waits at most ms for a slow call; gives back null (and calls onLate) instead of making the shopper wait.
 export const withTimeout = (p, ms, onLate) => {
   let t;
