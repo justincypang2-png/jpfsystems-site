@@ -20,15 +20,24 @@ const t = (name, fn) => { try { fn(); passed++; } catch (e) { failed++; console.
 // the error even shows when someone types a shop NoLag does not read, like "argos". Both now
 // say "the shops NoLag reads" / "the shops it reads", the rescue heading's established phrase.
 // The hero tagline stays as it is: brand voice, JP's call (26 Dec).
+//
+// 27 Dec 2026 (23:50 sprint run), same pattern again: the bottom "Need something today?" CTA read
+// "Search every same-day shop in the UK at once." — the engine searches the shops NoLag reads, not
+// every same-day shop in the UK. The line also had no translation, so the 11 non-English pages
+// showed the English overclaim. It now matches the step-1 honest line, translated in all 11 files,
+// and the orphaned old <title> key ("NoLag: search every same-day shop in the UK at once", unused
+// since the title changed) is removed from the i18n files.
 const HONEST_LINES = [
   'We show which shops can deliver it to you and when it would arrive, fastest first.',
   'Every search checks all the shops NoLag reads at once.',
   'NoLag searches the shops it reads for you, so type the item you need, for example \u201ckettle\u201d or \u201cphone charger\u201d.',
+  'One search shows which shops can deliver it to you and when it would arrive.',
 ];
 const OVERCLAIMS = [
   'every shop that can still deliver', // the old step-1 phrasing, in any sentence
   'checks all the shops at once',      // the old results-page note
   'searches all the shops for you',    // the old shop-name error
+  'every same-day shop in the UK',     // the old bottom-CTA line and old <title> i18n key
 ];
 
 const page = read('index.html');
