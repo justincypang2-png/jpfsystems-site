@@ -223,7 +223,14 @@ const app = {
       // A belt sander (or grinder, or a belt-drive machine) is a tool whose name has "belt" in it, not a clothing accessory:
       // "Makita 9911 Belt Sander" must stay a real sander (26 Dec, same sweep that added "belt" above).
       const BELT_OK = /\bbelt[ -](?:sander|grinder|drive|driven)s?\b/g;
-      const isPart = name => (name.replace(CASE_OK, '').replace(BELT_OK, '').match(ACC) || []).some(w => !words.some(q => q === w || q + 's' === w || q === w + 's' || (CABLEISH.test(w) && CABLEISH.test(q))));
+      // A light bulb passing for something else: "Osram LED Filament 4.8w (40w) E27 Candle Bulb - Warm White" (£16.66) passed
+      // for a scented candle in the 02:17 trial on 26 Dec. The bare word "bulb" was tried that night and dropped (daffodil
+      // bulbs are the real thing for "daffodil"), so only a name that also reads as a light bulb counts — led, filament,
+      // halogen, or a lamp cap code — and searching for bulbs, lights or lamps keeps them real. Same rule as lab/experiments/lib.js.
+      const LIGHTBULB = /\b(?:led|filament|halogen|incandescent|dimmable|e14|e27|b22|gu10)\b[^]*\bbulbs?\b|\bbulbs?\b[^]*\b(?:e14|e27|b22|gu10)\b/;
+      const BULBISH = /^(?:bulbs?|lightbulbs?|lights?|lamps?|spotlights?)$/;
+      const isPart = name => (name.replace(CASE_OK, '').replace(BELT_OK, '').match(ACC) || []).some(w => !words.some(q => q === w || q + 's' === w || q === w + 's' || (CABLEISH.test(w) && CABLEISH.test(q))))
+        || (LIGHTBULB.test(name) && !words.some(q => BULBISH.test(q)));
       // Look-alikes move down with the accessories (api/engine/variant.mjs): an electric heat pad for "hot water bottle", a
       // cold-and-flu combo for "paracetamol", a dog shampoo for "shampoo". The care check of 6 Dec found 5 of the top 8 "hot water
       // bottle" results were heat pads; JP approved the Sandbox experiment "variant-not-item" in HQ on 26 Dec 2026 after 131+

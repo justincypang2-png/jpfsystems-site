@@ -24,6 +24,10 @@ const answers = {
   'water bottle': [item('Long Handle Water Bottle Cleaning Brush Silicone Bottle Brush with Straw Brush', 5.87, 13),
     item('Chilly\u2019s 500ml Stainless Steel Water Bottle Matte Black', 22, 14)],
   'desk lamp': [item('Brushed Chrome Desk Lamp with Adjustable Arm', 24.99, 15)],
+  'candle': [item('Osram LED Filament 4.8w (40w) E27 Candle Bulb - Warm White', 16.66, 16),
+    item('Yankee Candle Clean Cotton Large Jar Scented Candle', 24.99, 17)],
+  'light bulb': [item('Osram LED Filament Light Bulb E27 4.8w Warm White', 4.99, 18)],
+  'daffodil': [item('Daffodil Bulbs Mixed Spring Flowering x 25', 9.99, 19)],
 };
 globalThis.fetch = async (u) => {
   const s = String(u);
@@ -69,4 +73,16 @@ ok(b[1] && /Cleaning Brush/.test(b[1].name) && b[1].accessory, 'the bottle clean
 // "Brushed" must not trip the new word: a brushed chrome desk lamp is the real thing.
 const d = (await s('desk lamp')).filter(p => p.shop === 'eBay');
 ok(d.length === 1 && !d[0].accessory, 'a brushed chrome desk lamp stays a real desk lamp');
+
+// 02:17 "scented candle" trial on 26 Dec: an Osram E27 LED candle bulb passed for a candle. Only a name that also
+// reads as a light bulb (led, filament, cap code) counts; bulbs stay real for bulb, light and lamp searches, and
+// daffodil bulbs are never light bulbs.
+const sc = (await s('candle')).filter(p => p.shop === 'eBay');
+ok(sc.length === 2, 'nothing is removed: both "candle" results stay (got ' + sc.length + ')');
+ok(sc[0] && /Yankee/.test(sc[0].name) && !sc[0].accessory, 'the real candle comes first');
+ok(sc[1] && /E27 Candle Bulb/.test(sc[1].name) && sc[1].accessory, 'the LED candle bulb moves below it (02:17 trial, 26 Dec)');
+const lb = (await s('light bulb')).filter(p => p.shop === 'eBay');
+ok(lb.length === 1 && !lb[0].accessory, 'an LED bulb is the real thing for "light bulb"');
+const df = (await s('daffodil')).filter(p => p.shop === 'eBay');
+ok(df.length === 1 && !df[0].accessory, 'daffodil bulbs are the real thing for "daffodil"');
 console.log(`${pass} passed, ${fail} failed`);
