@@ -233,6 +233,25 @@ await trials(base);
 ok(db.prepare("SELECT COUNT(*) AS n FROM lab_runs WHERE experiment = 'webgains-box-feed'").get().n === 0, 'a connector waiting for its key is skipped by the hourly search and the morning trial');
 db.prepare("DELETE FROM experiments WHERE id = 'webgains-box-feed'").run();
 
+// 5b1) Added 27 Dec: the 13:17 hourly search that day saved only 3 of 6 experiments. A stuck experiment is now stopped after a
+// time limit and saved as a failed run, the others still run, and each hour starts with a different experiment.
+{ const { EXPERIMENTS } = await import('../../lab/experiments/index.js');
+  const { runExperiment } = await import('../../lab/lab.js?t=' + Date.now());
+  EXPERIMENTS['zz-stuck'] = { id: 'zz-stuck', run: () => new Promise(() => {}) };
+  const t0 = Date.now(), r = await runExperiment({ ...base, LAB_RUN_LIMIT_MS: 50 }, 'zz-stuck', 'kettle', 'SE1', 'auto-hourly');
+  const saved = db.prepare("SELECT ok, summary FROM lab_runs WHERE experiment = 'zz-stuck'").get();
+  ok(!r.ok && Date.now() - t0 < 2000 && saved && saved.ok === 0 && /Stopped after 0.1 seconds/.test(saved.summary), 'a stuck experiment is stopped at the time limit and saved as a failed run with the reason');
+  db.prepare("INSERT INTO experiments (id, title, status) VALUES ('zz-stuck', 'Stuck', 'testing')").run();
+  const before = db.prepare("SELECT COALESCE(MAX(id), 0) AS m FROM lab_runs").get().m;
+  await hourlyTry({ ...base, LAB_RUN_LIMIT_MS: 50 }, new Date('2026-12-06T01:17:00Z'));
+  const got = db.prepare("SELECT experiment FROM lab_runs WHERE id > ? ORDER BY id").all(before).map(x => x.experiment);
+  ok(got.length === 3 && got.includes('zz-stuck'), 'hourly: the experiments after a stuck one still run');
+  const b2 = db.prepare("SELECT MAX(id) AS m FROM lab_runs").get().m;
+  await hourlyTry({ ...base, LAB_RUN_LIMIT_MS: 50 }, new Date('2026-12-06T02:17:00Z'));
+  const got2 = db.prepare("SELECT experiment FROM lab_runs WHERE id > ? ORDER BY id").all(b2).map(x => x.experiment);
+  ok(got2.length === 3 && got2[0] !== got[0] && [...got2].sort().join() === [...got].sort().join(), 'hourly: each hour starts with a different experiment');
+  db.prepare("DELETE FROM experiments WHERE id = 'zz-stuck'").run(); db.prepare('DELETE FROM lab_runs WHERE id > ?').run(before); delete EXPERIMENTS['zz-stuck']; }
+
 // 5b2) Added 11 Dec: the morning trial is spread over 06:17 to 10:17 UTC, one sample search per experiment each hour, so no single
 // run goes over the free plan's 50 outside calls; the last step saves the summary from all five.
 db.prepare("DELETE FROM lab_runs WHERE source = 'auto'").run();

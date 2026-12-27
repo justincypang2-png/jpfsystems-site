@@ -56,6 +56,7 @@ export async function logLine(env, experiment, who, text) {
 }
 
 // Runs one experiment for one search and records the run. source: 'hq' (JP pressed Try), 'auto' (morning trial).
+export const RUN_LIMIT_MS = 20000; // the slowest saved run in the 24 hours to 13:17 on 27 Dec took 3.6 s
 export async function runExperiment(env, id, q, pc, source) {
   const exp = EXPERIMENTS[id];
   if (!exp) return { ok: false, error: 'No experiment called ' + id };
@@ -70,8 +71,15 @@ export async function runExperiment(env, id, q, pc, source) {
     paidToday: async () => { try { return Number(((await env.DB.prepare('SELECT SUM(paid) AS n FROM lab_runs WHERE experiment = ? AND ts >= ?').bind(id, ukMidnight()).all()).results || [])[0]?.n) || 0; } catch { return 0; } },
   };
   const t0 = Date.now();
-  let res;
-  try { res = await exp.run(ctx); } catch (e) { res = { ok: false, error: cleanText(e.message, 200) }; }
+  let res, timer;
+  // Added 27 Dec: the 13:17 hourly search ("paint") saved runs for only the first 3 of 6 experiments and nothing at all for
+  // same-product-grouping, theme-not-item or search-speed; every other hour that day saved all 6, each in under 4 seconds.
+  // One stuck experiment must not silently swallow the rest: after RUN_LIMIT_MS it is recorded as a failed run with that
+  // reason, and the next experiment starts.
+  const limitMs = Number(env.LAB_RUN_LIMIT_MS) || RUN_LIMIT_MS; // the tests set a short one
+  const limit = new Promise(resolve => { timer = setTimeout(() => resolve({ ok: false, error: `Stopped after ${Math.round(limitMs / 100) / 10} seconds without an answer, so the other experiments still run.` }), limitMs); });
+  try { res = await Promise.race([exp.run(ctx), limit]); } catch (e) { res = { ok: false, error: cleanText(e.message, 200) }; }
+  finally { clearTimeout(timer); }
   const ms = Date.now() - t0, found = res.summary && Number.isFinite(res.summary.found) ? res.summary.found : null;
   const selfCheck = selfCheckOf(q, res.items);
   try {
@@ -146,8 +154,11 @@ export async function trials(env) {
 
 export async function hourlyTry(env, at = new Date()) {
   let rows = [];
-  try { rows = (await env.DB.prepare("SELECT id FROM experiments WHERE status IN ('building', 'testing', 'ready')").all()).results || []; } catch { return; }
+  try { rows = (await env.DB.prepare("SELECT id FROM experiments WHERE status IN ('building', 'testing', 'ready') ORDER BY id").all()).results || []; } catch { return; }
   const hour = Math.floor(at.getTime() / 3600e3), q = HOURLY_QUERIES[hour % HOURLY_QUERIES.length];
+  // Added 27 Dec: start with a different experiment each hour, so if a run is ever cut short (13:17 on 27 Dec lost the
+  // last 3 of 6) it is not always the same experiments that go without a trial, and the gap shows which one was running.
+  rows = rows.map((r, i, a) => a[(i + hour) % a.length]);
   for (const row of rows) {
     const exp = EXPERIMENTS[row.id];
     if (!exp || exp.paid || waitingFor(exp, env)) continue; // connectors waiting for their key don't fill the log with failed runs
