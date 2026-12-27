@@ -659,6 +659,10 @@
   .morelist{list-style:none;margin:0;padding:0;display:grid;gap:8px}
   .morelist li{border:1px solid var(--line);border-radius:12px;padding:10px 14px;display:flex;flex-wrap:wrap;gap:4px 12px;align-items:baseline}
   .morelist a{font-weight:700}.morelist .mfacts{color:var(--muted);font-size:calc((15px) * var(--fs,1))}
+  /* JP, 28 Dec 01:44 HK: with a healthy product answer, "search these shops yourself" deflects
+     from the point of the site, so the ladder is a fallback: body.plenty (4+ real products,
+     set in drawProducts) hides it. Thin or empty answers still get the full ladder. */
+  body.plenty #shopshead,body.plenty #sorts,body.plenty #rlist,body.plenty #openall{display:none}
   .openallbtn{font:inherit;font-weight:700;border:0;border-radius:12px;padding:0 18px;margin:0 0 10px;background:var(--blue);color:var(--on-fill);cursor:pointer;min-height:48px}
   .openallbtn:hover{background:var(--blue-dark)}
   .openallbtn:focus-visible{outline:3px solid var(--focus);outline-offset:2px}
@@ -854,7 +858,6 @@
     <h3 class="shopshead" id="localhead">Local shops near <span class="notr" id="localpc"></span></h3>
     <ol class="rlist" id="locallist"></ol>
   </section>
-  <p class="localcta" id="localcta" hidden><span id="localctatext">Run a local shop?</span> <a href="#shops">List it free</a></p>
   <h3 class="shopshead" id="shopshead" hidden>Or search these shops yourself</h3>
   <div class="sorts" id="sorts" role="group" aria-label="Sort results" hidden></div>
   <ol class="rlist" id="rlist"></ol>
@@ -877,6 +880,8 @@
     <a class="btn" href="#ask" id="toask">Do it for me</a>
   </div>
   <button type="button" class="sharelink" id="sharelink">Copy link to this search</button>
+  <!-- JP, 28 Dec 01:44 HK: shop-owner recruitment is the least likely reason a searcher is here, so it sits last. -->
+  <p class="localcta" id="localcta" hidden><span id="localctatext">Run a local shop?</span> <a href="#shops">List it free</a></p>
   <p class="disclaimer">Delivery charges and cut-off times come from each shop's published delivery information and can vary by item and postcode. App delivery fees (Deliveroo, Uber Eats) depend on the shop and distance. The shop list is not a live stock check, so check on the shop's site before you buy. Same-day coverage is thinner in the Scottish Highlands and islands, Northern Ireland, the Isles of Scilly, the Isle of Man and the Channel Islands. Last checked: 25 November 2026.</p>
 </div></section>
 
@@ -2158,7 +2163,7 @@
   }
   async function loadProducts(spec){
     const seq=++pSeq, label=spec.l, area=(((current&&current.pc)||'').toUpperCase().replace(/\s/g,'').match(/^[A-Z]{1,2}\d[A-Z\d]?/)||[''])[0], key=norm(label)+'|'+area;
-    prodList=null; calSel=null; $('prods').hidden=true; $('rescue').hidden=true; $('shopshead').hidden=true; $('pgroups').innerHTML=''; $('pcalwrap').hidden=true;
+    prodList=null; calSel=null; $('prods').hidden=true; $('rescue').hidden=true; $('shopshead').hidden=true; $('pgroups').innerHTML=''; $('pcalwrap').hidden=true; document.body.classList.remove('plenty');
     if(BANNED.test(spec.q)){ $('moreshops').hidden=true; $('openall').hidden=true; return; }
     loadMoreShops(label,area,seq);
     let list=PCACHE[key], failed=false;
@@ -2513,14 +2518,14 @@
     const abroadBlock=()=>{ if(!abroad.length) return '';
       const low=Math.min(...abroad.map(p=>totalOf(p).v)), only=abroad.every(p=>p.onlyAbroad);
       const where=[...new Set(abroad.map(p=>p.fromName||p.from))].slice(0,3).map(c=>`<span>${esc(c)}</span>`).join(', ');
-      return `<div class="pgroup pabroad"><details${only?' open':''}><summary>${only?'Only found abroad':'From abroad, if you can wait'} <small class="pabwhere">${where}</small> <small>from ${GBP(Math.round(low*100)/100)} all-in</small></summary><ul class="pgrid">${abroad.map(p=>card(p,'later')).join('')}</ul></details></div>`; };
+      return `<div class="pgroup pabroad"><details open><summary>${only?'Only found abroad':'From abroad, if you can wait'} <small class="pabwhere">${where}</small> <small>from ${GBP(Math.round(low*100)/100)} all-in</small></summary><ul class="pgrid">${abroad.map(p=>card(p,'later')).join('')}</ul></details></div>`; };
     if(calSel!=null){
       // A day is chosen: one list, cheapest first, of everything that arrives by then (each card keeps its own arrival day)
       const pick=all.filter(x=>x.day!=null && (calSel===7 || x.day<=calSel)).map(x=>({...x,t:totalOf(x.p).v})).sort((a,b)=>a.t-b.t);
       const title = calSel===7 ? 'Cheapest overall, any delivery day' : calSel===0 ? 'Cheapest ways to have it today' : `Cheapest ways to have it by ${dayLong(calSel)}`;
       $('pgroups').innerHTML = `<div class="pgroup"><h3>${esc(title)} ${count(pick.length)}</h3><ul class="pgrid">${pick.map(x=>card(x.p,x.g,true)).join('')}</ul></div>`;
     } else $('pgroups').innerHTML = foundLine() + block('today','Arrives today') + block('tomorrow','Arrives tomorrow') + block('unknown','Delivery time not listed')
-      + (G.later.length ? `<div class="pgroup"><details${calSel!=null?' open':''}><summary>Takes longer, often cheaper <small>${G.later.length} from ${esc(shopsLater)}</small></summary><ul class="pgrid">${G.later.map(p=>card(p,'later')).join('')}</ul></details></div>` : '')
+      + (G.later.length ? `<div class="pgroup"><details open><summary>Takes longer, often cheaper <small>${G.later.length} from ${esc(shopsLater)}</small></summary><ul class="pgrid">${G.later.map(p=>card(p,'later')).join('')}</ul></details></div>` : '')
       + abroadBlock();
     $('pgroups').querySelectorAll('img').forEach(i=>i.addEventListener('error',()=>{ i.src=phImg('No photo'); },{once:true}));
     const sample=prodList.some(p=>p.sample);
@@ -2528,6 +2533,8 @@
     if(sample) $('pbanner').textContent= DEMO ? 'Sample products, to show the layout. Real ones appear once the shops are connected.' : 'Sample products for now. Real photos, prices and stock from the shops appear here soon.';
     $('prods').hidden=false;
     $('shopshead').hidden=!$('rlist').children.length;
+    // 4+ real products: the shops-yourself ladder steps back (see the body.plenty CSS note).
+    document.body.classList.toggle('plenty', prodList.filter(p=>!p.sample).length>=4);
   }
   // local shops are drawn with the shop list (see drawLocal)
   setInterval(()=>{ if(!prodList || $('prods').hidden) return; const now=londonHours(); let closed=false;
