@@ -804,7 +804,7 @@
       <p class="pcalnote" id="pcalnote">Includes delivery (“+” means delivery is extra). Tap a day to see what arrives by then.</p>
     </div>
     <div id="pgroups"></div>
-    <p class="pnote">Every search checks all the shops at once. Photos, prices and stock come from each shop: product lists are updated every night, Amazon and eBay are live. Delivery dates on eBay are the seller's estimate. The shop's site shows the final price before you pay. We may earn a commission when you buy, which never changes the price or our pick.</p>
+    <p class="pnote">Every search checks all the shops NoLag reads at once. Photos, prices and stock come from each shop: product lists are updated every night, Amazon and eBay are live. Delivery dates on eBay are the seller's estimate. The shop's site shows the final price before you pay. We may earn a commission when you buy, which never changes the price or our pick.</p>
   </section>
   <section class="moreshops rescue" id="rescue" aria-labelledby="rescuehead" hidden>
     <h3 class="shopshead" id="rescuehead">Nothing matched in the shops NoLag reads. Try these shops</h3>
@@ -1912,7 +1912,7 @@
     if(td.pc && !pc){ pc=td.pc; $('qpc').value=pc; }
     if(q!==raw && q.length>=2) $('q').value=q;   // "kettle SE5" -> item "kettle", postcode SE5
     if(/^(tesco|sainsbury'?s?|asda|morrisons|waitrose|aldi|lidl|co ?op|primark|ikea|b ?& ?q|b and q|screwfix|next|m ?& ?s|marks and spencer|h ?& ?m|zara|argos|currys|john lewis|amazon|boots|superdrug|ebay|uber ?eats|deliveroo|just ?eat)$/i.test(q)){
-      err.textContent=`${BRAND} searches all the shops for you, so type the item you need, for example “kettle” or “phone charger”.`; err.classList.add('show'); $('q').select(); return; }
+      err.textContent=`${BRAND} searches the shops it reads for you, so type the item you need, for example “kettle” or “phone charger”.`; err.classList.add('show'); $('q').select(); return; }
     if(q.length<2){ err.textContent='Type what you need, for example "USB-C laptop charger".'; err.classList.add('show'); $('q').focus(); return; }
     if(pc && !/^[A-Z]{1,2}\d[A-Z\d]?\s*\d[A-Z]{2}$/i.test(pc) && !/^[A-Z]{1,2}\d[A-Z\d]?$/i.test(pc)){ err.textContent='That postcode doesn\'t look right. Try one like SE15 4AB, or leave it blank.'; err.classList.add('show'); $('qpc').focus(); return; }
     closeSugg();
