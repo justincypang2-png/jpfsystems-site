@@ -156,7 +156,23 @@ export const headlineOf = g => (g.offers.find(o => o.from !== 'ebay') || g.offer
 // Every distinct name the group's offers use, headline first. More than one means the sources disagree about what this
 // barcode is (that same 06:17 group: "EXTREME PRO" at the shops, "Ultra" on eBay — one of them filed it wrong), which a
 // human must see in the trial before grouping ever ships. Reported, never auto-resolved: the barcode still rules.
-export const groupNames = g => { const h = headlineOf(g); return [h, ...new Set(g.offers.map(o => o.name).filter(n => n !== h))]; };
+// Two names only clash when they say different things. The 09:17 trial on 27 Dec flagged "PermaAIR™ Anti-Dust Spray
+// (400ml)" vs "PermaAIR™ Anti-Dust Spray" as a possible misfiling, but one name simply holds the other plus a size, so
+// that is the same product with its size added. A name that contains another whole (ignoring case, symbols and
+// spacing; the shorter has at least 3 words, so "SanDisk" alone never swallows a clash) is not a clash ONLY when the
+// extra words are just a size, weight or pack count. Extra words like "71 Series" may name a different model, so those
+// stay flagged for a human, as the stapling-gun test has required since 27 Dec.
+const nameKey = n => String(n || '').toLowerCase().replace(/[^a-z0-9.]+/g, ' ').replace(/(^| )\.+|\.+( |$)/g, ' ').trim();
+const SIZE_WORD = /^(\d+(\.\d+)?(ml|cl|l|ltr|litre|g|kg|mg|oz|lb|cm|mm|m|pk|pack|x|pcs|w)?|ml|cl|l|g|kg|oz|pack|pk|pcs|x)$/;
+export const sameName = (a, b) => { const x = nameKey(a), y = nameKey(b); if (x === y) return true;
+  const [s, l] = x.length <= y.length ? [x, y] : [y, x];
+  if (s.split(' ').length < 3) return false;
+  const i = (' ' + l + ' ').indexOf(' ' + s + ' '); if (i < 0) return false;
+  const extra = (l.slice(0, i) + ' ' + l.slice(i + s.length)).trim().split(/\s+/).filter(Boolean);
+  return extra.length > 0 && extra.every(w => SIZE_WORD.test(w)); };
+export const groupNames = g => { const h = headlineOf(g), out = [h];
+  for (const n of g.offers.map(o => o.name)) if (n && !out.some(k => sameName(k, n))) out.push(n);
+  return out; };
 const groupLine = g => { const b = g.offers[0], w = g.offers[g.offers.length - 1];
   return `${headlineOf(g)} — ${g.offers.length} shops: ${g.offers.map(o => `${o.shop} £${o.total.toFixed(2)}${o.feeKnown ? '' : ' plus delivery'}${o.arrivesLabel && o.arrivesLabel !== 'Delivery time not known' ? ', ' + o.arrivesLabel : ''}`).join('; ')}${g.saving >= 0.01 ? ` (£${g.saving.toFixed(2)} apart${w.feeKnown && b.feeKnown ? ', delivery counted' : ''})` : ''}`; };
 

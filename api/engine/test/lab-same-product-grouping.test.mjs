@@ -2,7 +2,7 @@
 // only, never by name. Evidence for the rules: the 26 Dec read of tracked_products (1,776 in-stock rows with a barcode;
 // the Canon PIXMA PRO-200S at £367.99/onlinepaper and £459.95/permajet; seller codes like "CLE5026" saved as barcodes).
 import { DatabaseSync } from 'node:sqlite'; import { readFileSync } from 'node:fs';
-import exp, { gtinKey, offerOf, feedOfferOf, ebayGroupOffer, rawForms, buildGroups, PROBES, probeOrder, headlineOf, groupNames, ftsMatch } from '../../lab/experiments/same-product-grouping.js';
+import exp, { gtinKey, offerOf, feedOfferOf, ebayGroupOffer, rawForms, buildGroups, PROBES, probeOrder, headlineOf, groupNames, sameName, ftsMatch } from '../../lab/experiments/same-product-grouping.js';
 import { EXPERIMENTS } from '../../lab/experiments/index.js';
 let pass = 0, fail = 0; const ok = (c, m) => { if (c) { pass++; console.log('ok   ' + m); } else { fail++; console.log('FAIL ' + m); } };
 
@@ -82,6 +82,11 @@ const clashGroup = { gtin: '00619659155414', saving: 21.06, offers: [
 ok(headlineOf(clashGroup) === 'SanDisk EXTREME PRO MicroSDXC SD Card 100MB/s 32GB', 'the shop\'s own name headlines, not the cheaper eBay seller\'s title');
 ok(groupNames(clashGroup).length === 2 && groupNames(clashGroup)[0] === headlineOf(clashGroup), 'a group whose sources disagree reports both names, the shop\'s first');
 ok(groupNames({ gtin: 'x', offers: [{ shopId: 'a', name: 'Same Gun', from: 'result' }, { shopId: 'b', name: 'Same Gun', from: 'tracked' }] }).length === 1, 'identical names are no clash');
+ok(groupNames({ gtin: 'x', offers: [{ shopId: 'a', name: 'PermaAIR™ Anti-Dust Spray (400ml)', from: 'result' }, { shopId: 'b', name: 'PermaAIR™ Anti-Dust Spray', from: 'tracked' }] }).length === 1, 'a name that only adds a size to the other is no clash (09:17 trial, 27 Dec)');
+ok(groupNames({ gtin: 'x', offers: [{ shopId: 'a', name: 'SanDisk Ultra 64GB', from: 'result' }, { shopId: 'b', name: 'SanDisk', from: 'tracked' }] }).length === 2, 'a one-word name never hides a clash');
+ok(!sameName('SanDisk Ultra 32GB microSD', 'SanDisk Extreme Pro 32GB microSD'), 'different models still clash');
+ok(!sameName('Canvas Stapling Gun 71 Series', 'Canvas Stapling Gun'), 'extra words that may name a model ("71 Series") still clash');
+ok(sameName('Kettle Descaler Tablets 6 Pack', 'Kettle Descaler Tablets'), 'a pack count alone is no clash');
 ok(headlineOf({ gtin: 'x', offers: [{ shopId: 'ebay:a', name: 'Only eBay Knows It', from: 'ebay' }] }) === 'Only eBay Knows It', 'with no shop offer the eBay title still names the group rather than nothing');
 
 // (d) the whole run against a small database
