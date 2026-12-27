@@ -4,6 +4,14 @@ main = "worker.js"
 compatibility_date = "2026-11-01"
 workers_dev = true
 
+# Smart Placement: run the worker near the database instead of near the visitor. The database (D1)
+# lives in Western Europe; without this, a visitor in Hong Kong gets a Hong Kong worker whose serial
+# D1 round trips each pay ~250ms and stack past the site's 10s product timeout (JP saw exactly that,
+# twice, 28 Dec ~01:50 HK — while the same /search answered in 1,262ms from Europe). UK shoppers sit
+# next to the database already, so they lose nothing.
+[placement]
+mode = "smart"
+
 [[d1_databases]]
 binding = "DB"
 database_name = "nolag"
