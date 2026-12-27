@@ -466,7 +466,7 @@ ok(ps5 && /Never showed more than 1 result and 1 of 2 times it found nothing/.te
     { id: 'amazon', on: false, ms: 2, found: 0, kept: 0 },
     { id: 'cj', on: false, ms: 1, found: 0, kept: 0, error: 'no token' },
     { id: 'abroad', on: true, ms: 700, found: 3, kept: 1 },
-    { id: 'own', on: true, ms: 90, found: 6, kept: 4 },
+    { id: 'own', on: true, ms: 90, found: 6, kept: 4, detail: { idx: 40, stats: 12, wait: 25, main: 30, rank: 3 } },
   ] };
   const s = speedReport({ products: new Array(15), trace });
   ok(s.totalMs === 1200 && s.slowest === 'ebay' && s.slowestMs === 800, 'the slowest switched-on source is named with its milliseconds');
@@ -474,9 +474,13 @@ ok(ps5 && /Never showed more than 1 result and 1 of 2 times it found nothing/.te
   ok(s.feedsMs === 150 && s.ebayMs === 800 && s.ownMs === 90 && s.sourcesOn === 5 && s.products === 15, 'per-source milliseconds and counts are plain summary numbers');
   ok(/amazon 2ms \(off\)/.test(s.perSource) && /cj 1ms \(off\) error: no token/.test(s.perSource), 'switched-off sources and errors are readable in one line');
   ok(speedReport({ products: [] }) === null && speedReport(null) === null, 'no trace means nothing to time');
+  ok(s.ownDetail === 'index back at 40ms, shop count at 12ms, waiting count at 25ms; then the product read took 30ms and ranking 3ms', 'the own engine’s intra-read timings read as one plain line');
+  const noDetail = speedReport({ products: [], trace: { ...trace, sources: trace.sources.map(x => x.id === 'own' ? { ...x, detail: undefined } : x) } });
+  ok(noDetail.ownDetail === '', 'a trace without the own engine’s detail (it raced out, or an old worker) says nothing rather than zeros');
   const r = await ss.run({ q: 'kettle', area: 'SE1', live: async path => (ok(/trace=1/.test(path) && /q=kettle/.test(path), 'the live call asks for the trace'), { products: new Array(15), trace }) });
   ok(r.ok && r.summary.found === 15 && r.summary.slowest === 'ebay' && /took 1\.2 s\. The wait was live eBay \(0\.8 s\); next was From abroad \(0\.7 s\), so making live eBay instant would save about 0\.1 s/.test(r.verdict) && /further 0\.4 s was NoLag's own work/.test(r.verdict), 'the verdict says where the wait went in plain words, with what fixing the slowest would save');
   ok(s.runnerUp === 'abroad' && s.runnerUpMs === 700, 'the runner-up source is recorded so one trial shows what fixing the slowest could save');
+  ok(/Inside NoLag Direct: index back at 40ms/.test(r.verdict), 'the verdict shows where NoLag Direct’s own time went when the trace carries it');
   const none = await ss.run({ q: 'kettle', area: 'SE1', live: async () => ({ products: [] }) });
   ok(!none.ok && /no trace/.test(none.error), 'a live answer without a trace fails plainly instead of timing nothing');
 }

@@ -462,6 +462,13 @@ export default {
     const words = searchWords(q);
     if (!words.length) return { ok: false, error: 'Type what you’re looking for.' };
     let rows = [], shops = 0, waiting = null, indexed = false, built = false, candidates = null;
+    // Where the engine's own time goes, for the trace and the hourly search-speed trial. The sprint's unattended runs
+    // can't fetch live with trace=1 (27 Dec: two runs hit the fetch-approval wall), and the per-source trace only says
+    // "own took 1179ms" (the 22:17 "usb c cable" trial, 27 Dec) without saying WHICH of the engine's reads was the wait.
+    // idx/stats/wait are when each parallel read came back (they start together, so that is each one's whole cost);
+    // main and rank are plain durations that follow. Numbers only — nothing a shopper sees changes.
+    const T0 = Date.now(), ms = { idx: 0, stats: 0, wait: 0, main: 0, rank: 0 };
+    const back = k => v => { ms[k] = Date.now() - T0; return v; };
     try {
       const plug = words.some(w => /^usb[abc]$/.test(w));
       const like = words.map(likeOf).filter(Boolean).slice(0, 4);
@@ -469,7 +476,7 @@ export default {
       // These three reads don't depend on one another, so they go to the database together rather than one after another:
       // the 16:18 "perfume" speed trial on 26 Dec timed the own engine at 1141ms, the live search's whole wait, and its
       // reads ran in single file. The index read (indexedIds) still comes back before the product read, which needs it.
-      const stP = env.DB.prepare("SELECT COUNT(DISTINCT CASE WHEN r.status = 'ok' AND r.ts >= ? AND s.id IS NOT NULL AND COALESCE(s.hidden, 0) = 0 THEN r.shop END) AS n, MAX(r.ts) AS last FROM tracker_runs r LEFT JOIN shop_routes s ON s.id = r.shop").bind(since).all();
+      const stP = env.DB.prepare("SELECT COUNT(DISTINCT CASE WHEN r.status = 'ok' AND r.ts >= ? AND s.id IS NOT NULL AND COALESCE(s.hidden, 0) = 0 THEN r.shop END) AS n, MAX(r.ts) AS last FROM tracker_runs r LEFT JOIN shop_routes s ON s.id = r.shop").bind(since).all().then(back('stats'));
       // 10 Dec 19:35: the tracker's log said it "read 126 shops" while only 33 were read that run (23 with products), because
       // the daily database allowance ran out and the rest wait for the next run. So the trial also counts the shops the
       // permission scan allows (same rules as the tracker: green, scanned in the last 9 days, a Direct fit, not hidden) that
@@ -478,8 +485,8 @@ export default {
           WHERE c.k LIKE 'permscan|%' AND c.k != 'permscan|summary' AND json_extract(c.v, '$.overall') = 'green' AND COALESCE(s.site, '') != ''
             AND COALESCE(s.hidden, 0) = 0 AND COALESCE(s.direct_fit, 0) != 0 AND COALESCE(json_extract(c.v, '$.checked'), c.ts) >= ?
             AND s.id NOT IN (SELECT shop FROM tracker_runs WHERE status = 'ok' AND ts >= ?)`).bind(new Date(Date.now() - 9 * 864e5).toISOString(), since).all()
-        .then(r => Number(((r.results || [])[0] || {}).n) || 0).catch(() => null);
-      const idxP = indexedIds(env, words).catch(() => null); /* on any index trouble, fall back to the full read */
+        .then(r => Number(((r.results || [])[0] || {}).n) || 0).then(back('wait')).catch(() => null);
+      const idxP = indexedIds(env, words).then(back('idx')).catch(() => null); /* on any index trouble, fall back to the full read */
       const st = ((await stP).results || [])[0] || {};
       shops = Number(st.n) || 0;
       waiting = await waitP;
@@ -492,13 +499,17 @@ export default {
       // 11 Dec 22:17: "running shoes" matched 665 Run4It shoes but the trial only looked at the first 300 by row number, so its
       // cheapest was £35 while £30 pairs were in stock. Now up to 3,000 matches are considered, and the 300 kept are each shop's
       // cheapest first, taken in turn, so one big shop can't crowd out a cheaper one (or its own cheaper products).
+      const tMain = Date.now();
       if (indexed) rows = candidates.length ? (await env.DB.prepare(base + ` AND t.rowid IN (SELECT rid FROM (SELECT t2.rowid AS rid,
           ROW_NUMBER() OVER (PARTITION BY t2.shop ORDER BY t2.price) AS n FROM tracked_products t2 WHERE t2.stock = 'in'
           AND t2.rowid IN (SELECT value FROM json_each(?))) ORDER BY n, rid LIMIT 300) LIMIT 300`).bind(since, seen, since, JSON.stringify(candidates)).all()).results || [] : [];
       else rows = (await env.DB.prepare(base + ` ${like.map(() => 'AND LOWER(t.name) LIKE ?').join(' ')} ${plug ? "AND (LOWER(t.name) LIKE '%usb%' OR LOWER(t.name) LIKE '%type%c%')" : ''} LIMIT 300`)
         .bind(since, seen, since, ...like).all()).results || [];
+      ms.main = Date.now() - tMain;
     } catch (e) { return { ok: false, error: 'The tracker’s tables aren’t there yet: run the daily tracker first.' }; }
+    const tRank = Date.now();
     const items = rank(rows, q);
+    ms.rank = Date.now() - tRank;
     const best = items[0], fast = items.filter(i => i.arrives);
     const priceOf = i => `£${i.total.toFixed(2)}${i.feeKnown ? ' with delivery' : ' plus delivery'}`;
     const forPrice = i => `${i.feeFrom ? 'from' : 'for'} ${priceOf(i)}`;
@@ -506,7 +517,7 @@ export default {
     const vatNote = vatShops.length ? ` ${vatShops.join(' and ')} prices include the 20% VAT ${vatShops.length === 1 ? 'its' : 'their'} pages leave out.` : '';
     const out = {
       ok: shops > 0, items: items.slice(0, 15), tracked: shops,
-      summary: { indexed, indexBuilt: built, candidates: candidates ? candidates.length : null, found: items.length, nextDay: fast.length, shops: new Set(items.map(i => i.shopId)).size, trackedShops: shops, waitingShops: waiting, cheapest: best ? best.total : null, arrives: best ? best.arrives : null, vatAdded: items.filter(i => i.vatAdded).length },
+      summary: { indexed, indexBuilt: built, candidates: candidates ? candidates.length : null, ms, found: items.length, nextDay: fast.length, shops: new Set(items.map(i => i.shopId)).size, trackedShops: shops, waitingShops: waiting, cheapest: best ? best.total : null, arrives: best ? best.arrives : null, vatAdded: items.filter(i => i.vatAdded).length },
       verdict: !shops ? 'NoLag’s own tracker hasn’t read any shop yet.'
         : items.length ? `${items.length} product${items.length === 1 ? '' : 's'} from ${new Set(items.map(i => i.shopId)).size} of the ${shops} shops NoLag tracks itself; ${fast.length
           ? `the best arrives ${best.arrivesLabel} ${forPrice(best)}, from ${best.shop}.`

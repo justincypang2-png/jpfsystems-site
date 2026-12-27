@@ -183,6 +183,9 @@ ok(order === 'feeds,own,ebay', 'within a group: shops’ own rows, then NoLag Di
 ok(by(P, 'unknown').filter(p => p.src === 'ebay').length === 2, 'eBay listings with no delivery estimate: 2 at most');
 const own = P.find(p => p.src === 'own' && p.name === 'Compact umbrella');
 ok(own.fee === 'Free delivery' && own.stock === 'in' && own.price === 45, 'a NoLag Direct result says what delivery costs for that item (£45 is over the shop’s £40 free-delivery level)');
+// The trace says where NoLag Direct's own time went (27 Dec: the 22:17 speed trial could only say "own 1179ms").
+const ownSrc = j.trace.sources.find(s => s.id === 'own');
+ok(ownSrc.detail && ['idx', 'stats', 'wait', 'main', 'rank'].every(k => Number.isFinite(ownSrc.detail[k])), 'the traced own source carries the engine’s intra-read timings (idx, stats, wait, main, rank)');
 const plain = await (await worker.fetch(new Request('https://api.test/search?q=umbrella&area=SE15'), { DB: D1, OWN_GATE_MS: 0, ...KEYS }, { waitUntil() {} })).json();
 ok(plain.products.length === P.length && plain.products.every(p => !('src' in p)) && !('rescue' in plain), 'the shopper’s (untraced) answer has the same products, without source tags or rescue links');
 console.log(`\n${pass} passed, ${fail} failed`);

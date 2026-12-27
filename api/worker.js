@@ -351,7 +351,8 @@ const app = {
       const rescue = products.length ? null : await rescueLinks(env, q).catch(() => []);
       if (!trace) return out({ products: products.map(({ src, ...p }) => p), ...(rescue ? { rescue } : {}) });
       const kept = {}; products.forEach(p => { kept[p.src] = (kept[p.src] || 0) + 1; });
-      const sources = SOURCES.map(([id, name, kind]) => ({ id, name, kind, on: sourceOn(env, id), ...TR[id], kept: kept[id] || 0 }));
+      const sources = SOURCES.map(([id, name, kind]) => ({ id, name, kind, on: sourceOn(env, id), ...TR[id], kept: kept[id] || 0,
+        ...(id === 'own' && OWN_TRACE ? { detail: OWN_TRACE } : {}) })); // which of the own engine's reads was its wait (see OWN_TRACE)
       return out({ products, ...(rescue ? { rescue } : {}), trace: { q, words, area, ms: Date.now() - T0, sources,
         groups: { today: groups.today.length, tomorrow: groups.tomorrow.length, unknown: groups.unknown.length, later: groups.later.length, abroad: abroad.items.length },
         accessoriesMovedDown: products.filter(p => p.accessory).length, ukCheapest: uk.filter(p => !p.accessory).length ? r2(Math.min(...uk.filter(p => !p.accessory).map(ukTotal))) : null } });
@@ -921,8 +922,15 @@ function sourceOn(env, id) {
 // 'approved' (JP pressed Approve in HQ on 13 Dec 2026, 22:44 UTC) and 'published' (the R&D run's step after shipping)
 // both mean on; until 14 Dec only 'approved' counted, so marking it published would have switched it off again.
 let OWN_GATE = { t: 0, on: false };
+// The own engine's last search's intra-read timings (its summary.ms: idx/stats/wait are when each parallel read came
+// back, main and rank are durations). Shown only in ?trace=1, so the hourly search-speed trial can say WHICH of the
+// engine's reads is the wait — the 22:17 "usb c cable" trial on 27 Dec could only say "own 1179ms", the slowest source
+// that hour, with nothing to point at. Module-level like OWN_GATE: two searches racing in one isolate could in theory
+// swap details, which is fine for a diagnostic number and costs no read or write.
+let OWN_TRACE = null;
 async function ownLive(env, q) {
   try {
+    OWN_TRACE = null; // this search's trace must never show an earlier search's numbers (also when the gate is off)
     // ">=" not ">": with OWN_GATE_MS 0 (tests) two searches in the same millisecond reused the stale "off" answer, which —
     // not the 2.5s race — made merge.test.mjs fail about 1 run in 3 on 14 Dec ("got feeds,ebay"), even on an idle machine.
     if (Date.now() - OWN_GATE.t >= Number(env.OWN_GATE_MS ?? 60e3)) {
@@ -935,6 +943,7 @@ async function ownLive(env, q) {
     // ("got feeds,ebay") because node --test runs all suites at once and a busy runner pushed the engine past 2.5s.
     const res = await Promise.race([ownEngine.run({ env, q }), new Promise(ok => setTimeout(() => ok(null), Number(env.OWN_RACE_MS ?? 2500)))]);
     if (!res || !res.ok || !Array.isArray(res.items)) return [];
+    OWN_TRACE = res.summary && res.summary.ms ? res.summary.ms : null;
     return res.items.map(it => ({ shop: it.shop, shopId: it.shopId, name: it.name, price: it.price, was: it.was || undefined,
       url: it.url, stock: 'in', speed: it.days === 0 ? 'today' : it.days === 1 ? 'tomorrow' : it.arrives ? 'later' : 'unknown',
       arriveDate: it.arrives || undefined,

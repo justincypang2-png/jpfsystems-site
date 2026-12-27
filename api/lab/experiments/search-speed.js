@@ -22,7 +22,13 @@ export function speedReport(j) {
   // 27 Dec eBay took 1.44 s but From abroad 1.10 s and NoLag Direct 0.87 s, so a faster eBay would cut only about a
   // third of a second. Without this a reader of one trial would think fixing eBay halves the wait.
   const second = slowest ? on.filter(s => s !== slowest).sort((a, b) => (Number(b.ms) || 0) - (Number(a.ms) || 0))[0] || null : null;
+  // Inside NoLag Direct (added 27 Dec, 22:52 sprint run): the trace's own source carries the engine's own timings when it
+  // ran (worker.js OWN_TRACE), because "own 1179ms" (the 22:17 "usb c cable" trial that day) said nothing about WHICH of
+  // its reads was the wait. idx/stats/wait are when each parallel read came back; main and rank are durations after them.
+  const d = (t.sources.find(s => s.id === 'own') || {}).detail;
+  const ownDetail = d ? `index back at ${d.idx || 0}ms, shop count at ${d.stats || 0}ms, waiting count at ${d.wait || 0}ms; then the product read took ${d.main || 0}ms and ranking ${d.rank || 0}ms` : '';
   return {
+    ownDetail,
     totalMs: Number(t.ms) || 0,
     slowest: slowest ? slowest.id : '',
     slowestMs: slowest ? Number(slowest.ms) || 0 : 0,
@@ -57,6 +63,7 @@ export default {
     const s = speedReport(j);
     if (!s) return { ok: false, error: 'The live search returned no trace, so there is nothing to time.' };
     const verdict = plainVerdict(q, s) + ` ${s.products} products shown. (Each source: ${s.perSource}.)`
+      + (s.ownDetail ? ` Inside NoLag Direct: ${s.ownDetail}.` : '')
       + (s.errors ? ` Sources with errors: ${s.errors}.` : '');
     return { ok: true, items: [], summary: { found: s.products, ...s }, verdict };
   },

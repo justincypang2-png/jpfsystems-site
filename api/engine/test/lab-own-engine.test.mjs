@@ -46,6 +46,7 @@ ok(pr.items.map(i => i.name).join() === 'Umbrella USB-C cable', 'the database se
 // Word index: built once per tracker run, then searches read only the matching products.
 const metaOf = () => JSON.parse(db.prepare("SELECT v FROM lab_cache WHERE k = 'own-index:meta'").get()?.v || 'null');
 ok(metaOf() && pr.summary.indexed === true, 'the searches above built and used the word index, kept in 4 small lab_cache rows');
+ok(pr.summary.ms && ['idx', 'stats', 'wait', 'main', 'rank'].every(k => Number.isFinite(pr.summary.ms[k])), 'the summary times the engine’s own reads (idx, stats, wait, main, rank), so a slow trial says which read was the wait');
 const again = await own.run({ env: { DB: D1 }, q: 'umbrella' });
 ok(again.summary.indexed && !again.summary.indexBuilt && JSON.stringify(again.items.map(i => i.name).sort()) === JSON.stringify(r.items.map(i => i.name).sort()), 'a later search reuses the index and finds exactly what the full read found');
 add('uh:7', 'uh', 'Travel umbrella, red', 12);
