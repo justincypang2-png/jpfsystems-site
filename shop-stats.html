@@ -113,7 +113,7 @@ async function load(){
   <h2>Your product file</h2>
   <div class="box">
     <p><span class="v ${esc(ch.verdict||'fix')}">${esc(VERD[ch.verdict]||'Not checked yet')}</span>
-    ${s.feedOk?` Last read ${esc(when(s.feedOk))}.`:' Not read in full yet: that happens within 2 hours of going live.'}</p>
+    ${s.feedOk?` Last read ${esc(when(s.feedOk))}.`:' Not read in full yet: that happens at the next update, usually the same day.'}</p>
     ${ch.items!=null?`<p>${ch.partial?'In the first part we read, ':''}${ch.items} item${ch.items===1?'':'s'} in the file, ${ch.usable} can be shown${ch.usablePct!=null?` (${ch.usablePct}%)`:''}.</p>`:''}
     ${s.feedError?`<p><b>Last time we tried, we couldn’t read it:</b> ${esc(s.feedError)}. If this lasts 48 hours your products come off ${BRAND} until it works again.</p>`:''}
     ${(ch.problems||[]).length?`<p><b>To fix:</b></p><ul class="p">${ch.problems.map(p=>`<li>${esc(p)}</li>`).join('')}</ul>`:''}

@@ -852,7 +852,7 @@ function serviceState(s, now, area, holidays) {
 // ---------- the sources the engine searches, and what each needs to switch on ----------
 const SOURCES = [
   ['feeds', 'Shop product feeds (Awin)', 'database', 'Awin publisher approval and shops accepting NoLag, then the AWIN_FEED_LIST_URL secret in GitHub. Loads every night at about 3am.'],
-  ['local', 'Local shops’ product lists', 'database', 'A shop in local-shops.json with a product list (sheet, Shopify or WooCommerce). Reloads every 2 hours, 7am to 9pm.'],
+  ['local', 'Local shops’ product lists', 'database', 'A shop in local-shops.json with a product list (sheet, Shopify or WooCommerce). Reloads several times a day.'],
   ['ebay', 'eBay UK', 'live', 'eBay developer account approval, then EBAY_CLIENT_ID and EBAY_CLIENT_SECRET in GitHub secrets.'],
   ['amazon', 'Amazon Prime', 'live', '10 Amazon sales in 30 days through jpfsystems-21 links, then Creators API keys (AMAZON_CREDENTIAL_ID, AMAZON_CREDENTIAL_SECRET, AMAZON_PARTNER_TAG).'],
   ['cj', 'Argos and other CJ shops', 'live', 'A CJ account with Argos approval, then CJ_TOKEN, CJ_COMPANY_ID and CJ_WEBSITE_ID.'],
@@ -1472,7 +1472,8 @@ async function moreShops(env, q) {
 
 // ---------- NoLag Direct ----------
 // Online shops sign up on the site (#sell) with their own product file. The engine checks the file straight away (first 100 items),
-// JP approves in HQ, the importer then reads the whole file every 2 hours in the day and every night, and /search shows the products
+// JP approves in HQ, the importer then reads the whole file at each feeds run (a few times a day; GitHub skips most of the hourly
+// cron slots — 27 Dec 2026: 4-6 runs a day, gaps up to 6 hours) and every night, and /search shows the products
 // with links through /go, which counts each click for the shop's stats page and its monthly statement. Nothing is ever charged here.
 const DIRECT_DELIVERY = ['same_day', 'next_day', 'standard'];
 const DIRECT_SELLS = ['electronics', 'home', 'beauty', 'health', 'baby', 'toys', 'fashion', 'books', 'food', 'diy', 'gifts', 'sports', 'pets', 'everything'];
@@ -1745,7 +1746,7 @@ async function directAdminPost(req, env) {
   const note = async t => { try { await env.DB.prepare('INSERT INTO lab_log (ts, experiment, who, text) VALUES (?, NULL, ?, ?)').bind(ts, 'JP', 'NoLag Direct: ' + t).run(); } catch {} };
   const a = String(b.action || '');
   if (a === 'approve') { if (!['applied', 'paused', 'rejected'].includes(s.status)) return djson({ ok: false, error: 'Only an application or a paused shop can be approved.' }, 409);
-    await set("status = 'live', approved = COALESCE(approved, ?), reason = NULL, paused_by = NULL", ts); DIRECT = null; await note(`approved ${s.name}. Its products load at the next product update (within 2 hours in the day).`); return djson({ ok: true, status: 'live' }); }
+    await set("status = 'live', approved = COALESCE(approved, ?), reason = NULL, paused_by = NULL", ts); DIRECT = null; await note(`approved ${s.name}. Its products load at the next product update (usually the same day).`); return djson({ ok: true, status: 'live' }); }
   if (a === 'pause') { if (s.status !== 'live') return djson({ ok: false, error: 'Only a live shop can be paused.' }, 409); await set("status = 'paused', paused_by = 'nolag'"); DIRECT = null; await note(`paused ${s.name}.`); return djson({ ok: true, status: 'paused' }); }
   if (a === 'reject') { const reason = clean(b.reason, 300); if (!reason) return djson({ ok: false, error: 'Write the reason; the shop will be told it.' }, 400);
     await set("status = 'rejected', reason = ?", reason); DIRECT = null; await note(`turned down ${s.name}: ${reason}`); return djson({ ok: true, status: 'rejected' }); }

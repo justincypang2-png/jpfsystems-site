@@ -156,7 +156,7 @@ iframe{width:100%;height:calc(100vh - 170px);min-height:600px;border:1px solid v
 
 <section class="view" id="v-direct" aria-labelledby="h-direct">
   <h1 id="h-direct">Sell on NoLag</h1>
-  <p class="sub">Online shops that sign up with NoLag themselves at <a href="./#sell" target="_blank" rel="noopener">jpfsystems.co/#sell</a> and share their product file. Each application is checked straight away; you approve it here; the products then load every 2 hours in the day and every night, and each shop gets a private page with its clicks. Statements are drafts: nothing is ever charged from here.</p>
+  <p class="sub">Online shops that sign up with NoLag themselves at <a href="./#sell" target="_blank" rel="noopener">jpfsystems.co/#sell</a> and share their product file. Each application is checked straight away; you approve it here; the products then load several times a day and every night, and each shop gets a private page with its clicks. Statements are drafts: nothing is ever charged from here.</p>
   <div id="dnote"></div>
   <div class="figs" id="dfigs"></div>
   <div id="dgroups"></div>
@@ -534,7 +534,7 @@ document.addEventListener('click',async e=>{
   if(a==='plan'){ body.plan=li.querySelector(`[data-plan="${CSS.escape(id)}"]`).value; body.rate=Number(li.querySelector(`[data-rate="${CSS.escape(id)}"]`).value); }
   b.disabled=true;
   const j=await post('/direct/admin',body,m);
-  if(j){ m.textContent=a==='approve'?'Approved. Its products appear from the next update, usually within 2 hours (in the day).':a==='reject'?'Turned down. Email the shop the reason.':a==='pause'?'Paused: its products are hidden now.':a==='plan'?'Plan saved.':'Checked again.'; m.className='msg good'; setTimeout(loadDirect,900); }
+  if(j){ m.textContent=a==='approve'?'Approved. Its products appear from the next update, usually the same day.':a==='reject'?'Turned down. Email the shop the reason.':a==='pause'?'Paused: its products are hidden now.':a==='plan'?'Plan saved.':'Checked again.'; m.className='msg good'; setTimeout(loadDirect,900); }
   b.disabled=false; });
 function alertMsg(el,t){ const m=el.closest('li,td')?.querySelector('[data-dm]'); if(m){ m.textContent=t; m.className='msg bad'; } }
 $('dmonth').addEventListener('change',loadDirect);

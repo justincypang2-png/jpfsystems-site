@@ -50,5 +50,17 @@ for (const f of langs) {
   });
 }
 
+// 27 Dec 2026: the site promised product files are read "every 2 hours in the day" (the Sell-on-NoLag
+// pitch, the privacy list, shop-stats' "within 2 hours of going live", HQ's approve note), but GitHub
+// skips most of the feeds workflow's hourly cron slots: its run history that day showed 4-6 runs a day
+// with gaps up to 6 hours (e.g. 26 Dec 09:53 -> 14:27 -> 19:07 -> 23:05 -> 27 Dec 03:54 -> 10:14).
+// Every page now says "several times a day" / "usually the same day", which the run history supports.
+const CADENCE_OVERCLAIMS = ['every 2 hours', 'every two hours', 'within 2 hours'];
+for (const f of ['index.html', 'hq.html', 'shop-stats.html', 'api/worker.js', 'local-shops.json']) {
+  const text = read(f).toLowerCase();
+  for (const o of CADENCE_OVERCLAIMS) t(`${f} no longer promises updates "${o}"`, () => assert.ok(!text.includes(o)));
+}
+t('index.html says product lists update several times a day', () => assert.ok(page.includes('and updates several times a day.')));
+
 console.log(`${passed} passed, ${failed} failed`);
 if (failed) process.exit(1);
