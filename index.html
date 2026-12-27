@@ -32,6 +32,20 @@
   @font-face{font-family:'Atkinson Hyperlegible Next';font-style:normal;font-weight:800;font-display:swap;src:url(fonts/ahn-latin-800.woff2) format('woff2');unicode-range:U+0000-00FF,U+0131,U+0152-0153,U+02BB-02BC,U+02C6,U+02DA,U+02DC,U+0304,U+0308,U+0329,U+2000-206F,U+20AC,U+2122,U+2191,U+2193,U+2212,U+2215,U+FEFF,U+FFFD}
 </style>
 <script>(function(){try{var R=document.documentElement,L=new URLSearchParams(location.search).get('lang')||localStorage.getItem('nolag-lang');if(L&&/^(fr|es|de|it|pt|pl|zh|yue|ja|ar|hi)$/.test(L)){R.lang={zh:'zh-Hans',yue:'zh-HK'}[L]||L;R.dir=L==='ar'?'rtl':'ltr';R.classList.add('i18n-wait');setTimeout(function(){R.classList.remove('i18n-wait')},2500);}}catch(e){}})();(function(){try{var A=JSON.parse(localStorage.getItem('nolag-a11y')||'{}'),R=document.documentElement;if(A.fs)R.dataset.fs=A.fs;['contrast','spacing','links','still','cursor'].forEach(function(k){if(A[k])R.classList.add('a11y-'+k)});if(A.theme==='dark'||(A.theme==='auto'&&matchMedia('(prefers-color-scheme: dark)').matches))R.classList.add('a11y-dark');}catch(e){}})();</script>
+<script>/* Vefra preview flag — see the comment beside html.vefra in the styles above. */
+(function(){try{
+  if(new URLSearchParams(location.search).get('brand')!=='vefra')return;
+  var R=document.documentElement;R.classList.add('vefra');
+  var l=document.createElement('link');l.rel='stylesheet';
+  l.href='https://fonts.googleapis.com/css2?family=Archivo:wght@500&family=Space+Grotesk:wght@500;700&display=swap';
+  document.head.appendChild(l);
+  document.addEventListener('DOMContentLoaded',function(){
+    var a=document.querySelector('.logo');if(!a)return;
+    for(var i=0;i<a.childNodes.length;i++){var n=a.childNodes[i];
+      if(n.nodeType===3&&/\S/.test(n.nodeValue)){n.nodeValue='Vefra';break;}}
+    a.setAttribute('aria-label','Vefra home (preview)');
+  });
+}catch(e){}})();</script>
 <style>
   /* Design notes
      - One typeface: Atkinson Hyperlegible Next (built for legibility).
@@ -46,6 +60,20 @@
     --font:'Atkinson Hyperlegible Next','Atkinson Hyperlegible',system-ui,-apple-system,'Segoe UI',sans-serif;
     --r:14px; --max:1080px;
   }
+  /* Vefra preview (28 Dec, JP in chat: "implement it to our web and i want to see how it does"):
+     add ?brand=vefra to the URL to see the candidate rebrand (Meridian×Orbit: ivory, charcoal,
+     burgundy, tracked-caps wordmark) on the real page with live results. The default stays NoLag
+     for everyone — no public flip while Awin's pending programmes and Kelkoo review that name
+     (project log, 16 Dec). Going live later = making this skin and name the default, one line.
+     Dark mode (a11y-dark) keeps its own palette, so the preview only restyles the light theme. */
+  html.vefra:not(.a11y-dark){
+    --ink:#23262B; --muted:#4E5157; --line:#DCD7CA; --soft:#ECE8DE; --paper:#F5F3EE;
+    --blue:#7A1F2B; --blue-dark:#5E1621; --blue-tint:#F0E2DF;
+    --on-fill-muted:#E8D9D6; --r:10px;
+  }
+  html.vefra .logo{font-family:'Archivo',var(--font);font-weight:500;font-size:19px;letter-spacing:6px;text-transform:uppercase}
+  html.vefra .logo .mark{display:none}
+  html.vefra h1,html.vefra h2,html.vefra h3{font-family:'Space Grotesk',var(--font);letter-spacing:-.02em}
   *{box-sizing:border-box}
   html{scroll-behavior:smooth}
   body{margin:0;background:var(--paper);color:var(--ink);font-family:var(--font);font-size:calc((18px) * var(--fs,1));line-height:1.6;-webkit-text-size-adjust:100%}
