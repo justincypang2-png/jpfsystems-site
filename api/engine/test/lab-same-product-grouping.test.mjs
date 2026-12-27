@@ -92,6 +92,13 @@ ok(!sameName('Canvas Stapling Gun', 'Canvas Stapling Gun Pro Series'), 'model wo
 ok(!sameName('Air Fryer Basket Large', 'Air Fryer Basket Large Dual Zone Digital Window Black'), 'more than 4 added words still clash');
 ok(!sameName('Roller Foam Tray Kit', 'Roller Foam Tray Kit X200'), 'an added code with digits still clashes');
 ok(!sameName('Roller Foam Tray', 'Roller Sponge Tray Print Kit'), 'a missing word still clashes');
+ok(sameName('SanDisk EXTREME PRO MicroSDXC SD Card 100MB/s 32GB', 'SanDisk Extreme Pro 32 GB MicroSDHC UHS-I Class 10'), 'the same card in two shops\' spec wording is no clash (18:17 trial, 27 Dec)');
+ok(!sameName('SanDisk Extreme Pro 32GB microSDHC', 'SanDisk Extreme Pro 64GB microSDXC'), 'same model, different size still clashes');
+ok(!sameName('SanDisk Extreme Pro 32GB microSDHC Card', 'SanDisk Extreme Pro 32GB SDHC Card'), 'micro vs full-size SD card still clashes');
+ok(!sameName('SanDisk Ultra 32GB microSDHC Class 10', 'SanDisk Extreme 32GB microSDHC UHS-I'), 'different model words still clash');
+ok(!sameName('Samsung EVO 32GB microSD A1', 'Samsung EVO 32GB microSD A2 Card'), 'a code one name lacks (A1 vs A2) still clashes');
+ok(!sameName('Kingston Canvas 32GB microSD', 'Lexar Canvas 32GB microSD Card'), 'a different brand still clashes');
+ok(!sameName('Apple iPhone 14 128GB Black', 'Apple iPhone 15 128GB Black Phone'), 'different plain numbers in both names still clash');
 // (c3) eBay seller wording alone is no clash; a different model word or size still is (14:17 trial, 27 Dec, probe "sandisk ultra").
 const usbGroup = ebayName => ({ gtin: 'x', offers: [
   { shopId: 'feed:IT-Supplies (UK)', name: 'SanDisk Ultra USB flash drive 64 GB USB Type-A 3.2 Gen 1 (3.1 Gen 1) B', from: 'feed' },

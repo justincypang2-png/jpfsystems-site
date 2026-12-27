@@ -201,8 +201,32 @@ const sameWords = (x, y) => { const wx = wordsOf(x), wy = wordsOf(y);
   if (!s.every(w => ls.has(w))) return false;
   const extra = l.filter(w => !ss.has(w));
   return extra.length <= 4 && extra.every(w => SIZE_WORD.test(w) || (/^[a-z]{3,}$/.test(w) && !MODEL_WORD.has(w))); };
+// Same spec, different wording (added 27 Dec, 18:35 R&D run). The 18:17 trial on 27 Dec (probe "sandisk extreme pro")
+// flagged Online Paper's "SanDisk EXTREME PRO MicroSDXC SD Card 100MB/s 32GB" against the IT-Supplies feed's "SanDisk
+// Extreme Pro 32 GB MicroSDHC UHS-I Class 10" as a misfiling, yet both say the same brand, the same model (Extreme Pro),
+// the same size (32GB) and the same kind of card (micro SD); the rest is each shop's spec wording (a 32GB card is in fact
+// SDHC, so one shop's "SDXC" is loose wording, not a different product). So two shop names agree when: the first word
+// (the brand) matches, both name at least one size and the sizes are identical, the model words (Pro, Ultra...) are
+// identical, a micro/full-size SD card marker doesn't differ, neither has a letters-and-digits code the other lacks
+// (X200, A2, RX580; a speed like 100MB/s is not a code), and plain numbers, when both names have some, are the same.
+// Any of those differing keeps the flag for a human: "Ultra" vs "Extreme Pro", 32GB vs 64GB, microSD vs SD all clash.
+const cardForm = k => /\bmicro ?sd/.test(k) ? 'micro' : /\bsd(hc|xc)?\b/.test(k) ? 'sd' : '';
+const codesOf = k => new Set(k.split(' ').filter(w => /\d/.test(w) && /[a-z]/.test(w) && !SIZE_WORD.test(w) && !/^\d+(gb|tb|mb|kb)$/.test(w)));
+const numsOf = k => new Set(k.split(' ').filter(w => /^\d+$/.test(w)));
+const eqSet = (p, q) => p.size === q.size && [...p].every(v => q.has(v));
+const sameSpec = (a, b) => { const x = nameKey(a), y = nameKey(b);
+  if (!x || x.split(' ')[0] !== y.split(' ')[0]) return false;
+  const sx = sizesOf(a), sy = sizesOf(b);
+  if (!sx.size || !eqSet(sx, sy)) return false;
+  if (!eqSet(modelWordsOf(a), modelWordsOf(b)) || cardForm(x) !== cardForm(y)) return false;
+  // Sizes written with a space ("32 GB") are joined first, so their digits never count as plain numbers or codes.
+  const j = k => k.replace(/(\d+(?:\.\d+)?) (gb|tb|ml|cl|ltr|litre|kg|g|l|oz|lb)\b/g, '$1$2');
+  if (!eqSet(codesOf(j(x)), codesOf(j(y)))) return false;
+  const nx = numsOf(j(x)), ny = numsOf(j(y));
+  return !(nx.size && ny.size && !eqSet(nx, ny)); };
 export const sameName = (a, b) => { const x = nameKey(a), y = nameKey(b); if (x === y) return true;
   if (sameWords(x, y)) return true;
+  if (sameSpec(a, b)) return true;
   const [s, l] = x.length <= y.length ? [x, y] : [y, x];
   if (s.split(' ').length < 3) return false;
   const i = (' ' + l + ' ').indexOf(' ' + s + ' '); if (i < 0) return false;
