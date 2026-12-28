@@ -27,8 +27,17 @@ const t = (name, fn) => { try { fn(); passed++; } catch (e) { failed++; console.
 // showed the English overclaim. It now matches the step-1 honest line, translated in all 11 files,
 // and the orphaned old <title> key ("NoLag: search every same-day shop in the UK at once", unused
 // since the title changed) is removed from the i18n files.
+//
+// 28 Dec 2026 (03:50 sprint run), same pattern again: the results-page note read "product lists are
+// updated every night, Amazon and eBay are live" — but the Amazon source has never been on (it needs
+// the Creators API keys, which need 10 Amazon sales in 30 days first): every hourly search-speed
+// trial shows "amazon 0ms (off)" (e.g. "bluetooth speaker" 02:18 and "yoga mat" 00:17 on 28 Dec),
+// so no Amazon product with a live price has ever appeared in results. The note now names only eBay,
+// which is live, in index.html and all 11 translation files. When the Amazon keys arrive, the line
+// can grow again — an understatement then beats an untruth now.
 const HONEST_LINES = [
   'We show which shops can deliver it to you and when it would arrive, fastest first.',
+  'Photos, prices and stock come from each shop: product lists are updated every night, eBay is live.',
   'Every search checks all the shops NoLag reads at once.',
   'NoLag searches the shops it reads for you, so type the item you need, for example \u201ckettle\u201d or \u201cphone charger\u201d.',
   'One search shows which shops can deliver it to you and when it would arrive.',
@@ -38,6 +47,7 @@ const OVERCLAIMS = [
   'checks all the shops at once',      // the old results-page note
   'searches all the shops for you',    // the old shop-name error
   'every same-day shop in the UK',     // the old bottom-CTA line and old <title> i18n key
+  'Amazon and eBay are live',          // the old results-page note: the Amazon source has never been on
 ];
 
 const page = read('index.html');
