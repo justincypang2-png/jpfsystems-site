@@ -58,5 +58,15 @@ ok(!isAddOn('DualSense Controller for PS5 Wireless') && !isAddOn('Apple AirPods 
 r = await exp.run({ q: 'ps5 dualsense controller', live: async () => ({ products: CAPS }), target: null });
 ok(r.ok && r.summary.addOns === 3 && r.summary.flagged === 0 && /3 are add-ons made to fit it, left alone/.test(r.verdict), 'the verdict counts add-ons separately — ' + r.verdict);
 
+// 07:47 on 28 Dec: the "airpods pro" live check flagged 3 of 3 overseas add-ons (filter mesh, lanyard, ear hook clip).
+const PODS = [{ name: 'Apple AirPods Pro (2nd generation)', price: 18.49 },
+  { name: "2 Set Earphone Repair Parts Dust Filter Mesh For Airpods Pro 'Protective Filter", price: 3.89, abroad: true, fromName: 'China' },
+  { name: 'Incase Lanyard for Airpods Pro 2nd Generation Badges Consoles Rope Anti-Drop TPU', price: 2.38, abroad: true, fromName: 'China' },
+  { name: '2x Silicone Multicolor Sports Anti-lost Ear Hook Earphone Clip For AirPods 3 Pro', price: 5.10, abroad: true, fromName: 'China' },
+  { name: 'AirPods Pro Wireless Earbuds', price: 4, abroad: true, fromName: 'China' }];
+f = tooCheap(PODS);
+ok(f.length === 1 && f[0].name === 'AirPods Pro Wireless Earbuds', 'the 28 Dec AirPods add-ons are left alone, a £4 "AirPods Pro" is still flagged — ' + JSON.stringify(f.map(x => x.name)));
+ok(!isAddOn('Apple AirPods Pro (2nd generation)') && !isAddOn('AirPods Pro Wireless Earbuds'), 'the earbuds themselves are not add-ons');
+
 console.log(`\n${pass} passed, ${fail} failed`);
 if (fail) process.exit(1);

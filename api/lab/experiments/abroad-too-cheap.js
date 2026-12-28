@@ -31,8 +31,12 @@ export const brandsIn = name => { const n = String(name || '').toLowerCase(); re
 // "probably not the official item" would be untrue, so names that start "For <...>" / "Compatible with" / "Replacement",
 // or name a part word, are counted as add-ons and left alone. "DualSense Controller for PS5" (no part word, "for" not
 // first) is still judged.
+// The 07:47 catch-up trial on 28 Dec ("airpods pro" live check) flagged 3 of 3 overseas results that were all add-ons the
+// first list missed: a "Repair Parts Dust Filter Mesh For Airpods Pro" (£3.89), a "Lanyard for Airpods Pro" (£2.38) and an
+// "Ear Hook Earphone Clip For AirPods 3 Pro" (£5.10). So repair parts, filters, mesh, lanyards, ear hooks, clips, straps-like
+// ropes and anti-lost holders count as add-on words too.
 const FITS_START = /^\s*(for|compatible (with|for)|replacement|replace|fits?)\b/i;
-const PART_WORDS = /\b(caps?|thumb ?grips?|grips?|puller|skins?|stickers?|decals?|case|cases|cover|covers|shell|stand|dock|holder|mount|charger|charging|cable|strap|straps|ear ?tips|tips|buttons?|joystick module|faceplate|protector|pouch|bag)\b/i;
+const PART_WORDS = /\b(caps?|thumb ?grips?|grips?|puller|skins?|stickers?|decals?|case|cases|cover|covers|shell|stand|dock|holder|mount|charger|charging|cable|strap|straps|ear ?tips|tips|buttons?|joystick module|faceplate|protector|pouch|bag|parts?|repair|filters?|mesh|lanyards?|ear ?hooks?|hooks?|clips?|rope|anti-?lost|keychain|keyrings?|sleeves?)\b/i;
 export const isAddOn = name => FITS_START.test(String(name || '')) || PART_WORDS.test(String(name || ''));
 
 // Overseas results that name a brand and cost under RATIO of the cheapest UK result naming that same brand.
