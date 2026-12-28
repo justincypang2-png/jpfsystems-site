@@ -115,7 +115,10 @@ export async function ebaySearch(env, q, filter, area, limit = 50) {
 // One eBay UK lookup by barcode (the Browse API's gtin parameter, the same official keys as the live engine): listings
 // whose seller filed them under exactly this GTIN. New, fixed-price, GB-located, GBP only — a barcode group claims "the
 // same product", so a used or abroad listing is a different offer and never joins. Never throws.
-export async function ebayGtinSearch(env, gtin, limit = 10) {
+// timeoutMs (optional, added 28 Dec): give up on a slow answer, so one stuck eBay call can't run a trial past the lab's
+// 20 s limit (the 02:17 "bluetooth speaker" grouping trial on 28 Dec was stopped at 20 s and saved nothing at all).
+export async function ebayGtinSearch(env, gtin, limit = 10, { timeoutMs = 0 } = {}) {
+  const ac = timeoutMs > 0 ? new AbortController() : null, tid = ac ? setTimeout(() => ac.abort(), timeoutMs) : null;
   try {
     const token = await ebayToken(env);
     const filter = 'buyingOptions:{FIXED_PRICE},itemLocationCountry:GB,priceCurrency:GBP,conditions:{NEW}';
@@ -125,11 +128,15 @@ export async function ebayGtinSearch(env, gtin, limit = 10) {
     const ctx = 'contextualLocation=' + encodeURIComponent('country=GB,zip=SE1');
     const r = await fetch(`https://api.ebay.com/buy/browse/v1/item_summary/search?limit=${limit}&gtin=${encodeURIComponent(gtin)}&filter=${encodeURIComponent(filter)}`, {
       headers: { Authorization: 'Bearer ' + token, 'X-EBAY-C-MARKETPLACE-ID': 'EBAY_GB', 'X-EBAY-C-ENDUSERCTX': ctx },
+      ...(ac ? { signal: ac.signal } : {}),
     });
     const j = await r.json().catch(() => ({}));
     if (!r.ok) return { ok: false, status: r.status, items: [], warning: cleanText((j.errors || [])[0]?.message || 'eBay answered ' + r.status, 160) };
     return { ok: true, status: r.status, items: j.itemSummaries || [], warning: cleanText((j.warnings || [])[0]?.message || '', 160) };
-  } catch (e) { return { ok: false, status: 0, items: [], warning: cleanText(e.message, 160) }; }
+  } catch (e) {
+    if (ac && ac.signal.aborted) return { ok: false, status: 0, items: [], timedOut: true, warning: `eBay gave no answer within ${Math.round(timeoutMs / 100) / 10} s` };
+    return { ok: false, status: 0, items: [], warning: cleanText(e.message, 160) };
+  } finally { if (tid) clearTimeout(tid); }
 }
 // An eBay listing as an offer to a UK buyer: price, cheapest postage to the postcode, import costs, total and arrival estimate.
 // Listings in another currency or without a postage price are left out (we can't say what they cost all-in).

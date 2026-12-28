@@ -209,6 +209,31 @@ ok(String(askedHeaders[0]['X-EBAY-C-ENDUSERCTX'] || '').includes('country%3DGB')
 ok(r.summary.ebayFound === 2, 'the trial counts the raw listings eBay returned, so "0 offers" can be told apart from "0 found" — ' + JSON.stringify(r.summary));
 ok(r.summary.ebayCalls === 1 && r.summary.ebayOffers === 1 && r.items.some(o => o.shop === 'eBay (artsuppliesuk)' && o.total === 45.99),
   'the new GB listing joins the group all-in; the used one never does — ' + JSON.stringify(r.summary));
+// (d2) the time budget (28 Dec): the 02:17 "bluetooth speaker" trial hit the lab's 20 s limit and saved nothing. A stuck
+// eBay barcode ask must now give up by itself and the trial still answer, saying eBay was slow.
+let hung = 0;
+globalThis.fetch = async (u, opts) => {
+  if (String(u).includes('/identity/v1/oauth2/token')) return { ok: true, status: 200, json: async () => ({ access_token: 't', expires_in: 7200 }) };
+  hung++; // never answers unless the caller gives up
+  return new Promise((_, reject) => { opts?.signal?.addEventListener('abort', () => reject(new Error('aborted'))); });
+};
+let t1 = Date.now();
+try {
+  r = await exp.run({ env: { DB: D1, EBAY_CLIENT_ID: 'id', EBAY_CLIENT_SECRET: 'secret' }, q: 'stapling gun', probe: 'staples pack', now: monday, budgetMs: 1700 });
+} finally { globalThis.fetch = realFetch; }
+ok(r.ok && Date.now() - t1 < 4000, 'a stuck eBay ask no longer holds the trial: it answered in ' + (Date.now() - t1) + ' ms');
+ok(hung === 1 && r.summary.ebaySlow === 1 && r.summary.groups === 1, 'the stuck ask is counted as slow and the shop group still shows — ' + JSON.stringify(r.summary));
+ok(/eBay was slow this time: 1 barcode ask got no answer within 4 s/.test(r.verdict) && /may be missing/.test(r.verdict), 'the verdict says eBay was slow — ' + r.verdict);
+ok(r.summary.probesSkipped === 1 || r.summary.ebaySkipped >= 1, 'past the budget the probe (or its eBay ask) is skipped, not waited for — ' + JSON.stringify(r.summary));
+hung = 0; globalThis.fetch = async () => { hung++; throw new Error('should not be called'); };
+try {
+  r = await exp.run({ env: { DB: D1, EBAY_CLIENT_ID: 'id', EBAY_CLIENT_SECRET: 'secret' }, q: 'stapling gun', probe: 'staples pack', now: monday, budgetMs: 0 });
+} finally { globalThis.fetch = realFetch; }
+ok(r.ok && hung === 0 && r.summary.ebayCalls === 0 && r.summary.ebaySkipped === 1 && r.summary.probesSkipped === 1,
+  'with no time left no eBay ask or probe starts, and the skips are counted — ' + JSON.stringify(r.summary));
+ok(/1 eBay ask and 1 probe search were skipped to stay inside the time limit/.test(r.verdict), 'the skips are named plainly — ' + r.verdict);
+r = await exp.run({ env, q: 'stapling gun', probe: '', now: monday });
+ok(!/eBay was slow/.test(r.verdict) && r.summary.ebaySlow === 0 && r.summary.probesSkipped === 0, 'a normal trial says nothing about slowness');
 // (e) feed rows matching the search seed groups themselves (27 Dec, 06:50 sprint run): every everyday trial through
 // 06:17 that day showed withBarcode 0, because groups could only start from a tracked result while the feeds index held
 // 24,886 barcode rows. Two feed shops sharing an EAN must now group on a search no tracked shop answers.

@@ -294,8 +294,8 @@ const groupLine = g => { const b = g.offers[0], w = g.offers[g.offers.length - 1
 
 // One search, grouped. Returns { res, grouped, ebay } ; grouped is null when the search itself failed. ebayCap says for
 // how many of the search's barcodes eBay is asked (0 = not at all).
-async function groupedSearch(env, q, now, ebayCap = 0) {
-  const ebay = { asked: 0, found: 0, added: 0 }; // found counts raw listings eBay returned, so a trial shows whether
+async function groupedSearch(env, q, now, ebayCap = 0, stopAt = Infinity) {
+  const ebay = { asked: 0, found: 0, added: 0, timedOut: 0, skipped: 0 }; // found counts raw listings eBay returned, so a trial shows whether
   // "0 offers" means eBay found nothing or the all-in filters dropped everything (the 20:17 trial on 26 Dec couldn't tell).
   const res = await own.run({ env, q });
   if (!res.ok || !Array.isArray(res.items)) return { res, grouped: null, ebay };
@@ -359,9 +359,13 @@ async function groupedSearch(env, q, now, ebayCap = 0) {
     // eBay calls; a failed call (ebayGtinSearch never throws) simply adds nothing and never fails the trial.
     if (ebayCap > 0 && env.EBAY_CLIENT_ID && env.EBAY_CLIENT_SECRET) {
       for (const key of keys.slice(0, ebayCap)) {
+        // The time budget (28 Dec, see run): past it, the remaining asks are skipped and counted, not waited for.
+        const left = stopAt - Date.now();
+        if (left < EBAY_MIN_LEFT_MS) { ebay.skipped++; continue; }
         ebay.asked++;
         const raw = rawForms(key).filter(f => f.length <= 13).pop() || key; // eBay files EANs/UPCs as written, not 14-digit
-        const r = await ebayGtinSearch(env, raw, 10);
+        const r = await ebayGtinSearch(env, raw, 10, { timeoutMs: Math.min(EBAY_CALL_MS, left) });
+        if (r.timedOut) ebay.timedOut++;
         ebay.found += (r.items || []).length;
         const got = (r.items || []).map(ebayGroupOffer).filter(Boolean).sort((a, b) => a.total - b.total).slice(0, 3);
         for (const offer of got) { extras.push({ key, offer, from: 'ebay' }); ebay.added++; }
@@ -371,25 +375,36 @@ async function groupedSearch(env, q, now, ebayCap = 0) {
   return { res, grouped: { ...buildGroups(items, keyed, extras), feedSeeds }, ebay };
 }
 
+// Time budget, added 28 Dec: the 02:17 "bluetooth speaker" trial ran into the lab's 20 s limit (26 s, nothing saved) after
+// 31 trials that all finished in 1 to 6 s. Every step here is a D1 read except the eBay barcode asks, which had no time
+// limit and run one after another (up to 4 for the search plus 1 per probe), so one slow eBay answer could hold the whole
+// trial. Now each ask gives up after EBAY_CALL_MS, no ask starts with under EBAY_MIN_LEFT_MS of the budget left, and no
+// new probe starts past the budget, so a slow eBay costs a few groups, never the whole trial.
+export const BUDGET_MS = 12000, EBAY_CALL_MS = 4000, EBAY_MIN_LEFT_MS = 1500;
+
 export default {
   id: 'same-product-grouping',
-  async run({ env, q, probe, now }) {
+  async run({ env, q, probe, now, budgetMs = BUDGET_MS }) {
+    const t0 = Date.now(), stopAt = t0 + budgetMs;
     // Raised 2 -> 4 on 27 Dec (19:51 sprint run): the feeds hold only one barcode-bearing shop (a 27 Dec read found all
     // 74,420 feed barcodes at IT-Supplies (UK)), so an everyday group can only form feed+tracked or feed+eBay — and the
     // 18:17 "hdmi cable" trial that day had 12 valid feed barcodes but asked eBay about just 2. Four asks a search is
     // ~25 calls a trial with the probe, ~600 a day of the 5,000 eBay allows, and adds at most ~2s to a ~2s trial.
-    const m = await groupedSearch(env, q, now, 4); // the hour's search may ask eBay for up to 4 barcodes
+    const m = await groupedSearch(env, q, now, 4, stopAt); // the hour's search may ask eBay for up to 4 barcodes
     if (!m.grouped) return { ...m.res, verdict: m.res.error || m.res.verdict };
     const g = m.grouped;
-    let ebayCalls = m.ebay.asked, ebayFound = m.ebay.found, ebayOffers = m.ebay.added;
+    let ebayCalls = m.ebay.asked, ebayFound = m.ebay.found, ebayOffers = m.ebay.added, ebaySlow = m.ebay.timedOut, ebaySkipped = m.ebay.skipped;
+    const searchMs = Date.now() - t0; let probesSkipped = 0;
     // The probe: a search where same-barcode pairs are known, so the trial shows grouping even when the hour's everyday
     // search has none. A probe failing must never fail the trial.
     const self = String(q || '').toLowerCase().trim();
     const list = (probe !== undefined ? (Array.isArray(probe) ? probe : [probe]) : probeOrder(new Date().getUTCHours())).filter(x => x && x !== self);
     let p = null; const skipped = [];
     for (const pq of list) {
-      try { const c = await groupedSearch(env, pq, now, 1); // a probe asks eBay for at most 1 barcode
-        if (c.grouped) { p = { q: pq, ...c.grouped }; ebayCalls += c.ebay.asked; ebayFound += c.ebay.found; ebayOffers += c.ebay.added; }
+      if (Date.now() >= stopAt) { probesSkipped = list.length - list.indexOf(pq); break; } // out of time: say so, don't wait
+      try { const c = await groupedSearch(env, pq, now, 1, stopAt); // a probe asks eBay for at most 1 barcode
+        if (c.grouped) { p = { q: pq, ...c.grouped }; ebayCalls += c.ebay.asked; ebayFound += c.ebay.found; ebayOffers += c.ebay.added;
+          ebaySlow += c.ebay.timedOut; ebaySkipped += c.ebay.skipped; }
       } catch { p = null; }
       if (p && p.shown.length) break;
       if (p) skipped.push(pq);
@@ -407,6 +422,11 @@ export default {
     const listings = n => `${n} eBay listing${n === 1 ? '' : 's'}`;
     const droppedLine = (misfiled ? ` Left out ${listings(misfiled)} whose title names a different model than the shop does.` : '')
       + (oddPriced ? ` Left out ${listings(oddPriced)} priced over 3 times (or under a third of) the shop price, so probably a pack or a mistake.` : '');
+    const plural = (n, w) => `${n} ${w}${n === 1 ? '' : (w.endsWith('h') ? 'es' : 's')}`;
+    const skippedParts = [ebaySkipped ? plural(ebaySkipped, 'eBay ask') : '', probesSkipped ? plural(probesSkipped, 'probe search') : ''].filter(Boolean);
+    const slowParts = [ebaySlow ? `${plural(ebaySlow, 'barcode ask')} got no answer within ${EBAY_CALL_MS / 1000} s` : '',
+      skippedParts.length ? `${skippedParts.join(' and ')} ${ebaySkipped + probesSkipped === 1 ? 'was' : 'were'} skipped to stay inside the time limit` : ''].filter(Boolean);
+    const slowLine = slowParts.length ? ` eBay was slow this time: ${slowParts.join(', and ')}, so some groups may be missing.` : '';
     const items = g.shown.flatMap(x => x.offers.map(o => ({ ...o, gtin: x.gtin })));
     const main = g.shown.length
       ? `${g.shown.length} of the results are the same product at several shops; a shopper comparing them saves up to £${g.shown[0].saving.toFixed(2)}. Best: ${groupLine(g.shown[0])}.`
@@ -416,9 +436,10 @@ export default {
     return { ok: true, items,
       summary: { found: m.res.items?.length || 0, withBarcode: g.withBarcode, feedSeeds: g.feedSeeds || 0, groups: g.shown.length,
         biggestSaving: g.shown.length ? g.shown[0].saving : null, ebayCalls, ebayFound, ebayOffers,
+        ebaySlow, ebaySkipped, probesSkipped, searchMs, totalMs: Date.now() - t0,
         ebayDropped: misfiled + oddPriced, ebayMisfiled: misfiled, ebayOddPriced: oddPriced,
         probe: p ? p.q : null, probeGroups: p ? p.shown.length : 0, probeBest: p && p.shown.length ? cleanText(groupLine(p.shown[0]), 300) : '', probeSkipped: skipped.join(', '),
         nameClash: names.length > 1 ? cleanText(names.join(' / '), 240) : '' },
-      verdict: main + probeLine + clashLine + droppedLine };
+      verdict: main + probeLine + clashLine + droppedLine + slowLine };
   },
 };
