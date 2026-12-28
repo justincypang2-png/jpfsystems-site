@@ -42,7 +42,11 @@ const PART_WORDS = /\b(caps?|thumb ?grips?|grips?|puller|skins?|stickers?|decals
 // Curling Attachment 20/30mm Curling Nozzle For Dyson Airwrap" (£37.64). So nozzles, attachments, diffusers, adapters and
 // accessories count as add-on words too, but only before any "with ...": a genuine "Dyson Airwrap Multi-Styler with 6
 // attachments" is the item itself and must still be judged, or a too-cheap copy of it would slip through.
-const FITTING_WORDS = /\b(nozzles?|attachments?|diffusers?|adapters?|adaptors?|accessory|accessories)\b/i;
+// The 18:17 hourly trial on 28 Dec ("ps5 dualsense controller" live check) flagged 2 of 6 overseas results that were
+// spare batteries, not fakes: "New LIP1708 Battery For Sony PlayStation 5 PS5 DualSense Wireless Controller" (£14.34) and
+// "2x Battery For Sony Playstation 5 PS5 DualSense Controller CFI-1015A CFI-ZCT1W" (£14.50). So batteries count as fitting
+// words too, with the same "with ..." guard: a "DualSense Controller with battery" is the controller and is still judged.
+const FITTING_WORDS = /\b(nozzles?|attachments?|diffusers?|adapters?|adaptors?|accessory|accessories|batter(y|ies))\b/i;
 const beforeWith = name => String(name || '').split(/\bwith\b/i)[0];
 export const isAddOn = name => FITS_START.test(String(name || '')) || PART_WORDS.test(String(name || '')) || FITTING_WORDS.test(beforeWith(name));
 

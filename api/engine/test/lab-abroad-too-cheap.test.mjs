@@ -70,6 +70,8 @@ ok(!isAddOn('Apple AirPods Pro (2nd generation)') && !isAddOn('AirPods Pro Wirel
 // 11:17 on 28 Dec, "dyson airwrap" live check: two attachments were flagged as fakes.
 ok(isAddOn('Universal Diffuser Nozzle for Dyson Airwrap HS01/HS05 | Hair Dryer Accessory') && isAddOn('Auto Hair Dryer Curling Attachment 20/30mm Curling Nozzle For Dyson Airwrap&Hair'), 'nozzles and attachments are add-ons');
 ok(!isAddOn('Dyson Airwrap Multi-Styler Complete with 6 attachments') && !isAddOn('Dyson Supersonic Hair Dryer with diffuser'), 'the item sold with its attachments is still judged');
+ok(isAddOn('New LIP1708 Battery For Sony PlayStation 5 PS5 DualSense Wireless Controller') && isAddOn('2x Battery For Sony Playstation 5 PS5 DualSense Controller CFI-1015A CFI-ZCT1W'), 'spare batteries are add-ons (18:17 trial, 28 Dec)');
+ok(!isAddOn('Sony DualSense Wireless Controller with rechargeable battery'), 'a controller sold with its battery is still judged');
 
 console.log(`\n${pass} passed, ${fail} failed`);
 if (fail) process.exit(1);
