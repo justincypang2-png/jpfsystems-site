@@ -105,11 +105,26 @@ export function partOf(name, words) {
   // with no part word would not have been caught at all. A repair service said outright is never the thing, unless repairs
   // were what the shopper searched for.
   if (/(?<![\p{L}\p{N}])repair services?(?![\p{L}\p{N}])/u.test(n) && !key.some(k => /^(repair|repairs|service|services|fix)$/.test(k))) return 'repair service';
+  // Added in the 03:35 R&D run, 28 Dec: the 03:17 "electric toothbrush" trial flagged "Oral-B Vitality Pro Electric Toothbrush - 2
+  // Toothbrush Heads & 3 Modes (Black)" (£18.00) as "heads" by rule (a) ("2 Toothbrush Heads"). It is a toothbrush that comes with
+  // two heads. So in rule (a), when a count stands straight before the match ("2 Toothbrush Heads", "x4 heads") and the name has
+  // already named the searched thing earlier with no "for"/"replacement"/"compatible"/"fits" in front, the name is listing what
+  // comes in the box. "Philips Sonicare 4 Toothbrush Heads" (no earlier mention) and "Replacement Heads for Oral-B Toothbrush, 8
+  // Toothbrush Heads" (a part sign comes first) stay parts.
+  const inTheBox = (start, k) => {
+    const before = n.slice(0, start);
+    const c = before.match(/(?<![\p{L}\p{N}])(\d{1,2}|x\s?\d{1,2}|\d{1,2}\s?x|two|three|four|five|six)\s*$/u);
+    if (!c) return false;
+    const earlier = before.slice(0, c.index);
+    return new RegExp(`${B}${esc(k)}(?:e?s)?${E}`, 'u').test(earlier)
+      && !/(?<![\p{L}\p{N}])(for|fits?|compatible|replacement|replacements|spare)(?![\p{L}\p{N}])/u.test(earlier);
+  };
   // (a) straight after a searched word
   for (const k of key) {
     for (const m of n.matchAll(new RegExp(`${B}${esc(k)}(?:e?s)?\\s+${PART}${E}`, 'gu'))) {
       const end = m.index + m[0].length;
       if (PACK_AFTER.test(n.slice(end)) && POWER_WORDS.test(k)) continue; // "Power Bank Battery Pack" is a power bank
+      if (inTheBox(m.index, k)) continue; // "Electric Toothbrush - 2 Toothbrush Heads" is a toothbrush
       if (ok(m[1], end) && !namedAgain(n.slice(end))) return label(m[1]);
     }
   }

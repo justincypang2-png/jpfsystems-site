@@ -118,6 +118,11 @@ ok(partOf('Gemini Sound SMX-3BT 100W Bluetooth Studio Monitor Speakers', ['monit
 ok(partOf('JBL 305P MKIII 5" Powered Studio Monitor Speaker', ['monitor']) === 'studio speaker, a different product', 'a single studio monitor speaker gets the same label (real tracked name)');
 ok(partOf('Gemini Sound SMX-3BT 100W Bluetooth Studio Monitor Speakers', ['monitor', 'speakers']) === null, 'searching for monitor speakers keeps them');
 ok(partOf('Laptop Speakers Replacement for HP 250 G7', ['laptop']) === 'speakers', 'laptop speakers are still a part, not a laptop');
+// 03:17 "electric toothbrush" trial, 28 Dec: a toothbrush listing the heads that come with it is a toothbrush
+const ET = ['electric', 'toothbrush'];
+ok(partOf('Oral-B Vitality Pro Electric Toothbrush - 2 Toothbrush Heads & 3 Modes (Black)', ET) === null, 'a toothbrush that comes with 2 heads stays (real 03:17 live name, 28 Dec)');
+ok(partOf('Philips Sonicare 4 Toothbrush Heads', ET) === 'heads', 'a pack of heads with no toothbrush named first is still a part');
+ok(partOf('Replacement Heads for Oral-B Toothbrush, 8 Toothbrush Heads', ET) === 'heads', 'replacement heads stay a part even with a count');
 ok(PROBES.includes('printer ink'),'the ink fix of 15 Dec is re-checked by a probe');
 ok(!PROBES.includes('cordless drill') && !PROBES.includes('smoke alarm'), 'probes with no NoLag Direct results were replaced');
 ok(EXPERIMENTS['parts-not-products'] === exp, 'the lab lists the experiment');
