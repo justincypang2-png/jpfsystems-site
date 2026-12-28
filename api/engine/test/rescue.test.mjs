@@ -37,5 +37,7 @@ const { rescueItems } = new Function(part + '; return { rescueItems };')();
 const items = rescueItems([{ id: 'a', name: 'A', url: 'https://a.example/s?q=x', delivery: 'Next-day delivery if ordered by 14:00' }, { id: 'b', name: 'B', url: 'javascript:alert(1)' },
   { id: 'c', name: 'C', url: 'https://c.example/', homeOnly: true }, ...Array.from({ length: 6 }, (_, i) => ({ id: 'x' + i, name: 'X', url: 'https://x.example/' }))]);
 ok(items.length === 5 && !items.some(s => s.id === 'b'), 'the page shows at most 5 links and drops unsafe ones');
-ok(items[0].facts === 'Next-day delivery if ordered by 14:00' && /home page/.test(items[1].facts), 'the page shows delivery facts and says when a link opens a home page');
+// facts is one fact per entry (28 Dec 2026): the page shows each in its own <span>, so the translator matches each
+// known string separately instead of missing the joined "A; B" English string in all 11 languages.
+ok(items[0].facts.join('; ') === 'Next-day delivery if ordered by 14:00' && /home page/.test(items[1].facts.join('; ')), 'the page shows delivery facts and says when a link opens a home page');
 ok(/id="rescue"/.test(site) && /drawRescue\(label,RESCUE\[key\]/.test(site), 'the page has the "Try these shops" box and fills it when nothing matched');

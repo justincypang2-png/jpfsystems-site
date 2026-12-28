@@ -52,6 +52,25 @@ for (const s of PANELS) {
 }
 t('index.html still builds the Open every shop count', () => assert.ok(page.includes('`Open every shop (${'), 'button text changed: update PANEL_TPL and the i18n files together'));
 
+// The combined delivery notes (28 Dec 2026, evening sweep): the 20:11 sprint run translated the panels' fixed text but
+// left the script-built notes English — "Next-day delivery, order by 5pm, £3.95" under each shop link, and the no-match
+// panel's "Next-day delivery if ordered by 14:00, £4.95" composed by rescue.mjs. The page now shows each client-joined
+// fact in its own <span> (so "Next-day delivery" matches the dictionary), and these templates cover the parts and the
+// server-composed shapes. Every template must exist in every language file, keeping its argument slots.
+const NOTE_TPLS = [
+  'Same-day delivery if ordered by {0}, {1}',
+  'Next-day delivery if ordered by {0}, {1}',
+  'Same-day delivery if ordered by {0}',
+  'Next-day delivery if ordered by {0}',
+  'Same-day delivery, {0}',
+  'Next-day delivery, {0}',
+  'order by {0}',
+  '(checked {0})',
+];
+const rescueEngine = read('api/engine/rescue.mjs');
+t('index.html still builds the per-fact shop notes', () => assert.ok(page.includes("'order by '+s.cutoff") && page.includes('(checked ${'), 'note wording changed: update NOTE_TPLS and the i18n files together'));
+t('rescue.mjs still composes the if-ordered-by note', () => assert.ok(rescueEngine.includes("' if ordered by '"), 'rescue wording changed: update NOTE_TPLS and the i18n files together'));
+
 const langs = readdirSync(fileURLToPath(new URL('i18n/', root))).filter(f => f.endsWith('.json'));
 t('all 11 language files are present', () => assert.equal(langs.length, 11, langs.join(', ')));
 for (const f of langs) {
@@ -67,6 +86,22 @@ for (const f of langs) {
     assert.ok(row, 'missing template');
     assert.ok(/\{#?0\}/.test(row[1]), 'translated template lost its {0} slot');
   });
+  for (const en of NOTE_TPLS) {
+    t(`i18n/${f} translates the note "${en.slice(0, 40)}"`, () => {
+      const row = d.t.find(p => p[0] === en);
+      assert.ok(row, 'missing template');
+      for (const m of en.match(/\{#?\d\}/g)) assert.ok(row[1].includes(m.replace('#', '')) || row[1].includes(m), `translated template lost its ${m} slot`);
+    });
+  }
+  // tr1 tries templates in file order, so a short template must come after any longer one it would otherwise swallow:
+  // "order by {0}" before "order by {0}, arrives {1}" would capture ", arrives Tue" into {0} and break that line.
+  const idx = en => d.t.findIndex(p => p[0] === en);
+  t(`i18n/${f} keeps "order by {0}" after the longer order-by templates`, () =>
+    assert.ok(idx('order by {0}') > idx('order by {0}, arrives {1}') && idx('order by {0}, arrives {1}') >= 0, 'template order would mis-capture'));
+  for (const w of ['Same-day', 'Next-day']) {
+    t(`i18n/${f} keeps "${w} delivery if ordered by {0}" after its two-slot form`, () =>
+      assert.ok(idx(`${w} delivery if ordered by {0}`) > idx(`${w} delivery if ordered by {0}, {1}`) && idx(`${w} delivery if ordered by {0}, {1}`) >= 0, 'template order would mis-capture'));
+  }
 }
 
 console.log(`${passed} passed, ${failed} failed`);

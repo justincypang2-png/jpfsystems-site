@@ -24,7 +24,9 @@ l = openAllLinks('zxqv thing', specialists);
 ok(l.length === 6 && !l.some(s => s.id === 'goodandproper'), 'an unclear search opens all 6 big shops and no specialist');
 l = openAllLinks('matcha', specialists);
 ok(names(l) === 'Amazon, eBay UK, Good & Proper Tea, The Tea Makers', 'matcha adds 2 checked tea shops after Amazon and eBay (' + names(l) + ')');
-ok(l[2].homeOnly && l[2].note === 'Next-day delivery, order by 12:00, £6.50' && !l[3].homeOnly, 'specialists say when they deliver and whether they open on the home page');
+// notes is one fact per entry (28 Dec 2026): the page shows each in its own <span>, so the translator matches
+// "Next-day delivery" and "order by 12:00" separately instead of missing the joined English string in all 11 languages.
+ok(l[2].homeOnly && l[2].notes.join(', ') === 'Next-day delivery, order by 12:00, £6.50' && !l[3].homeOnly, 'specialists say when they deliver and whether they open on the home page');
 ok(!l.some(s => s.id === 'bad' || s.id === 'third'), 'at most 2 specialists, only safe https links');
 l = openAllLinks('air fryer', [], id => id !== 'argos');
 ok(!l.some(s => s.id === 'argos'), 'a shop that doesn’t reach the postcode is left out');

@@ -2224,14 +2224,18 @@
   /*RESCUE-START*/
   function rescueItems(list){
     return (list||[]).filter(s=>s&&/^https:\/\/[^\s"'<>]+$/.test(String(s.url||''))).slice(0,5).map(s=>({id:String(s.id||'shop').slice(0,40),name:String(s.name||s.id||'Shop').slice(0,40),url:String(s.url),
-      facts:[String(s.delivery||'').slice(0,90),s.homeOnly?'opens its home page: search there':''].filter(Boolean).join('; ')}));
+      facts:[String(s.delivery||'').slice(0,90),s.homeOnly?'opens its home page: search there':''].filter(Boolean)}));
   }
   /*RESCUE-END*/
+  // Facts rendered as one <span> each: the translator (trTree) works text node by text node, so "Next-day delivery" and
+  // "opens its home page: search there" each match a known string, while the old joined "A; B" string matched nothing and
+  // showed English in all 11 languages (the gap the 20:11 sprint run on 28 Dec left named).
+  const factSpans=(facts,sep)=>facts.map(f=>`<span>${esc(f)}</span>`).join(sep);
   function drawRescue(label,list){
     const box=$('rescue'), items=rescueItems(list); if(!box) return;
     if(!items.length){ box.hidden=true; return; }
     $('rescueq').textContent=label;
-    $('rescuelist').innerHTML=items.map((s,i)=>`<li><a class="moreshop rescueshop" href="${esc(s.url)}" target="_blank" rel="noopener" data-shop="${esc(s.id)}" data-pos="${i+1}">${esc(s.name)}</a>${s.facts?`<span class="mfacts">${esc(s.facts)}</span>`:''}</li>`).join('');
+    $('rescuelist').innerHTML=items.map((s,i)=>`<li><a class="moreshop rescueshop" href="${esc(s.url)}" target="_blank" rel="noopener" data-shop="${esc(s.id)}" data-pos="${i+1}">${esc(s.name)}</a>${s.facts.length?`<span class="mfacts">${factSpans(s.facts,'; ')}</span>`:''}</li>`).join('');
     box.hidden=false; if(typeof trTree==='function' && I18N.lang!=='en') trTree(box);
   }
   // ---------- more shops: shops NoLag's background research found and checked (same-day or next-day), linking to their own search ----------
@@ -2247,8 +2251,8 @@
     if(seq===pSeq) drawOpenAll(label,(j&&j.shops)||[]);
     if(seq!==pSeq || !j || !(j.shops||[]).length) return;
     $('morelist').innerHTML=j.shops.map((s,i)=>{ const when=s.delivery==='same_day'?'Same-day delivery':'Next-day delivery';
-      const facts=[when, s.cutoff?'order by '+s.cutoff:'', s.fee||''].filter(Boolean).join(', ');
-      return `<li><a class="moreshop" href="${esc(s.url)}" target="_blank" rel="noopener" data-shop="${esc(s.id)}" data-pos="${i+1}">${esc(s.name)}</a><span class="mfacts">${esc(facts)}${s.checked?' (checked '+esc(new Date(s.checked).toLocaleDateString('en-GB',{day:'numeric',month:'short'}))+')':''}</span></li>`; }).join('');
+      const facts=[when, s.cutoff?'order by '+s.cutoff:'', s.fee||''].filter(Boolean);
+      return `<li><a class="moreshop" href="${esc(s.url)}" target="_blank" rel="noopener" data-shop="${esc(s.id)}" data-pos="${i+1}">${esc(s.name)}</a><span class="mfacts">${factSpans(facts,', ')}${s.checked?` <span>(checked ${esc(new Date(s.checked).toLocaleDateString('en-GB',{day:'numeric',month:'short'}))})</span>`:''}</span></li>`; }).join('');
     box.hidden=false; if(typeof trTree==='function' && I18N.lang!=='en') trTree(box);
   }
   // ---------- "Open every shop" (from the Sandbox experiment open-every-shop, approved by JP in HQ on 7 Dec 2026) ----------
@@ -2294,7 +2298,7 @@
     const extra=kinds.length?(shops||[]).filter(s=>s&&!ids.has(s.id)&&/^https:\/\/[^\s"'<>]+$/.test(String(s.url||''))).slice(0,2).map(s=>{
       const when=s.delivery==='same_day'?'Same-day delivery':'Next-day delivery';
       return {id:String(s.id),name:String(s.name||s.id).slice(0,60),url:String(s.url),homeOnly:s.searchLink===false,
-        note:[when,s.cutoff?'order by '+s.cutoff:'',s.fee||''].filter(Boolean).join(', ')}; }):[];
+        notes:[when,s.cutoff?'order by '+s.cutoff:'',s.fee||''].filter(Boolean)}; }):[]; // one fact per entry, so each translates (28 Dec 2026)
     return big.concat(extra);
   }
   /*OPENALL-END*/
@@ -2306,7 +2310,9 @@
     OE_LINKS=openAllLinks(label,shops,here);
     if(OE_LINKS.length<2){ box.hidden=true; return; }
     $('openallbtn').textContent=`Open every shop (${OE_LINKS.length})`;
-    $('openalllist').innerHTML=OE_LINKS.map((s,i)=>`<li><a class="oeshop" href="${esc(s.url)}" target="_blank" rel="noopener" data-shop="${esc(s.id)}" data-pos="${i+1}">${esc(s.name)}</a>${s.note||s.homeOnly?`<span class="mfacts">${esc([s.note,s.homeOnly?'opens its home page: search there':''].filter(Boolean).join('; '))}</span>`:''}</li>`).join('');
+    $('openalllist').innerHTML=OE_LINKS.map((s,i)=>{ const facts=(s.notes||[]).length?factSpans(s.notes,', '):'';
+      const home=s.homeOnly?`<span>opens its home page: search there</span>`:'';
+      return `<li><a class="oeshop" href="${esc(s.url)}" target="_blank" rel="noopener" data-shop="${esc(s.id)}" data-pos="${i+1}">${esc(s.name)}</a>${facts||home?`<span class="mfacts">${facts}${facts&&home?'; ':''}${home}</span>`:''}</li>`; }).join('');
     box.hidden=false; if(typeof trTree==='function' && I18N.lang!=='en') trTree(box);
   }
   document.addEventListener('click',e=>{
@@ -3004,7 +3010,7 @@
   // Dates and times are re-written the way each language writes them. Shop and product names stay in English.
   const LANGS=[['en','English','English'],['fr','Français','French'],['es','Español','Spanish'],['de','Deutsch','German'],['it','Italiano','Italian'],['pt','Português','Portuguese'],['pl','Polski','Polish'],['zh','中文（简体）','Chinese'],['yue','廣東話（繁體）','Cantonese'],['ja','日本語','Japanese'],['ar','العربية','Arabic'],['hi','हिन्दी','Hindi']];
   const LOCALE={en:'en-GB',fr:'fr-FR',es:'es-ES',de:'de-DE',it:'it-IT',pt:'pt-PT',pl:'pl-PL',zh:'zh-CN',yue:'zh-HK',ja:'ja-JP',ar:'ar-u-nu-latn',hi:'hi-IN'};
-  const I18N={lang:'en',x:null,t:[]}, I18N_CACHE={}, I18N_VER='10'; // 10: the no-match "Try these shops", "More shops that deliver soon" and "Open every shop" panels translated (28 Dec 2026; they had shipped English-only in all 11 languages)
+  const I18N={lang:'en',x:null,t:[]}, I18N_CACHE={}, I18N_VER='11'; // 11: the shops' combined delivery notes ("Next-day delivery, order by 5pm, £3.95", "…if ordered by 14:00") translated (28 Dec 2026); 10: those panels' fixed text
   const TXT=new WeakMap(), ATT=new WeakMap(), I18N_ATTRS=['placeholder','aria-label','title','alt'];
   const splitSent=s=>s.split(/(?<![A-Z]\.[A-Z]\.)(?<=[.!?])\s+(?=[A-Z“])/);
   const tplRe=en=>new RegExp('^'+en.replace(/[.*+?^${}()|[\]\\]/g,'\\$&').replace(/\\\{#\d\\\}/g,'([\\d.,]+)').replace(/\\\{\d\\\}/g,'(.+?)')+'$');
