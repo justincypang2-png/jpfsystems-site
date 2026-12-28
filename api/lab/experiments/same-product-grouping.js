@@ -384,6 +384,7 @@ export const BUDGET_MS = 12000, EBAY_CALL_MS = 4000, EBAY_MIN_LEFT_MS = 1500;
 
 export default {
   id: 'same-product-grouping',
+  heavy: true, // runs after the other experiments in each lab run (lab.js heavyLast, 28 Dec)
   async run({ env, q, probe, now, budgetMs = BUDGET_MS }) {
     const t0 = Date.now(), stopAt = t0 + budgetMs;
     // Raised 2 -> 4 on 27 Dec (19:51 sprint run): the feeds hold only one barcode-bearing shop (a 27 Dec read found all

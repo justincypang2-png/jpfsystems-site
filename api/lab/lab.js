@@ -139,6 +139,7 @@ async function saveTrial(env, id, since) {
 // with the fewest trials so far today go first, so a cut-off never hits the same experiments twice, and (3) a second run at
 // :47 (catchUp, wrangler.toml) tries up to HOURLY_MAX of the ones the :17 run missed, and says so in the log.
 export async function trialStep(env, step, at = new Date(), since = trialStart(at), { catchUp = false } = {}) {
+  await noteCutOff(env, at);
   let rows = [];
   try { rows = (await env.DB.prepare("SELECT id, title FROM experiments WHERE status IN ('building', 'testing', 'ready') ORDER BY id").all()).results || []; } catch { return; }
   const q = TRIAL_QUERIES[step], todo = [];
@@ -162,10 +163,39 @@ export async function trialStep(env, step, at = new Date(), since = trialStart(a
       (list.length > max ? `the first ${max} try it now (the rest miss this search today).` : 'they try it now.'));
     list = list.slice(0, max);
   }
+  list = heavyLast(list);
   for (const row of list) {
+    await markRunning(env, row.id, q, at);
     await runExperiment(env, row.id, q, 'SE1', 'auto');
     if (step === TRIAL_QUERIES.length - 1) await saveTrial(env, row.id, since);
   }
+  await clearRunning(env);
+}
+
+// Added 28 Dec (09:35 R&D run): three runs in a row that morning (08:17, 08:47 and 08:57) saved nothing at all, not even a
+// failed row, though the :47 and :57 ones each logged which experiments they were about to try; the 07:47 catch-up stopped
+// after 1 of 3 and the 07:17 step after 3 of 7. Each time the next experiment in line was same-product-grouping, the only
+// one that runs up to four full searches plus eBay barcode asks per trial (and the only one over the time limit, 26 s at
+// 02:17). When it ran last at 09:17 every one of the 7 saved. Two changes: (1) experiments marked heavy run after all the
+// others, so if one ends the whole run the rest are already saved; (2) before each experiment the lab notes which one is
+// running (one lab_cache row, removed when the run ends). If the next run finds that note still there, the run before was
+// cut off during that experiment, and the log names it, so a silent cut-off points at its cause instead of being guessed.
+export const heavyLast = rows => [...rows.filter(r => !EXPERIMENTS[r.id]?.heavy), ...rows.filter(r => EXPERIMENTS[r.id]?.heavy)];
+const RUNNING_KEY = 'lab|running';
+async function markRunning(env, id, q, at) {
+  try { await env.DB.prepare('INSERT OR REPLACE INTO lab_cache (k, ts, v) VALUES (?, ?, ?)').bind(RUNNING_KEY, nowIso(), JSON.stringify({ id, q, run: new Date(at).toISOString() })).run(); } catch {}
+}
+async function clearRunning(env) { try { await env.DB.prepare('DELETE FROM lab_cache WHERE k = ?').bind(RUNNING_KEY).run(); } catch {} }
+export async function noteCutOff(env, at = new Date()) {
+  let row;
+  try { row = ((await env.DB.prepare('SELECT ts, v FROM lab_cache WHERE k = ?').bind(RUNNING_KEY).all()).results || [])[0]; } catch { return null; }
+  // A note under 5 minutes old may belong to a run still going (runs take under a minute; the closest start 10 minutes apart).
+  if (!row || new Date(at).getTime() - Date.parse(row.ts) < 5 * 60e3) return null;
+  const v = parse(row.v) || {};
+  const hhmm = String(v.run || row.ts).slice(11, 16);
+  await logLine(env, v.id || null, 'Lab', `The ${hhmm} run was cut off while ${v.id || 'an experiment'} was trying "${v.q || '?'}": no trial or error was saved for it, nor for any experiment still waiting after it.`);
+  await clearRunning(env);
+  return v.id || null;
 }
 
 // The whole morning trial at once (used by the tests; the Worker runs it one step per hour).
@@ -175,6 +205,7 @@ export async function trials(env) {
 }
 
 export async function hourlyTry(env, at = new Date()) {
+  await noteCutOff(env, at);
   let rows = [];
   try { rows = (await env.DB.prepare("SELECT id FROM experiments WHERE status IN ('building', 'testing', 'ready') ORDER BY id").all()).results || []; } catch { return; }
   const hour = Math.floor(at.getTime() / 3600e3), q = HOURLY_QUERIES[hour % HOURLY_QUERIES.length];
@@ -188,8 +219,9 @@ export async function hourlyTry(env, at = new Date()) {
   rows = await missedFirst(env, rows, at);
   // connectors waiting for their key don't fill the log with failed runs
   rows = rows.filter(row => { const exp = EXPERIMENTS[row.id]; return exp && !exp.paid && !waitingFor(exp, env); });
-  rows = await fewestFirst(env, rows, Number(env.LAB_HOURLY_MAX) || HOURLY_MAX);
-  for (const row of rows) await runExperiment(env, row.id, q, 'SE1', 'auto-hourly');
+  rows = heavyLast(await fewestFirst(env, rows, Number(env.LAB_HOURLY_MAX) || HOURLY_MAX));
+  for (const row of rows) { await markRunning(env, row.id, q, at); await runExperiment(env, row.id, q, 'SE1', 'auto-hourly'); }
+  await clearRunning(env);
 }
 
 // Added 27 Dec (17:35 R&D run): even with missed experiments going first, the 17:17 hourly search saved nothing at all — not

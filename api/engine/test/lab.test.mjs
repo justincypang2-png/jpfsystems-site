@@ -2,6 +2,7 @@
 // capped, cached, only links to shops that appeared in the search results, and never to Amazon or eBay. eBay and Claude are mocked.
 import { DatabaseSync } from 'node:sqlite'; import { readFileSync } from 'node:fs';
 const { app, trials, trialStep, hourlyTry, TRIAL_QUERIES, HOURLY_QUERIES } = await import('../../lab/lab.js?t=' + Date.now());
+const { EXPERIMENTS: EXPERIMENTS_H } = await import('../../lab/experiments/index.js');
 const ok = (c, m) => { if (!c) { console.error('FAIL', m); process.exitCode = 1; } else console.log('ok  ', m); };
 const db = new DatabaseSync(':memory:');
 readFileSync(new URL('../../schema.sql', import.meta.url), 'utf8').split(';').map(s => s.trim()).filter(Boolean).forEach(s => db.exec(s));
@@ -251,8 +252,30 @@ ok(db.prepare("SELECT COUNT(*) AS n FROM experiments WHERE id = 'old-idea' AND r
   const m2 = db.prepare('SELECT MAX(id) AS m FROM lab_runs').get().m;
   await trialStep(base, 2, new Date(), since);
   const order = db.prepare('SELECT experiment FROM lab_runs WHERE id > ? ORDER BY id').all(m2).map(r => r.experiment);
-  ok(tested.length < 2 || order[order.length - 1] === tested[0], 'the experiment with the most trials today goes last — ' + order.join());
+  const light = order.filter(id => !EXPERIMENTS_H[id]?.heavy);
+  ok(tested.length < 2 || light[light.length - 1] === tested[0] || EXPERIMENTS_H[tested[0]]?.heavy, 'the experiment with the most trials today goes last (heavy ones aside) — ' + order.join());
+  ok(order.findIndex(id => EXPERIMENTS_H[id]?.heavy) === -1 || order.slice(order.findIndex(id => EXPERIMENTS_H[id]?.heavy)).every(id => EXPERIMENTS_H[id]?.heavy), 'heavy experiments run after all the others — ' + order.join());
   db.prepare('DELETE FROM lab_runs WHERE id > ?').run(maxId); }
+
+// 5a1) Added 28 Dec (09:35 R&D run): 08:17, 08:47 and 08:57 that morning saved nothing, each time with same-product-grouping
+// next in line. Heavy experiments now go last, and a run cut off mid-experiment leaves a note the next run logs by name.
+{ const { heavyLast, noteCutOff } = await import('../../lab/lab.js?t=' + Date.now());
+  ok(EXPERIMENTS_H['same-product-grouping']?.heavy === true, 'same-product-grouping is marked heavy');
+  ok(heavyLast([{ id: 'same-product-grouping' }, { id: 'search-speed' }, { id: 'theme-not-item' }]).map(r => r.id).join() === 'search-speed,theme-not-item,same-product-grouping', 'heavyLast keeps the order and moves heavy ones to the end');
+  db.prepare("DELETE FROM lab_cache WHERE k = 'lab|running'").run();
+  await hourlyTry(base, new Date('2026-12-05T20:17:00Z'));
+  ok(db.prepare("SELECT COUNT(*) AS n FROM lab_cache WHERE k = 'lab|running'").get().n === 0, 'a run that finishes leaves no running note');
+  db.prepare("DELETE FROM lab_runs WHERE source = 'auto-hourly'").run();
+  const old = new Date(Date.now() - 40 * 60e3).toISOString();
+  db.prepare("INSERT OR REPLACE INTO lab_cache (k, ts, v) VALUES ('lab|running', ?, ?)").run(old, JSON.stringify({ id: 'same-product-grouping', q: 'ps5 controller', run: '2026-12-28T08:17:00.000Z' }));
+  const n0 = db.prepare('SELECT COUNT(*) AS n FROM lab_log').get().n;
+  ok(await noteCutOff(base) === 'same-product-grouping', 'a leftover running note is read as a cut-off');
+  const line = db.prepare('SELECT experiment, text FROM lab_log ORDER BY id DESC LIMIT 1').get();
+  ok(db.prepare('SELECT COUNT(*) AS n FROM lab_log').get().n === n0 + 1 && line.experiment === 'same-product-grouping' && /The 08:17 run was cut off while same-product-grouping was trying "ps5 controller"/.test(line.text), 'the log names the run, the experiment and the search — ' + line.text);
+  ok(await noteCutOff(base) === null && db.prepare('SELECT COUNT(*) AS n FROM lab_log').get().n === n0 + 1, 'the note is logged once, then cleared');
+  db.prepare("INSERT OR REPLACE INTO lab_cache (k, ts, v) VALUES ('lab|running', ?, ?)").run(new Date().toISOString(), JSON.stringify({ id: 'search-speed', q: 'kettle' }));
+  ok(await noteCutOff(base) === null && db.prepare("SELECT COUNT(*) AS n FROM lab_cache WHERE k = 'lab|running'").get().n === 1, 'a fresh note (a run maybe still going) is left alone');
+  db.prepare("DELETE FROM lab_cache WHERE k = 'lab|running'").run(); }
 
 // 5b) Hourly extra search: one new everyday item per free experiment, never the paid one, recorded for the research run
 const hb = db.prepare("SELECT COUNT(*) AS n FROM lab_runs WHERE source = 'auto-hourly'").get().n;
