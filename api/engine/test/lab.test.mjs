@@ -225,6 +225,35 @@ const res = JSON.parse(db.prepare("SELECT results FROM experiments WHERE id = 'e
 ok(res.searches === 5 && res.perQuery.length === 5 && 'found' in res.averages, 'results saved per experiment');
 ok(db.prepare("SELECT COUNT(*) AS n FROM experiments WHERE id = 'old-idea' AND results IS NULL").get().n === 1, 'ideas that aren’t built yet are not run');
 
+// 5a) Added 28 Dec: the 07:17 morning-trial step saved 3 of 7 experiments and silently lost the rest. A second run at :47
+// catches up only the missed ones (at most HOURLY_MAX), logs which, and a repeated step never runs an experiment twice.
+{ const { HOURLY_MAX } = await import('../../lab/lab.js?t=' + Date.now());
+  const maxId = db.prepare('SELECT COALESCE(MAX(id), 0) AS m FROM lab_runs').get().m, since = new Date(Date.now() + 2).toISOString();
+  await new Promise(r => setTimeout(r, 10));  // the morning trial above ran a moment ago: those runs are "yesterday" here
+  const tested = db.prepare("SELECT id FROM experiments WHERE status IN ('building', 'testing', 'ready') ORDER BY id").all().map(r => r.id).filter(id => id !== 'claude-web-search');
+  // pretend the 07:17 run saved only the first experiment, then was cut off
+  db.prepare("INSERT INTO lab_runs (ts, experiment, q, ok, ms, source) VALUES (?, ?, ?, 1, 5, 'auto')").run(new Date().toISOString(), tested[0], TRIAL_QUERIES[1]);
+  await trialStep(base, 1, new Date(), since, { catchUp: true });
+  const got = db.prepare("SELECT experiment FROM lab_runs WHERE id > ? AND experiment != ?").all(maxId, tested[0]).map(r => r.experiment);
+  ok(got.length === Math.min(HOURLY_MAX, tested.length - 1) && !got.includes(tested[0]) && !got.includes('claude-web-search'), 'catch-up: only experiments the :17 run missed get the search, at most HOURLY_MAX — ' + got.join());
+  ok(/07:17 morning-trial search \("phone charger"\) stopped before/.test(db.prepare("SELECT text FROM lab_log WHERE who = 'Lab' ORDER BY id DESC").get().text), 'catch-up: the log says which search and which experiments were missed');
+  const n1 = db.prepare('SELECT COUNT(*) AS n FROM lab_runs WHERE id > ?').get(maxId).n, l1 = db.prepare('SELECT COUNT(*) AS n FROM lab_log').get().n;
+  await trialStep(base, 1, new Date(), since, { catchUp: true });
+  await trialStep(base, 1, new Date(), since);
+  ok(db.prepare('SELECT COUNT(*) AS n FROM lab_runs WHERE id > ?').get(maxId).n === n1 + Math.max(0, tested.length - 1 - got.length) && db.prepare("SELECT COUNT(*) AS n FROM lab_runs WHERE id > ? AND experiment = ?").get(maxId, tested[0]).n === 1,
+    'a repeated step never runs an experiment that already has this search today');
+  await trialStep(base, 1, new Date(), since, { catchUp: true });
+  ok(db.prepare('SELECT COUNT(*) AS n FROM lab_log').get().n === l1, 'catch-up with nothing missed logs nothing');
+  ok(db.prepare('SELECT COUNT(*) AS n FROM lab_runs WHERE id > ?').get(maxId).n === n1 + Math.max(0, tested.length - 1 - got.length), 'catch-up with nothing missed adds no trials');
+  // fewest trials today go first: a cut-off never hits the same experiments twice
+  db.prepare('DELETE FROM lab_runs WHERE id > ?').run(maxId);
+  db.prepare("INSERT INTO lab_runs (ts, experiment, q, ok, ms, source) VALUES (?, ?, ?, 1, 5, 'auto')").run(new Date().toISOString(), tested[0], TRIAL_QUERIES[0]);
+  const m2 = db.prepare('SELECT MAX(id) AS m FROM lab_runs').get().m;
+  await trialStep(base, 2, new Date(), since);
+  const order = db.prepare('SELECT experiment FROM lab_runs WHERE id > ? ORDER BY id').all(m2).map(r => r.experiment);
+  ok(tested.length < 2 || order[order.length - 1] === tested[0], 'the experiment with the most trials today goes last — ' + order.join());
+  db.prepare('DELETE FROM lab_runs WHERE id > ?').run(maxId); }
+
 // 5b) Hourly extra search: one new everyday item per free experiment, never the paid one, recorded for the research run
 const hb = db.prepare("SELECT COUNT(*) AS n FROM lab_runs WHERE source = 'auto-hourly'").get().n;
 await hourlyTry({ ...base, ANTHROPIC_API_KEY: 'sk-test' }, new Date('2026-12-05T21:17:00Z'));
@@ -309,12 +338,20 @@ const res2 = JSON.parse(db.prepare("SELECT results FROM experiments WHERE id = '
 ok(res2 && res2.searches === 5 && res2.perQuery.map(p => p.q).join() === TRIAL_QUERIES.join(), 'after the fifth step the summary covers all five sample searches');
 {
   const w = (await import('../../lab/worker.js?t=' + Date.now())).default;
+  // the steps above already ran this search "today"; a step never repeats a search, so clear it to test the 08:17 run itself
+  db.prepare("DELETE FROM lab_runs WHERE source = 'auto' AND q = ?").run(TRIAL_QUERIES[2]);
   const before = db.prepare("SELECT COUNT(*) AS n FROM lab_runs").get().n; let p;
   w.scheduled({ scheduledTime: Date.parse('2026-12-06T08:17:00Z') }, base, { waitUntil(x) { p = x; } }); await p;
   const last = db.prepare("SELECT q, source FROM lab_runs ORDER BY id DESC LIMIT 1").get();
   ok(db.prepare("SELECT COUNT(*) AS n FROM lab_runs").get().n > before && last.source === 'auto' && last.q === TRIAL_QUERIES[2], 'the 08:17 run is the third morning step');
   w.scheduled({ scheduledTime: Date.parse('2026-12-06T11:17:00Z') }, base, { waitUntil(x) { p = x; } }); await p;
   ok(db.prepare("SELECT source FROM lab_runs ORDER BY id DESC LIMIT 1").get().source === 'auto-hourly', 'the 11:17 run is an hourly search again');
+  // Added 28 Dec: the :47 run catches up the morning trial only; it never runs an hourly search
+  let c = db.prepare("SELECT COUNT(*) AS n FROM lab_runs").get().n; p = null;
+  w.scheduled({ scheduledTime: Date.parse('2026-12-06T08:47:00Z') }, base, { waitUntil(x) { p = x; } }); await p;
+  ok(db.prepare("SELECT COUNT(*) AS n FROM lab_runs").get().n === c, 'the 08:47 catch-up adds nothing when the 08:17 run finished');
+  p = null; w.scheduled({ scheduledTime: Date.parse('2026-12-06T12:47:00Z') }, base, { waitUntil(x) { p = x; } }); await p;
+  ok(p === null && db.prepare("SELECT COUNT(*) AS n FROM lab_runs").get().n === c, 'a :47 run outside the morning does nothing');
 }
 
 // 5c) Which shops allow automated price reading: robots.txt read live (and only robots.txt), combined with the shop's terms

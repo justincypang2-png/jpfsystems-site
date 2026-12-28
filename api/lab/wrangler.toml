@@ -26,4 +26,6 @@ binding = "AI"
 # At 17 minutes past every hour: the morning trial from 06:17 to 10:17 UTC (one of the five sample searches per experiment each hour);
 # at the other 19 hours, one extra search per free experiment, for the hourly research run.
 [triggers]
-crons = ["17 * * * *"]
+# Added 28 Dec: at 47 minutes past 06 to 10 UTC, a catch-up run for experiments the :17 morning-trial run was cut off before
+# (07:17 that day saved 3 of 7). It does nothing when the :17 run finished. Account total: 4 cron triggers (free plan allows 5).
+crons = ["17 * * * *", "47 6-10 * * *"]

@@ -20,7 +20,9 @@ export default {
   },
   scheduled: (event, env, ctx) => {
     const at = new Date(event.scheduledTime || Date.now());
-    const step = at.getUTCHours() - 6;
-    ctx.waitUntil(step >= 0 && step < TRIAL_QUERIES.length ? trialStep(env, step, at) : hourlyTry(env, at));
+    const step = at.getUTCHours() - 6, inTrial = step >= 0 && step < TRIAL_QUERIES.length;
+    // Added 28 Dec: the :47 run (06:47 to 10:47) only catches up morning-trial searches the :17 run was cut off before.
+    if (at.getUTCMinutes() >= 40) { if (inTrial) ctx.waitUntil(trialStep(env, step, at, undefined, { catchUp: true })); return; }
+    ctx.waitUntil(inTrial ? trialStep(env, step, at) : hourlyTry(env, at));
   },
 };

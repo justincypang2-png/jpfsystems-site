@@ -131,17 +131,39 @@ async function saveTrial(env, id, since) {
 }
 
 // One step of the morning trial: sample search number `step` (0 to 4) for every experiment being built, tested or waiting for JP.
-export async function trialStep(env, step, at = new Date(), since = trialStart(at)) {
+// Changed 28 Dec (07:35 R&D run): the 07:17 morning-trial step ("phone charger") saved trials for only 3 of the 7 experiments
+// (shop-permissions, parts-not-products, price-history-badges) and nothing at all for same-product-grouping, theme-not-item,
+// search-speed and abroad-too-cheap, with no failed row and no log line: the same silent cut-off of the whole cron run that the
+// hourly search hit on 27 Dec, which HOURLY_MAX fixed there. The morning trial can't simply be capped (every experiment needs
+// all five searches), so now (1) an experiment that already has today's trial for this step's search is skipped, (2) the ones
+// with the fewest trials so far today go first, so a cut-off never hits the same experiments twice, and (3) a second run at
+// :47 (catchUp, wrangler.toml) tries up to HOURLY_MAX of the ones the :17 run missed, and says so in the log.
+export async function trialStep(env, step, at = new Date(), since = trialStart(at), { catchUp = false } = {}) {
   let rows = [];
-  try { rows = (await env.DB.prepare("SELECT id, title FROM experiments WHERE status IN ('building', 'testing', 'ready')").all()).results || []; } catch { return; }
+  try { rows = (await env.DB.prepare("SELECT id, title FROM experiments WHERE status IN ('building', 'testing', 'ready') ORDER BY id").all()).results || []; } catch { return; }
+  const q = TRIAL_QUERIES[step], todo = [];
   for (const row of rows) {
     const exp = EXPERIMENTS[row.id];
     if (!exp) continue;
     // Changed 11 Dec: experiments that cost money per search never run on their own, not even in the morning trial
     // (only JP's Try in HQ, with his control key, runs them), so adding credit can never start spending by itself.
-    if (exp.paid) { if (step === 0) await logLine(env, row.id, 'Lab', 'Morning trial skipped: it costs money per search, so only your Try in HQ runs it.'); continue; }
-    if (waitingFor(exp, env)) { if (step === 0) await logLine(env, row.id, 'Lab', 'Morning trial skipped: waiting for ' + waitingFor(exp, env) + '.'); continue; }
-    await runExperiment(env, row.id, TRIAL_QUERIES[step], 'SE1', 'auto');
+    if (exp.paid) { if (step === 0 && !catchUp) await logLine(env, row.id, 'Lab', 'Morning trial skipped: it costs money per search, so only your Try in HQ runs it.'); continue; }
+    if (waitingFor(exp, env)) { if (step === 0 && !catchUp) await logLine(env, row.id, 'Lab', 'Morning trial skipped: waiting for ' + waitingFor(exp, env) + '.'); continue; }
+    todo.push(row);
+  }
+  let runs = [];
+  try { runs = (await env.DB.prepare("SELECT experiment, q FROM lab_runs WHERE source = 'auto' AND ts >= ?").bind(since).all()).results || []; } catch {}
+  const count = id => runs.filter(r => r.experiment === id).length, done = id => runs.some(r => r.experiment === id && r.q === q);
+  let list = todo.filter(r => !done(r.id)).map((r, i) => ({ r, i, n: count(r.id) })).sort((a, b) => a.n - b.n || a.i - b.i).map(x => x.r);
+  if (catchUp) {
+    if (!list.length) return;
+    const max = Number(env.LAB_HOURLY_MAX) || HOURLY_MAX;
+    await logLine(env, null, 'Lab', `The ${String(6 + step).padStart(2, '0')}:17 morning-trial search ("${q}") stopped before ${list.map(r => r.id).join(', ')} got a trial, so ` +
+      (list.length > max ? `the first ${max} try it now (the rest miss this search today).` : 'they try it now.'));
+    list = list.slice(0, max);
+  }
+  for (const row of list) {
+    await runExperiment(env, row.id, q, 'SE1', 'auto');
     if (step === TRIAL_QUERIES.length - 1) await saveTrial(env, row.id, since);
   }
 }
