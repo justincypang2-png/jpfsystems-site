@@ -1,0 +1,51 @@
+// Tests for the Sandbox's "branded item from abroad far below the UK price" check (approved idea #18: a £11 "DualSense"
+// from China against a UK lowest of £47.32, gaps table 17 Dec).
+import exp, { brandsIn, tooCheap, describe, TARGETS, RATIO } from '../../lab/experiments/abroad-too-cheap.js';
+import { EXPERIMENTS } from '../../lab/experiments/index.js';
+let pass = 0, fail = 0; const ok = (c, m) => { if (c) { pass++; console.log('ok   ' + m); } else { fail++; console.log('FAIL ' + m); } };
+
+ok(EXPERIMENTS['abroad-too-cheap'] === exp, 'the lab knows the experiment');
+ok(RATIO === 0.4 && TARGETS.includes('ps5 dualsense controller'), 'the 40% line and the 17 Dec search are there');
+ok(brandsIn('Sony DualSense Wireless Controller PS5').join() === 'sony,ps5,dualsense', 'finds every brand word');
+ok(brandsIn('Light switch cover plate').length === 0 && brandsIn('Galaxy projector night light').length === 0, 'generic words are not brands');
+ok(brandsIn('Oral-B iO Series 5').includes('oral-b') && brandsIn('Applesauce pouches').length === 0, 'hyphenated brands match; brands are whole words');
+
+const DS = [
+  { name: 'Sony DualSense Wireless Controller', price: 47.32, shop: 'Currys' },
+  { name: 'Sony PS5 DualSense Controller Midnight Black', price: 54.99, shop: 'eBay' },
+  { name: 'DualSense Controller for PS5 Wireless', price: 11, abroad: true, from: 'CN', fromName: 'China' },
+  { name: 'Sony DualSense Controller Cosmic Red', price: 39.5, abroad: true, fromName: 'Japan' },
+  { name: 'PS5 controller charging dock', price: 3, abroad: true, fromName: 'China', accessory: true },
+  { name: 'Wireless Gamepad', price: 8, abroad: true, fromName: 'China' }];
+let f = tooCheap(DS);
+ok(f.length === 1 && f[0].price === 11 && f[0].from === 'China' && f[0].ukMin === 47.32 && f[0].pct === 23, 'the £11 "DualSense" is flagged against the UK £47.32 — ' + JSON.stringify(f));
+ok(!f.some(x => /Cosmic/.test(x.name)), 'a real discount (83% of the UK price) is not flagged');
+ok(!f.some(x => /dock/.test(x.name)), 'accessories already moved down are left alone');
+ok(!f.some(x => /Gamepad/.test(x.name)), 'an unbranded item is not judged');
+ok(tooCheap([{ name: 'Dyson Airwrap', price: 30, abroad: true }]).length === 0, 'no UK result naming the brand: nothing to compare, nothing flagged');
+ok(tooCheap([]).length === 0 && tooCheap(null).length === 0, 'no results: nothing');
+ok(/"DualSense Controller for PS5 Wireless" from China at £11\.00, 23% of the UK's cheapest/.test(describe(f)), 'plain description — ' + describe(f));
+
+// The whole run with a stubbed live search.
+let asked = [];
+const live = async path => { asked.push(path); return /airpods/.test(path)
+  ? { products: [{ name: 'Apple AirPods Pro (2nd generation)', price: 199 }, { name: 'AirPods Pro 2 Wireless Earbuds', price: 9.99, abroad: true, fromName: 'China' }] }
+  : { products: DS }; };
+let r = await exp.run({ q: 'ps5 dualsense controller', live, target: 'airpods pro' });
+ok(r.ok && asked.length === 2 && r.summary.flagged === 1 && r.summary.abroad === 4 && r.summary.targetFlagged === 1, 'trial and target check both run and count — ' + JSON.stringify(r.summary));
+ok(/would be marked "probably not the official item"/.test(r.verdict) && /Live check "airpods pro"/.test(r.verdict) && /too strict/.test(r.verdict), 'the verdict names what would be marked — ' + r.verdict);
+asked = [];
+r = await exp.run({ q: 'airpods pro', live, target: 'airpods pro' });
+ok(r.ok && asked.length === 1 && r.summary.target === null, 'no second search when the trial search is the target');
+r = await exp.run({ q: 'kettle', live: async p => /kettle/.test(p) ? { products: [{ name: 'Kettle', price: 20 }] } : { products: [] }, target: 'dyson airwrap' });
+ok(r.ok && r.summary.found === 0 && /no overseas results/.test(r.verdict), 'nothing from abroad: says so — ' + r.verdict);
+let n = 0;
+r = await exp.run({ q: 'kettle', live: async () => { if (n++) throw new Error('down'); return { products: [] }; }, target: 'airpods pro' });
+ok(r.ok && r.summary.target === null, 'a failing target check never fails the trial');
+r = await exp.run({ q: 'kettle', live: async () => { throw new Error('down'); } });
+ok(!r.ok && /didn’t answer/.test(r.error), 'a live search failure is a failed run, not a made-up result');
+r = await exp.run({ q: 'kettle', live: async () => ({ products: [] }), at: new Date('2026-12-28T07:17:00Z') });
+ok(TARGETS.includes(r.summary.target), 'without a target given, the hour picks one — ' + r.summary.target);
+
+console.log(`\n${pass} passed, ${fail} failed`);
+if (fail) process.exit(1);

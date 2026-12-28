@@ -1,0 +1,69 @@
+// Experiment: a branded item from abroad at a fraction of the UK price is probably not the official item.
+// Why: approved idea #18 ("Question "From abroad" branded items far cheaper than the UK price", JP, control room). The gaps
+// table at 02:17 and 05:17 on 17 Dec showed "ps5 dualsense controller" from abroad (China) from £11.00 against a UK lowest of
+// £47.32: a genuine Sony controller at under a quarter of the UK price is unlikely. The care check of 28 Dec found the same
+// "ps5 dualsense controller" gap 9 times since 14 Dec, and "ps5 console" from abroad from £16.79 against £668 in the UK
+// (5 times, last at 03:17 on 28 Dec).
+// Rule tried here: an overseas result (abroad: true) that names a well-known brand (BRANDS, whole words), is not already moved
+// down as an accessory, and costs less than RATIO (40%) of the cheapest UK result naming the same brand. Prices are compared
+// without delivery, because the live answer does not carry the UK delivery total; overseas postage is usually more than UK
+// delivery, so this under-flags rather than over-flags. When no UK result names the brand there is nothing to compare with,
+// so nothing is flagged.
+// How: one live search per trial plus one live search for one TARGET (they take turns by hour), where the 17 Dec evidence
+// was. Costs nothing beyond the live search's own cached eBay calls.
+// Publishing plan (only if JP approves in HQ): in pickAbroad (api/worker.js), flagged items move below the other overseas
+// items and carry a plain note "Probably not the official item: far below the UK price". Nothing is removed.
+
+// Brands that are commonly copied and that shoppers search by name. Kept short and plain so each trial shows what it catches.
+export const BRANDS = ['sony', 'playstation', 'ps5', 'ps4', 'dualsense', 'nintendo', 'xbox', 'apple', 'airpods', 'iphone', 'ipad',
+  'samsung', 'dyson', 'airwrap', 'ghd', 'bose', 'beats', 'jbl', 'sennheiser', 'garmin', 'fitbit', 'lego', 'nike', 'adidas',
+  'ugg', 'pandora', 'chanel', 'dior', 'rolex', 'canon', 'nikon', 'gopro', 'philips', 'oral-b', 'braun', 'ninja', 'stanley', 'yeti'];
+export const RATIO = 0.4;
+export const TARGETS = ['ps5 dualsense controller', 'airpods pro', 'dyson airwrap'];
+
+const esc = s => s.replace(/[.*+?^${}()|[\]\\-]/g, '\\$&');
+const BRAND_RE = BRANDS.map(b => [b, new RegExp('(^|[^a-z0-9])' + esc(b) + '($|[^a-z0-9])')]);
+export const brandsIn = name => { const n = String(name || '').toLowerCase(); return BRAND_RE.filter(([, re]) => re.test(n)).map(([b]) => b); };
+
+// Overseas results that name a brand and cost under RATIO of the cheapest UK result naming that same brand.
+export function tooCheap(products, ratio = RATIO) {
+  const list = (products || []).filter(p => p && p.name && Number(p.price) > 0 && !p.accessory);
+  const uk = list.filter(p => !p.abroad), ukMin = {};
+  uk.forEach(p => brandsIn(p.name).forEach(b => { if (!(b in ukMin) || p.price < ukMin[b]) ukMin[b] = Number(p.price); }));
+  return list.filter(p => p.abroad).map(p => {
+    const b = brandsIn(p.name).filter(x => x in ukMin).sort((x, y) => ukMin[x] - ukMin[y])[0]; // the cheapest UK result sharing a brand word: the cautious comparison
+    if (!b || Number(p.price) >= ratio * ukMin[b]) return null;
+    return { name: String(p.name).slice(0, 120), from: p.fromName || p.from || '', price: Number(p.price), brand: b, ukMin: ukMin[b], pct: Math.round(100 * p.price / ukMin[b]) };
+  }).filter(Boolean);
+}
+
+const money = v => '£' + Number(v).toFixed(2);
+export const describe = fs => fs.slice(0, 3).map(f => `"${f.name}" from ${f.from || 'abroad'} at ${money(f.price)}, ${f.pct}% of the UK's cheapest ${f.brand} result (${money(f.ukMin)})`).join('; ');
+
+async function check(live, q) {
+  const res = await live('/search?q=' + encodeURIComponent(q));
+  if (!res || !Array.isArray(res.products)) return null;
+  const all = res.products.filter(p => p && p.name);
+  return { q, abroad: all.filter(p => p.abroad).length, flagged: tooCheap(all) };
+}
+
+export default {
+  id: 'abroad-too-cheap',
+  async run({ q, live, target, at = new Date() }) {
+    let r = null;
+    try { r = live ? await check(live, q) : null; } catch { r = null; }
+    if (!r) return { ok: false, error: `The live search didn’t answer for “${q}”, so the lab couldn’t check its overseas results.` };
+    const qq = String(q || '').toLowerCase().trim();
+    const tq = target !== undefined ? target : TARGETS[at.getUTCHours() % TARGETS.length];
+    let t = null;
+    if (tq && tq !== qq) { try { t = await check(live, tq); } catch { t = null; } } // a failing target check never fails the trial
+    const line = x => !x.abroad ? `no overseas results.` : !x.flagged.length ? `${x.abroad} overseas result${x.abroad === 1 ? '' : 's'}, none suspiciously cheap.`
+      : `${x.flagged.length} of ${x.abroad} overseas results would be marked "probably not the official item": ${describe(x.flagged)}.`;
+    return {
+      ok: true, flagged: r.flagged,
+      summary: { found: r.flagged.length, abroad: r.abroad, flagged: r.flagged.length, flaggedNames: describe(r.flagged),
+        target: t ? t.q : null, targetAbroad: t ? t.abroad : 0, targetFlagged: t ? t.flagged.length : 0, targetNames: t ? describe(t.flagged) : '' },
+      verdict: `"${q}": ${line(r)}${t ? ` Live check "${t.q}": ${line(t)}` : ''}${r.flagged.length || (t && t.flagged.length) ? ' Check these names: if any is the genuine item at a real discount, the rule is too strict.' : ''}`,
+    };
+  },
+};
