@@ -35,12 +35,24 @@ const t = (name, fn) => { try { fn(); passed++; } catch (e) { failed++; console.
 // so no Amazon product with a live price has ever appeared in results. The note now names only eBay,
 // which is live, in index.html and all 11 translation files. When the Amazon keys arrive, the line
 // can grow again — an understatement then beats an untruth now.
+//
+// 28 Dec 2026 (04:50 sprint run), same pattern in the Do-it-for-me copy: the results-page help card
+// read "We'll search every shop, order it and track it for you" and the Do-it-for-me lead read "We
+// check every same-day option" — nobody searches every shop or checks every option, and the doors
+// card and How-it-works step 3 already used the honest "We find it, order it and track it". Both now
+// claim only the effort ("We find it...", "We look for the fastest same-day option..."), in English
+// and all 11 translations. The operator demo's "You check every same-day option" (an aim set for the
+// human fulfilling a request, not a claim to shoppers) stays, so the overclaim guard below is pinned
+// to the shopper-voice "We check every same-day option" only. The hero tagline and the About page's
+// "connects you with every shop" vision line stay as they are: brand voice, JP's call (26 Dec).
 const HONEST_LINES = [
   'We show which shops can deliver it to you and when it would arrive, fastest first.',
   'Photos, prices and stock come from each shop: product lists are updated every night, eBay is live.',
   'Every search checks all the shops NoLag reads at once.',
   'NoLag searches the shops it reads for you, so type the item you need, for example \u201ckettle\u201d or \u201cphone charger\u201d.',
   'One search shows which shops can deliver it to you and when it would arrive.',
+  'We find it, order it and track it for you. £2, £5 or £10, paid only once it arrives.',
+  'We look for the fastest same-day option, order it for you and keep an eye on it until it arrives.',
 ];
 const OVERCLAIMS = [
   'every shop that can still deliver', // the old step-1 phrasing, in any sentence
@@ -48,6 +60,8 @@ const OVERCLAIMS = [
   'searches all the shops for you',    // the old shop-name error
   'every same-day shop in the UK',     // the old bottom-CTA line and old <title> i18n key
   'Amazon and eBay are live',          // the old results-page note: the Amazon source has never been on
+  "We'll search every shop",           // the old Do-it-for-me help card
+  'We check every same-day option',    // the old Do-it-for-me lead ("You check..." in the operator demo stays)
 ];
 
 const page = read('index.html');
