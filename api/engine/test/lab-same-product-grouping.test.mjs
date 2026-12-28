@@ -101,6 +101,10 @@ ok(!sameName('Samsung EVO 32GB microSD A1', 'Samsung EVO 32GB microSD A2 Card'),
 // every imageprograf probe, but A2 is the printer's paper size — an extra paper-size word alone is no clash.
 ok(sameName('Canon imagePROGRAF PRO-1100 A2 Printer', 'Canon imagePROGRAF PRO-1100 Printer'), 'an extra paper size (A2) alone is no clash (10:17 trial, 27 Dec)');
 ok(!sameName('Canon imagePROGRAF PRO-1100 A2 Printer', 'Canon imagePROGRAF PRO-1100 A3 Printer'), 'A2 vs A3 written in both names still clashes');
+ok(sameName('Canon imagePROGRAF PRO-1100 A2 Printer', 'Canon imagePROGRAF PRO-1100 A2 photo printer Inkjet 2400 x 1200 DPI Wi'), 'a print resolution and a cut-off last word are no clash (13:17 trial, 28 Dec)');
+ok(!sameName('Canon imagePROGRAF PRO-1000 A2 Printer', 'Canon imagePROGRAF PRO-1100 A2 photo printer Inkjet 2400 x 1200 DPI Wi'), 'a different model number still clashes after the resolution is ignored');
+ok(!sameName('Canon PIXMA Printer Inkjet', 'Canon PIXMA Printer Inkjet 4800 x 1200 DPI with extra long wording here XL'), 'a model word at the end of a long name is not treated as cut off');
+ok(!sameName('Epson EcoTank Printer', 'Epson EcoTank Printer Pro'), 'a short name ending in a model word still clashes');
 ok(sameName('SanDisk Ultra USB flash drive 64 GB USB Type-A 3.2 Gen 1 (3.1 Gen 1) B', 'SanDisk Ultra USB 3.0 Pen Drive 130MB/s 64GB'), 'USB 3.0 and 3.2 Gen 1 wording of the same drive is no clash (20:17 trial, 27 Dec)');
 ok(!sameName('SanDisk Ultra USB 2.0 Flash Drive 64GB', 'SanDisk Ultra USB 3.0 Flash Drive 64GB'), 'USB 2.0 vs 3.0 still clashes');
 ok(!sameName('SanDisk Ultra USB 3.2 Gen 1 Flash Drive 64GB', 'SanDisk Ultra USB 3.2 Gen 2 Flash Drive 64GB'), 'Gen 1 vs Gen 2 still clashes');

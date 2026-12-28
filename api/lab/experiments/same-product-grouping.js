@@ -263,8 +263,20 @@ const sameSpec = (a, b) => { const ux = usbSpeeds(nameKey(a)), uy = usbSpeeds(na
   if (!eqSet(codesOf(j(x)), codesOf(j(y)))) return false;
   const nx = numsOf(j(x)), ny = numsOf(j(y));
   return !(nx.size && ny.size && !eqSet(nx, ny)); };
+// Cut-off feed names and printer resolutions (added 28 Dec, 13:35 R&D run). The 13:17 trial on 28 Dec (probe
+// "imageprograf") flagged PermaJet's "Canon imagePROGRAF PRO-1100 A2 Printer" against the IT-Supplies feed's "Canon
+// imagePROGRAF PRO-1100 A2 photo printer Inkjet 2400 x 1200 DPI Wi" as a misfiling. Every word of the first is in the
+// second; the extras are a print resolution ("2400 x 1200 DPI") and "Wi", the start of "WiFi" where the feed cuts its
+// names off at about 70 characters. So, for the word-by-word comparison only: an "N x N dpi" resolution is spec wording,
+// not a different product, and a 1-2 letter last word of a name 60+ characters long is a cut-off fragment (unless it is
+// a model word such as XL or SE). sameSpec and every other check are untouched, so different models, sizes and codes
+// still clash.
+const cutKey = n => { let k = nameKey(n).replace(/\b\d+ x \d+ dpi\b/g, ' ').replace(/\s+/g, ' ').trim();
+  const last = k.split(' ').pop();
+  if (String(n || '').trim().length >= 60 && /^[a-z]{1,2}$/.test(last) && !MODEL_WORD.has(last) && !PAPER_SIZE.test(last)) k = k.slice(0, -last.length).trim();
+  return k; };
 export const sameName = (a, b) => { const x = nameKey(a), y = nameKey(b); if (x === y) return true;
-  if (sameWords(x, y)) return true;
+  if (sameWords(x, y) || sameWords(cutKey(a), cutKey(b))) return true;
   if (sameSpec(a, b)) return true;
   const [s, l] = x.length <= y.length ? [x, y] : [y, x];
   if (s.split(' ').length < 3) return false;
