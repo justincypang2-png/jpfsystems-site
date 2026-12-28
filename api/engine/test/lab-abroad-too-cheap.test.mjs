@@ -1,6 +1,6 @@
 // Tests for the Sandbox's "branded item from abroad far below the UK price" check (approved idea #18: a £11 "DualSense"
 // from China against a UK lowest of £47.32, gaps table 17 Dec).
-import exp, { brandsIn, tooCheap, describe, TARGETS, RATIO } from '../../lab/experiments/abroad-too-cheap.js';
+import exp, { brandsIn, tooCheap, describe, isAddOn, TARGETS, RATIO } from '../../lab/experiments/abroad-too-cheap.js';
 import { EXPERIMENTS } from '../../lab/experiments/index.js';
 let pass = 0, fail = 0; const ok = (c, m) => { if (c) { pass++; console.log('ok   ' + m); } else { fail++; console.log('FAIL ' + m); } };
 
@@ -46,6 +46,17 @@ r = await exp.run({ q: 'kettle', live: async () => { throw new Error('down'); } 
 ok(!r.ok && /didn’t answer/.test(r.error), 'a live search failure is a failed run, not a made-up result');
 r = await exp.run({ q: 'kettle', live: async () => ({ products: [] }), at: new Date('2026-12-28T07:17:00Z') });
 ok(TARGETS.includes(r.summary.target), 'without a target given, the hour picks one — ' + r.summary.target);
+
+// 06:17 on 28 Dec: all 6 flagged overseas results were joystick caps "For PS5 ...", parts rather than fakes.
+const CAPS = [{ name: 'Sony DualSense Wireless Controller', price: 42.30 },
+  { name: 'For PS5 Dualsense EDGE Controller Handle Joystick Cap+Back Button Puller Set', price: 11, abroad: true, fromName: 'China' },
+  { name: 'Replace For PS5 Dualsense EDGE Controller Handle Joystick Cap+Back Button Puller', price: 11, abroad: true, fromName: 'China' },
+  { name: 'Silicone Thumb Grips for Sony DualSense', price: 2, abroad: true, fromName: 'China' }];
+ok(tooCheap(CAPS).length === 0, 'the 28 Dec joystick caps are add-ons, not fakes, so nothing is flagged');
+ok(isAddOn('For PS5 Dualsense EDGE Controller Handle Joystick Cap') && isAddOn('Compatible with AirPods Pro ear tips') && isAddOn('Dyson Airwrap storage case'), 'add-ons are recognised');
+ok(!isAddOn('DualSense Controller for PS5 Wireless') && !isAddOn('Apple AirPods Pro (2nd generation)') && !isAddOn('Dyson Airwrap Complete Long'), 'the item itself is not an add-on');
+r = await exp.run({ q: 'ps5 dualsense controller', live: async () => ({ products: CAPS }), target: null });
+ok(r.ok && r.summary.addOns === 3 && r.summary.flagged === 0 && /3 are add-ons made to fit it, left alone/.test(r.verdict), 'the verdict counts add-ons separately — ' + r.verdict);
 
 console.log(`\n${pass} passed, ${fail} failed`);
 if (fail) process.exit(1);

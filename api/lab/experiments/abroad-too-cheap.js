@@ -25,9 +25,19 @@ const esc = s => s.replace(/[.*+?^${}()|[\]\\-]/g, '\\$&');
 const BRAND_RE = BRANDS.map(b => [b, new RegExp('(^|[^a-z0-9])' + esc(b) + '($|[^a-z0-9])')]);
 export const brandsIn = name => { const n = String(name || '').toLowerCase(); return BRAND_RE.filter(([, re]) => re.test(n)).map(([b]) => b); };
 
+// Add-ons made to fit a branded item are not pretending to be it. The first trial (06:17 on 28 Dec) flagged 6 of 6 overseas
+// "ps5 dualsense controller" results, and every one was a £11.00 "For PS5 Dualsense EDGE Controller Handle Joystick
+// Cap+Back Button Puller Set": cheap because it is a part, not because it is a fake. Telling a shopper such an item is
+// "probably not the official item" would be untrue, so names that start "For <...>" / "Compatible with" / "Replacement",
+// or name a part word, are counted as add-ons and left alone. "DualSense Controller for PS5" (no part word, "for" not
+// first) is still judged.
+const FITS_START = /^\s*(for|compatible (with|for)|replacement|replace|fits?)\b/i;
+const PART_WORDS = /\b(caps?|thumb ?grips?|grips?|puller|skins?|stickers?|decals?|case|cases|cover|covers|shell|stand|dock|holder|mount|charger|charging|cable|strap|straps|ear ?tips|tips|buttons?|joystick module|faceplate|protector|pouch|bag)\b/i;
+export const isAddOn = name => FITS_START.test(String(name || '')) || PART_WORDS.test(String(name || ''));
+
 // Overseas results that name a brand and cost under RATIO of the cheapest UK result naming that same brand.
 export function tooCheap(products, ratio = RATIO) {
-  const list = (products || []).filter(p => p && p.name && Number(p.price) > 0 && !p.accessory);
+  const list = (products || []).filter(p => p && p.name && Number(p.price) > 0 && !p.accessory && !(p.abroad && isAddOn(p.name)));
   const uk = list.filter(p => !p.abroad), ukMin = {};
   uk.forEach(p => brandsIn(p.name).forEach(b => { if (!(b in ukMin) || p.price < ukMin[b]) ukMin[b] = Number(p.price); }));
   return list.filter(p => p.abroad).map(p => {
@@ -44,7 +54,7 @@ async function check(live, q) {
   const res = await live('/search?q=' + encodeURIComponent(q));
   if (!res || !Array.isArray(res.products)) return null;
   const all = res.products.filter(p => p && p.name);
-  return { q, abroad: all.filter(p => p.abroad).length, flagged: tooCheap(all) };
+  return { q, abroad: all.filter(p => p.abroad).length, addOns: all.filter(p => p.abroad && isAddOn(p.name)).length, flagged: tooCheap(all) };
 }
 
 export default {
@@ -57,11 +67,12 @@ export default {
     const tq = target !== undefined ? target : TARGETS[at.getUTCHours() % TARGETS.length];
     let t = null;
     if (tq && tq !== qq) { try { t = await check(live, tq); } catch { t = null; } } // a failing target check never fails the trial
-    const line = x => !x.abroad ? `no overseas results.` : !x.flagged.length ? `${x.abroad} overseas result${x.abroad === 1 ? '' : 's'}, none suspiciously cheap.`
-      : `${x.flagged.length} of ${x.abroad} overseas results would be marked "probably not the official item": ${describe(x.flagged)}.`;
+    const ons = x => x.addOns ? ` (${x.addOns} ${x.addOns === 1 ? 'is an add-on' : 'are add-ons'} made to fit it, left alone)` : '';
+    const line = x => !x.abroad ? `no overseas results.` : !x.flagged.length ? `${x.abroad} overseas result${x.abroad === 1 ? '' : 's'}${ons(x)}, none suspiciously cheap.`
+      : `${x.flagged.length} of ${x.abroad} overseas results${ons(x)} would be marked "probably not the official item": ${describe(x.flagged)}.`;
     return {
       ok: true, flagged: r.flagged,
-      summary: { found: r.flagged.length, abroad: r.abroad, flagged: r.flagged.length, flaggedNames: describe(r.flagged),
+      summary: { found: r.flagged.length, abroad: r.abroad, addOns: r.addOns, targetAddOns: t ? t.addOns : 0, flagged: r.flagged.length, flaggedNames: describe(r.flagged),
         target: t ? t.q : null, targetAbroad: t ? t.abroad : 0, targetFlagged: t ? t.flagged.length : 0, targetNames: t ? describe(t.flagged) : '' },
       verdict: `"${q}": ${line(r)}${t ? ` Live check "${t.q}": ${line(t)}` : ''}${r.flagged.length || (t && t.flagged.length) ? ' Check these names: if any is the genuine item at a real discount, the rule is too strict.' : ''}`,
     };
