@@ -50,7 +50,10 @@ const sec = ms => `${(ms / 1000).toFixed(1)} s`;
 export function plainVerdict(q, s) {
   const name = id => NAMES[id] || id;
   let v = `"${q}" took ${sec(s.totalMs)}. The wait was ${name(s.slowest)} (${sec(s.slowestMs)})`;
-  if (s.runnerUp) v += `; next was ${name(s.runnerUp)} (${sec(s.runnerUpMs)}), so making ${name(s.slowest)} instant would save about ${sec(Math.max(0, s.slowestMs - s.runnerUpMs))}`;
+  // The 00:17 "yoga mat" trial on 28 Dec said "making From abroad instant would save about 0.0 s":
+  // From abroad (1070ms) and live eBay (1069ms) finished together, so say that plainly instead.
+  if (s.runnerUp && s.slowestMs - s.runnerUpMs < 50) v += `; ${name(s.runnerUp)} finished at the same moment (${sec(s.runnerUpMs)}), so both would need to be faster before the search feels quicker`;
+  else if (s.runnerUp) v += `; next was ${name(s.runnerUp)} (${sec(s.runnerUpMs)}), so making ${name(s.slowest)} instant would save about ${sec(Math.max(0, s.slowestMs - s.runnerUpMs))}`;
   v += '.';
   if (s.afterMs >= 100) v += ` A further ${sec(s.afterMs)} was NoLag's own work after the sources answered.`;
   return v;

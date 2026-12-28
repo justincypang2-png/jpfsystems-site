@@ -481,6 +481,9 @@ ok(ps5 && /Never showed more than 1 result and 1 of 2 times it found nothing/.te
   ok(r.ok && r.summary.found === 15 && r.summary.slowest === 'ebay' && /took 1\.2 s\. The wait was live eBay \(0\.8 s\); next was From abroad \(0\.7 s\), so making live eBay instant would save about 0\.1 s/.test(r.verdict) && /further 0\.4 s was NoLag's own work/.test(r.verdict), 'the verdict says where the wait went in plain words, with what fixing the slowest would save');
   ok(s.runnerUp === 'abroad' && s.runnerUpMs === 700, 'the runner-up source is recorded so one trial shows what fixing the slowest could save');
   ok(/Inside NoLag Direct: index back at 40ms/.test(r.verdict), 'the verdict shows where NoLag Direct’s own time went when the trace carries it');
+  const { plainVerdict } = await import('../../lab/experiments/search-speed.js');
+  const tie = plainVerdict('yoga mat', { totalMs: 1070, slowest: 'abroad', slowestMs: 1070, runnerUp: 'ebay', runnerUpMs: 1069, afterMs: 0 });
+  ok(/live eBay finished at the same moment \(1\.1 s\), so both would need to be faster/.test(tie) && !/save about 0\.0 s/.test(tie), 'two sources finishing together are called a tie, not a "0.0 s" saving (00:17 yoga mat, 28 Dec)');
   const none = await ss.run({ q: 'kettle', area: 'SE1', live: async () => ({ products: [] }) });
   ok(!none.ok && /no trace/.test(none.error), 'a live answer without a trace fails plainly instead of timing nothing');
 }
