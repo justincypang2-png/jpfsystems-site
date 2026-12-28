@@ -534,7 +534,7 @@ const app = {
         { id: 'permscan', name: 'Permission scan (green, amber, red; daily)', where: 'GitHub', everyMin: 1560, t: await one("SELECT ts AS t FROM lab_cache WHERE k = 'permscan|summary'") },
         { id: 'sourcefinder', name: 'Source finder (new shops and facts, hourly)', where: 'Claude', everyMin: 90, t: await one('SELECT MAX(updated) AS t FROM shop_routes') },
         { id: 'trials', name: 'Sandbox trials (every experiment, hourly)', where: 'Cloudflare', everyMin: 90, t: await one('SELECT MAX(ts) AS t FROM lab_runs') },
-        { id: 'rnd', name: 'Research and development (builds in the Sandbox, hourly)', where: 'Claude', everyMin: 150, t: await one("SELECT MAX(ts) AS t FROM lab_log WHERE who != 'JP'") },
+        { id: 'rnd', name: 'Research and development (builds in the Sandbox, hourly)', where: 'Claude', everyMin: 150, t: await one("SELECT MAX(replace(ts, ' ', 'T')) AS t FROM lab_log WHERE who != 'JP'") },  // some writers store "2026-12-28 01:02:50" (no T), which MAX() ranks below every ISO ts of the day
         { id: 'suppliers', name: 'Overseas supplier research (nightly)', where: 'Claude', everyMin: 1560, t: await one('SELECT MAX(ts) AS t FROM supplier_changes') },
       ];
       const now = Date.now();

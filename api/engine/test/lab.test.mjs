@@ -198,6 +198,12 @@ r = await post('/decide', { id: 'ebay-asia', decision: 'approve', note: 'go', ke
 const row = db.prepare("SELECT * FROM experiments WHERE id = 'ebay-asia'").get();
 ok(r.j.ok && row.status === 'approved' && row.decided_by === 'JP in HQ' && row.decision_note === 'go', 'JP’s approval is recorded as his, with the time');
 ok(db.prepare("SELECT text FROM lab_log WHERE who = 'JP' ORDER BY id DESC").get().text.startsWith('Approved to publish'), 'and logged');
+// The Sprint task writes lab_log timestamps as "2026-12-28 01:02:50" (SQLite's datetime, no T), and a space sorts before "T":
+// on 28 Dec its 01:03 lines ranked below every ISO line of the day in HQ's log and the R&D health row. The log must order by real time.
+db.prepare("INSERT INTO lab_log (ts, who, text) VALUES (?, 'Sprint', 'newest line, space-format timestamp')")
+  .run(new Date(Date.now() + 60000).toISOString().replace('T', ' ').slice(0, 19));
+r = await call('/experiments?key=k3y', keyed);
+ok(r.j.log[0].who === 'Sprint' && r.j.log[0].text.startsWith('newest line'), 'a newer space-format timestamp still tops the log (28 Dec: Sprint’s 01:03 lines fell below the day’s ISO lines)');
 r = await post('/suggest', { title: 'Price drop alerts <b>', why: 'People asked', key: 'k3y' }, keyed);
 const sug = db.prepare('SELECT * FROM experiments WHERE id = ?').get(r.j.id);
 ok(r.j.ok && sug.status === 'idea' && sug.by === 'JP' && !sug.title.includes('<'), 'JP can add an idea; text cleaned');

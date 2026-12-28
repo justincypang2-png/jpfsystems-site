@@ -216,7 +216,9 @@ async function report(env) {
   let rows = [], log = [], runs = [];
   try { rows = (await env.DB.prepare('SELECT * FROM experiments').all()).results || []; }
   catch { return { ready: false, error: 'The lab tables are not set up yet.', experiments: [], log: [] }; }
-  try { log = (await env.DB.prepare('SELECT ts, experiment, who, text FROM lab_log ORDER BY ts DESC, id DESC LIMIT 40').all()).results || []; } catch {}
+  // Order on replace(ts,' ','T'): some writers (the Sprint task) store "2026-12-28 01:02:50" while the lab stores ISO with a T,
+  // and a space sorts before "T", so on 28 Dec the 01:03 Sprint lines sorted below every ISO line of the day and fell out of the latest 40.
+  try { log = (await env.DB.prepare("SELECT ts, experiment, who, text FROM lab_log ORDER BY replace(ts, ' ', 'T') DESC, id DESC LIMIT 40").all()).results || []; } catch {}
   try { runs = (await env.DB.prepare('SELECT ts, experiment, q, ok, ms, found, source FROM lab_runs ORDER BY ts DESC, id DESC LIMIT 200').all()).results || []; } catch {}
   let paid = 0;
   try { paid = Number(((await env.DB.prepare("SELECT SUM(paid) AS n FROM lab_runs WHERE experiment = 'claude-web-search' AND ts >= ?").bind(ukMidnight()).all()).results || [])[0]?.n) || 0; } catch {}
