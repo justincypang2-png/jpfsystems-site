@@ -20,6 +20,7 @@ const env = process.env;
 const HERE = dirname(fileURLToPath(import.meta.url));
 export const UA = 'NoLagBot/0.1 (+https://www.jpfsystems.co/; reads products only where the shop\'s rules allow it)';
 export const MAX_SHOPIFY_PAGES = 120, MAX_PAGES = 400, PACE = Number(env.TRACKER_PACE_MS ?? 1500), SCAN_MAX_AGE = 9 * 864e5;
+export const MAX_ENRICH = 40; // barcode look-ups per Shopify shop per run (one extra page each, read politely)
 
 // ---------- reading what shops publish (pure, tested in api/engine/test/tracker.test.mjs) ----------
 // A price as a shop publishes it. Until 26 Dec 2026 every character but digits and dots was simply dropped, so "19,99" was
@@ -74,11 +75,13 @@ export function shopifyItem(p, base) {
   const buyable = priced.filter(v => v.available !== false);
   const pick = (buyable.length ? buyable : priced).reduce((a, b) => (b.p < a.p ? b : a));
   const was = num(pick.compare_at_price);
-  // 27 Dec 2026: Shopify's public product list carries each variant's barcode, but gtin was hard-coded null, so every
-  // Shopify-read row lost it — the same-product-grouping trials on 27 Dec (08:17 to 12:17) all logged withBarcode: 0 from
-  // tracked rows while the tracker's 11:36 run had read 44,972 products. The picked variant's barcode is stored when it is
-  // a plausible GTIN (8 or 12-14 digits, same gate as the feeds importer); "N/A" and seller codes are not. The grouping
-  // experiment re-checks the GS1 check digit and only groups single-variant rows, so a multi-variant row's barcode is inert.
+  // 28 Dec 2026: the public product list does NOT send the variants' barcode field — the 27 Dec fix here assumed it did,
+  // yet every row written since (11,915 inserts from sailingchandlery, houseofslippers and others by 28 Dec 12:00, all with
+  // sku filled in) still had gtin NULL, and Shopify's Ajax reference documents barcode only on /products/<handle>.js.
+  // The read below is kept in case a shop's list ever carries it; the real fill is enrichGtins, which reads a few
+  // /products/<handle>.js pages a run. A barcode counts only when it is a plausible GTIN (8 or 12-14 digits, same gate as
+  // the feeds importer); "N/A" and seller codes are not. The grouping experiment re-checks the GS1 check digit and only
+  // groups single-variant rows, so a multi-variant row's barcode is inert.
   return { key: String(p.id || p.handle), name: clean(p.title), brand: clean(p.vendor, 80), category: clean(p.product_type, 80),
     price: pick.p, was: was && was > pick.p ? was : null, stock: buyable.length ? 'in' : 'out', sku: clean(pick.sku, 60) || null, gtin: gtinOf(pick.barcode) || null,
     url: new URL('/products/' + encodeURIComponent(p.handle), base).toString(), variants: vs.length };
@@ -172,6 +175,29 @@ function politeGetter() {
   };
 }
 
+// Barcodes for Shopify shops, read from the one public page that sends them. The paginated list (/products.json) never
+// carries the variants' barcode field (see shopifyItem above), but /products/<handle>.js — Shopify's documented Ajax
+// product endpoint, same public storefront, same robots rules — does. Reading it for every product would multiply a
+// 3,000-product shop's reads by ~250, so each run reads MAX_ENRICH single-variant products that lack a barcode, rotating
+// daily the way sitemap slices do; a shop is covered over weeks, and save() keeps a gtin once stored. Single-variant only,
+// because the grouping experiment ignores a multi-variant row's barcode (the name names the product, not the variant).
+export async function enrichGtins(items, base, get, may, day = Math.floor(Date.now() / 864e5)) {
+  const todo = sliceForToday(items.filter(it => !it.gtin && it.variants === 1), MAX_ENRICH, day);
+  let got = 0;
+  for (const it of todo) {
+    let handle; try { handle = decodeURIComponent(new URL(it.url).pathname.split('/').pop() || ''); } catch { continue; }
+    if (!handle) continue;
+    const path = '/products/' + encodeURIComponent(handle) + '.js';
+    if (!may(path)) continue;
+    let r; try { r = await get(base + path, { json: true }); } catch { break; } // a refusal here never costs the list already read
+    if (r.status !== 200) continue;
+    let v; try { v = JSON.parse(r.text).variants; } catch { continue; }
+    const bc = gtinOf(Array.isArray(v) && v[0] ? v[0].barcode : '');
+    if (bc) { it.gtin = bc; got++; }
+  }
+  return got;
+}
+
 // ---------- one shop ----------
 export async function trackShop(shop, { now = new Date().toISOString() } = {}) {
   let base = new URL(shop.site).origin; const get = politeGetter(), items = new Map();
@@ -195,6 +221,7 @@ export async function trackShop(shop, { now = new Date().toISOString() } = {}) {
           const nx = await get(`${base}/products.json?limit=250&page=${page + 1}`, { json: true });
           try { list = JSON.parse(nx.text).products; } catch { list = null; complete = false; note = 'its product list stopped part-way'; }
         }
+        if (items.size) await enrichGtins([...items.values()], base, get, may); // the list never carries barcodes; these pages do
       }
     }
     // Everyone else: the product sitemap, then each product page's structured data
@@ -267,7 +294,10 @@ export async function save(shop, res, now, budget = WRITE_BUDGET) {
   const changes = [], refresh = [], fresh = [], seen = new Set();
   for (const it of res.items) {
     const id = shop.id + ':' + it.key; if (seen.has(id)) continue; seen.add(id); const old = have.get(id);
-    const cols = `name = ${lit(it.name)}, brand = ${lit(it.brand)}, category = ${lit(it.category)}, price = ${lit(it.price)}, was = ${lit(it.was)}, stock = ${lit(it.stock)}, url = ${lit(it.url)}, sku = ${lit(it.sku)}, gtin = ${lit(it.gtin)}, variants = ${lit(it.variants)}`;
+    // 28 Dec 2026: a stored barcode outlives a read without one. Shopify lists never carry barcodes (only the daily
+    // enrichGtins slice does), so before this, the first price change after an enrichment wiped the row's gtin back to NULL.
+    const gtin = it.gtin || (old && old.gtin) || null;
+    const cols = `name = ${lit(it.name)}, brand = ${lit(it.brand)}, category = ${lit(it.category)}, price = ${lit(it.price)}, was = ${lit(it.was)}, stock = ${lit(it.stock)}, url = ${lit(it.url)}, sku = ${lit(it.sku)}, gtin = ${lit(gtin)}, variants = ${lit(it.variants)}`;
     if (!old) fresh.push([
       `INSERT INTO tracked_products (id, shop, name, brand, category, price, was, stock, url, sku, gtin, variants, first_seen, last_seen, last_changed) VALUES (${[id, shop.id, it.name, it.brand, it.category, it.price, it.was, it.stock, it.url, it.sku, it.gtin, it.variants, now, now, now].map(lit).join(', ')})`,
       `INSERT INTO tracked_prices (pid, ts, price, stock) VALUES (${lit(id)}, ${lit(now)}, ${lit(it.price)}, ${lit(it.stock)})`]);

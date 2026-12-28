@@ -72,7 +72,9 @@ web['https://shop.test/products.json'] = url => url.includes('page=1') ? pageOf(
 const shop = { id: 'shoptest', name: 'Shop Test', site: 'https://shop.test/' };
 let res = await T.trackShop(shop);
 ok(res.status === 'ok' && res.method === 'shopify' && res.items.length === 253, 'Shopify shop: reads every page of its public list (253 products over 2 pages)');
-ok(!asked.some(u => /\/products\/item-/.test(u)), 'never opens individual product pages on a Shopify shop');
+// 28 Dec 2026: the list never sends barcodes, so a bounded daily slice of /products/<handle>.js pages (which do) is read too.
+ok(asked.filter(u => /\/products\/item-\d+\.js$/.test(u)).length <= T.MAX_ENRICH, `Shopify shop: at most ${T.MAX_ENRICH} barcode pages are read on top of the list`);
+ok(!asked.some(u => /\/products\/item-\d+$/.test(u)), 'never opens individual product HTML pages on a Shopify shop');
 const now1 = '2026-12-07T01:00:00.000Z';
 let n = await T.save(shop, res, now1);
 ok(n.added === 253 && db.prepare("SELECT COUNT(*) AS c FROM tracked_prices").get().c === 253, 'first run: 253 new products, each with its first price');
@@ -204,6 +206,38 @@ await T.save(bcShop, { shop: 'bcshop', method: 'shopify', status: 'ok', complete
 ok(db.prepare("SELECT gtin FROM tracked_products WHERE id = 'bcshop:3000'").get().gtin === '5055150290073', 'a newly read barcode lands on an otherwise unchanged row');
 n = await T.save(bcShop, { shop: 'bcshop', method: 'shopify', status: 'ok', complete: true, items: [{ ...bcItem(), gtin: '5055150290073' }] }, '2026-12-28T03:00:00.000Z');
 ok(n.used === T.COST.run, 'the same barcode again writes nothing');
+
+// A stored barcode outlives a read without one (28 Dec 2026): Shopify lists never send barcodes (only the daily enrichment
+// slice does), so before this, the first price change after an enrichment wiped the row's gtin back to NULL.
+n = await T.save(bcShop, { shop: 'bcshop', method: 'shopify', status: 'ok', complete: true, items: [{ ...bcItem(), price: 12 }] }, '2026-12-29T03:00:00.000Z');
+const kept = db.prepare("SELECT gtin, price FROM tracked_products WHERE id = 'bcshop:3000'").get();
+ok(n.changed === 1 && kept.price === 12 && kept.gtin === '5055150290073', 'a price change read without a barcode keeps the stored one');
+
+// ---------- barcode pages (28 Dec 2026) ----------
+// The public list's rows never carry the variants' barcode field (11,915 rows inserted 27-28 Dec from sailingchandlery,
+// houseofslippers and others all had sku but no gtin); Shopify documents barcode on /products/<handle>.js, so a bounded,
+// rotating slice of those pages fills gtin for single-variant products.
+{
+  const mk = (n, extra = {}) => ({ ...T.shopifyItem(prod(n, 10), 'https://e.test'), ...extra });
+  const items = [mk(1), mk(2), mk(3, { variants: 2 }), mk(4, { gtin: '5055150290073' })];
+  const calls = [];
+  const fakeGet = async url => { calls.push(url);
+    return url.endsWith('/products/item-1.js') ? { status: 200, text: JSON.stringify({ variants: [{ barcode: '5012345678900' }] }) }
+      : url.endsWith('/products/item-2.js') ? { status: 200, text: JSON.stringify({ variants: [{ barcode: 'N/A' }] }) }
+      : { status: 404, text: '' }; };
+  const got = await T.enrichGtins(items, 'https://e.test', fakeGet, () => true, 0);
+  ok(got === 1 && items[0].gtin === '5012345678900', 'barcode pages: a single-variant product without one gets its barcode from /products/<handle>.js');
+  ok(items[1].gtin === null && items[2].gtin === null && items[3].gtin === '5055150290073', 'barcode pages: "N/A" stays out, multi-variant rows and known barcodes are left alone');
+  ok(!calls.some(u => /item-3\.js|item-4\.js/.test(u)), 'barcode pages: only products that need one are asked about');
+  ok(await T.enrichGtins([mk(5)], 'https://e.test', fakeGet, () => false, 0) === 0, 'barcode pages: robots rules are checked for each page');
+  let threw = 0; const refusing = async () => { threw++; throw new Error('the shop turned NoLag away'); };
+  const left = [mk(6), mk(7)];
+  ok(await T.enrichGtins(left, 'https://e.test', refusing, () => true, 0) === 0 && threw === 1 && left[0].gtin === null, 'barcode pages: a refusal stops the extra reads at once, keeping the list already read');
+  const many = Array.from({ length: 60 }, (_, i) => mk(100 + i));
+  const countGet = async url => ({ status: 404, text: '', u: url });
+  const callsBefore = calls.length; await T.enrichGtins(many, 'https://e.test', async u => (calls.push(u), countGet(u)), () => true, 0);
+  ok(calls.length - callsBefore === T.MAX_ENRICH, `barcode pages: a big shop is asked about at most ${T.MAX_ENRICH} products a run, the rest on later days`);
+}
 
 // ---------- which shops ----------
 const scan = (id, overall, daysOld = 1) => db.prepare('INSERT OR REPLACE INTO lab_cache (k, ts, v) VALUES (?, ?, ?)').run('permscan|' + id, new Date().toISOString(), JSON.stringify({ id, overall, checked: new Date(Date.now() - daysOld * 864e5).toISOString() }));
