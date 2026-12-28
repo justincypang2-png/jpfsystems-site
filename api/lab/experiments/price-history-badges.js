@@ -48,7 +48,7 @@ export function badgeFor(item, hist, firstSeen, now = Date.now(), variants = 1) 
   // "Lowest price since Sat 12 Dec" when it cost £13 on 12 Dec and fell to £12 on 16 Dec: the reverse of what the words suggest.
   // "Lowest price in N days" says only what NoLag saw: in all the days it has watched, the price was never lower.
   if (days >= MIN_WATCH_DAYS && high - cur >= 1 && (high - cur) / high >= 0.05 && prices.every(h => h.p >= cur))
-    return { kind: 'lowest', text: `Lowest price in ${days} days`, days };
+    return { kind: 'lowest', text: `Lowest price in ${days} days`, days, fell: r2(high - cur), from: high };
   return null;
 }
 
@@ -106,7 +106,7 @@ async function badgeSearch(env, q) {
     const b = t ? badgeFor(i, h, t.first_seen, Date.now(), v) : null;
     if (v <= 1 && !b && new Set(h.map(x => x.price)).size > 1) movedNoBadge++; // changed, but went up or fell too little to say
     if (t && t.first_seen) maxDays = Math.max(maxDays, Math.floor((Date.now() - Date.parse(t.first_seen)) / DAY));
-    return { shop: i.shop, name: i.name, price: i.price, total: i.total, arrivesLabel: i.arrivesLabel, url: i.url, priceRows: h.length, badge: b ? b.text : null, badgeKind: b ? b.kind : null, badgeSave: b && b.save ? b.save : 0 };
+    return { shop: i.shop, name: i.name, price: i.price, total: i.total, arrivesLabel: i.arrivesLabel, url: i.url, priceRows: h.length, badge: b ? b.text : null, badgeKind: b ? b.kind : null, badgeSave: b && b.save ? b.save : 0, badgeFell: b && b.fell ? b.fell : 0, badgeFrom: b && b.from ? b.from : 0 };
   });
   return { res, out, withHistory, maxDays, severalOptions, movedNoBadge };
 }
@@ -152,11 +152,17 @@ export default {
     const drops = out.filter(o => o.badgeKind === 'drop'), lowest = out.filter(o => o.badgeKind === 'lowest');
     const best = drops.slice().sort((a, b) => parseFloat(b.badge.slice(1)) - parseFloat(a.badge.slice(1)))[0];
     const n = drops.length + lowest.length;
+    // Name a "lowest" badge too (28 Dec, 01:35 R&D run): the 01:17 "perfume gift set" trial said "5 of 6 ... 0 price drops this
+    // week and 5 at the lowest price seen" and named none of them, because only drops have an amount to pick the biggest by. Five
+    // of six badged sounds like too many to be true, and nobody reading the verdict could check it. So when no drop is named, the
+    // verdict names the "lowest" badge whose price fell furthest, with its highest earlier price, so JP can judge it is real.
+    const bigLow = best ? null : lowest.slice().sort((a, b) => (b.badgeFell || 0) - (a.badgeFell || 0))[0];
+    const lowLine = bigLow ? ` Furthest fall: ${bigLow.name} at ${bigLow.shop}, £${Number(bigLow.price).toFixed(2)}, ${bigLow.badge}${bigLow.badgeFrom ? ` (it was £${Number(bigLow.badgeFrom).toFixed(2)} at its highest)` : ''}.` : '';
     return {
       ok: true, items: out,
       summary: { checked: out.length, withHistory, drops: drops.length, lowest: lowest.length, badged: n, watchedDays: maxDays, skippedSeveralOptions: severalOptions, movedNoBadge, ...probeSummary },
       verdict: (n
-        ? `${n} of ${out.length} NoLag Direct results earned a badge from their saved prices: ${drops.length} price drop${drops.length === 1 ? '' : 's'} this week and ${lowest.length} at the lowest price seen.${best ? ` Biggest: ${best.name} at ${best.shop}, ${best.badge}.` : ''}`
+        ? `${n} of ${out.length} NoLag Direct results earned a badge from their saved prices: ${drops.length} price drop${drops.length === 1 ? '' : 's'} this week and ${lowest.length} at the lowest price seen.${best ? ` Biggest: ${best.name} at ${best.shop}, ${best.badge}.` : lowLine}`
         : noBadgeLine(out.length, maxDays, movedNoBadge, severalOptions)) + probeLine,
     };
   },

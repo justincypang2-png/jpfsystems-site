@@ -93,4 +93,14 @@ for (const [id, name, was, now2] of [['kk:1', 'Glass kettle', 20, 25], ['kk:2', 
 }
 const up = await exp.run({ env: { DB: D1 }, q: 'kettle', probe: '' });
 ok(up.summary.checked === 2 && up.summary.movedNoBadge === 1 && /1 of them hasn't moved.*1 changed price but went up/.test(up.verdict), 'a real run: the kettle whose price rose is counted as changed, not unmoved — ' + up.verdict);
+// 28 Dec (01:35 R&D run): the 01:17 "perfume gift set" trial badged 5 of 6 "lowest" and named none; now the furthest fall is named.
+db.prepare("INSERT INTO shop_routes (id, name, site, delivery, cutoff, fee) VALUES ('ps', 'Perfume Spot', 'https://ps.test', 'next_day', '14:00', '£3.95')").run();
+db.prepare("INSERT INTO tracker_runs (ts, shop, method, status, found) VALUES (?, 'ps', 'shopify', 'ok', 2)").run(at(0));
+for (const [id, name, was, now2] of [['ps:1', 'Rose perfume gift set', 40, 30], ['ps:2', 'Oud perfume gift set', 60, 35]]) {
+  db.prepare('INSERT INTO tracked_products (id, shop, name, price, stock, url, first_seen, last_seen, variants) VALUES (?, ?, ?, ?, ?, ?, ?, ?, 1)').run(id, 'ps', name, now2, 'in', 'https://ps.test/p/' + id, at(15), at(0));
+  db.prepare('INSERT INTO tracked_prices (pid, ts, price, stock) VALUES (?, ?, ?, ?), (?, ?, ?, ?)').run(id, at(15), was, 'in', id, at(10), now2, 'in');
+}
+const lw = await exp.run({ env: { DB: D1 }, q: 'perfume', probe: '' });
+ok(lw.summary.drops === 0 && lw.summary.lowest === 2 && /Furthest fall: Oud perfume gift set at Perfume Spot, £35\.00, Lowest price in 15 days \(it was £60\.00 at its highest\)\./.test(lw.verdict), 'only "lowest" badges: the verdict names the one that fell furthest, with its highest price — ' + lw.verdict);
+ok(!/Furthest fall/.test(r.verdict) && /Biggest: Golf umbrella/.test(r.verdict), 'when a drop is named, no "lowest" example is added');
 console.log(`${pass} passed, ${fail} failed`); if (fail) process.exit(1);
