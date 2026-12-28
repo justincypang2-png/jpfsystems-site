@@ -104,5 +104,30 @@ for (const f of langs) {
   }
 }
 
+// The month in "(checked 28 Dec)" stayed English in all 11 non-English languages: the 21:05 i18n commit
+// on 28 Dec 2026 named it as its known residual, because i18nDate only recognised strings that start with
+// a weekday and only scanned 3 days back, while a shop's checked date is weekday-less and in the past.
+// Run the page's own i18nDate (extracted, as brand-config.test.mjs runs brandText) and prove it now
+// translates a past day+month, still translates the weekday forms, and leaves a non-date alone.
+{
+  const fnSrc = page.match(/function i18nDate\(s\)\{[\s\S]*?\n  \}/)?.[0];
+  t('index.html still defines i18nDate', () => assert.ok(fnSrc, 'i18nDate not found: update this test'));
+  const localeSrc = page.match(/const LOCALE=\{[^\n]*\};/)?.[0];
+  t('index.html still defines LOCALE', () => assert.ok(localeSrc, 'LOCALE not found: update this test'));
+  if (fnSrc && localeSrc) {
+    const makeDate = lang => new Function(`${localeSrc} const I18N={lang:${JSON.stringify(lang)}}; ${fnSrc}; return i18nDate;`)();
+    const day = n => new Date(Date.now() + n * 864e5);
+    const enOf = (d, opt) => new Intl.DateTimeFormat('en-GB', { timeZone: 'Europe/London', ...opt }).format(d).replace(/,/g, '');
+    const frOf = (d, opt) => new Intl.DateTimeFormat('fr-FR', { timeZone: 'Europe/London', ...opt }).format(d);
+    const fr = makeDate('fr');
+    const dm = { day: 'numeric', month: 'short' };
+    t('i18nDate translates a checked date from 10 days ago', () => assert.equal(fr(enOf(day(-10), dm)), frOf(day(-10), dm)));
+    t('i18nDate translates a checked date from 200 days ago', () => assert.equal(fr(enOf(day(-200), dm)), frOf(day(-200), dm)));
+    const wdm = { weekday: 'short', day: 'numeric', month: 'short' };
+    t('i18nDate still translates a weekday arrival date 5 days ahead', () => assert.equal(fr(enOf(day(5), wdm)), frOf(day(5), wdm)));
+    t('i18nDate leaves a non-date like "3 Pack" alone', () => assert.equal(fr('3 Pack'), null));
+  }
+}
+
 console.log(`${passed} passed, ${failed} failed`);
 if (failed) process.exit(1);
