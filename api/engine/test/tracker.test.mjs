@@ -271,4 +271,14 @@ ok(T.spentToday([{ method: 'shopify', found: 900, added: 100, changed: 10, remov
 ok(T.spentToday([{ method: 'sitemap', found: 200, added: 20, changed: 0, removed: 0 }]) === T.COST.run + 20 * T.COST.fresh + 180 * T.COST.refresh, 'daily allowance: an earlier sitemap run also counts its refreshed items');
 ok(T.spentToday([{ method: 'shopify', found: 34389, added: 7176, changed: 613 }, { method: 'shopify', found: 39879, added: 9694, changed: 1275 }]) > 40000, 'daily allowance: 12 Dec\'s two runs together are over a 40,000 allowance, so a third run would not start');
 
+// ---------- the run's lab_log line says how far it got (28 Dec: the 13:46 line claimed 352 shops read when the
+// allowance had stopped the run after 7 — tracker_runs 13:38:55.900Z holds exactly 7 rows) ----------
+ok(T.runSummary(352, 352, 9838, 2) === 'Daily tracker read 352 shops whose rules allow it: 9838 products tracked, 2 shops turned NoLag away and were left alone.',
+  'run summary: a full run reads as before');
+ok(T.runSummary(7, 352, 9838, 0) === 'Daily tracker read 7 of the 352 shops whose rules allow it: 9838 products tracked; the daily database allowance ended the run early, so the rest follow after midnight UTC.',
+  'run summary: a run the allowance ended early says 7 of the 352, never 352');
+ok(T.runSummary(11, 352, 32711, 1).includes('11 of the 352') && T.runSummary(11, 352, 32711, 1).includes('1 shop turned NoLag away and was left alone'),
+  'run summary: an early-ended run still names the shop that turned NoLag away, in the singular');
+ok(!T.runSummary(352, 352, 9838, 0).includes('ended the run early'), 'run summary: a full run never claims it was cut short');
+
 console.log(`\n${pass} passed, ${fail} failed`); try { rmSync(DBFILE); } catch {} if (fail) process.exit(1);

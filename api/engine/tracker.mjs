@@ -368,7 +368,7 @@ export async function main() {
   let lastRead = {};
   try { lastRead = Object.fromEntries((await d1("SELECT shop, MAX(ts) AS last FROM tracker_runs WHERE status = 'ok' GROUP BY shop")).map(r => [r.shop, r.last])); } catch {}
   shops = trackOrder(shops, lastRead);
-  const now = new Date().toISOString(), lines = []; let total = 0, refused = 0, used = 0, stop = false, spent = false;
+  const now = new Date().toISOString(), lines = []; let total = 0, refused = 0, read = 0, used = 0, stop = false, spent = false;
   let earlier = 0;
   try { earlier = spentToday(await d1(`SELECT method, found, added, changed, removed FROM tracker_runs WHERE ts >= ${lit(now.slice(0, 10) + 'T00:00:00')}`)); } catch {}
   const budget = Math.max(0, WRITE_BUDGET - earlier);
@@ -381,7 +381,7 @@ export async function main() {
     while (i < shops.length && !stop) {
       // The allowance is spent (by our own count or by Cloudflare's, whichever is higher): stop, so the rest of NoLag keeps its writes
       if (left() <= 0) { if (!spent) { spent = true; console.log(`This run's database allowance (${WRITE_BUDGET} rows) is used up; ${shops.length - i} shops follow on the next run.`); } return; }
-      const shop = shops[i++]; const t0 = Date.now();
+      const shop = shops[i++]; read++; const t0 = Date.now();
       try {
         const res = await trackShop(shop, { now });
         const n = await save(shop, res, now, Math.max(left(), 1));
@@ -399,7 +399,17 @@ export async function main() {
   // the run ends cleanly (green in Actions) and the remaining shops follow after midnight UTC.
   if (stop) { console.log('Stopped cleanly at the daily database limit; the remaining shops follow after midnight UTC.'); return; }
   console.log(`Rows written this run: about ${Math.max(used, written - start)} (left for this run: ${budget}; daily allowance ${WRITE_BUDGET})`);
-  await run([`INSERT INTO lab_log (ts, experiment, who, text) VALUES (${lit(new Date().toISOString())}, 'own-engine', 'Tracker', ${lit(`Daily tracker read ${shops.length} shops whose rules allow it: ${total} products tracked${refused ? `, ${refused} shops turned NoLag away and were left alone` : ''}.`)})`]);
+  await run([`INSERT INTO lab_log (ts, experiment, who, text) VALUES (${lit(new Date().toISOString())}, 'own-engine', 'Tracker', ${lit(runSummary(read, shops.length, total, refused))})`]);
+}
+
+// The lab_log line a run leaves for JP (and the morning report). 28 Dec 2026: the 13:46 line that day said "read 352
+// shops ... 9838 products tracked" when the run had saved 7 shops before the daily allowance stopped it (tracker_runs,
+// 13:38:55.900Z, 7 rows) — the line used the shop LIST's size, not the shops actually read. A run the allowance ends
+// early now says how far it got, so the morning report never overstates.
+export function runSummary(read, listed, products, refused) {
+  const shops = read >= listed ? `${listed} shops` : `${read} of the ${listed} shops`;
+  return `Daily tracker read ${shops} whose rules allow it: ${products} products tracked${refused ? `, ${refused} shop${refused === 1 ? ' turned NoLag away and was' : 's turned NoLag away and were'} left alone` : ''}`
+    + (read < listed ? `; the daily database allowance ended the run early, so the rest follow after midnight UTC.` : '.');
 }
 
 if (process.argv[1] && process.argv[1].endsWith('tracker.mjs')) main().catch(e => { console.error(e); process.exit(1); });
