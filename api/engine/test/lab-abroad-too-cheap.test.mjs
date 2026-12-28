@@ -67,6 +67,9 @@ const PODS = [{ name: 'Apple AirPods Pro (2nd generation)', price: 18.49 },
 f = tooCheap(PODS);
 ok(f.length === 1 && f[0].name === 'AirPods Pro Wireless Earbuds', 'the 28 Dec AirPods add-ons are left alone, a £4 "AirPods Pro" is still flagged — ' + JSON.stringify(f.map(x => x.name)));
 ok(!isAddOn('Apple AirPods Pro (2nd generation)') && !isAddOn('AirPods Pro Wireless Earbuds'), 'the earbuds themselves are not add-ons');
+// 11:17 on 28 Dec, "dyson airwrap" live check: two attachments were flagged as fakes.
+ok(isAddOn('Universal Diffuser Nozzle for Dyson Airwrap HS01/HS05 | Hair Dryer Accessory') && isAddOn('Auto Hair Dryer Curling Attachment 20/30mm Curling Nozzle For Dyson Airwrap&Hair'), 'nozzles and attachments are add-ons');
+ok(!isAddOn('Dyson Airwrap Multi-Styler Complete with 6 attachments') && !isAddOn('Dyson Supersonic Hair Dryer with diffuser'), 'the item sold with its attachments is still judged');
 
 console.log(`\n${pass} passed, ${fail} failed`);
 if (fail) process.exit(1);

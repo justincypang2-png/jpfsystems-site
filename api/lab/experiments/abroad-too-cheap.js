@@ -37,7 +37,14 @@ export const brandsIn = name => { const n = String(name || '').toLowerCase(); re
 // ropes and anti-lost holders count as add-on words too.
 const FITS_START = /^\s*(for|compatible (with|for)|replacement|replace|fits?)\b/i;
 const PART_WORDS = /\b(caps?|thumb ?grips?|grips?|puller|skins?|stickers?|decals?|case|cases|cover|covers|shell|stand|dock|holder|mount|charger|charging|cable|strap|straps|ear ?tips|tips|buttons?|joystick module|faceplate|protector|pouch|bag|parts?|repair|filters?|mesh|lanyards?|ear ?hooks?|hooks?|clips?|rope|anti-?lost|keychain|keyrings?|sleeves?)\b/i;
-export const isAddOn = name => FITS_START.test(String(name || '')) || PART_WORDS.test(String(name || ''));
+// The 11:17 hourly trial on 28 Dec ("dyson airwrap" live check) flagged 2 of 6 overseas results that were attachments, not
+// fakes: a "Universal Diffuser Nozzle for Dyson Airwrap HS01/HS05 | Hair Dryer Accessory" (£22.83) and an "Auto Hair Dryer
+// Curling Attachment 20/30mm Curling Nozzle For Dyson Airwrap" (£37.64). So nozzles, attachments, diffusers, adapters and
+// accessories count as add-on words too, but only before any "with ...": a genuine "Dyson Airwrap Multi-Styler with 6
+// attachments" is the item itself and must still be judged, or a too-cheap copy of it would slip through.
+const FITTING_WORDS = /\b(nozzles?|attachments?|diffusers?|adapters?|adaptors?|accessory|accessories)\b/i;
+const beforeWith = name => String(name || '').split(/\bwith\b/i)[0];
+export const isAddOn = name => FITS_START.test(String(name || '')) || PART_WORDS.test(String(name || '')) || FITTING_WORDS.test(beforeWith(name));
 
 // Overseas results that name a brand and cost under RATIO of the cheapest UK result naming that same brand.
 export function tooCheap(products, ratio = RATIO) {
