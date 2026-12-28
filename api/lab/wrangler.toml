@@ -28,4 +28,8 @@ binding = "AI"
 [triggers]
 # Added 28 Dec: at 47 minutes past 06 to 10 UTC, a catch-up run for experiments the :17 morning-trial run was cut off before
 # (07:17 that day saved 3 of 7). It does nothing when the :17 run finished. Account total: 4 cron triggers (free plan allows 5).
-crons = ["17 * * * *", "47 6-10 * * *"]
+# :57 added later that morning: the very first catch-up (07:47) was itself cut off after 1 of the 3 it announced (only
+# abroad-too-cheap saved a row; same-product-grouping and search-speed got nothing, no error) — the same silent per-run
+# cut-off the :17 runs hit. A second pass retries whatever is still missing; it skips experiments that already have the
+# search, so a finished catch-up makes it do nothing. One cron expression covers both minutes, so the trigger count is unchanged.
+crons = ["17 * * * *", "47,57 6-10 * * *"]

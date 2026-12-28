@@ -352,6 +352,16 @@ ok(res2 && res2.searches === 5 && res2.perQuery.map(p => p.q).join() === TRIAL_Q
   ok(db.prepare("SELECT COUNT(*) AS n FROM lab_runs").get().n === c, 'the 08:47 catch-up adds nothing when the 08:17 run finished');
   p = null; w.scheduled({ scheduledTime: Date.parse('2026-12-06T12:47:00Z') }, base, { waitUntil(x) { p = x; } }); await p;
   ok(p === null && db.prepare("SELECT COUNT(*) AS n FROM lab_runs").get().n === c, 'a :47 run outside the morning does nothing');
+  // Added 28 Dec (07:50 sprint run): the first real :47 catch-up (07:47 that morning) was itself cut off after saving 1 of
+  // the 3 it announced, so a second pass fires at :57 (wrangler.toml, one cron expression for both minutes). It must run
+  // the catch-up, not an hourly search, and pick up an experiment the :47 pass still left without the search.
+  const cut = db.prepare("SELECT experiment FROM lab_runs WHERE source = 'auto' AND q = ? ORDER BY id DESC LIMIT 1").get(TRIAL_QUERIES[2]).experiment;
+  db.prepare("DELETE FROM lab_runs WHERE source = 'auto' AND q = ? AND experiment = ?").run(TRIAL_QUERIES[2], cut);
+  c = db.prepare("SELECT COUNT(*) AS n FROM lab_runs").get().n; p = null;
+  w.scheduled({ scheduledTime: Date.parse('2026-12-06T08:57:00Z') }, base, { waitUntil(x) { p = x; } }); await p;
+  const got57 = db.prepare("SELECT experiment, q, source FROM lab_runs ORDER BY id DESC LIMIT 1").get();
+  ok(db.prepare("SELECT COUNT(*) AS n FROM lab_runs").get().n === c + 1 && got57.source === 'auto' && got57.q === TRIAL_QUERIES[2] && got57.experiment === cut,
+    'the 08:57 second catch-up runs only the experiment still missing the search — ' + got57.experiment);
 }
 
 // 5c) Which shops allow automated price reading: robots.txt read live (and only robots.txt), combined with the shop's terms

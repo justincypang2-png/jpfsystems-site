@@ -22,6 +22,8 @@ export default {
     const at = new Date(event.scheduledTime || Date.now());
     const step = at.getUTCHours() - 6, inTrial = step >= 0 && step < TRIAL_QUERIES.length;
     // Added 28 Dec: the :47 run (06:47 to 10:47) only catches up morning-trial searches the :17 run was cut off before.
+    // The :57 run is a second pass of the same catch-up (the 07:47 one on 28 Dec was itself cut off after 1 of 3): any
+    // minute from :40 catches up, and an experiment that already has the search is skipped, so a repeat costs nothing.
     if (at.getUTCMinutes() >= 40) { if (inTrial) ctx.waitUntil(trialStep(env, step, at, undefined, { catchUp: true })); return; }
     ctx.waitUntil(inTrial ? trialStep(env, step, at) : hourlyTry(env, at));
   },
