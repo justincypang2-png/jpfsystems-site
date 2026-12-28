@@ -136,6 +136,22 @@ ok(!goesWith('Hair Dryer Diffuser',['hair', 'dryer', 'diffuser']) && JSON.string
 const phones = rank([{ name: 'FiiO GIGAS 1 Desktop Headphone Amplifier - Black', price: 49 }, { name: 'HifiMan Goldenwave Serenade DAC & Headphone Amp - Black', price: 1149 }, { name: 'FiiO EH11 Wireless Semi-open Headphones - Transparent', price: 24 }], 'headphones').map(i => i.name);
 ok(JSON.stringify(phones) === '["FiiO EH11 Wireless Semi-open Headphones - Transparent"]', 'a headphones search leaves out headphone amplifiers and DACs');
 ok(goesWith('3 Quickshine Kettle Limescale Descaler Sachets', ['kettle']) && !goesWith('Lakeland 1.7L Kettle – Stone', ['kettle']) && !goesWith('Kettle descaler', ['kettle', 'descaler']), 'descaler sachets are left out of a kettle search unless a descaler was searched');
+// 28 Dec 21:17 "trainers" trial: "Fitness Mad Safety Resistance Trainer Medium - Blue" (£11.00, Central Sports), an
+// exercise band, was the badged top result. Shops name the shoes in the plural (a 28 Dec read of tracked_products:
+// HOKA, New Balance, Shires all "Trainers"), so singular "X Trainer" machines are another thing — unless the word
+// before "Trainer" was searched too ("turbo trainers" still finds a Turbo Trainer), and the singular search word
+// "trainer" is left alone (it isn't the plural-only shoe name).
+ok(otherThing('Fitness Mad Safety Resistance Trainer Medium - Blue', ['trainers'])
+  && otherThing('Novo Force Turbo Trainer', ['trainers'])
+  && otherThing('LeMieux Cushioned Trainer Socks 3 Pack for Riding', ['trainers'])
+  && !otherThing('HOKA Kids Clifton 10 Trainers in Black', ['trainers'])
+  && !otherThing('Shires Moretta Romana Trainers', ['trainers'])
+  && !otherThing('Novo Force Turbo Trainer', ['turbo', 'trainers'])
+  && !otherThing('Fitness Mad Safety Resistance Trainer Medium', ['resistance', 'trainer']),
+  'a trainers search leaves out resistance and turbo trainers and trainer socks, but turbo/resistance trainer searches still find them');
+{ const t = rank([{ shop: 'centralsports', shop_name: 'Central Sports', name: 'Fitness Mad Safety Resistance Trainer Medium - Blue', price: 11 },
+    { shop: 'childsplayclothing', shop_name: 'Childsplay Clothing', name: 'HOKA Kids Clifton 10 Trainers in Black', price: 95 }], 'trainers');
+  ok(t.length === 1 && t[0].name === 'HOKA Kids Clifton 10 Trainers in Black', 'the 28 Dec trainers trial now shows the shoes, not the £11 resistance band'); }
 ok(otherThing('Le Toy Van Wooden Toy Kettle - Vintage', ['kettle']) && otherThing('Le Toy Van Vintage Wooden Kettle (W:12cm x D:9cm x H:13.5cm)', ['kettle']) && !otherThing('Le Toy Van Wooden Toy Kettle', ['toy', 'kettle']) && !otherThing('Lakeland Stainless Steel Kettle 1.7L', ['kettle']) && !otherThing('LEGO City Police Station Toy', ['lego']), 'a toy kettle is left out of a kettle search but shows when a toy was searched');
 { const k = rank([{ shop: 'lakeland', shop_name: 'Lakeland', name: '3 Quickshine Kettle Limescale Descaler Sachets', price: 4.16, fee: '£5', delivery: 'next_day' }, { shop: 'smallsmart', shop_name: 'Small Smart', name: 'Le Toy Van Wooden Toy Kettle - Vintage', price: 14.21 }, { shop: 'lakeland', shop_name: 'Lakeland', name: 'Lakeland 1.7L Kettle – Stone', price: 20.83, fee: '£5', delivery: 'next_day' }], 'kettle');
   ok(k.length === 1 && k[0].price === 25, 'the 11 Dec kettle trial now shows the real £25 kettle first, not descaler sachets or a toy'); }

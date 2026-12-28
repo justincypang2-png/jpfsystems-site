@@ -360,10 +360,25 @@ export const verbNotThing = (n, words) => words.some(w => {
 // A "set up kit" mounts or installs the thing, it isn't the thing: the same sweep found "Maplin Dual Monitor Set Up Kit"
 // (£51.18, two mounting arms) passing for a monitor. It still shows when a kit is what was searched.
 const SETUP_KIT = /\b(?:set[\s-]?up|setup|mounting|installation)\s+kits?\b/;
+// "Trainers" (the shoes) are a plural-only name: the 21:17 "trainers" trial on 28 Dec badged "Fitness Mad Safety
+// Resistance Trainer Medium - Blue" (£11.00, Central Sports) "Lowest price in 16 days" — an exercise band, not a shoe.
+// A 28 Dec read of tracked_products showed shops name the shoes in the plural (HOKA, New Balance, Givenchy, UGG,
+// Shires — all "Trainers"), while the machines are one "Trainer" ("Turbo Trainer", "Mag trainer", "Resistance Trainer")
+// and "Trainer Socks" are socks. So a "trainers" search needs the plural word in the name, unless the singular stands
+// right after a word that was also searched ("turbo trainers" still finds a "Turbo Trainer"). The measured cost on that
+// read: 2 singular-named shoes of ~40 trainer rows ("LeMieux Trax Waterproof Trainer", "Proterrain Elevate Waterproof
+// Trainer") drop too — a fair trade against exercise machines outranking the shoes. Entries here must end in a plain
+// "s" whose singular names a different product.
+const PLURAL_ONLY = ['trainers'];
+export const pluralNotSingular = (n, words) => words.some(w => PLURAL_ONLY.includes(w)
+  && !new RegExp(`(?<![\\p{L}\\p{N}])${w}(?![\\p{L}\\p{N}])`, 'u').test(n)
+  && ![...n.matchAll(new RegExp(`(?<![\\p{L}\\p{N}])([\\p{L}\\p{N}]+)[\\s-]+${stem(w)}(?![\\p{L}\\p{N}])`, 'gu'))]
+    .some(m => words.some(q => stem(q) === stem(m[1]))));
 export const otherThing = (name, words) => {
   const n = String(name || '').toLowerCase();
   if (isFigureOf(n, words)) return true;
   if (verbNotThing(n, words)) return true;
+  if (pluralNotSingular(n, words)) return true;
   if (SETUP_KIT.test(n) && !words.some(w => /^kits?$/.test(w))) return true;
   if (lipNotSun(n, words)) return true;
   if (isToyOf(n, words)) return true;
