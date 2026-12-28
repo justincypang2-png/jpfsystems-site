@@ -131,6 +131,9 @@ ok(dropMisfiled([{ shopId: 'ebay:a', name: 'X Pro', from: 'ebay' }, { shopId: 'e
 g = buildGroups([item('a', 'u1', 'SanDisk EXTREME PRO 32GB', 34.39)], new Map([['a|u1', { gtin: '5055150290073', variants: 1 }]]),
   [{ key: '05055150290073', offer: { ...item('ebay:c', 'u7', 'Genuine SanDisk Ultra 32GB', 20.15) }, from: 'ebay' }]);
 ok(g.shown.length === 0 && g.ebayDropped === 1, 'a group held together only by a misfiled eBay listing is not shown, and the drop is counted');
+// 28 Dec: the 00:17 "yoga mat" trial reported one drop as "named a different model ... or cost over 3 times ... the
+// shop price" — two reasons for one listing. Each rule now keeps its own count, so the verdict can say which fired.
+ok(g.ebayMisfiled === 1 && g.ebayOddPriced === 0, 'a model-word drop is counted as misfiled, not as odd-priced');
 // (c4) an eBay listing priced far from the shops leaves the group (22:17 trial, 27 Dec: a £6.95 cable at IT-Supplies vs
 // £52.70 from eBay made "saves up to £45.75").
 const cable = [{ shopId: 'feed:IT', name: 'Cables Direct USB2-102 USB cable 2 m', total: 6.95, from: 'feed' },
@@ -142,6 +145,7 @@ ok(dropOddPrice([{ ...cable[0], total: 6.95 }, { shopId: 'x', name: 'n', total: 
 ok(dropOddPrice([cable[1], { ...cable[1], shopId: 'ebay:b', total: 5 }]).length === 2, 'with no shop price to trust, nothing is dropped');
 g = buildGroups([], new Map(), [{ key: '05055150290073', offer: cable[0], from: 'feed' }, { key: '05055150290073', offer: cable[1], from: 'ebay' }]);
 ok(g.shown.length === 0 && g.ebayDropped === 1, 'a group held together only by an odd-priced eBay listing is not shown, and the drop is counted');
+ok(g.ebayOddPriced === 1 && g.ebayMisfiled === 0, 'an odd-price drop is counted as odd-priced, not as misfiled');
 ok(headlineOf({ gtin: 'x', offers: [{ shopId: 'ebay:a', name: 'Only eBay Knows It', from: 'ebay' }] }) === 'Only eBay Knows It', 'with no shop offer the eBay title still names the group rather than nothing');
 
 // (d) the whole run against a small database

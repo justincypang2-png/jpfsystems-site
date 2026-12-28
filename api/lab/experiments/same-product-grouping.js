@@ -121,13 +121,17 @@ export function buildGroups(items, keyed, extras) {
     if (key) { withBarcode++; put(key, i, 'result'); }
   }
   for (const e of extras) if (e && e.key) put(e.key, e.offer, e.from || 'tracked');
-  let ebayDropped = 0;
-  const all = [...groups.values()].map(g => { const kept = dropOddPrice(dropMisfiled(g.offers)); ebayDropped += g.offers.length - kept.length;
+  // The two drop rules are counted apart (28 Dec: the 00:17 "yoga mat" trial said it left a listing out because it
+  // "named a different model ... or cost over 3 times ... the shop price" — one listing, two possible reasons, and the
+  // verdict couldn't say which rule fired, so a human reading it couldn't judge whether the right rule did the work).
+  let ebayMisfiled = 0, ebayOddPriced = 0;
+  const all = [...groups.values()].map(g => { const named = dropMisfiled(g.offers); ebayMisfiled += g.offers.length - named.length;
+    const kept = dropOddPrice(named); ebayOddPriced += named.length - kept.length;
     return { ...g, offers: kept.sort((a, b) => a.total - b.total) }; });
   const shown = all.filter(g => g.offers.length > 1)
     .map(g => ({ ...g, saving: r2(g.offers[g.offers.length - 1].total - g.offers[0].total) }))
     .sort((a, b) => b.saving - a.saving);
-  return { withBarcode, groups: all.length, shown, ebayDropped };
+  return { withBarcode, groups: all.length, shown, ebayDropped: ebayMisfiled + ebayOddPriced, ebayMisfiled, ebayOddPriced };
 }
 
 // eBay listings that name a different model line are left out of the group (added 27 Dec, 12:35 R&D run). The 12:17
@@ -397,7 +401,12 @@ export default {
     // a shopper shown "also at eBay for £20.15" must be sure it is the same product, so a clash is a human-judgment flag.
     const best = g.shown[0] || (p && p.shown[0]) || null, names = best ? groupNames(best) : [];
     const clashLine = names.length > 1 ? ` Caution: the sources name this barcode differently (${names.slice(0, 2).map(n => `"${cleanText(n, 80)}"`).join(' vs ')}) — one of them filed it wrong, so a human should look before this ships.` : '';
-    const dropped = (g.ebayDropped || 0) + (p ? p.ebayDropped || 0 : 0);
+    // Each drop rule gets its own sentence, so the verdict says which rule fired (see the buildGroups comment, 28 Dec).
+    const misfiled = (g.ebayMisfiled || 0) + (p ? p.ebayMisfiled || 0 : 0);
+    const oddPriced = (g.ebayOddPriced || 0) + (p ? p.ebayOddPriced || 0 : 0);
+    const listings = n => `${n} eBay listing${n === 1 ? '' : 's'}`;
+    const droppedLine = (misfiled ? ` Left out ${listings(misfiled)} whose title names a different model than the shop does.` : '')
+      + (oddPriced ? ` Left out ${listings(oddPriced)} priced over 3 times (or under a third of) the shop price, so probably a pack or a mistake.` : '');
     const items = g.shown.flatMap(x => x.offers.map(o => ({ ...o, gtin: x.gtin })));
     const main = g.shown.length
       ? `${g.shown.length} of the results are the same product at several shops; a shopper comparing them saves up to £${g.shown[0].saving.toFixed(2)}. Best: ${groupLine(g.shown[0])}.`
@@ -407,9 +416,9 @@ export default {
     return { ok: true, items,
       summary: { found: m.res.items?.length || 0, withBarcode: g.withBarcode, feedSeeds: g.feedSeeds || 0, groups: g.shown.length,
         biggestSaving: g.shown.length ? g.shown[0].saving : null, ebayCalls, ebayFound, ebayOffers,
-        ebayDropped: (g.ebayDropped || 0) + (p ? p.ebayDropped || 0 : 0),
+        ebayDropped: misfiled + oddPriced, ebayMisfiled: misfiled, ebayOddPriced: oddPriced,
         probe: p ? p.q : null, probeGroups: p ? p.shown.length : 0, probeBest: p && p.shown.length ? cleanText(groupLine(p.shown[0]), 300) : '', probeSkipped: skipped.join(', '),
         nameClash: names.length > 1 ? cleanText(names.join(' / '), 240) : '' },
-      verdict: main + probeLine + clashLine + (dropped ? ` Left out ${dropped} eBay listing${dropped === 1 ? '' : 's'} that named a different model than the shop does or cost over 3 times (or under a third of) the shop price, so probably a pack or a mistake.` : '') };
+      verdict: main + probeLine + clashLine + droppedLine };
   },
 };
