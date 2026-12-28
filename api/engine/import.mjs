@@ -229,6 +229,16 @@ export function stockOf(r) {
 // names still end mid-word at 69-71 characters — so in this feed the description almost never starts with the name.
 // fullerNameWhy says which case each row hit, and the import logs the counts plus one example pair, so the next run can
 // choose a better source on evidence instead of a guess. The name shoppers see is unchanged by the diagnosis.
+// 28 Dec 2026: the question is answered. The 15:58 full import on 27 Dec printed the feed's real columns — data_feed_id,
+// merchant_id, merchant_name, aw_product_id, aw_deep_link, aw_image_url, aw_thumb_url, category_id, category_name,
+// brand_id, brand_name, merchant_product_id, merchant_category, ean, mpn, product_name, description, language,
+// merchant_deep_link, merchant_image_url, delivery_time, currency, search_price, rrp_price, delivery_cost, in_stock,
+// stock_quantity, warranty, condition, product_type, keywords — so there is NO fuller name column to prefer: the only
+// longer text is description, and of the first 500 rows 247 names looked full, 0 were rescued (description never began
+// with the name), 99 were cut with no longer text, and 154 were cut with a description that starts differently
+// ("Canon QY6-0068 Printhead for Pixma IP 100/ 100 Portable/ V" vs "For Canon PIXMA IP100Compatible Printers: ...").
+// Cut names stay cut at the source; the trim below keeps the half-word from reaching shoppers, and ean is stored.
+// A fuller name needs a better feed from the shop, which is JP's call, not an importer change.
 export function fullerNameWhy(r, name) {
   if (name.length < 55) return { name, why: 'full' };
   const base = name.replace(/\s+\S*$/, '').toLowerCase(); // without the last word, which may itself be cut mid-word
