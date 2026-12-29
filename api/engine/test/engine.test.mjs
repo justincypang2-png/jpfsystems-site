@@ -9,6 +9,11 @@ const shopA = csv([H,
  ['https://t.test/a3','Apple AirPods Pro (2nd generation)','3','https://img.test/ap.jpg','199.00','Argos','Headphones','Apple','1','3','',''],
  ['https://t.test/a4','Apple AirPods 4','4','https://img.test/ap4.jpg','119.00','Argos','Headphones','Apple','0','0','',''],
  ['https://t.test/a5','Red Wine Gift Set, "Merlot"','5','https://img.test/w.jpg','15.00','Argos','Wine','X','1','5','',''],
+ // Single-letter search words (29 Dec 2026): the live D1 sweep that day showed "usb c cable" answered only USB-A/USB-B
+ // printer leads because "c" was dropped. One of each kind, so the test can tell them apart.
+ ['https://t.test/a6','Anker USB-C to USB-C Cable 1m 60W','6','https://img.test/c1.jpg','12.99','Argos','Cables','Anker','1','9','',''],
+ ['https://t.test/a7','USB 2.0 Printer Cable USB A to USB B 3m','7','https://img.test/c2.jpg','6.80','Argos','Cables','Generic','1','9','',''],
+ ['https://t.test/a8','Mens Running Trainers UK 9','8','https://img.test/t1.jpg','39.99','Argos','Footwear','Generic','1','4','',''],
 ]);
 const shopB = csv([H,
  ['https://t.test/b1','PlayStation 5 Console Digital Edition','9','https://img.test/b1.jpg','389.00','Currys','Gaming','Sony','1','','Next day delivery','0'],
@@ -33,7 +38,7 @@ ok(speedOf('Same day delivery')==='today','same day -> today');
 ok(speedOf('1-2 working days')==='later','1-2 days -> later (not promised tomorrow)');
 ok(speedOf('Next day')==='tomorrow','next day -> tomorrow');
 ok(speedOf('Delivered within 30 mins')==='today','30 mins -> today');
-const r1=await main(); ok(r1.changes===7,'first run loads 7 in-stock, allowed products (got '+r1.changes+')');
+const r1=await main(); ok(r1.changes===10,'first run loads 10 in-stock, allowed products (got '+r1.changes+')');
 const r2=await main(); ok(r2.changes===0 && r2.removed===0,'second run with no feed changes writes nothing');
 // a price change and a product going out of stock
 files['/b.csv']=shopB.replace('389.00','379.00').replace(/\n.*AirPods Pro 2 with MagSafe case.*$/m,'');
@@ -63,3 +68,11 @@ const p5=await s('ps5'); console.log('ps5 (after synonyms) ->', p5.map(p=>`${p.s
 ok(/Console/.test(p5[0].name),'ps5 now finds the consoles first');
 const pc=await s('PS5 console'); ok(/Console/.test(pc[0].name) && pc.length>=2,'"PS5 console" (what the site sends) finds both consoles');
 const wordy=await s('apple airpods pro 2nd gen white'); ok(wordy.length && /AirPods Pro/.test(wordy[0].name),'wordy search falls back to best partial match');
+// Single letters count (29 Dec 2026): "usb c cable" must answer USB-C cables, not the USB-A/USB-B printer lead that
+// filled the live feeds' first page that day when "c" was dropped.
+const usbc=await s('usb c cable'); console.log('usb c cable ->', usbc.map(p=>`${p.name}${p.accessory?' (accessory)':''}`).join(' / '));
+ok(usbc.length===1 && /USB-C/.test(usbc[0].name),'"usb c cable" finds the USB-C cable and not the USB A-to-B printer lead');
+ok((await s('usb cable')).length===2,'"usb cable" still finds both cables');
+// Apostrophes are deleted, not spaced, so "men's" doesn't leave a stray required "s" behind.
+const mens=await s("men's trainers"); ok(mens.length===1 && /Mens Running Trainers/.test(mens[0].name),'"men\'s trainers" finds the Mens trainers');
+ok((await s('s')).length===0 && (await s('a b')).length===0,'searches of only single letters still find nothing');

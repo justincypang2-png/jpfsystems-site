@@ -128,9 +128,15 @@ const app = {
         if (!trace) { if (SEARCH_CACHE.size > 200) SEARCH_CACHE.clear(); SEARCH_CACHE.set(ckey, { t: Date.now(), body: s }); }
         return new Response(s, { headers: JSON_HDRS }); };
       const time = (k, p) => { const t = Date.now(); return p.then(v => { TR[k] = { ms: Date.now() - t, found: v.length }; return v; }, e => { TR[k] = { ms: Date.now() - t, found: 0, error: String((e && e.message) || e).slice(0, 120) }; return []; }); };
-      const q = (url.searchParams.get('q') || '').toLowerCase().replace(/[^a-z0-9 ]+/g, ' ').trim().slice(0, 80);
-      const words = q.split(/\s+/).filter(w => w.length > 1).slice(0, 6);
-      if (!words.length) return out({ products: [] });
+      // Single letters count (29 Dec sprint): they used to be dropped, so "usb c cable" searched as "usb cable" and the
+      // feeds' whole first page was USB-A/USB-B printer leads (that day's D1 sweep: "Cables Direct 3m USB 2.0 USB cable
+      // USB A USB B" £6.80 first, no USB-C in the top 12); with "c" kept the same index answers real USB-C cables
+      // ("Logitech USB-C to USB-C Cable" £23.51). "vitamin c" works the same way. Apostrophes are deleted, not turned to
+      // spaces, so "men's" becomes "mens" (porter stems it to "men", matching Mens and Men's alike) instead of leaving a
+      // stray required "s". A search that is ONLY single letters ("a", "s") still finds nothing, as before.
+      const q = (url.searchParams.get('q') || '').toLowerCase().replace(/['\u2019]/g, '').replace(/[^a-z0-9 ]+/g, ' ').trim().slice(0, 80);
+      const words = q.split(/\s+/).filter(Boolean).slice(0, 6);
+      if (!words.some(w => w.length > 1)) return out({ products: [] });
       // Shops write "PlayStation 5" where people type "ps5", so each word also matches what shops call it.
       const SYN = { ps5: ['playstation 5'], ps4: ['playstation 4'], airpod: ['airpods'], telly: ['tv', 'television'], tv: ['television'], tele: ['tv'], hoover: ['vacuum'], nappies: ['nappy'], nappy: ['nappies'], phone: ['smartphone', 'mobile'], mobile: ['phone'], headphones: ['earphones', 'earbuds'], earbuds: ['earphones', 'headphones'], laptop: ['notebook', 'macbook', 'chromebook'], hairdryer: ['hair dryer'], straighteners: ['straightener'], fridge: ['refrigerator'], specs: ['glasses'], charger: ['adapter', 'plug'],
         // kids → kidz/children: the 27 Dec whole-words check found 4 real groov-e children's headphones ("Kidz DJ-Style…",
@@ -152,7 +158,9 @@ const app = {
       // A search word counts as present only where a word in the name starts with it: plain includes() let "hot" hide inside
       // "Photos", so the 22:18 "hot water bottle" live check on 17 Dec listed four Epson "Ink bottle … Photos 70ml" refills
       // ("Photos" + "bottle" = 2 of 3 words) in the first 8. q is already cut to [a-z0-9 ], so the words are regex-safe.
-      const has = (name, w) => [w, ...(SYN[w] || [])].some(s => new RegExp('\\b' + s).test(name));
+      // A single-letter word needs both ends closed ("c" must be the C in "USB-C", not the start of "cable"); longer
+      // words keep the open end so "kettle" still counts in "kettles".
+      const has = (name, w) => [w, ...(SYN[w] || [])].some(s => new RegExp('\\b' + s + (s.length === 1 ? '\\b' : '')).test(name));
       let rows = [], feedErr;
       const tf = Date.now();
       try {
@@ -285,10 +293,17 @@ const app = {
       // thing plus its batteries, and searching "battery" or "car battery" has the word, so real batteries stay real.
       // Same rule as lab/experiments/lib.js.
       const BATTERYFOR = /\bbatter(?:y|ies)(?: pack)? for\b/, BATT_OK = /\bwith\b[^]{0,24}\bbatter(?:y|ies)\b/, BATTISH = /^batter(?:y|ies)$/;
+      // A battery named after the searched thing is its spare, never the thing itself: 9 of the top 12 feed matches for
+      // "watch" in the 29 Dec D1 sweep were "Renata Watch Battery 357 (SR44W)" and kin. Bare "battery" stays off ACC
+      // (real fairy lights are "Battery Operated …", 26 Dec), so only "<searched word> battery" counts — a watch battery
+      // for "watch", a laptop battery for "laptop" — and searching "watch battery" types the word, so real batteries
+      // stay real, as does a bundle "with … battery". Same rule as lab/experiments/lib.js.
+      const THINGBATT = words.length ? new RegExp('\\b(?:' + words.join('|') + ') batter(?:y|ies)\\b') : null;
       const isPart = name => (name.replace(CASE_OK, '').replace(BELT_OK, '').match(ACC) || []).some(w => !words.some(q => q === w || q + 's' === w || q === w + 's' || (CABLEISH.test(w) && CABLEISH.test(q))))
         || (LIGHTBULB.test(name) && !words.some(q => BULBISH.test(q)))
         || (GREETCARD.test(name) && !words.some(q => CARDISH.test(q)))
         || (BATTERYFOR.test(name) && !BATT_OK.test(name) && !words.some(q => BATTISH.test(q)))
+        || (THINGBATT && THINGBATT.test(name) && !BATT_OK.test(name) && !words.some(q => BATTISH.test(q)))
         || FITFOR.test(name);
       // Look-alikes move down with the accessories (api/engine/variant.mjs): an electric heat pad for "hot water bottle", a
       // cold-and-flu combo for "paracetamol", a dog shampoo for "shampoo". The care check of 6 Dec found 5 of the top 8 "hot water
