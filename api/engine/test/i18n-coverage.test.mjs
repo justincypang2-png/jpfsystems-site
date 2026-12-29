@@ -71,15 +71,19 @@ const NOTE_TPLS = [
 // English in all 11 non-English languages, because its parts were comma-joined into one text node no template could
 // match. index.html now wraps each part in its own <span> (same fix as the delivery-note spans, 28 Dec), and these
 // digit-slot templates cover the bold count and each part.
+// 29 Dec 2026 (05:50 sprint run): when every card is a made-up sample the bold count now reads
+// "{n} sample products:" instead of claiming they were found (see honest-copy.test.mjs), so the
+// bold is built as `${tot} ${found}:` and both wordings need a template in every language file.
 const FOUND_TPLS = [
   '{#0} products found:',
+  '{#0} sample products:',
   '{#0} today',
   '{#0} tomorrow',
   '{#0} with no delivery estimate',
   '{#0} slower',
 ];
 t('index.html still builds the products-found line in per-part spans', () =>
-  assert.ok(page.includes('products found:</b>') && page.includes('.map(s=>`<span>${s}</span>`)'), 'foundLine wording changed: update FOUND_TPLS and the i18n files together'));
+  assert.ok(page.includes("?'sample products':'products found'") && page.includes('${tot} ${found}:</b>') && page.includes('.map(s=>`<span>${s}</span>`)'), 'foundLine wording changed: update FOUND_TPLS and the i18n files together'));
 
 // The search box's own messages (29 Dec 2026 sprint, second sweep): the "that looks like a postcode" helper,
 // the postcode-shape check, the pop-up-blocked note after "Open every shop", and the two copy fallbacks were

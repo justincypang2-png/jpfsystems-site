@@ -83,6 +83,23 @@ for (const f of langs) {
   });
 }
 
+// 29 Dec 2026 (05:50 sprint run), same pattern over the sample cards: with the API unreachable, a
+// headless search for "kettle" showed "10 products found: 2 today, 3 tomorrow, 5 slower." over ten
+// made-up sample products — nothing was found. When every card is a sample the line now says
+// "{n} sample products:" (matching the cards' Sample tags and the banner), in English and all 11
+// translations; the wording over real results is unchanged. The sample system itself stays: it is
+// JP's pre-launch choice (CONFIG.SAMPLE_PRODUCTS, "Set to false before posting publicly").
+t('index.html says "sample products" when every card is a sample', () =>
+  assert.ok(page.includes(`prodList.every(p=>p.sample)?'sample products':'products found'`)));
+for (const f of readdirSync(fileURLToPath(new URL('i18n/', root))).filter(f => f.endsWith('.json'))) {
+  const d = JSON.parse(read('i18n/' + f));
+  t(`i18n/${f} translates the "{#0} sample products:" count line`, () => {
+    const pair = (d.t || []).find(([k]) => k === '{#0} sample products:');
+    assert.ok(pair && typeof pair[1] === 'string' && pair[1].includes('{0}'), 'missing or without {0}');
+    assert.notEqual(pair[1], '{0} sample products:', 'translation equals the English text');
+  });
+}
+
 // 27 Dec 2026: the site promised product files are read "every 2 hours in the day" (the Sell-on-NoLag
 // pitch, the privacy list, shop-stats' "within 2 hours of going live", HQ's approve note), but GitHub
 // skips most of the feeds workflow's hourly cron slots: its run history that day showed 4-6 runs a day
