@@ -19,6 +19,10 @@ const answers = {
   'car battery': [item('Bosch S4 Car Battery For Ford Fiesta 12V 60Ah', 74.99, 4)],
   'fairy lights': [item('Battery Operated Fairy Lights Warm White 100 LED for Bedroom', 8.99, 5)],
   'cordless drill': [item('Makita DHP484 Cordless Combi Drill with 2x 5.0Ah Batteries for LXT', 189.00, 6)],
+  // 29 Dec D1 sweep: 9 of the top 12 feed matches for "watch" were "Renata Watch Battery 357 (SR44W)" and kin — no
+  // "for", so BATTERYFOR never saw them. "<searched word> battery" is the thing's spare.
+  'watch': [item('Renata Watch Battery 357 (SR44W)', 14.82, 7), item('Timex Expedition Camper Watch', 40.74, 8)],
+  'watch battery': [item('Renata Watch Battery 357 (SR44W)', 14.82, 9)],
 };
 globalThis.fetch = async (u) => {
   const s = String(u);
@@ -44,10 +48,19 @@ ok(fl.length === 1 && !fl[0].accessory, '"Battery Operated … for Bedroom" fair
 const cd = (await s('cordless drill')).filter(x => x.shop === 'eBay');
 ok(cd.length === 1 && !cd[0].accessory, 'a drill bundled "with 2x … Batteries for LXT" stays the real thing');
 
+const wa = (await s('watch')).filter(x => x.shop === 'eBay');
+ok(wa.length === 2 && /Timex/.test(wa[0].name) && !wa[0].accessory, 'the Timex watch comes first for "watch"');
+ok(wa[1] && /Renata/.test(wa[1].name) && wa[1].accessory, 'the "Renata Watch Battery" moves below it (29 Dec D1 sweep)');
+const wb = (await s('watch battery')).filter(x => x.shop === 'eBay');
+ok(wb.length === 1 && !wb[0].accessory, 'searching "watch battery" keeps the Renata battery real');
+
 // The lab's copy (api/lab/experiments/lib.js) follows the same rules: the Sandbox grades live results with it.
 ok(isAccessory('New LIP1708 Battery For Sony PlayStation 5 PS5 DualSense Wireless Controller', ['ps5', 'dualsense', 'controller']), 'lab copy: the LIP1708 battery is a spare');
 ok(isAccessory('2x Battery For Sony Playstation 5 PS5 DualSense Controller CFI-1015A CFI-ZCT1W', ['ps5', 'dualsense', 'controller']), 'lab copy: the 2x battery pack is a spare');
 ok(!isAccessory('Bosch S4 Car Battery For Ford Fiesta 12V 60Ah', ['car', 'battery']), 'lab copy: a battery searched for by name is not');
 ok(!isAccessory('Battery Operated Fairy Lights Warm White 100 LED', ['fairy', 'lights']), 'lab copy: battery-operated lights are not');
+ok(isAccessory('Renata Watch Battery 357 (SR44W)', ['watch']), 'lab copy: a watch battery is a spare for "watch"');
+ok(!isAccessory('Renata Watch Battery 357 (SR44W)', ['watch', 'battery']), 'lab copy: typing "watch battery" keeps it real');
+ok(!isAccessory('Timex Expedition Camper Watch', ['watch']), 'lab copy: a real watch stays real');
 
 console.log(`${pass} passed, ${fail} failed`);

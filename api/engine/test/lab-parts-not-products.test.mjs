@@ -60,9 +60,11 @@ db.prepare("INSERT INTO shop_routes (id, name, site, delivery, cutoff, fee) VALU
 const add = (id, name, price) => db.prepare('INSERT INTO tracked_products (id, shop, name, price, stock, url, first_seen, last_seen) VALUES (?, ?, ?, ?, ?, ?, ?, ?)').run(id, 'ls', name, price, 'in', 'https://ls.test/p/' + id, at(3), at(0));
 // 29 Dec 2026: the probe row was "BTI Laptop Battery for Dell Latitude", but "battery for" became an accessory word that
 // day (the 18:17 "ps5 dualsense controller" check on 28 Dec found £14 batteries passing for the controller), so NoLag
-// Direct now leaves that name out before the probe sees it. "Laptop Battery 6 Cell" is still a part by word order
-// (rule a) and not an accessory, so the probe mechanism itself stays tested.
-add('ls:1', 'Lenovo IdeaPad Slim 3 Laptop 16GB RAM', 449); add('ls:2', 'BTI Laptop Battery 6 Cell 39Wh', 59.99);
+// Direct now leaves that name out before the probe sees it. Later that day "laptop battery" (the searched word, then
+// battery) became one too — the D1 sweep found "Renata Watch Battery" filling the "watch" results — so the 6-cell
+// stand-in moved on as well. Laptop memory is still a part by word order (rule a) and not an accessory ("sodimm" is,
+// so the name here leaves it out), keeping the probe mechanism itself tested.
+add('ls:1', 'Lenovo IdeaPad Slim 3 Laptop 16GB RAM', 449); add('ls:2', 'Crucial Laptop Memory 32GB DDR5 5600MT/s', 89.99);
 db.prepare("INSERT INTO tracker_runs (ts, shop, method, status, found) VALUES (?, 'ls', 'shopify', 'ok', 2)").run(at(0));
 const env = { DB: D1 };
 let asked = [];
@@ -75,7 +77,7 @@ ok(r.ok && asked.length === 1 && /q=laptop$/.test(asked[0]), 'asks the live sear
 ok(r.summary.results === 3 && r.summary.alreadyMovedDown === 1 && r.summary.checked === 2 && r.summary.flagged === 1 && !r.summary.topChanges, 'counts only what the engine did not already move down — ' + JSON.stringify(r.summary));
 ok(/Laptop Keyboard UK Layout/.test(r.verdict) && /move below/.test(r.verdict), 'the verdict names the part so JP can check it — ' + r.verdict);
 r = await exp.run({ env, q: 'kettle', live: async () => ({ products: [{ name: 'Russell Hobbs Kettle', price: 30 }] }), probe: 'laptop' });
-ok(r.ok && r.summary.flagged === 0 && r.summary.probe === 'laptop' && r.summary.probeChecked === 2 && r.summary.probeFlagged === 1 && /BTI Laptop Battery/.test(r.summary.probeNames), 'the probe checks NoLag Direct and names the part — ' + JSON.stringify(r.summary));
+ok(r.ok && r.summary.flagged === 0 && r.summary.probe === 'laptop' && r.summary.probeChecked === 2 && r.summary.probeFlagged === 1 && /Crucial Laptop Memory/.test(r.summary.probeNames), 'the probe checks NoLag Direct and names the part — ' + JSON.stringify(r.summary));
 ok(/Probe "laptop" \(NoLag Direct\): 1 of 2/.test(r.verdict) && /nothing would change/.test(r.verdict), 'the verdict says what the probe found — ' + r.verdict);
 r = await exp.run({ env, q: 'laptop', live: async () => { throw new Error('down'); } });
 ok(!r.ok && /didn’t answer/.test(r.error), 'a live search failure is a failed run, not a made-up result');

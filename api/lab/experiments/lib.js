@@ -76,10 +76,17 @@ const FITFOR = /\bfits? for\b/;
 // "batteries for" / "battery pack for" counts; a bundle "with … batteries for …" is the real thing plus its batteries,
 // and searching "battery" or "car battery" has the word, so real batteries stay real. Same rule as the live copy.
 const BATTERYFOR = /\bbatter(?:y|ies)(?: pack)? for\b/, BATT_OK = /\bwith\b[^]{0,24}\bbatter(?:y|ies)\b/, BATTISH = /^batter(?:y|ies)$/;
+// A battery named after the searched thing is its spare too: 9 of the top 12 feed matches for "watch" in the 29 Dec
+// D1 sweep were "Renata Watch Battery 357 (SR44W)" and kin, with no "for" for BATTERYFOR to see. Only
+// "<searched word> battery" counts — a watch battery for "watch" — and typing "watch battery" keeps them real,
+// as does a bundle "with … battery". Same rule as the live copy.
+const thingBatt = words => { const ws = (words || []).map(w => String(w).toLowerCase()).filter(w => /^[a-z0-9]+$/.test(w));
+  return ws.length ? new RegExp('\\b(?:' + ws.join('|') + ') batter(?:y|ies)\\b') : null; };
 export const isAccessory = (name, words) => (String(name || '').toLowerCase().replace(CASE_OK, '').replace(BELT_OK, '').match(ACC) || []).some(w => !words.some(q => q === w || q + 's' === w || q === w + 's' || (CABLEISH.test(w) && CABLEISH.test(q))))
   || (LIGHTBULB.test(String(name || '').toLowerCase()) && !words.some(q => BULBISH.test(q)))
   || (GREETCARD.test(String(name || '').toLowerCase()) && !words.some(q => CARDISH.test(q)))
   || (BATTERYFOR.test(String(name || '').toLowerCase()) && !BATT_OK.test(String(name || '').toLowerCase()) && !words.some(q => BATTISH.test(q)))
+  || (() => { const tb = thingBatt(words); return tb && tb.test(String(name || '').toLowerCase()) && !BATT_OK.test(String(name || '').toLowerCase()) && !words.some(q => BATTISH.test(q)); })()
   || FITFOR.test(String(name || '').toLowerCase());
 // Waits at most ms for a slow call; gives back null (and calls onLate) instead of making the shopper wait.
 export const withTimeout = (p, ms, onLate) => {
