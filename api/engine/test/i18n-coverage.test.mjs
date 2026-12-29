@@ -162,7 +162,19 @@ for (const f of langs) {
     t(`i18n/${f} keeps "${w} delivery if ordered by {0}" after its two-slot form`, () =>
       assert.ok(idx(`${w} delivery if ordered by {0}`) > idx(`${w} delivery if ordered by {0}, {1}`) && idx(`${w} delivery if ordered by {0}, {1}`) >= 0, 'template order would mis-capture'));
   }
+  // The results title "Products for “kettle”" (shown when an unknown search turns out to have products,
+  // index.html's unknown-rescue path) had no template in any language file: the 02:50 sprint sweep on
+  // 29 Dec 2026 matched every script-set r-title string against fr.json and this was the one miss —
+  // its siblings ("No match for “{0}” yet", "Not something we can help with") were already covered.
+  t(`i18n/${f} translates the "Products for “{0}”" results title`, () => {
+    const row = d.t.find(p => p[0] === 'Products for \u201c{0}\u201d');
+    assert.ok(row, 'missing template');
+    assert.ok(row[1].includes('{0}'), 'translated template lost its {0} slot');
+    assert.notEqual(row[1], row[0], 'translation equals the English text');
+  });
 }
+t('index.html still sets the Products-for results title', () =>
+  assert.ok(page.includes('`Products for \u201c${label}\u201d`'), 'r-title wording changed: update the Products-for template and the i18n files together'));
 
 // The month in "(checked 28 Dec)" stayed English in all 11 non-English languages: the 21:05 i18n commit
 // on 28 Dec 2026 named it as its known residual, because i18nDate only recognised strings that start with
