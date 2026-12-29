@@ -72,6 +72,8 @@ ok(isAddOn('Universal Diffuser Nozzle for Dyson Airwrap HS01/HS05 | Hair Dryer A
 ok(!isAddOn('Dyson Airwrap Multi-Styler Complete with 6 attachments') && !isAddOn('Dyson Supersonic Hair Dryer with diffuser'), 'the item sold with its attachments is still judged');
 ok(isAddOn('New LIP1708 Battery For Sony PlayStation 5 PS5 DualSense Wireless Controller') && isAddOn('2x Battery For Sony Playstation 5 PS5 DualSense Controller CFI-1015A CFI-ZCT1W'), 'spare batteries are add-ons (18:17 trial, 28 Dec)');
 ok(!isAddOn('Sony DualSense Wireless Controller with rechargeable battery'), 'a controller sold with its battery is still judged');
+ok(isAddOn('3D Printing Mini Steering Wheel for PS5 for PS5 Pro/ Slim Racing Game Controller') && isAddOn('Mini Racing Steering Wheel for PS5 Controller, Racing Simulator Auxiliary Wheel'), 'clip-on mini wheels are add-ons (08:17 trial, 29 Dec)');
+ok(!isAddOn('Wireless Controller for PS5') && !isAddOn('Sony PlayStation 5 DualSense Wireless Controller'), 'a plain controller, fake or real, is still judged');
 
 console.log(`\n${pass} passed, ${fail} failed`);
 if (fail) process.exit(1);

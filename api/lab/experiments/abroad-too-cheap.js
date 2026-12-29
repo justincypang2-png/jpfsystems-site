@@ -46,7 +46,12 @@ const PART_WORDS = /\b(caps?|thumb ?grips?|grips?|puller|skins?|stickers?|decals
 // spare batteries, not fakes: "New LIP1708 Battery For Sony PlayStation 5 PS5 DualSense Wireless Controller" (£14.34) and
 // "2x Battery For Sony Playstation 5 PS5 DualSense Controller CFI-1015A CFI-ZCT1W" (£14.50). So batteries count as fitting
 // words too, with the same "with ..." guard: a "DualSense Controller with battery" is the controller and is still judged.
-const FITTING_WORDS = /\b(nozzles?|attachments?|diffusers?|adapters?|adaptors?|accessory|accessories|batter(y|ies))\b/i;
+// The 08:17 hourly trial on 29 Dec ("ps5 controller", the first everyday flags) flagged 2 of 6 overseas results that were
+// clip-on toys for the controller, not fakes: "3D Printing Mini Steering Wheel for PS5 for PS5 Pro/ Slim Racing Game
+// Controller" (China, £6.72) and "Mini Racing Steering Wheel for PS5 Controller, Racing Simulator Auxiliary Wheel" (Hong
+// Kong, £9.59). So mini/auxiliary wheels and clip-ons count as fitting words too. Kept narrow on purpose: a broader "anything
+// before 'for' that names no brand" rule would also wave through the usual fake, "Wireless Controller for PS5".
+const FITTING_WORDS = /\b(nozzles?|attachments?|diffusers?|adapters?|adaptors?|accessory|accessories|batter(y|ies)|mini (racing |steering )*wheels?|auxiliary wheels?|clip-?ons?)\b/i;
 const beforeWith = name => String(name || '').split(/\bwith\b/i)[0];
 export const isAddOn = name => FITS_START.test(String(name || '')) || PART_WORDS.test(String(name || '')) || FITTING_WORDS.test(beforeWith(name));
 
