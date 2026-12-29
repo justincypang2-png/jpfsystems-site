@@ -170,11 +170,26 @@ export function buildGroups(items, keyed, extras) {
       const lo = Math.min(...totals), hi = Math.max(...totals);
       for (const o of named) if (!kept.includes(o)) dropped.push(`"${o.name}" at £${o.total.toFixed(2)} against the shops' £${lo.toFixed(2)}${hi > lo ? `–£${hi.toFixed(2)}` : ''}`);
     }
-    return { ...g, offers: kept.sort((a, b) => a.total - b.total) }; });
+    const one = oneListingPerSeller(kept.sort((a, b) => a.total - b.total));
+    return { ...g, offers: [...one], repeats: one.repeats }; });
   const shown = all.filter(g => g.offers.length > 1)
     .map(g => ({ ...g, saving: r2(g.offers[g.offers.length - 1].total - g.offers[0].total) }))
     .sort((a, b) => b.saving - a.saving);
-  return { withBarcode, groups: all.length, shown, shopReused, ebayDropped: ebayMisfiled + ebayOddPriced, ebayMisfiled, ebayOddPriced, dropped };
+  const sellerRepeats = all.reduce((n, g) => n + (g.repeats || 0), 0);
+  return { withBarcode, groups: all.length, shown, shopReused, ebayDropped: ebayMisfiled + ebayOddPriced, ebayMisfiled, ebayOddPriced, dropped, sellerRepeats };
+}
+
+// One eBay seller's repeat listings count once (added 29 Dec, 19:36 R&D run). The 19:17 "paint" trial headlined
+// "BLACK+DECKER HVLP200-GB ... — 4 shops: eBay (friends20041) £46.01; eBay (akshatc15) £46.01; eBay (friends20041)
+// £48.09; IT-Supplies (UK) £56.99": friends20041 appears twice, so the shopper really has 3 sellers, and the dearer
+// listing of the same seller is no choice at all. Only the cheapest listing per eBay seller stays (offers arrive sorted
+// cheapest first); a group left with one seller is then not shown. Shops are untouched here: a shop with two pages under
+// one barcode is already left out above (shopReused). Returns the kept offers with .repeats = how many were folded.
+export function oneListingPerSeller(offers) {
+  const seen = new Set(), out = [];
+  for (const o of offers) { const k = o.from === 'ebay' ? o.shopId : null;
+    if (k && seen.has(k)) continue; if (k) seen.add(k); out.push(o); }
+  return Object.assign(out, { repeats: offers.length - out.length });
 }
 
 // eBay listings that name a different model line are left out of the group (added 27 Dec, 12:35 R&D run). The 12:17
@@ -528,6 +543,8 @@ export default {
       + (droppedNames.length ? ` First left out: ${cleanText(droppedNames[0], 180)}.` : '');
     const reusedN = (g.shopReused || 0) + (p ? p.shopReused || 0 : 0);
     const reusedLine = reusedN ? ` Left out ${reusedN} shop offer${reusedN === 1 ? '' : 's'} because the shop puts the same barcode on several different pages, so it can't say which product it is.` : '';
+    const repeatsN = (g.sellerRepeats || 0) + (p ? p.sellerRepeats || 0 : 0);
+    const repeatsLine = repeatsN ? ` Counted ${repeatsN} repeat eBay listing${repeatsN === 1 ? '' : 's'} from a seller already in the group once (only that seller's cheapest stays).` : '';
     const plural = (n, w) => `${n} ${w}${n === 1 ? '' : (w.endsWith('h') ? 'es' : 's')}`;
     const skippedParts = [ebaySkipped ? plural(ebaySkipped, 'eBay ask') : '', probesSkipped ? plural(probesSkipped, 'probe search') : ''].filter(Boolean);
     const slowParts = [ebaySlow ? `${plural(ebaySlow, 'barcode ask')} got no answer within ${EBAY_CALL_MS / 1000} s` : '',
@@ -545,10 +562,10 @@ export default {
       summary: { found: m.res.items?.length || 0, withBarcode: g.withBarcode, feedSeeds: g.feedSeeds || 0, groups: g.shown.length,
         biggestSaving: g.shown.length ? g.shown[0].saving : null, ebayCalls, ebayFound, ebayOffers,
         ebaySlow, ebaySkipped, ebayFailed, ebayError: cleanText(ebayError, 160), probesSkipped, searchMs, totalMs: Date.now() - t0,
-        shopReused: reusedN, ebayDropped: misfiled + oddPriced, ebayMisfiled: misfiled, ebayOddPriced: oddPriced,
+        shopReused: reusedN, sellerRepeats: repeatsN, ebayDropped: misfiled + oddPriced, ebayMisfiled: misfiled, ebayOddPriced: oddPriced,
         ebayDroppedNames: cleanText(droppedNames.join(' | '), 500),
         probe: p ? p.q : null, probeGroups: p ? p.shown.length : 0, probeBest: p && p.shown.length ? cleanText(groupLine(p.shown[0]), 300) : '', probeSkipped: skipped.join(', '),
         nameClash: names.length > 1 ? cleanText(names.join(' / '), 240) : '' },
-      verdict: main + probeLine + clashLine + droppedLine + reusedLine + slowLine + failedLine };
+      verdict: main + probeLine + clashLine + droppedLine + reusedLine + repeatsLine + slowLine + failedLine };
   },
 };

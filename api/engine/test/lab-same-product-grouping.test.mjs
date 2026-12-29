@@ -2,7 +2,7 @@
 // only, never by name. Evidence for the rules: the 26 Dec read of tracked_products (1,776 in-stock rows with a barcode;
 // the Canon PIXMA PRO-200S at £367.99/onlinepaper and £459.95/permajet; seller codes like "CLE5026" saved as barcodes).
 import { DatabaseSync } from 'node:sqlite'; import { readFileSync } from 'node:fs';
-import exp, { gtinKey, offerOf, feedOfferOf, ebayGroupOffer, rawForms, buildGroups, PROBES, probeOrder, probeBlock, headlineOf, groupNames, sameName, ftsMatch, dropMisfiled, dropOddPrice, sisterNote, groupLine, SISTER_SHOPS } from '../../lab/experiments/same-product-grouping.js';
+import exp, { gtinKey, offerOf, feedOfferOf, ebayGroupOffer, rawForms, buildGroups, PROBES, probeOrder, probeBlock, headlineOf, groupNames, sameName, ftsMatch, dropMisfiled, dropOddPrice, sisterNote, groupLine, SISTER_SHOPS, oneListingPerSeller } from '../../lab/experiments/same-product-grouping.js';
 import { EXPERIMENTS } from '../../lab/experiments/index.js';
 let pass = 0, fail = 0; const ok = (c, m) => { if (c) { pass++; console.log('ok   ' + m); } else { fail++; console.log('FAIL ' + m); } };
 
@@ -337,6 +337,19 @@ ok(PROBES.filter(p => p.startsWith('sandisk')).length === 2, 'two probes cover t
   const gg = buildGroups([item('a', 'u1', 'SanDisk Ultra USB 3.0 Pen Drive 130MB/s 64GB', 22.68)], new Map([['a|u1', { gtin: '0619659136734', variants: 1 }]]),
     [{ key: '00619659136734', offer: { ...item('ebay:m', 'u9', 'SanDisk Ultra USB 32GB 64GB 128GB 256GB 3.0 Flash Pen Drive', 12.49) }, from: 'ebay' }]);
   ok(gg.shown.length === 0 && gg.ebayMisfiled === 1 && gg.dropped[0].includes('"32gb", "128gb", "256gb"'), 'the drop is counted as misfiled and names the extra sizes — ' + gg.dropped[0]);
+}
+// 29 Dec, 19:17 "paint": eBay seller friends20041 appeared twice in one group (£46.01 and £48.09), headlined as "4 shops".
+// One seller's repeat listings now count once, cheapest kept.
+{
+  const e = (seller, url, total) => ({ key: '05055150290073', offer: item('ebay:' + seller, url, 'Paint Sprayer', total), from: 'ebay' });
+  const sk = new Map([['it|p1', { gtin: '5055150290073', variants: 1 }]]);
+  const pg = buildGroups([item('it', 'p1', 'Paint Sprayer', 56.99)], sk, [e('friends', 'e1', 46.01), e('akshat', 'e2', 46.01), e('friends', 'e3', 48.09)]);
+  ok(pg.shown.length === 1 && pg.shown[0].offers.length === 3 && pg.sellerRepeats === 1, 'one seller\'s two listings count once — ' + JSON.stringify(pg.shown[0]?.offers.map(o => o.shopId)));
+  ok(pg.shown[0].offers.filter(o => o.shopId === 'ebay:friends').length === 1 && pg.shown[0].offers.find(o => o.shopId === 'ebay:friends').total === 46.01, 'the cheapest listing of that seller is the one kept');
+  ok(pg.shown[0].saving === 10.98, 'the saving still runs from the cheapest to the dearest seller');
+  const solo = buildGroups([], new Map(), [e('friends', 'e1', 46.01), e('friends', 'e3', 48.09)]);
+  ok(solo.shown.length === 0 && solo.sellerRepeats === 1, 'one seller listing twice is not a comparison, so nothing is shown');
+  ok(oneListingPerSeller([item('a', 'u1', 'X', 5), item('a', 'u2', 'X', 6)]).length === 2, 'shops are left to the shop rule, not folded here');
 }
 ok(EXPERIMENTS['same-product-grouping'] === exp, 'the lab lists the experiment');
 console.log(`${pass} passed, ${fail} failed`); if (fail) process.exit(1);
