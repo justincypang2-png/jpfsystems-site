@@ -2,7 +2,7 @@
 // only, never by name. Evidence for the rules: the 26 Dec read of tracked_products (1,776 in-stock rows with a barcode;
 // the Canon PIXMA PRO-200S at £367.99/onlinepaper and £459.95/permajet; seller codes like "CLE5026" saved as barcodes).
 import { DatabaseSync } from 'node:sqlite'; import { readFileSync } from 'node:fs';
-import exp, { gtinKey, offerOf, feedOfferOf, ebayGroupOffer, rawForms, buildGroups, PROBES, probeOrder, probeBlock, headlineOf, groupNames, sameName, ftsMatch, dropMisfiled, dropOddPrice } from '../../lab/experiments/same-product-grouping.js';
+import exp, { gtinKey, offerOf, feedOfferOf, ebayGroupOffer, rawForms, buildGroups, PROBES, probeOrder, probeBlock, headlineOf, groupNames, sameName, ftsMatch, dropMisfiled, dropOddPrice, sisterNote, groupLine, SISTER_SHOPS } from '../../lab/experiments/same-product-grouping.js';
 import { EXPERIMENTS } from '../../lab/experiments/index.js';
 let pass = 0, fail = 0; const ok = (c, m) => { if (c) { pass++; console.log('ok   ' + m); } else { fail++; console.log('FAIL ' + m); } };
 
@@ -309,5 +309,18 @@ ok(new Set([0, 1, 2, 3, 4, 5].map(n => probeOrder(n)[0])).size === PROBES.length
 // 27 Dec: the first import with barcodes (03:54) made tracked+feed pairs real (SanDisk cards at Online Paper, tracked,
 // and IT-Supplies (UK), feed — e.g. Extreme Pro 32GB £26.40 vs £41.21). The probes must exercise that feed leg.
 ok(PROBES.filter(p => p.startsWith('sandisk')).length === 2, 'two probes cover the tracked+feed SanDisk pairs — ' + PROBES.join(', '));
+// Sister shops (29 Dec, 11:35 R&D run): PermaJet and Online Paper are one company (The Imaging Warehouse Group, per the
+// source finder's notes from their own pages), so a group with both says so and counts them as one seller.
+{
+  const pg = { offers: [{ ...item('permajet', 'p', 'Canon PRO-1100', 886.97), shop: 'PermaJet' }, { ...item('onlinepaper', 'o', 'Canon PRO-1100', 1091.94), shop: 'Online Paper' }, { ...item('feed:IT-Supplies (UK)', 'i', 'Canon PRO-1100', 1238.81), shop: 'IT-Supplies (UK)' }], saving: 351.84 };
+  const sn = sisterNote(pg);
+  ok(sn.sellers === 2 && sn.note === 'PermaJet and Online Paper are one company', 'two sister shops plus one other are 2 sellers — ' + JSON.stringify(sn));
+  ok(groupLine(pg).includes('3 shops (PermaJet and Online Paper are one company, so 2 sellers)'), 'the group line names the sister shops — ' + groupLine(pg));
+  const two = { offers: pg.offers.slice(0, 2), saving: 204.97 };
+  ok(groupLine(two).includes('so 1 seller)'), 'a group of only the two sisters says it is one seller');
+  const plain = { offers: [item('a', 'u', 'X', 1), item('b', 'v', 'X', 2)], saving: 1 };
+  ok(sisterNote(plain).note === '' && sisterNote(plain).sellers === 2 && !groupLine(plain).includes('one company'), 'unrelated shops get no note');
+  ok(SISTER_SHOPS.every(c => c.company && c.shops.length > 1), 'every sister entry names its company and at least two shops');
+}
 ok(EXPERIMENTS['same-product-grouping'] === exp, 'the lab lists the experiment');
 console.log(`${pass} passed, ${fail} failed`); if (fail) process.exit(1);

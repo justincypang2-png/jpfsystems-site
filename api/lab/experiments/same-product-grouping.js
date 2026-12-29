@@ -351,8 +351,27 @@ export const groupNames = g => { const h = headlineOf(g), out = [h];
     if (o.from === 'ebay' && shopNames.length && !ebayContradicts(n, shopNames)) continue;
     out.push(n); }
   return out; };
-const groupLine = g => { const b = g.offers[0], w = g.offers[g.offers.length - 1];
-  return `${headlineOf(g)} — ${g.offers.length} shops: ${g.offers.map(o => `${o.shop} £${o.total.toFixed(2)}${o.feeKnown ? '' : ' plus delivery'}${o.arrivesLabel && o.arrivesLabel !== 'Delivery time not known' ? ', ' + o.arrivesLabel : ''}`).join('; ')}${g.saving >= 0.01 ? ` (£${g.saving.toFixed(2)} apart${w.feeKnown && b.feeKnown ? ', delivery counted' : ''})` : ''}`; };
+// Shops that are one company under two names (added 29 Dec, 11:35 R&D run). The probes' best group for days has been
+// "Canon imagePROGRAF PRO-1100 — 3 shops: PermaJet £886.97; Online Paper £1091.94; IT-Supplies (UK) £1238.81", and the
+// source finder's notes (shop_routes, checked 10 Dec, from each shop's own contact and delivery pages) say PermaJet and
+// Online Paper are both The Imaging Warehouse Group in Stratford-upon-Avon. Counting them as two shops oversells the
+// choice a shopper has; their prices still differ, so both stay in the group, and the line says plainly they are one
+// company. Only pairs with a written source go here — never a guess from similar names.
+export const SISTER_SHOPS = [
+  { company: 'The Imaging Warehouse Group', shops: ['permajet', 'onlinepaper'] },
+];
+const companyOf = id => SISTER_SHOPS.find(c => c.shops.includes(id))?.company || null;
+// How many different sellers a group really has, and a plain note naming any shops that are one company.
+export function sisterNote(g) {
+  const seen = new Map();
+  for (const o of g.offers) { const c = companyOf(o.shopId); if (!c) continue; const s = seen.get(c) || new Set(); s.add(o.shop); seen.set(c, s); }
+  const pairs = [...seen.values()].filter(s => s.size > 1);
+  const sellers = new Set(g.offers.map(o => companyOf(o.shopId) || o.shopId)).size;
+  const and = a => a.length > 1 ? a.slice(0, -1).join(', ') + ' and ' + a[a.length - 1] : a[0];
+  return { sellers, note: pairs.map(s => `${and([...s])} are one company`).join('; ') };
+}
+export const groupLine = g => { const b = g.offers[0], w = g.offers[g.offers.length - 1], sis = sisterNote(g);
+  return `${headlineOf(g)} — ${g.offers.length} shops${sis.note ? ` (${sis.note}, so ${sis.sellers} seller${sis.sellers === 1 ? '' : 's'})` : ''}: ${g.offers.map(o => `${o.shop} £${o.total.toFixed(2)}${o.feeKnown ? '' : ' plus delivery'}${o.arrivesLabel && o.arrivesLabel !== 'Delivery time not known' ? ', ' + o.arrivesLabel : ''}`).join('; ')}${g.saving >= 0.01 ? ` (£${g.saving.toFixed(2)} apart${w.feeKnown && b.feeKnown ? ', delivery counted' : ''})` : ''}`; };
 
 // One search, grouped. Returns { res, grouped, ebay } ; grouped is null when the search itself failed. ebayCap says for
 // how many of the search's barcodes eBay is asked (0 = not at all).
