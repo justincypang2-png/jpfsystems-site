@@ -22,6 +22,9 @@ const COMPOUNDS = ['hot[\\s-]?water[\\s-]+bottles?'];
 const TRAINER_DEVICE = '(resistance|pedal|finger|arm|wrist|potty|toilet|abs?|turbo|bike|elliptical)';
 const SHOE = '(shoes?|footwear|sneakers?|running|uk size|size \\d+)';
 const ANIMAL = '(?:dogs?|cats?|pupp(?:y|ies)|kittens?|pets?|horses?|pon(?:y|ies)|equine|canine|feline|hoof|hooves)';
+// Words that say the shopper means sound gear, not a screen (rule g). "baby" is not needed: a baby monitor's name
+// never runs "monitor" straight into "speaker", so rule (g)'s adjacent match leaves it alone either way.
+const AUDIO = '(speakers?|studio|wedge|stage|drum|dj|pa|audio|sound)';
 const FOR_PEOPLE = '(?:riding|riders?|decorated|motif|logo|prints?|design|pattern|love|hobby|rocking)';
 const esc = s => s.replace(/[.*+?^${}()|[\]\\]/g, '\\$&');
 const MEDS = /^(paracetamol|ibuprofen|aspirin|cetirizine|loratadine)$/;
@@ -81,6 +84,15 @@ export function variantOf(name, words) {
   if (has(q, 'trainers?') && !searched(TRAINER_DEVICE) && !has(n, SHOE)) {
     if (new RegExp(B + TRAINER_DEVICE + '[\\s-]+trainers?' + E, 'u').test(n)) return 'other thing';
   }
+  // (g) 29 Dec (10:50 sprint): "monitor" has two meanings, like "trainers" in (e). The 08:17 "monitor" probe on 29 Dec
+  // flagged "Gemini Sound SMX-3BT 100W Bluetooth Studio Monitor Speakers" (£67.00) sitting unmoved among displays (first
+  // seen by the 21:17 probe on 23 Dec), and the 21:35 R&D check that night found 15 tracked names saying "monitor
+  // speaker(s)" — every one sound gear ("JBL 305P MKIII 5\" Powered Studio Monitor Speaker", "Wharfedale Pro WDG-12 …
+  // Wedge Monitor Speaker", "Carlsbro EDA50B Wedge Drum Monitor Speaker") and none a speaker for a computer screen.
+  // So for a "monitor" search with no audio word typed, a name that runs "monitor" straight into "speaker" is sound
+  // gear, not a display. Searching "studio monitor", "monitor speakers" or anything with an audio word keeps them the
+  // real thing. Moves down, never out.
+  if (has(q, 'monitors?') && !searched(AUDIO) && has(n, 'monitors?[\\s-]+speakers?')) return 'studio speaker';
   // (f) 24 Dec (00:40): made for an animal. The 00:17 trial searched "face moisturiser"; NoLag Direct also holds "Keratex Hoof
   // Moisturiser", "Lincoln Intensive Hoof Moisturiser" and 2 more hoof creams, which a plain "moisturiser" search would show
   // beside face creams. Run over the 7,200 NoLag Direct names that mention an animal: 81 of 127 "shampoo" names are dog or horse

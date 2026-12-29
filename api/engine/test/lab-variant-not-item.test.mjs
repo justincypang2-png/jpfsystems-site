@@ -156,6 +156,16 @@ ok(variantOf('Resistance Trainer Shoes Weighted', TR) === null, 'a name that say
 ok(variantOf('Fitness Mad Safety Resistance Trainer Medium - Blue', ['resistance', 'trainer']) === null, 'someone who searched "resistance trainer" gets it');
 ok(variantOf('Mini Pedal Exercise Trainer', ['kettle']) === null, 'other searches are untouched');
 ok(PROBES.length >= 6 && PROBES.every(x => typeof x === 'string' && x), 'there is a list of probe searches');
+// 29 Dec (10:50 sprint): "monitor" has two meanings. The 08:17 "monitor" probe that day flagged the Gemini studio speakers
+// (£67.00) sitting unmoved among displays; the 21:35 R&D check of 23 Dec found all 15 tracked "monitor speaker(s)" names
+// are sound gear, none a computer screen.
+const MON = ['monitor'];
+ok(variantOf('Gemini Sound SMX-3BT 100W Bluetooth Studio Monitor Speakers', MON) === 'studio speaker', 'studio monitor speakers are not a display (08:17 probe, 29 Dec)');
+ok(variantOf('JBL 305P MKIII 5" Powered Studio Monitor Speaker', MON) === 'studio speaker' && variantOf('Carlsbro EDA50B Wedge Drum Monitor Speaker', MON) === 'studio speaker', 'powered and wedge monitor speakers are caught too');
+ok(variantOf('LG 27" UltraGear Gaming Monitor 144Hz', MON) === null && variantOf('Dell P2422H 24 Inch FHD Monitor', MON) === null, 'real displays stay');
+ok(variantOf('Gemini Sound SMX-3BT 100W Bluetooth Studio Monitor Speakers', ['studio', 'monitor']) === null && variantOf('JBL 305P MKIII 5" Powered Studio Monitor Speaker', ['monitor', 'speaker']) === null, 'someone who typed an audio word gets them as the real thing');
+ok(variantOf('BT Baby Monitor with Speaker and Night Light', MON) === null, 'a baby monitor "with speaker" never runs the two words together, so it stays');
+ok(variantOf('Bluetooth Speaker Portable', ['speaker']) === null, 'a plain speaker search is untouched');
 // 24 Dec (00:40): things made for an animal, for a search that names no animal
 ok(variantOf('Keratex Hoof Moisturiser', ['moisturiser']) === 'for animals', 'a hoof moisturiser is not a moisturiser for people');
 ok(variantOf('Oakwood Gentle Oatmeal & Aloe Vera Dog Shampoo', ['shampoo']) === 'for animals', 'a dog shampoo is moved down for "shampoo"');
