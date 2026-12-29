@@ -81,6 +81,33 @@ const FOUND_TPLS = [
 t('index.html still builds the products-found line in per-part spans', () =>
   assert.ok(page.includes('products found:</b>') && page.includes('.map(s=>`<span>${s}</span>`)'), 'foundLine wording changed: update FOUND_TPLS and the i18n files together'));
 
+// The search box's own messages (29 Dec 2026 sprint, second sweep): the "that looks like a postcode" helper,
+// the postcode-shape check, the pop-up-blocked note after "Open every shop", and the two copy fallbacks were
+// set by script (err.textContent / toast) with no i18n entries, so shoppers in all 11 non-English languages
+// read them in English. Sentences are listed as tr() splits them; the source keeps JS escapes ("doesn\'t"),
+// so the page checks below match the source spelling while the i18n keys hold the runtime string.
+const SEARCH_MSGS = [
+  'That looks like a postcode, so we put it in the postcode box.',
+  'Now type what you need.',
+  // the postcode-shape check was already translated as one whole-string entry; pinned here so it stays
+  "That postcode doesn't look right. Try one like SE15 4AB, or leave it blank.",
+  'If only one opened, your browser blocked the rest: allow pop-ups for NoLag, or use the links below.',
+  'Link copied.',
+  'Copy didn\u2019t work: press and hold the link to copy it.',
+];
+const SEARCH_TPL = 'Opening {#0} shops.';
+const SEARCH_IN_PAGE = [
+  'That looks like a postcode, so we put it in the postcode box. Now type what you need.',
+  "That postcode doesn\\'t look right. Try one like SE15 4AB, or leave it blank.",
+  "blocked the rest: allow pop-ups for '+BRAND+', or use the links below.",
+  "toast('Link copied.')",
+  'Copy didn\u2019t work: press and hold the link to copy it.',
+  "toast('Opening '+OE_LINKS.length+' shops.",
+];
+for (const s of SEARCH_IN_PAGE) {
+  t(`index.html still shows "${s.slice(0, 40)}"`, () => assert.ok(page.includes(s), 'string no longer in index.html: update SEARCH_MSGS/SEARCH_IN_PAGE and the i18n files together'));
+}
+
 const rescueEngine = read('api/engine/rescue.mjs');
 t('index.html still builds the per-fact shop notes', () => assert.ok(page.includes("'order by '+s.cutoff") && page.includes('(checked ${'), 'note wording changed: update NOTE_TPLS and the i18n files together'));
 t('rescue.mjs still composes the if-ordered-by note', () => assert.ok(rescueEngine.includes("' if ordered by '"), 'rescue wording changed: update NOTE_TPLS and the i18n files together'));
@@ -107,6 +134,17 @@ for (const f of langs) {
       for (const m of en.match(/\{#?\d\}/g)) assert.ok(row[1].includes(m.replace('#', '')) || row[1].includes(m), `translated template lost its ${m} slot`);
     });
   }
+  for (const s of SEARCH_MSGS) {
+    t(`i18n/${f} translates the search message "${s.slice(0, 40)}"`, () => {
+      assert.ok(typeof d.x[s] === 'string' && d.x[s].trim(), 'missing');
+      assert.notEqual(d.x[s], s, 'translation equals the English text');
+    });
+  }
+  t(`i18n/${f} translates the opening-shops toast`, () => {
+    const row = d.t.find(p => p[0] === SEARCH_TPL);
+    assert.ok(row, 'missing template');
+    assert.ok(row[1].includes('{0}'), 'translated template lost its {0} slot');
+  });
   for (const en of FOUND_TPLS) {
     t(`i18n/${f} translates the found-line part "${en.slice(0, 40)}"`, () => {
       const row = d.t.find(p => p[0] === en);
