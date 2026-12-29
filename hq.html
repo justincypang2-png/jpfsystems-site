@@ -444,6 +444,8 @@ function dchanges(x){
 function dwarn(x){
   if(!['applied','test'].includes(x.status) && x.status!=='live') return '';
   const h=dhost(x.site), dom=String(x.email||'').split('@')[1]||'', w=[];
+  // Idea 19 (29 Dec): label applications that look like a sales pitch, not a shop; the worker works the signs out (notAShopSigns).
+  if(x.status==='applied' && x.notShop && x.notShop.likely) w.push(`<b>Probably not a shop.</b> ${x.notShop.signs.map(esc).join(' ')} If so, turn it down.`);
   if(x.status==='applied' && h && !(dom===h || dom.endsWith('.'+h))) w.push(`The email isn’t at ${esc(h)}. Before approving, check they run the shop: for example, ask them to reply from an address at ${esc(h)}.`);
   const twins=((DIR||{}).shops||[]).filter(o=>o.id!==x.id && dhost(o.site)===h && o.status!=='rejected');
   if(h && twins.length) w.push(`Same website as ${twins.map(o=>esc(o.name)+' ('+esc(DSTATE[o.status]||o.status)+')').join(', ')}.`);

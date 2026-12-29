@@ -202,3 +202,24 @@ export function checkFeed(items, shop, opts = {}) {
   const verdict = !r.usable ? 'bad' : pct(r.usable, n) >= 90 && pct(r.noImage, r.usable) <= 10 ? 'good' : 'fix';
   return { ...r, usablePct: pct(r.usable, n), verdict, problems, sample, partial: !!opts.partial, at: new Date().toISOString() };
 }
+
+// ---------- applications that are probably not a shop ----------
+// Why: the only application waiting on 21 Dec ("Tourist", applied 18 Dec) gave its home page as the "product file" (it answered 404),
+// ticked all 13 categories, and its notes were an offer to list NoLag's business in a travel catalogue ("reply yes ... I will add
+// you"), not a shop applying (idea 19, approved by JP). HQ labels such rows so JP can turn them down quickly. This only adds a label:
+// nothing is rejected automatically and the shop is never contacted.
+// s: { site, feedUrl, notes, sells: [] , check } (the HQ shop view). Returns { likely, signs: [plain sentences] }.
+const PITCH = /\b(?:add|list|feature|include)\s+(?:your|you)\b|\bour\s+(?:catalogue|catalog|directory|platform|marketplace|agency|services|network|listing)\b|\b(?:seo|backlinks?|guest\s+posts?|link\s+building|marketing\s+services|web\s+design|advertis\w*|sponsored)\b|\bpromot\w*\s+your\b|\breply\b[^.]{0,40}\byes\b|\bfree\s+listing\b|\bno\s+commission\b/i;
+export function notAShopSigns(s) {
+  const signs = [], site = hostOf(s.site), c = s.check || {};
+  let homePage = false;
+  try { const u = new URL(s.feedUrl); homePage = (u.pathname === '/' || u.pathname === '') && !u.search && (!site || onSite(s.feedUrl, site)); } catch {}
+  if (homePage) signs.push('The “product file” link is just the website’s home page, not a file of products.');
+  const noFile = c.items === 0;
+  if (noFile && !homePage) signs.push('NoLag couldn’t read any products from the file link.');
+  const pitch = PITCH.exec(String(s.notes || ''));
+  if (pitch) signs.push(`The notes read like an offer to NoLag (“${pitch[0].trim()}”) rather than a shop asking to be listed.`);
+  const cats = (s.sells || []).length;
+  if (cats >= 10) signs.push(`It ticked ${cats} categories, almost everything.`);
+  return { likely: !!pitch && (homePage || noFile) || signs.length >= 3, signs };
+}

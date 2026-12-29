@@ -598,7 +598,7 @@ const app = {
     return new Response('NoLag API is running.', { headers: { ...cors, 'Content-Type': 'text/plain' } });
   },
 };
-import { checkFeed, googleRows, fromRow, parseCSV, sheetLink, fileType, hostOf, onSite, arrival, cutoffHour, dayList, feeOf, publicLink, CLOSED_MD } from './engine/direct.mjs';
+import { checkFeed, googleRows, fromRow, parseCSV, sheetLink, fileType, hostOf, onSite, arrival, cutoffHour, dayList, feeOf, publicLink, CLOSED_MD, notAShopSigns } from './engine/direct.mjs';
 import { noClickReportChecked, checkOneNoClick } from './engine/noclick.mjs';
 import { rescueLinks } from './engine/rescue.mjs';
 import { variantOf } from './engine/variant.mjs';
@@ -1789,6 +1789,7 @@ async function directAdminGet(env, url) {
   let rows; try { rows = (await env.DB.prepare('SELECT * FROM direct_shops ORDER BY applied DESC').all()).results || []; } catch { return djson({ ready: false, error: 'The NoLag Direct tables are not set up yet.' }); }
   const month = /^\d{4}-\d{2}$/.test(url.searchParams.get('month') || '') ? url.searchParams.get('month') : new Date().toISOString().slice(0, 7);
   const shops = await Promise.all(rows.map(async s => ({ ...shopView(s), contact: s.contact_name, email: s.email, phone: s.phone, feedUrl: s.feed_url, feedType: s.feed_type, notes: s.notes,
+    notShop: s.status === 'applied' ? notAShopSigns({ ...shopView(s), notes: s.notes }) : null,
     statsLink: `${SITE}/shop-stats.html?shop=${s.id}&t=${s.token}`, clicks30: (await env.DB.prepare('SELECT COUNT(*) AS n FROM direct_clicks WHERE shop = ? AND ts >= ?').bind(s.id, new Date(Date.now() - 30 * 864e5).toISOString()).all()).results[0].n,
     statement: ['live', 'paused', 'test', 'left'].includes(s.status) ? await statementFor(env, s, month) : null,
     changes: await (async () => { try { return (await env.DB.prepare('SELECT ts, field, old, new, who FROM direct_changes WHERE shop = ? ORDER BY id DESC LIMIT 6').bind(s.id).all()).results || []; } catch { return []; } })() })));
