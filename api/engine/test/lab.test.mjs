@@ -273,6 +273,13 @@ ok(db.prepare("SELECT COUNT(*) AS n FROM experiments WHERE id = 'old-idea' AND r
   const line = db.prepare('SELECT experiment, text FROM lab_log ORDER BY id DESC LIMIT 1').get();
   ok(db.prepare('SELECT COUNT(*) AS n FROM lab_log').get().n === n0 + 1 && line.experiment === 'same-product-grouping' && /The 08:17 run was cut off while same-product-grouping was trying "ps5 controller"/.test(line.text), 'the log names the run, the experiment and the search — ' + line.text);
   ok(await noteCutOff(base) === null && db.prepare('SELECT COUNT(*) AS n FROM lab_log').get().n === n0 + 1, 'the note is logged once, then cleared');
+  // 29 Dec: the cut-off is saved as a failed trial under the cut-off run's source, so a catch-up doesn't retry the same search.
+  const cut = db.prepare("SELECT ts, q, ok, source, summary FROM lab_runs WHERE experiment = 'same-product-grouping' ORDER BY id DESC LIMIT 1").get();
+  ok(cut && cut.q === 'ps5 controller' && cut.ok === 0 && cut.ts === old && cut.source === 'auto-hourly' && JSON.parse(cut.summary).cutOff === true, 'a cut-off is saved as a failed trial at the time it started — ' + JSON.stringify(cut));
+  db.prepare("INSERT OR REPLACE INTO lab_cache (k, ts, v) VALUES ('lab|running', ?, ?)").run(old, JSON.stringify({ id: 'theme-not-item', q: 'phone charger', source: 'auto', run: '2026-12-28T07:47:00.000Z' }));
+  await noteCutOff(base);
+  ok(db.prepare("SELECT source FROM lab_runs WHERE experiment = 'theme-not-item' AND q = 'phone charger' ORDER BY id DESC LIMIT 1").get()?.source === 'auto', 'a morning-trial cut-off keeps the morning-trial source, so the catch-up counts it as tried');
+  db.prepare("DELETE FROM lab_runs WHERE ts = ?").run(old);
   db.prepare("INSERT OR REPLACE INTO lab_cache (k, ts, v) VALUES ('lab|running', ?, ?)").run(new Date().toISOString(), JSON.stringify({ id: 'search-speed', q: 'kettle' }));
   ok(await noteCutOff(base) === null && db.prepare("SELECT COUNT(*) AS n FROM lab_cache WHERE k = 'lab|running'").get().n === 1, 'a fresh note (a run maybe still going) is left alone');
   db.prepare("DELETE FROM lab_cache WHERE k = 'lab|running'").run(); }

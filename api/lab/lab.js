@@ -165,7 +165,7 @@ export async function trialStep(env, step, at = new Date(), since = trialStart(a
   }
   list = heavyLast(list);
   for (const row of list) {
-    await markRunning(env, row.id, q, at);
+    await markRunning(env, row.id, q, at, 'auto');
     await runExperiment(env, row.id, q, 'SE1', 'auto');
     if (step === TRIAL_QUERIES.length - 1) await saveTrial(env, row.id, since);
   }
@@ -182,8 +182,8 @@ export async function trialStep(env, step, at = new Date(), since = trialStart(a
 // cut off during that experiment, and the log names it, so a silent cut-off points at its cause instead of being guessed.
 export const heavyLast = rows => [...rows.filter(r => !EXPERIMENTS[r.id]?.heavy), ...rows.filter(r => EXPERIMENTS[r.id]?.heavy)];
 const RUNNING_KEY = 'lab|running';
-async function markRunning(env, id, q, at) {
-  try { await env.DB.prepare('INSERT OR REPLACE INTO lab_cache (k, ts, v) VALUES (?, ?, ?)').bind(RUNNING_KEY, nowIso(), JSON.stringify({ id, q, run: new Date(at).toISOString() })).run(); } catch {}
+async function markRunning(env, id, q, at, source) {
+  try { await env.DB.prepare('INSERT OR REPLACE INTO lab_cache (k, ts, v) VALUES (?, ?, ?)').bind(RUNNING_KEY, nowIso(), JSON.stringify({ id, q, source, run: new Date(at).toISOString() })).run(); } catch {}
 }
 async function clearRunning(env) { try { await env.DB.prepare('DELETE FROM lab_cache WHERE k = ?').bind(RUNNING_KEY).run(); } catch {} }
 export async function noteCutOff(env, at = new Date()) {
@@ -193,7 +193,16 @@ export async function noteCutOff(env, at = new Date()) {
   if (!row || new Date(at).getTime() - Date.parse(row.ts) < 5 * 60e3) return null;
   const v = parse(row.v) || {};
   const hhmm = String(v.run || row.ts).slice(11, 16);
-  await logLine(env, v.id || null, 'Lab', `The ${hhmm} run was cut off while ${v.id || 'an experiment'} was trying "${v.q || '?'}": no trial or error was saved for it, nor for any experiment still waiting after it.`);
+  // Added 29 Dec (08:35 R&D run): a cut-off is now also saved as a failed trial. That morning same-product-grouping was
+  // cut off five times in a row (07:17 and the 07:47 and 07:57 catch-ups, all on "phone charger", then 08:17 on "ps5
+  // controller"), but with no lab_runs row the catch-up saw the search as still untried and ran it again into the same
+  // wall twice, and the findings and the "4 of the latest 5 worked" rule could not count the failures at all. With the row,
+  // a search that ended a run is not retried the same morning, and every cut-off counts against the experiment honestly.
+  if (v.id && v.q) {
+    try { await env.DB.prepare('INSERT INTO lab_runs (ts, experiment, q, ok, ms, found, paid, summary, source) VALUES (?, ?, ?, 0, 0, NULL, 0, ?, ?)')
+      .bind(row.ts, v.id, v.q, fitSummary({ cutOff: true, verdict: `The whole ${hhmm} lab run was cut off during this trial (most likely the free plan's per-run limit), so it gave no answer.` }), v.source || 'auto-hourly').run(); } catch {}
+  }
+  await logLine(env, v.id || null, 'Lab', `The ${hhmm} run was cut off while ${v.id || 'an experiment'} was trying "${v.q || '?'}": no answer was saved for it (now counted as a failed trial), nor for any experiment still waiting after it.`);
   await clearRunning(env);
   return v.id || null;
 }
@@ -220,7 +229,7 @@ export async function hourlyTry(env, at = new Date()) {
   // connectors waiting for their key don't fill the log with failed runs
   rows = rows.filter(row => { const exp = EXPERIMENTS[row.id]; return exp && !exp.paid && !waitingFor(exp, env); });
   rows = heavyLast(await fewestFirst(env, rows, Number(env.LAB_HOURLY_MAX) || HOURLY_MAX));
-  for (const row of rows) { await markRunning(env, row.id, q, at); await runExperiment(env, row.id, q, 'SE1', 'auto-hourly'); }
+  for (const row of rows) { await markRunning(env, row.id, q, at, 'auto-hourly'); await runExperiment(env, row.id, q, 'SE1', 'auto-hourly'); }
   await clearRunning(env);
 }
 
