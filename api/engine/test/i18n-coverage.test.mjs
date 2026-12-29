@@ -67,6 +67,20 @@ const NOTE_TPLS = [
   'order by {0}',
   '(checked {0})',
 ];
+// The "{n} products found: {n} today, …" line (29 Dec 2026 sprint): the first line above every result list stayed
+// English in all 11 non-English languages, because its parts were comma-joined into one text node no template could
+// match. index.html now wraps each part in its own <span> (same fix as the delivery-note spans, 28 Dec), and these
+// digit-slot templates cover the bold count and each part.
+const FOUND_TPLS = [
+  '{#0} products found:',
+  '{#0} today',
+  '{#0} tomorrow',
+  '{#0} with no delivery estimate',
+  '{#0} slower',
+];
+t('index.html still builds the products-found line in per-part spans', () =>
+  assert.ok(page.includes('products found:</b>') && page.includes('.map(s=>`<span>${s}</span>`)'), 'foundLine wording changed: update FOUND_TPLS and the i18n files together'));
+
 const rescueEngine = read('api/engine/rescue.mjs');
 t('index.html still builds the per-fact shop notes', () => assert.ok(page.includes("'order by '+s.cutoff") && page.includes('(checked ${'), 'note wording changed: update NOTE_TPLS and the i18n files together'));
 t('rescue.mjs still composes the if-ordered-by note', () => assert.ok(rescueEngine.includes("' if ordered by '"), 'rescue wording changed: update NOTE_TPLS and the i18n files together'));
@@ -91,6 +105,14 @@ for (const f of langs) {
       const row = d.t.find(p => p[0] === en);
       assert.ok(row, 'missing template');
       for (const m of en.match(/\{#?\d\}/g)) assert.ok(row[1].includes(m.replace('#', '')) || row[1].includes(m), `translated template lost its ${m} slot`);
+    });
+  }
+  for (const en of FOUND_TPLS) {
+    t(`i18n/${f} translates the found-line part "${en.slice(0, 40)}"`, () => {
+      const row = d.t.find(p => p[0] === en);
+      assert.ok(row, 'missing template');
+      assert.ok(row[1].includes('{0}'), 'translated template lost its {0} slot');
+      assert.notEqual(row[1], en, 'translation equals the English text');
     });
   }
   // tr1 tries templates in file order, so a short template must come after any longer one it would otherwise swallow:

@@ -2544,9 +2544,12 @@
     // Slower UK options and overseas sellers are kept apart: from abroad gets its own row, with the price at your door
     const abroad=G.later.filter(p=>p.abroad); G.later=G.later.filter(p=>!p.abroad);
     // Said plainly at the top, so one result today never reads as "only one product": "13 products: 1 today, 10 tomorrow, 2 slower".
+    // Each part sits in its own <span> (29 Dec 2026 sprint: this line — the first thing above every result list — stayed
+    // English in all 11 non-English languages, because the comma-joined whole never matched a template; same fix as the
+    // 21:05 delivery-note spans on 28 Dec). The ", " and "." between spans carry no letters, so the translator skips them.
     const foundLine=()=>{ const t=G.today.length,m=G.tomorrow.length,u=G.unknown.length,l=G.later.length+abroad.length,tot=t+m+u+l;
       if(tot<2) return '';
-      const parts=[t?`${t} today`:'',m?`${m} tomorrow`:'',u?`${u} with no delivery estimate`:'',l?`${l} slower`:''].filter(Boolean).join(', ');
+      const parts=[t?`${t} today`:'',m?`${m} tomorrow`:'',u?`${u} with no delivery estimate`:'',l?`${l} slower`:''].filter(Boolean).map(s=>`<span>${s}</span>`).join(', ');
       return `<p class="pfound"><b>${tot} products found:</b> ${parts}.</p>`; };
     const shopsLater=[...new Set(G.later.map(p=>p.shop))].slice(0,3).join(', ');
     const abroadBlock=()=>{ if(!abroad.length) return '';
@@ -3010,7 +3013,7 @@
   // Dates and times are re-written the way each language writes them. Shop and product names stay in English.
   const LANGS=[['en','English','English'],['fr','Français','French'],['es','Español','Spanish'],['de','Deutsch','German'],['it','Italiano','Italian'],['pt','Português','Portuguese'],['pl','Polski','Polish'],['zh','中文（简体）','Chinese'],['yue','廣東話（繁體）','Cantonese'],['ja','日本語','Japanese'],['ar','العربية','Arabic'],['hi','हिन्दी','Hindi']];
   const LOCALE={en:'en-GB',fr:'fr-FR',es:'es-ES',de:'de-DE',it:'it-IT',pt:'pt-PT',pl:'pl-PL',zh:'zh-CN',yue:'zh-HK',ja:'ja-JP',ar:'ar-u-nu-latn',hi:'hi-IN'};
-  const I18N={lang:'en',x:null,t:[]}, I18N_CACHE={}, I18N_VER='11'; // 11: the shops' combined delivery notes ("Next-day delivery, order by 5pm, £3.95", "…if ordered by 14:00") translated (28 Dec 2026); 10: those panels' fixed text
+  const I18N={lang:'en',x:null,t:[]}, I18N_CACHE={}, I18N_VER='12'; // 12: the "{n} products found: {n} today, …" line above results translated (29 Dec 2026); 11: the shops' combined delivery notes ("Next-day delivery, order by 5pm, £3.95", "…if ordered by 14:00") translated (28 Dec 2026); 10: those panels' fixed text
   const TXT=new WeakMap(), ATT=new WeakMap(), I18N_ATTRS=['placeholder','aria-label','title','alt'];
   const splitSent=s=>s.split(/(?<![A-Z]\.[A-Z]\.)(?<=[.!?])\s+(?=[A-Z“])/);
   const tplRe=en=>new RegExp('^'+en.replace(/[.*+?^${}()|[\]\\]/g,'\\$&').replace(/\\\{#\d\\\}/g,'([\\d.,]+)').replace(/\\\{\d\\\}/g,'(.+?)')+'$');
