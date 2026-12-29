@@ -2,7 +2,7 @@
 // only, never by name. Evidence for the rules: the 26 Dec read of tracked_products (1,776 in-stock rows with a barcode;
 // the Canon PIXMA PRO-200S at £367.99/onlinepaper and £459.95/permajet; seller codes like "CLE5026" saved as barcodes).
 import { DatabaseSync } from 'node:sqlite'; import { readFileSync } from 'node:fs';
-import exp, { gtinKey, offerOf, feedOfferOf, ebayGroupOffer, rawForms, buildGroups, PROBES, probeOrder, headlineOf, groupNames, sameName, ftsMatch, dropMisfiled, dropOddPrice } from '../../lab/experiments/same-product-grouping.js';
+import exp, { gtinKey, offerOf, feedOfferOf, ebayGroupOffer, rawForms, buildGroups, PROBES, probeOrder, probeBlock, headlineOf, groupNames, sameName, ftsMatch, dropMisfiled, dropOddPrice } from '../../lab/experiments/same-product-grouping.js';
 import { EXPERIMENTS } from '../../lab/experiments/index.js';
 let pass = 0, fail = 0; const ok = (c, m) => { if (c) { pass++; console.log('ok   ' + m); } else { fail++; console.log('FAIL ' + m); } };
 
@@ -238,6 +238,20 @@ ok(r.ok && hung === 0 && r.summary.ebayCalls === 0 && r.summary.ebaySkipped === 
 ok(/1 eBay ask and 1 probe search were skipped to stay inside the time limit/.test(r.verdict), 'the skips are named plainly — ' + r.verdict);
 r = await exp.run({ env, q: 'stapling gun', probe: '', now: monday });
 ok(!/eBay was slow/.test(r.verdict) && r.summary.ebaySlow === 0 && r.summary.probesSkipped === 0, 'a normal trial says nothing about slowness');
+// (d3) a refused ask is named apart from a slow one (29 Dec, 04:50 sprint run): every trial from 28 Dec 07:17 to
+// 29 Dec 04:17 counted ebayFound 0 across 1-5 asks, and the summary could not say whether those barcodes had no GB
+// listings or every call was quietly refused — ebayGtinSearch returns ok/status/warning, but the trial threw them away.
+globalThis.fetch = async (u) => String(u).includes('/identity/v1/oauth2/token')
+  ? { ok: true, status: 200, json: async () => ({ access_token: 't', expires_in: 7200 }) }
+  : { ok: false, status: 429, json: async () => ({ errors: [{ message: 'Request limit exceeded' }] }) };
+try {
+  r = await exp.run({ env: { DB: D1, EBAY_CLIENT_ID: 'id', EBAY_CLIENT_SECRET: 'secret' }, q: 'stapling gun', probe: '', now: monday });
+} finally { globalThis.fetch = realFetch; }
+ok(r.ok && r.summary.ebayFailed === 1 && r.summary.ebayFound === 0 && r.summary.ebayError.includes('Request limit exceeded'),
+  'an ask eBay refused is counted as failed and the first error message kept — ' + JSON.stringify(r.summary));
+ok(/eBay answered 1 barcode ask with an error \("Request limit exceeded"\), so eBay offers may be missing/.test(r.verdict),
+  'the verdict names the refusal, so "found 0" is never mistaken for "no listings" — ' + r.verdict);
+ok(r.summary.groups === 1 && r.summary.ebaySlow === 0, 'the refusal never fails the trial and is not called slow');
 // (e) feed rows matching the search seed groups themselves (27 Dec, 06:50 sprint run): every everyday trial through
 // 06:17 that day showed withBarcode 0, because groups could only start from a tracked result while the feeds index held
 // 24,886 barcode rows. Two feed shops sharing an EAN must now group on a search no tracked shop answers.
@@ -261,7 +275,14 @@ ok(r.summary.groups === 1 && r.items.filter(o => o.shop === 'Crafty Feeds').leng
   'a feed row that is both a seed and a barcode match appears once, never doubled — ' + r.items.map(o => o.shop).join(', '));
 r = await exp.run({ env, q: '', probe: '' });
 ok(!r.ok, 'an empty search fails cleanly like the own engine');
-ok(PROBES.length >= 4 && probeOrder(7).length === 3 && probeOrder(7).every(p => PROBES.includes(p)), 'there are probe searches, three tried per hour');
+ok(PROBES.length >= 4 && probeOrder(7).length === 3 && probeOrder(7).every(p => PROBES.includes(p)), 'there are probe searches, three tried per trial');
+// The starting probe rotates by 3-hour block, not the hour of day (29 Dec, 04:50 sprint run): the lab's grouping trials
+// had settled on hours that are 1 or 4 mod 6, so the hour-keyed window always began at a probe that groups and the two
+// SanDisk probes (the tracked+feed pairs, the eBay leg's exercisers) never ran after 07:00 on 28 Dec.
+ok(probeBlock(108e5 * 41) === 41 && probeBlock(108e5 * 41 + 107e5) === 41 && probeBlock(108e5 * 42) === 42,
+  'the probe block steps once every 3 hours');
+ok(new Set([0, 1, 2, 3, 4, 5].map(n => probeOrder(n)[0])).size === PROBES.length,
+  'across 6 successive blocks every probe leads once, so each is exercised whatever hours the trials land on');
 // 27 Dec: the first import with barcodes (03:54) made tracked+feed pairs real (SanDisk cards at Online Paper, tracked,
 // and IT-Supplies (UK), feed — e.g. Extreme Pro 32GB £26.40 vs £41.21). The probes must exercise that feed leg.
 ok(PROBES.filter(p => p.startsWith('sandisk')).length === 2, 'two probes cover the tracked+feed SanDisk pairs — ' + PROBES.join(', '));

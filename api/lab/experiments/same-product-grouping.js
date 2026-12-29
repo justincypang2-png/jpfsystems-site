@@ -166,8 +166,14 @@ export function dropOddPrice(offers) {
 
 // Probe searches where same-barcode pairs are known to exist (26 Dec read: every current cross-shop pair is a photo-printing
 // product at permajet and onlinepaper, e.g. the PIXMA PRO-200S above, the £46.96 Canvas Stapling Gun, the PermaAIR anti-dust
-// spray), so trials show the grouping working even while everyday searches rarely share barcodes yet. Picked by the hour,
-// the next tried when one finds nothing, same shape as price-history-badges' probes (17 Dec).
+// spray), so trials show the grouping working even while everyday searches rarely share barcodes yet. Three are tried
+// a trial, the next when one finds nothing, same shape as price-history-badges' probes (17 Dec). The starting probe
+// rotates by 3-hour block, not by the hour of day (changed 29 Dec, 04:50 sprint run): the lab's grouping trials had
+// settled on hours that are 1 or 4 mod 6 (01:17, 04:17, 10:17, 13:17, 16:17, 19:17, 22:17 on 28-29 Dec), so the
+// hour-keyed window always began at "imageprograf" or "swatchbook", both always group, and the two SanDisk probes —
+// the only tracked+feed pairs, and the probes that exercise the eBay leg — never ran after 07:00 on 28 Dec. A block
+// counter steps the window one probe forward every 3 hours whatever hours the trials land on, so every probe leads
+// within 18 hours.
 // "inkjet printer" replaced by "imageprograf" (13:35 R&D run, 26 Dec): at the 12:17 trial "inkjet printer" found no group
 // (its top 15 NoLag Direct results missed the paired Canons), while the biggest real gaps are two imagePROGRAF printers, the
 // PRO-1100 (£1,083.95 at Online Paper, £879.98 at PermaJet) and the PRO-310 (£694.99 / £559.99), the only 4 in-stock rows
@@ -180,7 +186,8 @@ export function dropOddPrice(offers) {
 // exercised the feed leg; these two do, with honest gaps. They replace "canvas stapling gun" and "scanner cover", the two
 // that had shown the least (same-price £1.00-delivery gaps only).
 export const PROBES = ['sandisk extreme pro', 'imageprograf', 'sandisk ultra', 'anti-dust spray', 'swatchbook', 'varnishing kit'];
-export const probeOrder = hour => [0, 1, 2].map(i => PROBES[(hour + i) % PROBES.length]);
+export const probeOrder = n => [0, 1, 2].map(i => PROBES[(n + i) % PROBES.length]);
+export const probeBlock = (t = Date.now()) => Math.floor(t / 108e5); // steps once every 3 hours, whatever the hour of day
 
 // The group's headline name comes from a shop NoLag reads (a tracked page or the shop's own feed), never from an eBay
 // listing while a shop offer exists: eBay titles are seller-written. The first full three-leg group (06:17 trial, 27 Dec,
@@ -307,8 +314,12 @@ const groupLine = g => { const b = g.offers[0], w = g.offers[g.offers.length - 1
 // One search, grouped. Returns { res, grouped, ebay } ; grouped is null when the search itself failed. ebayCap says for
 // how many of the search's barcodes eBay is asked (0 = not at all).
 async function groupedSearch(env, q, now, ebayCap = 0, stopAt = Infinity) {
-  const ebay = { asked: 0, found: 0, added: 0, timedOut: 0, skipped: 0 }; // found counts raw listings eBay returned, so a trial shows whether
-  // "0 offers" means eBay found nothing or the all-in filters dropped everything (the 20:17 trial on 26 Dec couldn't tell).
+  const ebay = { asked: 0, found: 0, added: 0, timedOut: 0, skipped: 0, failed: 0, error: '' }; // found counts raw listings eBay returned, so a trial
+  // shows whether "0 offers" means eBay found nothing or the all-in filters dropped everything (the 20:17 trial on 26 Dec couldn't tell).
+  // failed counts asks eBay answered with an error, and error keeps the first message (added 29 Dec, 04:50 sprint run): every
+  // trial from 28 Dec 07:17 to 29 Dec 04:17 counted ebayFound 0 across 1-5 asks, and nothing in the summary could say whether
+  // those barcodes truly had no GB listings or every call was quietly refused (an expired token, a 429) — ebayGtinSearch
+  // already returns ok/status/warning, but the trial threw them away.
   const res = await own.run({ env, q });
   if (!res.ok || !Array.isArray(res.items)) return { res, grouped: null, ebay };
   const items = res.items.slice(0, 15); // may be empty: feed seeds below can still group without a tracked result
@@ -378,6 +389,7 @@ async function groupedSearch(env, q, now, ebayCap = 0, stopAt = Infinity) {
         const raw = rawForms(key).filter(f => f.length <= 13).pop() || key; // eBay files EANs/UPCs as written, not 14-digit
         const r = await ebayGtinSearch(env, raw, 10, { timeoutMs: Math.min(EBAY_CALL_MS, left) });
         if (r.timedOut) ebay.timedOut++;
+        else if (!r.ok) { ebay.failed++; if (!ebay.error) ebay.error = r.warning || ('eBay answered ' + (r.status || 'with no status')); }
         ebay.found += (r.items || []).length;
         const got = (r.items || []).map(ebayGroupOffer).filter(Boolean).sort((a, b) => a.total - b.total).slice(0, 3);
         for (const offer of got) { extras.push({ key, offer, from: 'ebay' }); ebay.added++; }
@@ -407,17 +419,18 @@ export default {
     if (!m.grouped) return { ...m.res, verdict: m.res.error || m.res.verdict };
     const g = m.grouped;
     let ebayCalls = m.ebay.asked, ebayFound = m.ebay.found, ebayOffers = m.ebay.added, ebaySlow = m.ebay.timedOut, ebaySkipped = m.ebay.skipped;
+    let ebayFailed = m.ebay.failed, ebayError = m.ebay.error;
     const searchMs = Date.now() - t0; let probesSkipped = 0;
     // The probe: a search where same-barcode pairs are known, so the trial shows grouping even when the hour's everyday
     // search has none. A probe failing must never fail the trial.
     const self = String(q || '').toLowerCase().trim();
-    const list = (probe !== undefined ? (Array.isArray(probe) ? probe : [probe]) : probeOrder(new Date().getUTCHours())).filter(x => x && x !== self);
+    const list = (probe !== undefined ? (Array.isArray(probe) ? probe : [probe]) : probeOrder(probeBlock())).filter(x => x && x !== self);
     let p = null; const skipped = [];
     for (const pq of list) {
       if (Date.now() >= stopAt) { probesSkipped = list.length - list.indexOf(pq); break; } // out of time: say so, don't wait
       try { const c = await groupedSearch(env, pq, now, 1, stopAt); // a probe asks eBay for at most 1 barcode
         if (c.grouped) { p = { q: pq, ...c.grouped }; ebayCalls += c.ebay.asked; ebayFound += c.ebay.found; ebayOffers += c.ebay.added;
-          ebaySlow += c.ebay.timedOut; ebaySkipped += c.ebay.skipped; }
+          ebaySlow += c.ebay.timedOut; ebaySkipped += c.ebay.skipped; ebayFailed += c.ebay.failed; if (!ebayError) ebayError = c.ebay.error; }
       } catch { p = null; }
       if (p && p.shown.length) break;
       if (p) skipped.push(pq);
@@ -440,6 +453,8 @@ export default {
     const slowParts = [ebaySlow ? `${plural(ebaySlow, 'barcode ask')} got no answer within ${EBAY_CALL_MS / 1000} s` : '',
       skippedParts.length ? `${skippedParts.join(' and ')} ${ebaySkipped + probesSkipped === 1 ? 'was' : 'were'} skipped to stay inside the time limit` : ''].filter(Boolean);
     const slowLine = slowParts.length ? ` eBay was slow this time: ${slowParts.join(', and ')}, so some groups may be missing.` : '';
+    // A refused ask is named apart from a slow one: "found 0" after an error is not "no listings" (see the ebay.failed note above).
+    const failedLine = ebayFailed ? ` eBay answered ${plural(ebayFailed, 'barcode ask')} with an error ("${cleanText(ebayError, 120)}"), so eBay offers may be missing.` : '';
     const items = g.shown.flatMap(x => x.offers.map(o => ({ ...o, gtin: x.gtin })));
     const main = g.shown.length
       ? `${g.shown.length} of the results are the same product at several shops; a shopper comparing them saves up to £${g.shown[0].saving.toFixed(2)}. Best: ${groupLine(g.shown[0])}.`
@@ -449,10 +464,10 @@ export default {
     return { ok: true, items,
       summary: { found: m.res.items?.length || 0, withBarcode: g.withBarcode, feedSeeds: g.feedSeeds || 0, groups: g.shown.length,
         biggestSaving: g.shown.length ? g.shown[0].saving : null, ebayCalls, ebayFound, ebayOffers,
-        ebaySlow, ebaySkipped, probesSkipped, searchMs, totalMs: Date.now() - t0,
+        ebaySlow, ebaySkipped, ebayFailed, ebayError: cleanText(ebayError, 160), probesSkipped, searchMs, totalMs: Date.now() - t0,
         ebayDropped: misfiled + oddPriced, ebayMisfiled: misfiled, ebayOddPriced: oddPriced,
         probe: p ? p.q : null, probeGroups: p ? p.shown.length : 0, probeBest: p && p.shown.length ? cleanText(groupLine(p.shown[0]), 300) : '', probeSkipped: skipped.join(', '),
         nameClash: names.length > 1 ? cleanText(names.join(' / '), 240) : '' },
-      verdict: main + probeLine + clashLine + droppedLine + slowLine };
+      verdict: main + probeLine + clashLine + droppedLine + slowLine + failedLine };
   },
 };
