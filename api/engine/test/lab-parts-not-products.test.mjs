@@ -58,7 +58,11 @@ const D1 = { prepare(sql) { const st = db.prepare(sql); let a = []; return { bin
 const at = d => new Date(Date.now() - d * 864e5).toISOString();
 db.prepare("INSERT INTO shop_routes (id, name, site, delivery, cutoff, fee) VALUES ('ls', 'Laptop Shop', 'https://ls.test', 'next_day', '14:00', '£3.95')").run();
 const add = (id, name, price) => db.prepare('INSERT INTO tracked_products (id, shop, name, price, stock, url, first_seen, last_seen) VALUES (?, ?, ?, ?, ?, ?, ?, ?)').run(id, 'ls', name, price, 'in', 'https://ls.test/p/' + id, at(3), at(0));
-add('ls:1', 'Lenovo IdeaPad Slim 3 Laptop 16GB RAM', 449); add('ls:2', 'BTI Laptop Battery for Dell Latitude', 59.99);
+// 29 Dec 2026: the probe row was "BTI Laptop Battery for Dell Latitude", but "battery for" became an accessory word that
+// day (the 18:17 "ps5 dualsense controller" check on 28 Dec found £14 batteries passing for the controller), so NoLag
+// Direct now leaves that name out before the probe sees it. "Laptop Battery 6 Cell" is still a part by word order
+// (rule a) and not an accessory, so the probe mechanism itself stays tested.
+add('ls:1', 'Lenovo IdeaPad Slim 3 Laptop 16GB RAM', 449); add('ls:2', 'BTI Laptop Battery 6 Cell 39Wh', 59.99);
 db.prepare("INSERT INTO tracker_runs (ts, shop, method, status, found) VALUES (?, 'ls', 'shopify', 'ok', 2)").run(at(0));
 const env = { DB: D1 };
 let asked = [];

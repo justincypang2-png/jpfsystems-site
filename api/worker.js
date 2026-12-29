@@ -277,9 +277,18 @@ const app = {
       // among real sets, and the feeds hold "HP IDE HARD DRIVE disk Fit For HP Designjet T1100". The word boundary keeps "Slim Fit
       // Formal Shirt" a real shirt ("for" runs straight into "formal") and "GRIP FIT Fork" a fork. Same rule as lab/experiments/lib.js.
       const FITFOR = /\bfits? for\b/;
+      // A battery sold for a thing is that thing's spare, never the thing itself: the 18:17 "ps5 dualsense controller"
+      // check on 28 Dec 2026 listed "New LIP1708 Battery For Sony PlayStation 5 PS5 DualSense Wireless Controller"
+      // (£14.34) and "2x Battery For Sony Playstation 5 PS5 DualSense Controller CFI-1015A CFI-ZCT1W" (£14.50) among
+      // real controllers. Bare "battery" stays off ACC (real fairy lights are "Battery Operated …", 26 Dec), so only
+      // "battery for" / "batteries for" / "battery pack for" counts; a bundle "with … batteries for …" is the real
+      // thing plus its batteries, and searching "battery" or "car battery" has the word, so real batteries stay real.
+      // Same rule as lab/experiments/lib.js.
+      const BATTERYFOR = /\bbatter(?:y|ies)(?: pack)? for\b/, BATT_OK = /\bwith\b[^]{0,24}\bbatter(?:y|ies)\b/, BATTISH = /^batter(?:y|ies)$/;
       const isPart = name => (name.replace(CASE_OK, '').replace(BELT_OK, '').match(ACC) || []).some(w => !words.some(q => q === w || q + 's' === w || q === w + 's' || (CABLEISH.test(w) && CABLEISH.test(q))))
         || (LIGHTBULB.test(name) && !words.some(q => BULBISH.test(q)))
         || (GREETCARD.test(name) && !words.some(q => CARDISH.test(q)))
+        || (BATTERYFOR.test(name) && !BATT_OK.test(name) && !words.some(q => BATTISH.test(q)))
         || FITFOR.test(name);
       // Look-alikes move down with the accessories (api/engine/variant.mjs): an electric heat pad for "hot water bottle", a
       // cold-and-flu combo for "paracetamol", a dog shampoo for "shampoo". The care check of 6 Dec found 5 of the top 8 "hot water
