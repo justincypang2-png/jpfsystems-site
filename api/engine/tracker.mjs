@@ -13,7 +13,7 @@ import { readFileSync } from 'node:fs';
 import { join, dirname } from 'node:path';
 import { fileURLToPath } from 'node:url';
 import { rulesFor, allowed } from '../lab/experiments/shop-permissions.js';
-import { blocked } from './permscan.mjs';
+import { blockedBy } from './permscan.mjs';
 import { gtinOf } from './direct.mjs';
 
 const env = process.env;
@@ -170,7 +170,8 @@ function politeGetter() {
     let r; try { r = await fetch(url, { headers: { 'User-Agent': UA, Accept: json ? 'application/json' : 'text/html,application/xml;q=0.9,*/*;q=0.5', 'Accept-Language': 'en-GB' }, redirect: 'follow', signal: AbortSignal.timeout(ms) }); }
     catch (e) { return { status: 0, text: '', error: String(e.message || e).slice(0, 100) }; }
     const text = Buffer.from((await r.arrayBuffer()).slice(0, 8e6)).toString('utf8');
-    if (blocked(r.status, json ? '' : text)) throw new Refused(`the shop turned NoLag away (answer ${r.status})`);
+    const why = blockedBy(r.status, json ? '' : text);
+    if (why) throw new Refused(`the shop turned NoLag away (${why})`);
     return { status: r.status, text, type: r.headers.get('content-type') || '', url: r.url || url };
   };
 }

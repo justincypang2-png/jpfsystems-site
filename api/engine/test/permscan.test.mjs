@@ -1,5 +1,5 @@
 // Tests for the permission scan's pure helpers: reading terms, finding the terms link, spotting bot blocks, the verdict.
-import { termsVerdict, termsLinks, blocked, overall, textOf, summaryOf } from '../permscan.mjs';
+import { termsVerdict, termsLinks, blocked, blockedBy, overall, textOf, summaryOf } from '../permscan.mjs';
 let pass = 0, fail = 0;
 const ok = (c, m) => { if (c) { pass++; console.log('ok   ' + m); } else { fail++; console.log('FAIL ' + m); } };
 const pad = 'This website is operated by Example Shop Ltd. '.repeat(40);
@@ -18,6 +18,8 @@ const L = termsLinks(home, 'https://www.example.co.uk/');
 ok(L[0] === 'https://www.example.co.uk/policies/terms-of-service' && L.includes('https://www.example.co.uk/terms-and-conditions') && !L.some(u => /other\.example|gift-card|privacy|delivery/.test(u)), 'terms links: same site only, terms of service first, not gift cards, privacy or delivery');
 ok(termsLinks('<a href="/info/help/giveaway-terms-and-conditions">Giveaway T&Cs</a><a href="/club/trade-club-credit-terms-and-conditions">Credit terms</a>', 'https://www.shop.test/').length === 0, 'giveaway and credit-account terms aren’t the website’s terms of use');
 ok(blocked(403, '') && blocked(200, '<title>Just a moment...</title><div id="challenge-platform">') && !blocked(200, '<html>Shop</html>'), 'a 403 or a bot-check page counts as turned away');
+ok(blockedBy(403, '') === 'answer 403' && blockedBy(200, '<title>Just a moment...</title>') === 'a bot-check page, answer 200' && blockedBy(200, '<html>Shop</html>') === null,
+  'blockedBy names how: travellingwithpets on 28 Dec served a bot-check page with status 200, and its tracker note read "(answer 200)", a contradiction; now it says "a bot-check page, answer 200"');
 ok(overall({ robots: 'allows', block: false, terms: 'silent' }) === 'green' && overall({ robots: 'allows', block: false, terms: 'forbids' }) === 'red'
   && overall({ robots: 'blocks', block: false, terms: 'silent' }) === 'red' && overall({ robots: 'allows', block: true, terms: 'silent' }) === 'red'
   && overall({ robots: 'allows', block: false, terms: 'unknown' }) === 'amber' && overall({ robots: 'allows', block: false, terms: 'limits' }) === 'amber', 'verdict: green only when all three allow it');

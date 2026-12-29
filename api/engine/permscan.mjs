@@ -57,9 +57,13 @@ export function termsLinks(html, base) {
   return out.sort((a, b) => b.score - a.score).map(x => x.url).filter((u, i, a) => a.indexOf(u) === i).slice(0, 3);
 }
 
-// Does this answer look like the site turning an automated visitor away?
-export const blocked = (status, html) => [401, 403, 429, 503].includes(status) ||
-  /cf-chl|challenge-platform|just a moment\.\.\.|attention required|captcha|access denied|px-captcha|datadome|incapsula|request unsuccessful/i.test(String(html || '').slice(0, 30000));
+// Does this answer look like the site turning an automated visitor away? blockedBy says how, for an honest note:
+// on 28 Dec the tracker's note for travellingwithpets read "the shop turned NoLag away (answer 200)", which looks like a
+// contradiction in HQ — the shop had served a bot-check page with status 200, so the note now says so.
+export const blockedBy = (status, html) => [401, 403, 429, 503].includes(status) ? `answer ${status}`
+  : /cf-chl|challenge-platform|just a moment\.\.\.|attention required|captcha|access denied|px-captcha|datadome|incapsula|request unsuccessful/i.test(String(html || '').slice(0, 30000))
+    ? `a bot-check page, answer ${status}` : null;
+export const blocked = (status, html) => blockedBy(status, html) !== null;
 
 // The verdict for one shop.
 export function overall({ robots, block, terms }) {
