@@ -299,17 +299,48 @@ const app = {
       // for "watch", a laptop battery for "laptop" — and searching "watch battery" types the word, so real batteries
       // stay real, as does a bundle "with … battery". Same rule as lab/experiments/lib.js.
       const THINGBATT = words.length ? new RegExp('\\b(?:' + words.join('|') + ') batter(?:y|ies)\\b') : null;
+      // A support or training plan is a service for a thing, never the thing itself: the 29 Dec 2026 D1 sweep showed
+      // "foundation" answered only by enterprise service SKUs — "Opengear 5-YEAR FOUNDATION SUPPORT FOR" (£331.45),
+      // "Zebra FOUNDATION COURSE 1 DAY" (£468.35), "Zebra 1YR SW SUPPORT RNWL", "AudioCodes CHAMPS 24X7 SUPPORT
+      // CONTRACT" — not one thing a shopper could hold. Bare "support" can't join ACC (a real cable's name says
+      // "PD support", spec wording, and a lumbar support is a product), so, like LIGHTBULB, support or course only
+      // counts when the name also carries a plan marker (a term of years or days, 24x7, 9x5, NBD, renewal, contract,
+      // on-site, training, certification) or says "support for", and searching for support or a course keeps them
+      // real. Same rule as lab/experiments/lib.js.
+      const SERVICEPLAN = /\b(?:supports? for|(?:support|courses?)\b[^]*\b(?:contracts?|renewals?|rnwl|on-?site|24x7|9x5|nbd|training|certification|\d+ ?-? ?(?:y|yr|yrs|year|years|day|days)\b)|(?:contracts?|renewals?|rnwl|on-?site|24x7|9x5|nbd|training|certification|\d+ ?-? ?(?:y|yr|yrs|year|years|day|days))\b[^]*\b(?:support|courses?))\b/;
+      const SERVICEISH = /^(?:supports?|courses?)$/;
       const isPart = name => (name.replace(CASE_OK, '').replace(BELT_OK, '').match(ACC) || []).some(w => !words.some(q => q === w || q + 's' === w || q === w + 's' || (CABLEISH.test(w) && CABLEISH.test(q))))
         || (LIGHTBULB.test(name) && !words.some(q => BULBISH.test(q)))
         || (GREETCARD.test(name) && !words.some(q => CARDISH.test(q)))
         || (BATTERYFOR.test(name) && !BATT_OK.test(name) && !words.some(q => BATTISH.test(q)))
         || (THINGBATT && THINGBATT.test(name) && !BATT_OK.test(name) && !words.some(q => BATTISH.test(q)))
+        || (SERVICEPLAN.test(name) && !words.some(q => SERVICEISH.test(q)))
         || FITFOR.test(name);
       // Look-alikes move down with the accessories (api/engine/variant.mjs): an electric heat pad for "hot water bottle", a
       // cold-and-flu combo for "paracetamol", a dog shampoo for "shampoo". The care check of 6 Dec found 5 of the top 8 "hot water
       // bottle" results were heat pads; JP approved the Sandbox experiment "variant-not-item" in HQ on 26 Dec 2026 after 131+
       // trials that all worked. Like accessories, they are moved below the real things, never removed.
       const isAcc = name => isPart(name) || !!variantOf(name, words);
+      // A searched word that lives only inside the shop's stated brand is the maker's name, not the thing itself: the
+      // 29 Dec 2026 D1 sweep showed all 12 top feed matches for "gloves" were ProGlove barcode-scanner gear and care
+      // contracts ("PRO GLOVE Reel Lanyard" £14.05, "PRO GLOVE LANA PROGLOVE CARE 3Y" £343.56, brand "PRO GLOVE") —
+      // porter stems "gloves" to "glove", which those names only say inside the brand. A search that is the brand
+      // itself keeps its products real ("dyson", "lego", "pro glove": every brand word searched), and a searched word
+      // written anywhere outside the brand still counts ("Samsonite … Suitcase" for "suitcase"). Feed rows only: the
+      // live sources carry no stated brand, and a demoted row is moved below real things, never removed.
+      const escRe = s => s.replace(/[.*+?^${}()|[\]\\]/g, '\\$&');
+      const stem1 = w => (w.length > 3 && w.endsWith('s') && !/(ss|ies|us)$/.test(w) ? w.slice(0, -1) : w);
+      const inName = (n, w) => { const s = escRe(stem1(w)); return new RegExp('\\b' + s + (stem1(w).length === 1 ? '\\b' : '')).test(n); };
+      const brandOnly = r => {
+        const b = String(r.brand || '').toLowerCase().trim();
+        if (!b) return false;
+        const bw = b.split(/[^a-z0-9]+/).filter(Boolean);
+        if (!bw.length || bw.every(x => words.some(q => stem1(q) === stem1(x)))) return false; // the shopper searched the brand itself
+        const name = String(r.name || '').toLowerCase();
+        const stripped = name.replace(new RegExp('\\b' + bw.map(escRe).join('[^a-z0-9]+') + '\\b', 'g'), ' ');
+        if (stripped === name) return false; // the brand isn't written in the name: nothing to judge
+        return words.some(w => inName(name, w) && !inName(stripped, w));
+      };
       // Rows imported before 17 Dec 2026 still carry feed HTML entities ("&amp;", "&#039;"): show the real character until
       // the next feed run rewrites them (the importer decodes on the way in since that date).
       const unent = s => String(s || '').replace(/&quot;/g, '"').replace(/&#0?39;|&apos;/g, "'").replace(/&lt;/g, '<').replace(/&gt;/g, '>').replace(/&amp;/g, '&');
@@ -324,7 +355,7 @@ const app = {
       live.forEach(p => { TR[p.src].matched = (TR[p.src].matched || 0) + 1; });
       if (trace) live.forEach(p => { const t = TR[p.src], d = p.arriveDate || 'no estimate'; t.byDay = t.byDay || {}; t.byDay[d] = (t.byDay[d] || 0) + 1; }); // when matching items would arrive
       const liveCount = {};
-      rows.map(r => ({ ...r, acc: isAcc(r.name.toLowerCase()) ? 1 : 0 }))
+      rows.map(r => ({ ...r, acc: isAcc(r.name.toLowerCase()) || brandOnly(r) ? 1 : 0 }))
         .sort((a, b) => a.acc - b.acc || a.score - b.score || a.price - b.price)
         .forEach(r => {
           // The shop's name in small letters, as NoLag Direct and the live sources below write it. Until 14 Dec 2026 it was

@@ -82,11 +82,21 @@ const BATTERYFOR = /\bbatter(?:y|ies)(?: pack)? for\b/, BATT_OK = /\bwith\b[^]{0
 // as does a bundle "with … battery". Same rule as the live copy.
 const thingBatt = words => { const ws = (words || []).map(w => String(w).toLowerCase()).filter(w => /^[a-z0-9]+$/.test(w));
   return ws.length ? new RegExp('\\b(?:' + ws.join('|') + ') batter(?:y|ies)\\b') : null; };
+// A support or training plan is a service for a thing, never the thing itself: the 29 Dec 2026 D1 sweep showed
+// "foundation" answered only by enterprise service SKUs ("Opengear 5-YEAR FOUNDATION SUPPORT FOR" £331.45, "Zebra
+// FOUNDATION COURSE 1 DAY" £468.35, "Zebra 1YR SW SUPPORT RNWL", "AudioCodes CHAMPS 24X7 SUPPORT CONTRACT"). Bare
+// "support" can't join ACC (a real cable's name says "PD support", and a lumbar support is a product), so, like
+// LIGHTBULB, support or course only counts when the name also carries a plan marker (a term of years or days, 24x7,
+// 9x5, NBD, renewal, contract, on-site, training, certification) or says "support for", and searching for support
+// or a course keeps them real. Same rule as the live copy.
+const SERVICEPLAN = /\b(?:supports? for|(?:support|courses?)\b[^]*\b(?:contracts?|renewals?|rnwl|on-?site|24x7|9x5|nbd|training|certification|\d+ ?-? ?(?:y|yr|yrs|year|years|day|days)\b)|(?:contracts?|renewals?|rnwl|on-?site|24x7|9x5|nbd|training|certification|\d+ ?-? ?(?:y|yr|yrs|year|years|day|days))\b[^]*\b(?:support|courses?))\b/;
+const SERVICEISH = /^(?:supports?|courses?)$/;
 export const isAccessory = (name, words) => (String(name || '').toLowerCase().replace(CASE_OK, '').replace(BELT_OK, '').match(ACC) || []).some(w => !words.some(q => q === w || q + 's' === w || q === w + 's' || (CABLEISH.test(w) && CABLEISH.test(q))))
   || (LIGHTBULB.test(String(name || '').toLowerCase()) && !words.some(q => BULBISH.test(q)))
   || (GREETCARD.test(String(name || '').toLowerCase()) && !words.some(q => CARDISH.test(q)))
   || (BATTERYFOR.test(String(name || '').toLowerCase()) && !BATT_OK.test(String(name || '').toLowerCase()) && !words.some(q => BATTISH.test(q)))
   || (() => { const tb = thingBatt(words); return tb && tb.test(String(name || '').toLowerCase()) && !BATT_OK.test(String(name || '').toLowerCase()) && !words.some(q => BATTISH.test(q)); })()
+  || (SERVICEPLAN.test(String(name || '').toLowerCase()) && !words.some(q => SERVICEISH.test(q)))
   || FITFOR.test(String(name || '').toLowerCase());
 // Waits at most ms for a slow call; gives back null (and calls onLate) instead of making the shopper wait.
 export const withTimeout = (p, ms, onLate) => {
