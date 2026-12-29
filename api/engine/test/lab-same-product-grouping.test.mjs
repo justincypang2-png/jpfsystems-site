@@ -138,6 +138,10 @@ ok(g.shown.length === 0 && g.ebayDropped === 1, 'a group held together only by a
 // 28 Dec: the 00:17 "yoga mat" trial reported one drop as "named a different model ... or cost over 3 times ... the
 // shop price" — two reasons for one listing. Each rule now keeps its own count, so the verdict can say which fired.
 ok(g.ebayMisfiled === 1 && g.ebayOddPriced === 0, 'a model-word drop is counted as misfiled, not as odd-priced');
+// 29 Dec: the 06:17 "air fryer" trial dropped all 3 of its eBay offers as misfiled, and the verdict could only say how
+// many — nobody could judge whether real offers were lost. Each drop is now named with its reason.
+ok(g.dropped.length === 1 && g.dropped[0].includes('Genuine SanDisk Ultra 32GB') && g.dropped[0].includes('"ultra"') && g.dropped[0].includes('SanDisk EXTREME PRO 32GB'),
+  'a misfiled drop names the listing, its clashing model word and the shop name it contradicts — ' + g.dropped[0]);
 // (c4) an eBay listing priced far from the shops leaves the group (22:17 trial, 27 Dec: a £6.95 cable at IT-Supplies vs
 // £52.70 from eBay made "saves up to £45.75").
 const cable = [{ shopId: 'feed:IT', name: 'Cables Direct USB2-102 USB cable 2 m', total: 6.95, from: 'feed' },
@@ -150,6 +154,8 @@ ok(dropOddPrice([cable[1], { ...cable[1], shopId: 'ebay:b', total: 5 }]).length 
 g = buildGroups([], new Map(), [{ key: '05055150290073', offer: cable[0], from: 'feed' }, { key: '05055150290073', offer: cable[1], from: 'ebay' }]);
 ok(g.shown.length === 0 && g.ebayDropped === 1, 'a group held together only by an odd-priced eBay listing is not shown, and the drop is counted');
 ok(g.ebayOddPriced === 1 && g.ebayMisfiled === 0, 'an odd-price drop is counted as odd-priced, not as misfiled');
+ok(g.dropped.length === 1 && g.dropped[0].includes('£52.70') && g.dropped[0].includes('£6.95'),
+  'an odd-price drop names the listing and both prices — ' + g.dropped[0]);
 ok(headlineOf({ gtin: 'x', offers: [{ shopId: 'ebay:a', name: 'Only eBay Knows It', from: 'ebay' }] }) === 'Only eBay Knows It', 'with no shop offer the eBay title still names the group rather than nothing');
 
 // (d) the whole run against a small database

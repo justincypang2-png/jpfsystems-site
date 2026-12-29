@@ -125,13 +125,30 @@ export function buildGroups(items, keyed, extras) {
   // "named a different model ... or cost over 3 times ... the shop price" — one listing, two possible reasons, and the
   // verdict couldn't say which rule fired, so a human reading it couldn't judge whether the right rule did the work).
   let ebayMisfiled = 0, ebayOddPriced = 0;
+  // Each dropped listing is named with its reason (added 29 Dec: the 06:17 "air fryer" trial dropped all 3 of its eBay
+  // offers as misfiled, and the verdict could only say how many — nobody reading it could judge whether the rule had
+  // caught real misfilings or thrown away genuine offers, which is the one question that decides if the rule is right).
+  const dropped = [];
   const all = [...groups.values()].map(g => { const named = dropMisfiled(g.offers); ebayMisfiled += g.offers.length - named.length;
     const kept = dropOddPrice(named); ebayOddPriced += named.length - kept.length;
+    if (named.length < g.offers.length) {
+      const shopNames = g.offers.filter(o => o.from !== 'ebay').map(o => o.name).filter(Boolean);
+      const allowed = new Set(shopNames.flatMap(n => [...modelWordsOf(n)]));
+      for (const o of g.offers) if (!named.includes(o)) {
+        const extra = [...modelWordsOf(o.name)].filter(w => !allowed.has(w));
+        dropped.push(`"${o.name}" says "${extra.join('", "')}" but the shop says "${shopNames[0] || ''}"`);
+      }
+    }
+    if (kept.length < named.length) {
+      const totals = g.offers.filter(o => o.from !== 'ebay' && o.total > 0).map(o => o.total);
+      const lo = Math.min(...totals), hi = Math.max(...totals);
+      for (const o of named) if (!kept.includes(o)) dropped.push(`"${o.name}" at £${o.total.toFixed(2)} against the shops' £${lo.toFixed(2)}${hi > lo ? `–£${hi.toFixed(2)}` : ''}`);
+    }
     return { ...g, offers: kept.sort((a, b) => a.total - b.total) }; });
   const shown = all.filter(g => g.offers.length > 1)
     .map(g => ({ ...g, saving: r2(g.offers[g.offers.length - 1].total - g.offers[0].total) }))
     .sort((a, b) => b.saving - a.saving);
-  return { withBarcode, groups: all.length, shown, ebayDropped: ebayMisfiled + ebayOddPriced, ebayMisfiled, ebayOddPriced };
+  return { withBarcode, groups: all.length, shown, ebayDropped: ebayMisfiled + ebayOddPriced, ebayMisfiled, ebayOddPriced, dropped };
 }
 
 // eBay listings that name a different model line are left out of the group (added 27 Dec, 12:35 R&D run). The 12:17
@@ -445,9 +462,13 @@ export default {
     // Each drop rule gets its own sentence, so the verdict says which rule fired (see the buildGroups comment, 28 Dec).
     const misfiled = (g.ebayMisfiled || 0) + (p ? p.ebayMisfiled || 0 : 0);
     const oddPriced = (g.ebayOddPriced || 0) + (p ? p.ebayOddPriced || 0 : 0);
+    // The dropped listings by name (29 Dec, see buildGroups): the verdict shows the first so a reader can judge the
+    // drop at a glance, and the summary keeps them all for the R&D runs that weigh whether the rules over-drop.
+    const droppedNames = [...(g.dropped || []), ...(p ? p.dropped || [] : [])];
     const listings = n => `${n} eBay listing${n === 1 ? '' : 's'}`;
     const droppedLine = (misfiled ? ` Left out ${listings(misfiled)} whose title names a different model than the shop does.` : '')
-      + (oddPriced ? ` Left out ${listings(oddPriced)} priced over 3 times (or under a third of) the shop price, so probably a pack or a mistake.` : '');
+      + (oddPriced ? ` Left out ${listings(oddPriced)} priced over 3 times (or under a third of) the shop price, so probably a pack or a mistake.` : '')
+      + (droppedNames.length ? ` First left out: ${cleanText(droppedNames[0], 180)}.` : '');
     const plural = (n, w) => `${n} ${w}${n === 1 ? '' : (w.endsWith('h') ? 'es' : 's')}`;
     const skippedParts = [ebaySkipped ? plural(ebaySkipped, 'eBay ask') : '', probesSkipped ? plural(probesSkipped, 'probe search') : ''].filter(Boolean);
     const slowParts = [ebaySlow ? `${plural(ebaySlow, 'barcode ask')} got no answer within ${EBAY_CALL_MS / 1000} s` : '',
@@ -466,6 +487,7 @@ export default {
         biggestSaving: g.shown.length ? g.shown[0].saving : null, ebayCalls, ebayFound, ebayOffers,
         ebaySlow, ebaySkipped, ebayFailed, ebayError: cleanText(ebayError, 160), probesSkipped, searchMs, totalMs: Date.now() - t0,
         ebayDropped: misfiled + oddPriced, ebayMisfiled: misfiled, ebayOddPriced: oddPriced,
+        ebayDroppedNames: cleanText(droppedNames.join(' | '), 500),
         probe: p ? p.q : null, probeGroups: p ? p.shown.length : 0, probeBest: p && p.shown.length ? cleanText(groupLine(p.shown[0]), 300) : '', probeSkipped: skipped.join(', '),
         nameClash: names.length > 1 ? cleanText(names.join(' / '), 240) : '' },
       verdict: main + probeLine + clashLine + droppedLine + slowLine + failedLine };
