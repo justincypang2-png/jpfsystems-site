@@ -20,7 +20,15 @@ const env = process.env;
 const HERE = dirname(fileURLToPath(import.meta.url));
 export const UA = 'NoLagBot/0.1 (+https://www.jpfsystems.co/; reads products only where the shop\'s rules allow it)';
 export const MAX_SHOPIFY_PAGES = 120, MAX_PAGES = 400, PACE = Number(env.TRACKER_PACE_MS ?? 1500), SCAN_MAX_AGE = 9 * 864e5;
-export const MAX_ENRICH = 40; // barcode look-ups per Shopify shop per run (one extra page each, read politely)
+// Barcode look-ups per Shopify shop per run (one extra /products/<handle>.js page each, read politely at PACE).
+// Raised 40 -> 120 on 29 Dec 2026 (03:50 sprint run): same-product grouping (the sprint's first item) is barcode-starved —
+// a 29 Dec read found 2,356 tracked rows with a barcode against 100,795 in-stock single-variant rows without one, and
+// directcomputers alone (a Shopify shop whose computer gear is exactly what the IT-Supplies feed's 74,420 barcodes and
+// eBay's catalogue can match) had 13,189 waiting: at 40 a day that shop takes ~330 days to cover, at 120 about 110.
+// The cost is bounded on both sides: reads add at most 80 pages x 1.5 s = 2 minutes per shop to a daily batch run, and
+// every barcode found still reaches the database only through save()'s per-day write allowance (changes first), so a
+// barcode-rich day can never spend rows the allowance doesn't have — at worst some barcodes wait for a later slice.
+export const MAX_ENRICH = 120;
 
 // ---------- reading what shops publish (pure, tested in api/engine/test/tracker.test.mjs) ----------
 // A price as a shop publishes it. Until 26 Dec 2026 every character but digits and dots was simply dropped, so "19,99" was

@@ -233,7 +233,7 @@ ok(n.changed === 1 && kept.price === 12 && kept.gtin === '5055150290073', 'a pri
   let threw = 0; const refusing = async () => { threw++; throw new Error('the shop turned NoLag away'); };
   const left = [mk(6), mk(7)];
   ok(await T.enrichGtins(left, 'https://e.test', refusing, () => true, 0) === 0 && threw === 1 && left[0].gtin === null, 'barcode pages: a refusal stops the extra reads at once, keeping the list already read');
-  const many = Array.from({ length: 60 }, (_, i) => mk(100 + i));
+  const many = Array.from({ length: T.MAX_ENRICH + 20 }, (_, i) => mk(100 + i)); // always bigger than the cap, so the cap is what's tested (29 Dec 2026: the cap rose 40 -> 120 and a fixed 60 stopped exercising it)
   const countGet = async url => ({ status: 404, text: '', u: url });
   const callsBefore = calls.length; await T.enrichGtins(many, 'https://e.test', async u => (calls.push(u), countGet(u)), () => true, 0);
   ok(calls.length - callsBefore === T.MAX_ENRICH, `barcode pages: a big shop is asked about at most ${T.MAX_ENRICH} products a run, the rest on later days`);
