@@ -15,6 +15,12 @@ ok(gtinKey('036000291452') === '00036000291452', 'a 12-digit UPC with a good che
 ok(gtinKey('5055150290074') === null, 'a wrong check digit is refused');
 ok(gtinKey('CLE5026') === null, 'a seller code saved as a barcode ("CLE5026", 26 Dec read) is refused');
 ok(gtinKey('00000000000000') === null && gtinKey('1111111111111') === null, 'all-zero and all-same-digit test values are refused');
+// 29 Dec 2026: 23,106 of the 86,933 feed barcodes were "012345678912" — GS1's sample number, check digit valid, written by
+// IT-Supplies wherever it has no real EAN, shared by a £37 DECT charger and a £113 Mitel phone among thousands. Grouping by
+// it would show different products as one, and reading its 23,106 same-barcode rows cut off every trial from 07:17 to 08:17.
+ok(gtinKey('012345678912') === null, 'the GS1 sample number a feed writes where it has no EAN (23,106 rows, 29 Dec) is refused');
+ok(gtinKey('1234567890128') === null, 'the 13-digit form of the GS1 sample sequence is refused too');
+ok(gtinKey('0000000000024') === null, 'the test shop\'s "0000000000024" (under 6 significant digits) is refused');
 ok(gtinKey('505515029') === null, 'a 9-digit number is no GTIN length');
 ok(gtinKey('') === null && gtinKey(null) === null && gtinKey(undefined) === null, 'empty is no barcode');
 ok(gtinKey(' 5055150290073 ') === '05055150290073' && gtinKey('5055150-290073') === '05055150290073', 'stray spaces and hyphens are forgiven');

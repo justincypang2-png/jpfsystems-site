@@ -141,7 +141,17 @@ export function feeOf(fee, price) {
 // joins two different products on a made-up key. One definition for every import route (27 Dec 2026: productFrom,
 // localProduct and directProduct each needed it; until then only the Awin path kept barcodes, so the whole products
 // table's 24,886 barcodes came from one shop and nothing could ever group across feeds).
-export const gtinOf = raw => { const bc = String(raw || '').replace(/[\s-]/g, ''); return /^(\d{8}|\d{12,14})$/.test(bc) ? bc : ''; };
+// Placeholder values are refused too (29 Dec 2026): a read that morning found 23,106 of the 86,933 feed barcodes were
+// "012345678912" — GS1's own sample number, which IT-Supplies writes where it has no real EAN, shared by thousands of
+// different products (a £37 DECT charger and a £113 Mitel phone among them) — and the test shop's "0000000000024".
+// A number thousands of different products share identifies none of them, so: all one digit, the GS1 sample sequence
+// (leading zeros stripped, it starts "123456789"), or fewer than 6 significant digits (no real GS1 company prefix is
+// that short) are not barcodes. A wrongly refused real code only misses a group; an accepted placeholder would show
+// different products as one, and its 23,106 rows killed every same-product-grouping trial from 07:17 on 29 Dec.
+export const gtinOf = raw => { const bc = String(raw || '').replace(/[\s-]/g, '');
+  if (!/^(\d{8}|\d{12,14})$/.test(bc)) return '';
+  const sig = bc.replace(/^0+/, '');
+  return /^(\d)\1*$/.test(bc) || sig.length < 6 || sig.startsWith('123456789') ? '' : bc; };
 
 export function directProduct(it, shop) {
   const name = String(it.name || '').replace(/\s+/g, ' ').trim().slice(0, 200);

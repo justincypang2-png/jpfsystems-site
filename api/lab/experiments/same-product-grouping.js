@@ -37,11 +37,20 @@ import { feeOf, arrival } from '../../engine/direct.mjs';
 
 // A saved barcode as a comparable key, or null. Digits only (a stray space or hyphen is forgiven), GTIN-8/12/13/14 length,
 // GS1 check digit must work, and the result is the 14-digit form so "5055150290073" and "05055150290073" are one barcode.
-// All-zero or all-same-digit strings (test values some shops publish) are refused.
+// All-zero or all-same-digit strings (test values some shops publish) are refused. So are placeholders a feed writes
+// where it has no real EAN (29 Dec 2026): 23,106 of the 86,933 feed barcodes that morning were "012345678912" — GS1's
+// own sample number, whose check digit works — shared by thousands of different products (a £37 DECT charger and a £113
+// Mitel phone among them), and the test shop's "0000000000024". A number thousands of products share identifies none of
+// them, so grouping by it would show different products as one; it also made the same-barcode feed read below fetch all
+// 23,106 rows at once, which cut off every trial from 07:17 to 08:17 that day. Leading zeros stripped, a barcode that
+// starts "123456789" (the GS1 sample) or keeps under 6 significant digits (no real GS1 prefix is that short) is refused,
+// the same rule as the importer's gtinOf (engine/direct.mjs), which stops storing them from the next full import.
 export function gtinKey(v) {
   const s = String(v || '').replace(/[\s-]/g, '');
   if (!/^\d+$/.test(s) || ![8, 12, 13, 14].includes(s.length)) return null;
   if (/^(\d)\1*$/.test(s)) return null;
+  const sig = s.replace(/^0+/, '');
+  if (sig.length < 6 || sig.startsWith('123456789')) return null;
   const d = s.padStart(14, '0').split('').map(Number);
   const sum = d.slice(0, 13).reduce((a, n, i) => a + n * (i % 2 ? 1 : 3), 0);
   return (10 - (sum % 10)) % 10 === d[13] ? d.join('') : null;
@@ -388,8 +397,11 @@ async function groupedSearch(env, q, now, ebayCap = 0, stopAt = Infinity) {
       .filter(e => e.key && want.has(e.key) && e.offer));
     // Feed rows sharing those barcodes join too (importer stores them since 26 Dec). The IN list holds each key's possible
     // raw forms, so the partial index idx_products_barcode answers this from barcode rows alone, never a 180,000-row scan.
+    // LIMIT 200 (29 Dec): gtinKey now refuses the placeholder barcodes that let one key match 23,106 rows (see its note),
+    // but no single read here may ever be able to kill the trial again — a real barcode is at a handful of shops, so 200
+    // covers every honest group with room to spare.
     const frows = (await env.DB.prepare(`SELECT shop, name, price, url, barcode, dfee, speed FROM products
-        WHERE barcode != '' AND barcode IN (SELECT value FROM json_each(?)) AND COALESCE(stock, '') != 'out'`)
+        WHERE barcode != '' AND barcode IN (SELECT value FROM json_each(?)) AND COALESCE(stock, '') != 'out' LIMIT 200`)
       .bind(JSON.stringify(keys.flatMap(rawForms))).all()).results || [];
     for (const r of frows) { const key = gtinKey(r.barcode), offer = key && want.has(key) ? feedOfferOf(r) : null;
       if (offer) extras.push({ key, offer }); }

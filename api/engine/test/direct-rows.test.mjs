@@ -30,6 +30,11 @@ ok(dp({ was: 15 }).was === 15 && dp({ was: 5 }).was === null && dp({ was: 10 }).
 // same-product group (that morning every barcode in the products table came from the single Awin shop).
 ok(D.gtinOf('5012345678900') === '5012345678900' && D.gtinOf('50123456') === '50123456' && D.gtinOf(' 501-2345 678900 ') === '5012345678900', 'EAN-13, EAN-8 and a spaced/hyphenated barcode are kept, cleaned');
 ok(D.gtinOf('CLE5026') === '' && D.gtinOf('N/A') === '' && D.gtinOf('') === '' && D.gtinOf(null) === '' && D.gtinOf('12345') === '', 'seller codes, "N/A", blanks and wrong-length digits are not barcodes');
+// 29 Dec 2026: 23,106 of the 86,933 feed barcodes were "012345678912" — GS1's sample number, which IT-Supplies writes
+// where it has no real EAN — shared by thousands of different products, and the test shop's "0000000000024". A number
+// thousands of products share identifies none of them, and those rows cut off every grouping trial that morning.
+ok(D.gtinOf('012345678912') === '' && D.gtinOf('1234567890128') === '', 'the GS1 sample sequence a feed writes where it has no EAN (23,106 rows, 29 Dec) is not stored');
+ok(D.gtinOf('0000000000024') === '' && D.gtinOf('11111111') === '', 'under 6 significant digits, or all one digit, is a placeholder, not a barcode');
 ok(D.fromRow({ title: 'Lamp', price: '10', gtin: '5012345678900' }).barcode === '5012345678900', 'fromRow reads the barcode column (barcode, gtin, ean, upc)');
 ok(dp({ barcode: '5012345678900' }).barcode === '5012345678900' && !('barcode' in dp({})) && !('barcode' in dp({ barcode: 'CLE5026' })), 'directProduct keeps a real barcode and sets nothing otherwise, so unchanged rows keep their hash');
 
