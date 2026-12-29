@@ -161,7 +161,7 @@ export function buildGroups(items, keyed, extras) {
       const shopNames = g.offers.filter(o => o.from !== 'ebay').map(o => o.name).filter(Boolean);
       const allowed = new Set(shopNames.flatMap(n => [...modelWordsOf(n)]));
       for (const o of g.offers) if (!named.includes(o)) {
-        const extra = [...modelWordsOf(o.name)].filter(w => !allowed.has(w));
+        const extra = [...[...modelWordsOf(o.name)].filter(w => !allowed.has(w)), ...extraSizes(o.name, shopNames)];
         dropped.push(`"${o.name}" says "${extra.join('", "')}" but the shop says "${shopNames[0] || ''}"`);
       }
     }
@@ -186,11 +186,20 @@ export function buildGroups(items, keyed, extras) {
 // (Ultra, Pro, Max, Series...) the shop name lacks, that eBay offer goes; the shop offers stay and a shop-vs-shop clash
 // is still only flagged for a human. A title missing a model word is not a contradiction (sellers shorten titles), so it stays.
 const modelWordsOf = n => new Set(wordsOf(nameKey(n)).filter(w => MODEL_WORD.has(w)));
+// Wrong or several sizes (added 29 Dec, 13:35 R&D run). The 13:17 trial on 29 Dec (probe "sandisk ultra") kept an eBay
+// listing titled "SanDisk Ultra USB 32GB 64GB 128GB 256GB 3.0 Flash Pen Drive Memory Stick Backup" in the group for the
+// 64 GB drive (IT-Supplies, Online Paper): one listing selling four sizes, where the price eBay hands back is for
+// whichever size the seller set as the default, so it may be the 32 GB price set against a 64 GB drive. The trial only
+// flagged it ("one of them filed it wrong") because the size rule judged names, not membership. So when the shops name
+// a size, an eBay title naming any size they don't (a different one, or several at once) leaves the group too; a title
+// naming no size stays (sellers shorten titles), as with model words.
+const extraSizes = (title, shopNames) => { const sizes = new Set(shopNames.flatMap(n => [...sizesOf(n)]));
+  return sizes.size ? [...sizesOf(title)].filter(t => !sizes.has(t)) : []; };
 export function dropMisfiled(offers) {
   const shopNames = offers.filter(o => o.from !== 'ebay').map(o => o.name).filter(Boolean);
   if (!shopNames.length) return offers;
   const allowed = new Set(shopNames.flatMap(n => [...modelWordsOf(n)]));
-  return offers.filter(o => o.from !== 'ebay' || [...modelWordsOf(o.name)].every(w => allowed.has(w)));
+  return offers.filter(o => o.from !== 'ebay' || ([...modelWordsOf(o.name)].every(w => allowed.has(w)) && !extraSizes(o.name, shopNames).length));
 }
 
 // eBay listings priced far from every shop's price for the same barcode are left out too (added 27 Dec, 22:35 R&D run).
@@ -514,7 +523,7 @@ export default {
     // drop at a glance, and the summary keeps them all for the R&D runs that weigh whether the rules over-drop.
     const droppedNames = [...(g.dropped || []), ...(p ? p.dropped || [] : [])];
     const listings = n => `${n} eBay listing${n === 1 ? '' : 's'}`;
-    const droppedLine = (misfiled ? ` Left out ${listings(misfiled)} whose title names a different model than the shop does.` : '')
+    const droppedLine = (misfiled ? ` Left out ${listings(misfiled)} whose title names a different model or size than the shop does.` : '')
       + (oddPriced ? ` Left out ${listings(oddPriced)} priced over 3 times (or under a third of) the shop price, so probably a pack or a mistake.` : '')
       + (droppedNames.length ? ` First left out: ${cleanText(droppedNames[0], 180)}.` : '');
     const reusedN = (g.shopReused || 0) + (p ? p.shopReused || 0 : 0);

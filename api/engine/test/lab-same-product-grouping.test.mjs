@@ -322,5 +322,21 @@ ok(PROBES.filter(p => p.startsWith('sandisk')).length === 2, 'two probes cover t
   ok(sisterNote(plain).note === '' && sisterNote(plain).sellers === 2 && !groupLine(plain).includes('one company'), 'unrelated shops get no note');
   ok(SISTER_SHOPS.every(c => c.company && c.shops.length > 1), 'every sister entry names its company and at least two shops');
 }
+// 29 Dec, 13:17 trial (probe "sandisk ultra"): a four-size eBay listing stayed in the 64 GB drive's group. An eBay title
+// naming a size the shops don't — a different one or several at once — now leaves the group; a title with no size stays.
+{
+  const shop = [{ shopId: 'feed:IT-Supplies (UK)', name: 'SanDisk Ultra USB flash drive 64 GB USB Type-A 3.2 Gen 1 (3.1 Gen 1) B', total: 19.97, from: 'feed' },
+    { shopId: 'onlinepaper', name: 'SanDisk Ultra USB 3.0 Pen Drive 130MB/s 64GB', total: 22.68, from: 'result' }];
+  const k = dropMisfiled([...shop,
+    { shopId: 'ebay:multi', name: 'SanDisk Ultra USB 32GB 64GB 128GB 256GB 3.0 Flash Pen Drive Memory Stick Backup', total: 12.49, from: 'ebay' },
+    { shopId: 'ebay:big', name: 'SanDisk Ultra 128GB USB 3.0 Flash Drive', total: 18, from: 'ebay' },
+    { shopId: 'ebay:same', name: 'SanDisk Ultra 64 GB USB 3.0 Flash Drive', total: 12.9, from: 'ebay' },
+    { shopId: 'ebay:nosize', name: 'Genuine SanDisk Ultra USB Flash Drive', total: 14.92, from: 'ebay' }]);
+  ok(k.map(o => o.shopId).join(',') === 'feed:IT-Supplies (UK),onlinepaper,ebay:same,ebay:nosize', 'multi-size and wrong-size eBay listings leave the group; same-size and no-size stay — ' + k.map(o => o.shopId).join(','));
+  ok(dropMisfiled([{ shopId: 's', name: 'Canon Paper Pack', total: 10, from: 'result' }, { shopId: 'ebay:a', name: 'Canon Paper Pack 500ml', total: 10, from: 'ebay' }]).length === 2, 'with no size in any shop name, an eBay size is not judged');
+  const gg = buildGroups([item('a', 'u1', 'SanDisk Ultra USB 3.0 Pen Drive 130MB/s 64GB', 22.68)], new Map([['a|u1', { gtin: '0619659136734', variants: 1 }]]),
+    [{ key: '00619659136734', offer: { ...item('ebay:m', 'u9', 'SanDisk Ultra USB 32GB 64GB 128GB 256GB 3.0 Flash Pen Drive', 12.49) }, from: 'ebay' }]);
+  ok(gg.shown.length === 0 && gg.ebayMisfiled === 1 && gg.dropped[0].includes('"32gb", "128gb", "256gb"'), 'the drop is counted as misfiled and names the extra sizes — ' + gg.dropped[0]);
+}
 ok(EXPERIMENTS['same-product-grouping'] === exp, 'the lab lists the experiment');
 console.log(`${pass} passed, ${fail} failed`); if (fail) process.exit(1);
