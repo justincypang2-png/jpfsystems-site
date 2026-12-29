@@ -77,6 +77,17 @@ ok(g.shown.length === 1 && g.shown[0].offers.length === 2 && g.shown[0].offers.s
 g = buildGroups([item('a', 'u1', 'Hot Water Bottle 2L', 9.99), item('b', 'u2', 'Hot Water Bottle 2L', 11.99)], new Map(), []);
 ok(g.withBarcode === 0 && g.shown.length === 0, 'two identical NAMES without barcodes never group (barcode only, sprint rule 26 Dec)');
 ok(buildGroups([], new Map(), []).shown.length === 0, 'no results: no groups');
+// 29 Dec: furniture123 puts one barcode on a single stool (£129.97) and its "Set of 4" (£519.88). A shop that reuses a
+// barcode across its own pages can't say which product it is, so its offers under that barcode leave the group.
+const stoolKey = new Map([['f|s1', { gtin: '5056793140220', variants: 1 }], ['f|s4', { gtin: '5056793140220', variants: 1 }]]);
+g = buildGroups([item('f', 's1', 'Curved Sage Green Velvet Bar Stool', 129.97), item('f', 's4', 'Set of 4 Curved Sage Green Velvet Bar Stools', 519.88)], stoolKey, []);
+ok(g.shown.length === 0 && g.shopReused === 2, 'a single stool and its set of 4 under one shop barcode are never shown as one product');
+g = buildGroups([item('f', 's1', 'Bar Stool', 129.97), item('f', 's4', 'Set of 4 Bar Stools', 519.88)], stoolKey,
+  [{ key: '05056793140220', offer: item('h', 'x1', 'Bar Stool', 120) }, { key: '05056793140220', offer: item('k', 'y1', 'Bar Stool', 125) }]);
+ok(g.shown.length === 1 && g.shown[0].offers.length === 2 && !g.shown[0].offers.some(o => o.shopId === 'f') && g.shopReused === 2, 'other shops with one page each still group; only the reusing shop leaves');
+g = buildGroups([item('a', 'u1', 'Spray', 13.96)], new Map([['a|u1', { gtin: '5055150290073', variants: 1 }]]),
+  [{ key: '05055150290073', offer: { ...item('ebay:s1', 'e1', 'Spray', 12), from: 'ebay' }, from: 'ebay' }, { key: '05055150290073', offer: item('ebay:s1', 'e2', 'Spray', 12.5), from: 'ebay' }]);
+ok(g.shopReused === 0 && g.shown.length === 1, 'an eBay seller with two listings is not judged by the shop rule — ' + JSON.stringify(g.shown.map(x => x.offers.length)));
 
 // (c2) the headline name comes from a shop, never an eBay seller title, and name clashes are reported (06:17 trial,
 // 27 Dec: GTIN 619659155414 headlined "Genuine SanDisk Ultra 32GB…" from its cheapest offer, an eBay listing, while

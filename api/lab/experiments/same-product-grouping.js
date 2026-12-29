@@ -130,6 +130,23 @@ export function buildGroups(items, keyed, extras) {
     if (key) { withBarcode++; put(key, i, 'result'); }
   }
   for (const e of extras) if (e && e.key) put(e.key, e.offer, e.from || 'tracked');
+  // A shop that puts one barcode on two or more of its own pages has told us nothing about which product it is (29 Dec,
+  // 10:35 R&D run). That morning's read of tracked_products found 52 barcodes that furniture123 uses on 2 to 4 pages
+  // each: "Curved Sage Green Velvet Adjustable Swivel Bar Stool" at £129.97 and "Set of 4 ..." at £519.88 share
+  // 5056793140220, and one barcode (5056793167081) sits on both a wall-mounted TV stand and a bedside table. The feeds
+  // held 32 such pairs, all IT-Supplies (UK): some are true duplicates, others plainly not ("Digitus Flat telephone
+  // installation cable" £37.46 and a Mercodan cable £58.48 share 4016032329879; ATEN KE8900SR-AX-E £669.10 and KE8900SR
+  // £898.06 share 4719264647550). Grouping them would show a single stool and a set of four as one product with a
+  // "£389.91 saving". We can't tell the true duplicates from the mistakes, so that shop's offers under that barcode are
+  // left out (counted as shopReused) — one product shown once is the point, two shown as one is the harm. eBay sellers
+  // are not judged this way: each seller is its own shopId and eBay's catalogue keys the barcode, with its own two rules below.
+  let shopReused = 0;
+  for (const g of groups.values()) {
+    const urls = new Map();
+    for (const o of g.offers) if (o.from !== 'ebay') urls.set(o.shopId, (urls.get(o.shopId) || new Set()).add(o.url));
+    const reused = new Set([...urls].filter(([, u]) => u.size > 1).map(([id]) => id));
+    if (reused.size) { const before = g.offers.length; g.offers = g.offers.filter(o => o.from === 'ebay' || !reused.has(o.shopId)); shopReused += before - g.offers.length; }
+  }
   // The two drop rules are counted apart (28 Dec: the 00:17 "yoga mat" trial said it left a listing out because it
   // "named a different model ... or cost over 3 times ... the shop price" — one listing, two possible reasons, and the
   // verdict couldn't say which rule fired, so a human reading it couldn't judge whether the right rule did the work).
@@ -157,7 +174,7 @@ export function buildGroups(items, keyed, extras) {
   const shown = all.filter(g => g.offers.length > 1)
     .map(g => ({ ...g, saving: r2(g.offers[g.offers.length - 1].total - g.offers[0].total) }))
     .sort((a, b) => b.saving - a.saving);
-  return { withBarcode, groups: all.length, shown, ebayDropped: ebayMisfiled + ebayOddPriced, ebayMisfiled, ebayOddPriced, dropped };
+  return { withBarcode, groups: all.length, shown, shopReused, ebayDropped: ebayMisfiled + ebayOddPriced, ebayMisfiled, ebayOddPriced, dropped };
 }
 
 // eBay listings that name a different model line are left out of the group (added 27 Dec, 12:35 R&D run). The 12:17
@@ -481,6 +498,8 @@ export default {
     const droppedLine = (misfiled ? ` Left out ${listings(misfiled)} whose title names a different model than the shop does.` : '')
       + (oddPriced ? ` Left out ${listings(oddPriced)} priced over 3 times (or under a third of) the shop price, so probably a pack or a mistake.` : '')
       + (droppedNames.length ? ` First left out: ${cleanText(droppedNames[0], 180)}.` : '');
+    const reusedN = (g.shopReused || 0) + (p ? p.shopReused || 0 : 0);
+    const reusedLine = reusedN ? ` Left out ${reusedN} shop offer${reusedN === 1 ? '' : 's'} because the shop puts the same barcode on several different pages, so it can't say which product it is.` : '';
     const plural = (n, w) => `${n} ${w}${n === 1 ? '' : (w.endsWith('h') ? 'es' : 's')}`;
     const skippedParts = [ebaySkipped ? plural(ebaySkipped, 'eBay ask') : '', probesSkipped ? plural(probesSkipped, 'probe search') : ''].filter(Boolean);
     const slowParts = [ebaySlow ? `${plural(ebaySlow, 'barcode ask')} got no answer within ${EBAY_CALL_MS / 1000} s` : '',
@@ -498,10 +517,10 @@ export default {
       summary: { found: m.res.items?.length || 0, withBarcode: g.withBarcode, feedSeeds: g.feedSeeds || 0, groups: g.shown.length,
         biggestSaving: g.shown.length ? g.shown[0].saving : null, ebayCalls, ebayFound, ebayOffers,
         ebaySlow, ebaySkipped, ebayFailed, ebayError: cleanText(ebayError, 160), probesSkipped, searchMs, totalMs: Date.now() - t0,
-        ebayDropped: misfiled + oddPriced, ebayMisfiled: misfiled, ebayOddPriced: oddPriced,
+        shopReused: reusedN, ebayDropped: misfiled + oddPriced, ebayMisfiled: misfiled, ebayOddPriced: oddPriced,
         ebayDroppedNames: cleanText(droppedNames.join(' | '), 500),
         probe: p ? p.q : null, probeGroups: p ? p.shown.length : 0, probeBest: p && p.shown.length ? cleanText(groupLine(p.shown[0]), 300) : '', probeSkipped: skipped.join(', '),
         nameClash: names.length > 1 ? cleanText(names.join(' / '), 240) : '' },
-      verdict: main + probeLine + clashLine + droppedLine + slowLine + failedLine };
+      verdict: main + probeLine + clashLine + droppedLine + reusedLine + slowLine + failedLine };
   },
 };
