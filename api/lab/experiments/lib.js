@@ -43,7 +43,14 @@ export const cleanText = (v, max) => String(v ?? '').replace(/[<>]/g, '').replac
 // 30 Dec sprint: "Zebra RFD40. 1 Device Slot/0 Toaster Slots. Communication Cradle with" passed for a toaster in that
 // evening's D1 sweep — a cradle is a holder a device sits in, never the thing itself, so cradle joins the list here and
 // in the live copy. Searching "cradle" or "charging cradle" has the word.
-const ACC =/\b(case|cases|cover|covers|belt|belts|hose|hoses|brush|brushes|cushion|cushions|pillow|pillows|topper|toppers|stickers|strips|activation|activations|cable|cables|lead|leads|charger|chargers|charging|controller|strap|protector|skin|stand|mount|adapter|replacement|refill|sleeve|holder|bag|grip|dock|docking|cradle|cradles|tips|decal|sticker|compatible|feet|foot|rack|racks|liner|liners|paper|tray|trays|basket|baskets|mat|mats|pad|pads|lid|lids|knob|knobs|handle|handles|seal|gasket|filter|filters|spare|spares|part|parts|accessory|accessories|insert|inserts|backpack|backpacks|rucksack|rucksacks|riser|risers|lock|locks|pouch|pouches|satchel|satchels|sodimm|dimm|motherboard|motherboards|hinge|hinges|bezel|bezels|hub|hubs|bracket|brackets|transmitter|transmitters|headphone|headphones|ridecase|ridecases|folio|folios|atomiser|atomisers|atomizer|atomizers|cord|cords|antenna|antennas|aerial|aerials|amplifier|amplifiers|privacy|service|services|iec|c13|c14|c15)\b/g;
+// 30 Dec sprint, late: the 22:5x D1 sweep's "extension lead" check listed "ProperAV Extension Lead Clamp for Mobile Desk
+// Workstation PB152" (£13.76) among real leads — a clamp grips the thing, it never is the thing — so clamp joins the list
+// here and in the live copy. Searching "clamp" or "desk clamp" has the word, so real clamps stay.
+// Same sweep: "monitor" keeps answering studio speakers — the 21:17 probe flagged "Gemini Sound SMX-3BT 100W Bluetooth
+// Studio Monitor Speakers" (£67.00, NoLag Direct, second night running) and the feeds hold "Dynaudio LYD-5 Active
+// Nearfield Monitor Speaker" (£364.97) — an audio "monitor" is a speaker, not the screen a shopper means, so speaker
+// joins the list. Searching "speaker", "speakers" or "bluetooth speaker" has the word, so real speakers stay real.
+const ACC =/\b(case|cases|cover|covers|belt|belts|hose|hoses|brush|brushes|cushion|cushions|pillow|pillows|topper|toppers|stickers|strips|activation|activations|cable|cables|lead|leads|charger|chargers|charging|controller|strap|protector|skin|stand|mount|adapter|replacement|refill|sleeve|holder|bag|grip|dock|docking|cradle|cradles|tips|decal|sticker|compatible|feet|foot|rack|racks|liner|liners|paper|tray|trays|basket|baskets|mat|mats|pad|pads|lid|lids|knob|knobs|handle|handles|seal|gasket|filter|filters|spare|spares|part|parts|accessory|accessories|insert|inserts|backpack|backpacks|rucksack|rucksacks|riser|risers|lock|locks|pouch|pouches|satchel|satchels|sodimm|dimm|motherboard|motherboards|hinge|hinges|bezel|bezels|hub|hubs|bracket|brackets|transmitter|transmitters|headphone|headphones|ridecase|ridecases|folio|folios|atomiser|atomisers|atomizer|atomizers|cord|cords|antenna|antennas|aerial|aerials|amplifier|amplifiers|clamp|clamps|speaker|speakers|privacy|service|services|iec|c13|c14|c15)\b/g;
 // "Stainless Steel Case" is how watchmakers describe the watch body, not a phone-style case: the 17 Dec sweep found the real
 // "Apple Watch Series 9 … Graphite Stainless Steel Case" (£621.32) flagged as an accessory. Material + "case" doesn't count.
 const CASE_OK = /\b(?:stainless steel|steel|aluminium|aluminum|titanium|ceramic|gold|silver|\d+ ?mm)[ -]case\b/g;
@@ -55,6 +62,10 @@ const CABLEISH = /^(leads?|cables?|cords?)$/;
 // A belt sander (or grinder, or a belt-drive machine) is a tool whose name has "belt" in it, not a clothing accessory:
 // "Makita 9911 Belt Sander" must stay a real sander (26 Dec, same sweep that added "belt" above). Same rule as the live copy.
 const BELT_OK = /\bbelt[ -](?:sander|grinder|drive|driven)s?\b/g;
+// "Clamp-On" says how a thing attaches, not what it is: the own engine's rank test keeps "Clamp-On Desk Lamp, White"
+// a real desk lamp (its clamp finding, 28 Dec). Same exception in the live copy.
+const CLAMP_OK = /\bclamp[ -]on\b/g;
+
 // A light bulb passing for something else: "Osram LED Filament 4.8w (40w) E27 Candle Bulb - Warm White" (£16.66) passed for a
 // scented candle in the 02:17 trial on 26 Dec. The bare word "bulb" was dropped that night (daffodil bulbs are the real thing
 // for "daffodil"), so only a name that also reads as a light bulb counts — led, filament, halogen, or a lamp cap code — and
@@ -123,7 +134,7 @@ const forPart = (n, words) => {
   return !key.some(w => new RegExp('\\b' + word(w) + '\\b').test(n.slice(0, f)))
     && key.some(w => new RegExp('^for\\s+(?:\\S+\\s+){0,2}' + word(w) + '\\b').test(n.slice(f)));
 };
-export const isAccessory = (name, words) => (String(name || '').toLowerCase().replace(CASE_OK, '').replace(BELT_OK, '').match(ACC) || []).some(w => !words.some(q => q === w || q + 's' === w || q === w + 's' || (CABLEISH.test(w) && CABLEISH.test(q))))
+export const isAccessory = (name, words) => (String(name || '').toLowerCase().replace(CASE_OK, '').replace(BELT_OK, '').replace(CLAMP_OK, '').match(ACC) || []).some(w => !words.some(q => q === w || q + 's' === w || q === w + 's' || (CABLEISH.test(w) && CABLEISH.test(q))))
   || (LIGHTBULB.test(String(name || '').toLowerCase()) && !words.some(q => BULBISH.test(q)))
   || (GREETCARD.test(String(name || '').toLowerCase()) && !words.some(q => CARDISH.test(q)))
   || (BATTERYFOR.test(String(name || '').toLowerCase()) && !BATT_OK.test(String(name || '').toLowerCase()) && !words.some(q => BATTISH.test(q)))
