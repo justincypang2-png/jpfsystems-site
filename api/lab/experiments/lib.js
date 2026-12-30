@@ -92,7 +92,11 @@ const thingBatt = words => { const ws = (words || []).map(w => String(w).toLower
 // LIGHTBULB, support or course only counts when the name also carries a plan marker (a term of years or days, 24x7,
 // 9x5, NBD, renewal, contract, on-site, training, certification) or says "support for", and searching for support
 // or a course keeps them real. Same rule as the live copy.
-const SERVICEPLAN = /\b(?:supports? for|(?:support|courses?)\b[^]*\b(?:contracts?|renewals?|rnwl|on-?site|24x7|9x5|nbd|training|certification|\d+ ?-? ?(?:y|yr|yrs|year|years|day|days)\b)|(?:contracts?|renewals?|rnwl|on-?site|24x7|9x5|nbd|training|certification|\d+ ?-? ?(?:y|yr|yrs|year|years|day|days))\b[^]*\b(?:support|courses?))\b/;
+// 30 Dec sprint, 21:5x sweep: "trainers" listed "Allied Telesis TRAIN THE TRAINER FOR CERTIFIED" (£1,820.72, twice)
+// and "Educate Training Keytools Train the Trainer - Remote - single session" (£1,033.46) among the sleep-trainer
+// clocks — no plan marker, and "trainer" sits before "for", so neither this rule nor forPart saw them. "Train the
+// trainer" is a course by name, so the phrase alone now counts. Same rule as the live copy.
+const SERVICEPLAN = /\b(?:train the trainer|supports? for|(?:support|courses?)\b[^]*\b(?:contracts?|renewals?|rnwl|on-?site|24x7|9x5|nbd|training|certification|\d+ ?-? ?(?:y|yr|yrs|year|years|day|days)\b)|(?:contracts?|renewals?|rnwl|on-?site|24x7|9x5|nbd|training|certification|\d+ ?-? ?(?:y|yr|yrs|year|years|day|days))\b[^]*\b(?:support|courses?))\b/;
 const SERVICEISH = /^(?:supports?|courses?)$/;
 // A searched word that the name only says with "-ing" on the end names the activity or a thing used for it, never the
 // thing itself: porter (and the live prefix match) let "painting" and "dressing" answer the searched word, so the

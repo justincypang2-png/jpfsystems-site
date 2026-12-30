@@ -310,7 +310,11 @@ const app = {
       // counts when the name also carries a plan marker (a term of years or days, 24x7, 9x5, NBD, renewal, contract,
       // on-site, training, certification) or says "support for", and searching for support or a course keeps them
       // real. Same rule as lab/experiments/lib.js.
-      const SERVICEPLAN = /\b(?:supports? for|(?:support|courses?)\b[^]*\b(?:contracts?|renewals?|rnwl|on-?site|24x7|9x5|nbd|training|certification|\d+ ?-? ?(?:y|yr|yrs|year|years|day|days)\b)|(?:contracts?|renewals?|rnwl|on-?site|24x7|9x5|nbd|training|certification|\d+ ?-? ?(?:y|yr|yrs|year|years|day|days))\b[^]*\b(?:support|courses?))\b/;
+      // "Train the trainer" is a course by name, whatever else the name says: the 30 Dec 2026 21:5x D1 sweep showed
+      // "trainers" listing "Allied Telesis TRAIN THE TRAINER FOR CERTIFIED" (£1,820.72, twice) and "Educate Training
+      // Keytools Train the Trainer - Remote - single session" (£1,033.46) among the sleep-trainer clocks — no plan
+      // marker, and "trainer" sits before "for", so neither SERVICEPLAN nor forPart saw them. Same rule as the lab copy.
+      const SERVICEPLAN = /\b(?:train the trainer|supports? for|(?:support|courses?)\b[^]*\b(?:contracts?|renewals?|rnwl|on-?site|24x7|9x5|nbd|training|certification|\d+ ?-? ?(?:y|yr|yrs|year|years|day|days)\b)|(?:contracts?|renewals?|rnwl|on-?site|24x7|9x5|nbd|training|certification|\d+ ?-? ?(?:y|yr|yrs|year|years|day|days))\b[^]*\b(?:support|courses?))\b/;
       const SERVICEISH = /^(?:supports?|courses?)$/;
       // A searched word that the name only says with "-ing" on the end names the activity or a thing used for it, never
       // the thing itself: porter stems "painting" and "dressing" down to the searched word, so the 30 Dec 2026 late D1
@@ -380,7 +384,15 @@ const app = {
       // the same written-evidence bar as SISTER_SHOPS in the lab. Searching the maker ("cisco", "cisco umbrella") keeps
       // them real, and a demoted row is moved below real things, never removed. Feed rows only, like brandOnly: the live
       // sources carry no stated brand.
-      const SOFTWARE_LINES = [{ brand: 'cisco', line: 'umbrella' }];
+      // 30 Dec 21:5x sweep: every one of the 37 feed matches for "foundation" was an enterprise software or service SKU
+      // (HPE 24, Cisco 6, Lenovo 4, Zebra, Opengear, Microsoft) and not one a makeup foundation. The service/course/support
+      // rows were already demoted, but "CISCO ONE FOUNDATION LICENSE" (£890.47), "Cisco C1 BRANCH WAN FOUNDATION"
+      // (£2,094.65), "ENH SW CISCO ONE FOUNDATION", "HPE Aruba Networking 90xx SD-Branch Gateway Foundation Base Plus"
+      // (£1,179.06), "HPE Veeam Data Platform Foundation Enterprise Perpetual" (£919.01) and "Microsoft Visual Studio
+      // Team Foundation Server - License & Software Assurance" (£107.81) passed as the real thing — their SKU names say
+      // LICENSE / SW / Perpetual / Gateway, never a physical thing, so those three makers' Foundation lines join here.
+      const SOFTWARE_LINES = [{ brand: 'cisco', line: 'umbrella' }, { brand: 'cisco', line: 'foundation' },
+        { brand: 'hpe', line: 'foundation' }, { brand: 'microsoft', line: 'foundation' }];
       const softwareLine = r => { const b = String(r.brand || '').toLowerCase();
         return SOFTWARE_LINES.some(l => b.includes(l.brand) && !words.some(q => stem1(q) === l.brand)
           && words.some(q => stem1(q) === l.line) && inName(String(r.name || '').toLowerCase(), l.line)); };
