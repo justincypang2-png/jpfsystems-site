@@ -256,7 +256,10 @@ const app = {
       // Topper Set" (£9.00) and the 05:17 "football" probe "PME Football Match Cake Topper Set - 9 Piece Set" (£7.99) —
       // so topper joins the list (here and in lab/experiments/lib.js). A mattress topper is likewise not a mattress, and
       // searching "cake topper" or "mattress topper" has the word, so those stay real.
-      const ACC = /\b(case|cases|cover|covers|belt|belts|hose|hoses|brush|brushes|cushion|cushions|pillow|pillows|pad|pads|topper|toppers|stickers|strips|activation|activations|cable|cables|lead|leads|charger|chargers|charging|controller|strap|protector|skin|stand|mount|adapter|replacement|refill|sleeve|holder|bag|grip|dock|docking|tips|decal|sticker|compatible|backpack|backpacks|rucksack|rucksacks|riser|risers|lock|locks|pouch|pouches|satchel|satchels|sodimm|dimm|motherboard|motherboards|hinge|hinges|bezel|bezels|hub|hubs|bracket|brackets|transmitter|transmitters|headphone|headphones|folio|folios|atomiser|atomisers|atomizer|atomizers|liner|liners|footrest|footrests|blanket|blankets|cord|cords|antenna|antennas|aerial|aerials|amplifier|amplifiers|spare|spares|privacy|service|services|iec|c13|c14|c15)\b/g;
+      // 30 Dec sprint: "Zebra RFD40. 1 Device Slot/0 Toaster Slots. Communication Cradle with" (£200-class, IT-Supplies)
+      // passed for a toaster in that evening's D1 sweep — a cradle is a holder a device sits in, never the thing itself,
+      // so cradle joins the list (here and in lab/experiments/lib.js). Searching "cradle" or "charging cradle" has the word.
+      const ACC = /\b(case|cases|cover|covers|belt|belts|hose|hoses|brush|brushes|cushion|cushions|pillow|pillows|pad|pads|topper|toppers|stickers|strips|activation|activations|cable|cables|lead|leads|charger|chargers|charging|controller|strap|protector|skin|stand|mount|adapter|replacement|refill|sleeve|holder|bag|grip|dock|docking|cradle|cradles|tips|decal|sticker|compatible|backpack|backpacks|rucksack|rucksacks|riser|risers|lock|locks|pouch|pouches|satchel|satchels|sodimm|dimm|motherboard|motherboards|hinge|hinges|bezel|bezels|hub|hubs|bracket|brackets|transmitter|transmitters|headphone|headphones|folio|folios|atomiser|atomisers|atomizer|atomizers|liner|liners|footrest|footrests|blanket|blankets|cord|cords|antenna|antennas|aerial|aerials|amplifier|amplifiers|spare|spares|privacy|service|services|iec|c13|c14|c15)\b/g;
       // "Stainless Steel Case" is how watchmakers describe the watch body, not a phone-style case: the 17 Dec sweep found the
       // real "Apple Watch Series 9 … Graphite Stainless Steel Case" (£621.32) demoted below straps. Material + "case" doesn't count.
       const CASE_OK = /\b(?:stainless steel|steel|aluminium|aluminum|titanium|ceramic|gold|silver|\d+ ?mm)[ -]case\b/g;
@@ -341,6 +344,18 @@ const app = {
         if (stripped === name) return false; // the brand isn't written in the name: nothing to judge
         return words.some(w => inName(name, w) && !inName(stripped, w));
       };
+      // A maker's software service line is a service, never the thing its name means in plain English: the 30 Dec 2026
+      // evening D1 sweep found 6 of the top 12 feed matches for "umbrella" were Cisco Umbrella SKUs — "Cisco UMBRELLA
+      // SUPPORT - PLATINUM", "CISCO UMBRELLA SIG SECURITY", "CISCO UMBRELLA DNS SECURITY", "UMBRELLA CLOUD SECURITY
+      // FOR SP" (brand "Cisco", IT-Supplies) — a cloud security subscription, nothing that keeps rain off. Only lines
+      // whose SKU names themselves say so go here (those four say SUPPORT/SECURITY and not one names a physical thing),
+      // the same written-evidence bar as SISTER_SHOPS in the lab. Searching the maker ("cisco", "cisco umbrella") keeps
+      // them real, and a demoted row is moved below real things, never removed. Feed rows only, like brandOnly: the live
+      // sources carry no stated brand.
+      const SOFTWARE_LINES = [{ brand: 'cisco', line: 'umbrella' }];
+      const softwareLine = r => { const b = String(r.brand || '').toLowerCase();
+        return SOFTWARE_LINES.some(l => b.includes(l.brand) && !words.some(q => stem1(q) === l.brand)
+          && words.some(q => stem1(q) === l.line) && inName(String(r.name || '').toLowerCase(), l.line)); };
       // Rows imported before 17 Dec 2026 still carry feed HTML entities ("&amp;", "&#039;"): show the real character until
       // the next feed run rewrites them (the importer decodes on the way in since that date).
       const unent = s => String(s || '').replace(/&quot;/g, '"').replace(/&#0?39;|&apos;/g, "'").replace(/&lt;/g, '<').replace(/&gt;/g, '>').replace(/&amp;/g, '&');
@@ -355,7 +370,7 @@ const app = {
       live.forEach(p => { TR[p.src].matched = (TR[p.src].matched || 0) + 1; });
       if (trace) live.forEach(p => { const t = TR[p.src], d = p.arriveDate || 'no estimate'; t.byDay = t.byDay || {}; t.byDay[d] = (t.byDay[d] || 0) + 1; }); // when matching items would arrive
       const liveCount = {};
-      rows.map(r => ({ ...r, acc: isAcc(r.name.toLowerCase()) || brandOnly(r) ? 1 : 0 }))
+      rows.map(r => ({ ...r, acc: isAcc(r.name.toLowerCase()) || brandOnly(r) || softwareLine(r) ? 1 : 0 }))
         .sort((a, b) => a.acc - b.acc || a.score - b.score || a.price - b.price)
         .forEach(r => {
           // The shop's name in small letters, as NoLag Direct and the live sources below write it. Until 14 Dec 2026 it was
