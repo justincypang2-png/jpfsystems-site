@@ -312,13 +312,41 @@ const app = {
       // real. Same rule as lab/experiments/lib.js.
       const SERVICEPLAN = /\b(?:supports? for|(?:support|courses?)\b[^]*\b(?:contracts?|renewals?|rnwl|on-?site|24x7|9x5|nbd|training|certification|\d+ ?-? ?(?:y|yr|yrs|year|years|day|days)\b)|(?:contracts?|renewals?|rnwl|on-?site|24x7|9x5|nbd|training|certification|\d+ ?-? ?(?:y|yr|yrs|year|years|day|days))\b[^]*\b(?:support|courses?))\b/;
       const SERVICEISH = /^(?:supports?|courses?)$/;
+      // A searched word that the name only says with "-ing" on the end names the activity or a thing used for it, never
+      // the thing itself: porter stems "painting" and "dressing" down to the searched word, so the 30 Dec 2026 late D1
+      // sweep showed "dress" answered ONLY by sterile wound dressings ("HypaCover Adhesive Dressing. Large 10cm" £11.89 —
+      // all 6 feed matches) and "paint" listing Sihl "Clara Painting Rolled canvas" (£57.61–£92.02, 4 of the top 7)
+      // among real paints. An ironing board and a bedding set pass the same way for "iron" and "bed". Typing the -ing
+      // word ("wound dressing", "painting") keeps them real, and a name that also says the word itself stays real.
+      // Same rule as lab/experiments/lib.js.
+      const stemES = w => w.replace(/(ss|sh|ch|x|z)es$/, '$1').replace(/([^s])s$/, '$1');
+      const ingOnly = name => words.some(w => { const s = stemES(w);
+        return s.length > 2 && !/ing$/.test(s)
+          && new RegExp('\\b' + s + 'ings?\\b').test(name)
+          && !new RegExp('\\b' + s + '(?:e?s)?\\b').test(name); });
+      // A thing whose name only mentions a searched word just after "for" (at most two words between), and never before
+      // it, is made FOR the thing, not the thing: the same 30 Dec sweep found "Bosch X440 Best for Wood and Paint"
+      // (jigsaw blades, £31.21–£31.70, 3 rows) among real paints — noted unfixed in that evening's sweep, now caught.
+      // The own engine has run this rule since 12 Dec 2026 ("Smeg KLF03 Spout Mesh Grill Filter for KLF03 Kettle",
+      // api/lab/experiments/own-engine.js partFor); a name that says the word before "for" ("Smeg Mini Kettle for
+      // travel", "Perfume Gift Set for Him" — perfume comes first) stays real. Same rule as lab/experiments/lib.js.
+      const forPart = name => {
+        const key = words.filter(w => w.length > 1 && !/^(for|the|and|with)$/.test(w));
+        const f = key.length ? name.search(/\bfor\b/) : -1;
+        if (f < 0) return false;
+        const word = w => stemES(w) + '(?:e?s)?';
+        return !key.some(w => new RegExp('\\b' + word(w) + '\\b').test(name.slice(0, f)))
+          && key.some(w => new RegExp('^for\\s+(?:\\S+\\s+){0,2}' + word(w) + '\\b').test(name.slice(f)));
+      };
       const isPart = name => (name.replace(CASE_OK, '').replace(BELT_OK, '').match(ACC) || []).some(w => !words.some(q => q === w || q + 's' === w || q === w + 's' || (CABLEISH.test(w) && CABLEISH.test(q))))
         || (LIGHTBULB.test(name) && !words.some(q => BULBISH.test(q)))
         || (GREETCARD.test(name) && !words.some(q => CARDISH.test(q)))
         || (BATTERYFOR.test(name) && !BATT_OK.test(name) && !words.some(q => BATTISH.test(q)))
         || (THINGBATT && THINGBATT.test(name) && !BATT_OK.test(name) && !words.some(q => BATTISH.test(q)))
         || (SERVICEPLAN.test(name) && !words.some(q => SERVICEISH.test(q)))
-        || FITFOR.test(name);
+        || FITFOR.test(name)
+        || ingOnly(name)
+        || forPart(name);
       // Look-alikes move down with the accessories (api/engine/variant.mjs): an electric heat pad for "hot water bottle", a
       // cold-and-flu combo for "paracetamol", a dog shampoo for "shampoo". The care check of 6 Dec found 5 of the top 8 "hot water
       // bottle" results were heat pads; JP approved the Sandbox experiment "variant-not-item" in HQ on 26 Dec 2026 after 131+

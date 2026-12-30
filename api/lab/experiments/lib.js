@@ -94,13 +94,40 @@ const thingBatt = words => { const ws = (words || []).map(w => String(w).toLower
 // or a course keeps them real. Same rule as the live copy.
 const SERVICEPLAN = /\b(?:supports? for|(?:support|courses?)\b[^]*\b(?:contracts?|renewals?|rnwl|on-?site|24x7|9x5|nbd|training|certification|\d+ ?-? ?(?:y|yr|yrs|year|years|day|days)\b)|(?:contracts?|renewals?|rnwl|on-?site|24x7|9x5|nbd|training|certification|\d+ ?-? ?(?:y|yr|yrs|year|years|day|days))\b[^]*\b(?:support|courses?))\b/;
 const SERVICEISH = /^(?:supports?|courses?)$/;
+// A searched word that the name only says with "-ing" on the end names the activity or a thing used for it, never the
+// thing itself: porter (and the live prefix match) let "painting" and "dressing" answer the searched word, so the
+// 30 Dec 2026 late D1 sweep showed "dress" answered ONLY by sterile wound dressings ("HypaCover Adhesive Dressing.
+// Large 10cm" £11.89 — all 6 feed matches) and "paint" listing Sihl "Clara Painting Rolled canvas" (£57.61–£92.02,
+// 4 of the top 7) among real paints. An ironing board and a bedding set pass the same way for "iron" and "bed".
+// Typing the -ing word ("wound dressing", "painting") keeps them real, and a name that also says the word itself
+// stays real. Same rule as the live copy.
+const stemES = w => w.replace(/(ss|sh|ch|x|z)es$/, '$1').replace(/([^s])s$/, '$1');
+const ingOnly = (n, words) => words.some(w => { const s = stemES(w);
+  return s.length > 2 && !/ing$/.test(s)
+    && new RegExp('\\b' + s + 'ings?\\b').test(n)
+    && !new RegExp('\\b' + s + '(?:e?s)?\\b').test(n); });
+// A thing whose name only mentions a searched word just after "for" (at most two words between), and never before it,
+// is made FOR the thing, not the thing: the same 30 Dec sweep found "Bosch X440 Best for Wood and Paint" (jigsaw
+// blades, £31.21–£31.70, 3 rows) among real paints. The own engine has run this rule since 12 Dec 2026 ("Smeg KLF03
+// Spout Mesh Grill Filter for KLF03 Kettle", own-engine.js partFor); a name that says the word before "for"
+// ("Smeg Mini Kettle for travel", "Perfume Gift Set for Him") stays real. Same rule as the live copy.
+const forPart = (n, words) => {
+  const key = words.filter(w => !/^(for|the|and|with)$/.test(w));
+  const f = key.length ? n.search(/\bfor\b/) : -1;
+  if (f < 0) return false;
+  const word = w => stemES(w) + '(?:e?s)?';
+  return !key.some(w => new RegExp('\\b' + word(w) + '\\b').test(n.slice(0, f)))
+    && key.some(w => new RegExp('^for\\s+(?:\\S+\\s+){0,2}' + word(w) + '\\b').test(n.slice(f)));
+};
 export const isAccessory = (name, words) => (String(name || '').toLowerCase().replace(CASE_OK, '').replace(BELT_OK, '').match(ACC) || []).some(w => !words.some(q => q === w || q + 's' === w || q === w + 's' || (CABLEISH.test(w) && CABLEISH.test(q))))
   || (LIGHTBULB.test(String(name || '').toLowerCase()) && !words.some(q => BULBISH.test(q)))
   || (GREETCARD.test(String(name || '').toLowerCase()) && !words.some(q => CARDISH.test(q)))
   || (BATTERYFOR.test(String(name || '').toLowerCase()) && !BATT_OK.test(String(name || '').toLowerCase()) && !words.some(q => BATTISH.test(q)))
   || (() => { const tb = thingBatt(words); return tb && tb.test(String(name || '').toLowerCase()) && !BATT_OK.test(String(name || '').toLowerCase()) && !words.some(q => BATTISH.test(q)); })()
   || (SERVICEPLAN.test(String(name || '').toLowerCase()) && !words.some(q => SERVICEISH.test(q)))
-  || FITFOR.test(String(name || '').toLowerCase());
+  || FITFOR.test(String(name || '').toLowerCase())
+  || ingOnly(String(name || '').toLowerCase(), words)
+  || forPart(String(name || '').toLowerCase(), words);
 // Waits at most ms for a slow call; gives back null (and calls onLate) instead of making the shopper wait.
 export const withTimeout = (p, ms, onLate) => {
   let t;
