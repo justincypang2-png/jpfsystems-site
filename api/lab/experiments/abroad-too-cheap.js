@@ -51,7 +51,11 @@ const PART_WORDS = /\b(caps?|thumb ?grips?|grips?|puller|skins?|stickers?|decals
 // Controller" (China, £6.72) and "Mini Racing Steering Wheel for PS5 Controller, Racing Simulator Auxiliary Wheel" (Hong
 // Kong, £9.59). So mini/auxiliary wheels and clip-ons count as fitting words too. Kept narrow on purpose: a broader "anything
 // before 'for' that names no brand" rule would also wave through the usual fake, "Wireless Controller for PS5".
-const FITTING_WORDS = /\b(nozzles?|attachments?|diffusers?|adapters?|adaptors?|accessory|accessories|batter(y|ies)|mini (racing |steering )*wheels?|auxiliary wheels?|clip-?ons?)\b/i;
+// The 08:17 hourly trial on 30 Dec ("ps5 controller") flagged a "3D Printed Steering Wheel for PS5 for PS5 Pro/Slim
+// Controller with Right Stick" (China, £12.11): the same clip-on toy without the word "mini". A 3D-printed piece is never
+// the official item but is not posing as it either, and a steering wheel "for" a console is a different thing from the
+// controller, so "3D printed/printing" and "steering wheel(s) for" count as fitting words too (still only before "with").
+const FITTING_WORDS = /\b(nozzles?|attachments?|diffusers?|adapters?|adaptors?|accessory|accessories|batter(y|ies)|mini (racing |steering )*wheels?|auxiliary wheels?|clip-?ons?|3d[ -]?print(ed|ing)|steering wheels? for)\b/i;
 const beforeWith = name => String(name || '').split(/\bwith\b/i)[0];
 export const isAddOn = name => FITS_START.test(String(name || '')) || PART_WORDS.test(String(name || '')) || FITTING_WORDS.test(beforeWith(name));
 

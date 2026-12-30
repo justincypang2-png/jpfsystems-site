@@ -74,6 +74,8 @@ ok(isAddOn('New LIP1708 Battery For Sony PlayStation 5 PS5 DualSense Wireless Co
 ok(!isAddOn('Sony DualSense Wireless Controller with rechargeable battery'), 'a controller sold with its battery is still judged');
 ok(isAddOn('3D Printing Mini Steering Wheel for PS5 for PS5 Pro/ Slim Racing Game Controller') && isAddOn('Mini Racing Steering Wheel for PS5 Controller, Racing Simulator Auxiliary Wheel'), 'clip-on mini wheels are add-ons (08:17 trial, 29 Dec)');
 ok(!isAddOn('Wireless Controller for PS5') && !isAddOn('Sony PlayStation 5 DualSense Wireless Controller'), 'a plain controller, fake or real, is still judged');
+ok(isAddOn('3D Printed Steering Wheel for PS5 for PS5 Pro/Slim Controller with Right Stick') && isAddOn('3D Printing Steering Wheel For PS5 Controller'), 'a 3D-printed steering wheel for the controller is an add-on (08:17 trial, 30 Dec)');
+ok(!isAddOn('Wireless Controller for PS5 with 3D printed design') && !isAddOn('Sony DualSense Controller with steering wheel for racing'), 'the controller itself, sold with a printed or wheel extra, is still judged');
 
 console.log(`\n${pass} passed, ${fail} failed`);
 if (fail) process.exit(1);
