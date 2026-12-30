@@ -379,6 +379,7 @@ export async function main() {
   })() : full ? await importAwin() : { changes: 0, removed: 0 };
   const l = await importLocal();
   const dr = await importDirect();
+  await recheckApplications().catch(e => log('NoLag Direct: could not re-check waiting applications (' + e.message + ')'));
   return { changes: a.changes + l.changes + dr.changes, removed: a.removed + l.removed + dr.removed, stoppedEarly: a.stoppedEarly, local: l, direct: dr };
 }
 
@@ -692,6 +693,30 @@ export async function importDirect() {
   await run(updates);
   if (shops.length) log(`NoLag Direct: ${changes} products added or updated, ${gone.length} removed, ${shops.length} shops`);
   return { changes, removed: gone.length, shops: shops.length, read: readOk.size };
+}
+
+// Waiting applications: re-read the product file about once a day so HQ's verdict stays current.
+// Tourist applied on 18 Dec 2026 and its check still said "the link answered 404" on 30 Dec, because the file was
+// only checked at apply time or when JP pressed Re-check, so HQ couldn't show whether the shop had fixed its link
+// since then (idea 20, approved by JP). This writes only check_json and checked (one row per waiting shop per day). It never
+// touches status or products: approving is JP's job, and an application's items never show in search.
+const RECHECK_MS = 20 * 3600e3; // the feeds workflow runs hourly in the day, so about once a day
+export async function recheckApplications(now = Date.now()) {
+  let shops;
+  try { shops = await d1("SELECT * FROM direct_shops WHERE status = 'applied'"); } catch { return { checked: 0 }; }
+  const due = shops.filter(s => !s.checked || !(now - Date.parse(s.checked) < RECHECK_MS)); // a bad date counts as due
+  const updates = [];
+  for (const s of due) {
+    let check;
+    try { check = DIRECT.checkFeed((await readDirect(s)).slice(0, 20000), s); }
+    catch (e) { check = DIRECT.checkFeed([], s, { error: String(e.message).slice(0, 160) }); }
+    const ts = new Date(now).toISOString();
+    check.at = ts;
+    updates.push(`UPDATE direct_shops SET check_json=${lit(JSON.stringify(check))}, checked=${lit(ts)} WHERE id=${lit(s.id)} AND status='applied'`);
+    log(`NoLag Direct, waiting application ${s.name}: file re-checked (${check.verdict})`);
+  }
+  if (updates.length) await run(updates);
+  return { checked: updates.length };
 }
 
 if (process.argv[1] === fileURLToPath(import.meta.url)) main().catch(e => { console.error(e); process.exit(1); });
