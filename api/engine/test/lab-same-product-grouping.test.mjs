@@ -2,7 +2,7 @@
 // only, never by name. Evidence for the rules: the 26 Dec read of tracked_products (1,776 in-stock rows with a barcode;
 // the Canon PIXMA PRO-200S at £367.99/onlinepaper and £459.95/permajet; seller codes like "CLE5026" saved as barcodes).
 import { DatabaseSync } from 'node:sqlite'; import { readFileSync } from 'node:fs';
-import exp, { gtinKey, offerOf, feedOfferOf, ebayGroupOffer, rawForms, buildGroups, PROBES, probeOrder, probeBlock, headlineOf, groupNames, sameName, ftsMatch, dropMisfiled, dropOddPrice, sisterNote, groupLine, SISTER_SHOPS, oneListingPerSeller } from '../../lab/experiments/same-product-grouping.js';
+import exp, { gtinKey, offerOf, feedOfferOf, ebayGroupOffer, rawForms, buildGroups, PROBES, probeOrder, probeBlock, headlineOf, uncutName, groupNames, sameName, ftsMatch, dropMisfiled, dropOddPrice, sisterNote, groupLine, SISTER_SHOPS, oneListingPerSeller } from '../../lab/experiments/same-product-grouping.js';
 import { EXPERIMENTS } from '../../lab/experiments/index.js';
 let pass = 0, fail = 0; const ok = (c, m) => { if (c) { pass++; console.log('ok   ' + m); } else { fail++; console.log('FAIL ' + m); } };
 
@@ -98,6 +98,22 @@ const clashGroup = { gtin: '00619659155414', saving: 21.06, offers: [
 ] };
 ok(headlineOf(clashGroup) === 'SanDisk EXTREME PRO MicroSDXC SD Card 100MB/s 32GB', 'the shop\'s own name headlines, not the cheaper eBay seller\'s title');
 ok(groupNames(clashGroup).length === 2 && groupNames(clashGroup)[0] === headlineOf(clashGroup), 'a group whose sources disagree reports both names, the shop\'s first');
+
+// (c2b) a headline cut off mid-word is finished by the group's own evidence (07:18 "phone charger" trial, 31 Dec:
+// the IT-Supplies feed's "Belkin WCA008MY1MWH-B5 mobile device charger Mobile phone. Tablet Whit" headlined the best
+// group while its eBay offers named the colour "White" in full).
+const belkinCut = 'Belkin WCA008MY1MWH-B5 mobile device charger Mobile phone. Tablet Whit';
+const belkinGroup = { gtin: 'x', offers: [
+  { shopId: 'ebay:youritdelivered', name: 'Belkin BoostCharge 25W USB-C Wall Charger White WCA008MY1MWH-B5', total: 42.55, from: 'ebay' },
+  { shopId: 'feed:IT-Supplies (UK)', name: belkinCut, total: 45.18, from: 'feed' },
+] };
+ok(headlineOf(belkinGroup) === 'Belkin WCA008MY1MWH-B5 mobile device charger Mobile phone. Tablet…', 'a cut last word another offer continues is dropped and an ellipsis says the name goes on — ' + headlineOf(belkinGroup));
+ok(groupNames(belkinGroup)[0] === headlineOf(belkinGroup), 'groupNames leads with the finished headline');
+ok(uncutName('Twin Pack of AA Batteries Long Life Alkaline for Remotes and Clocks Pack', ['AA Batteries Twin Pack Long Life Packaging Free']) === 'Twin Pack of AA Batteries Long Life Alkaline for Remotes and Clocks Pack', 'a last word some offer uses whole is a real word, left exactly as it is');
+ok(uncutName(belkinCut, []) === belkinCut, 'with no other offer there is no evidence, so nothing changes');
+ok(uncutName(belkinCut, ['Belkin charger, boxed']) === belkinCut, 'no offer continuing the word is no evidence either');
+ok(uncutName('Short Name Whit', ['White Thing']) === 'Short Name Whit', 'short names are never in the cut zone, so they are left alone');
+ok(uncutName('SanDisk Extreme Pro MicroSDXC UHS-I Memory Card for 4K Video Cameras XL', ['SanDisk Extreme Pro XLR adapter']) === 'SanDisk Extreme Pro MicroSDXC UHS-I Memory Card for 4K Video Cameras XL', 'a model word (XL) at the end is a real word, never a fragment');
 ok(groupNames({ gtin: 'x', offers: [{ shopId: 'a', name: 'Same Gun', from: 'result' }, { shopId: 'b', name: 'Same Gun', from: 'tracked' }] }).length === 1, 'identical names are no clash');
 ok(groupNames({ gtin: 'x', offers: [{ shopId: 'a', name: 'PermaAIR™ Anti-Dust Spray (400ml)', from: 'result' }, { shopId: 'b', name: 'PermaAIR™ Anti-Dust Spray', from: 'tracked' }] }).length === 1, 'a name that only adds a size to the other is no clash (09:17 trial, 27 Dec)');
 ok(groupNames({ gtin: 'x', offers: [{ shopId: 'a', name: 'SanDisk Ultra 64GB', from: 'result' }, { shopId: 'b', name: 'SanDisk', from: 'tracked' }] }).length === 2, 'a one-word name never hides a clash');

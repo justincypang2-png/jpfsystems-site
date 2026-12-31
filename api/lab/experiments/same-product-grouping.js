@@ -262,7 +262,28 @@ export const probeBlock = (t = Date.now()) => Math.floor(t / 108e5); // steps on
 // listing filed under GTIN 619659155414 — the barcode Online Paper (tracked) and the IT-Supplies feed both sell as the
 // EXTREME PRO 32GB. Every shown group starts from a tracked result or a feed seed — both shop sources — so a shop name
 // exists unless eBay alone remains after dedup, and then the fallback below still names the group rather than nothing.
-export const headlineOf = g => (g.offers.find(o => o.from !== 'ebay') || g.offers[0]).name;
+// A headline cut off mid-word is finished by the group's own evidence (31 Dec 2026, 18:50 sprint run). The 07:18 "phone
+// charger" trial that day headlined its best group "Belkin WCA008MY1MWH-B5 mobile device charger Mobile phone. Tablet
+// Whit — 3 shops": the IT-Supplies feed cuts names at ~69-71 characters (26 Dec import note), the importer's trim only
+// acts when the row's OWN description continues the fragment, and this row's didn't — yet the group's eBay titles name
+// the colour "White" in full. Same rule as the importer's, with the group's other offers as the evidence: when the
+// headline is 60+ characters and its last word is letters that another offer's name continues (a longer word starting
+// with it) while NO offer uses that word whole, the fragment is dropped and an ellipsis says the name goes on. A name
+// whose last word any offer repeats whole ("pack", "set", a real colour) is left exactly as it is, and nothing but the
+// shown name changes — grouping, clash checks and drops all still read the stored names.
+export function uncutName(name, others) {
+  const n = String(name || '').trim();
+  if (n.length < 60) return name;
+  const last = (n.match(/([A-Za-z]+)$/) || [])[1];
+  if (!last || MODEL_WORD.has(last.toLowerCase()) || PAPER_SIZE.test(last.toLowerCase())) return name;
+  const words = others.flatMap(o => String(o || '').split(/[^A-Za-z0-9]+/)).filter(Boolean).map(w => w.toLowerCase());
+  const frag = last.toLowerCase();
+  if (words.includes(frag)) return name; // some offer uses the word whole, so it is a real word, not a fragment
+  if (!words.some(w => w.length > frag.length && w.startsWith(frag))) return name; // no evidence it continues
+  return n.slice(0, n.length - last.length).trim() + '…';
+}
+export const headlineOf = g => { const base = g.offers.find(o => o.from !== 'ebay') || g.offers[0];
+  return uncutName(base.name, g.offers.filter(o => o !== base).map(o => o.name)); };
 // Every distinct name the group's offers use, headline first. More than one means the sources disagree about what this
 // barcode is (that same 06:17 group: "EXTREME PRO" at the shops, "Ultra" on eBay — one of them filed it wrong), which a
 // human must see in the trial before grouping ever ships. Reported, never auto-resolved: the barcode still rules.
