@@ -55,7 +55,7 @@ export const cleanText = (v, max) => String(v ?? '').replace(/[<>]/g, '').replac
 // and Remote Desktop licences), typed either word keeps remotes real, and German accessory compounds ("Gembird TV
 // Standfuß mit Rollen" £558.48, ONEFORALL's "TV Wandhalterung") match GERMAN_PART below as substrings, because German
 // writes compounds as one word. Same rules as the live copy.
-const ACC =/\b(case|cases|cover|covers|belt|belts|hose|hoses|brush|brushes|cushion|cushions|pillow|pillows|topper|toppers|stickers|strips|activation|activations|cable|cables|lead|leads|charger|chargers|charging|remote controls?|controller|strap|protector|skin|stand|mount|adapter|replacement|refill|sleeve|holder|bag|grip|dock|docking|cradle|cradles|tips|decal|sticker|compatible|feet|foot|rack|racks|liner|liners|paper|tray|trays|basket|baskets|mat|mats|pad|pads|lid|lids|knob|knobs|handle|handles|seal|gasket|filter|filters|spare|spares|part|parts|accessory|accessories|insert|inserts|backpack|backpacks|rucksack|rucksacks|riser|risers|lock|locks|pouch|pouches|satchel|satchels|sodimm|dimm|motherboard|motherboards|hinge|hinges|bezel|bezels|hub|hubs|bracket|brackets|transmitter|transmitters|headphone|headphones|ridecase|ridecases|folio|folios|atomiser|atomisers|atomizer|atomizers|cord|cords|antenna|antennas|aerial|aerials|amplifier|amplifiers|clamp|clamps|speaker|speakers|privacy|service|services|iec|c13|c14|c15|wire|wires|caddy|caddies|microphone|microphones)\b/g;
+const ACC =/\b(case|cases|cover|covers|belt|belts|hose|hoses|brush|brushes|cushion|cushions|pillow|pillows|topper|toppers|stickers|strips|activation|activations|cable|cables|lead|leads|charger|chargers|charging|remote controls?|controller|strap|screen protectors?|protector|skin|stand|mount|adapter|replacement|refill|sleeve|holder|bag|grip|dock|docking|cradle|cradles|tips|decal|sticker|compatible|feet|foot|rack|racks|liner|liners|paper|tray|trays|basket|baskets|mat|mats|pad|pads|lid|lids|knob|knobs|handle|handles|seal|gasket|filter|filters|spare|spares|part|parts|accessory|accessories|insert|inserts|backpack|backpacks|rucksack|rucksacks|riser|risers|lock|locks|pouch|pouches|satchel|satchels|sodimm|dimm|motherboard|motherboards|hinge|hinges|bezel|bezels|hub|hubs|bracket|brackets|transmitter|transmitters|headphone|headphones|ridecase|ridecases|folio|folios|atomiser|atomisers|atomizer|atomizers|cord|cords|antenna|antennas|aerial|aerials|amplifier|amplifiers|clamp|clamps|speaker|speakers|privacy|service|services|iec|c13|c14|c15|wire|wires|caddy|caddies|microphone|microphones)\b/g;
 // caddy, microphone joined 31 Dec 2026 (02:5x D1 sweep): "CoreParts KIT384 laptop accessory Laptop HDD/SSD caddy"
 // (£32.10) and "NATEC ASP Black Laptop microphone" (£30.97) passed as real laptops — things bought FOR a laptop.
 // "wire" joined on 31 Dec 2026: the 01:5x overnight rank sweep for "foundation" put "250g Galvanised Steel Foundation
@@ -189,6 +189,33 @@ const accWord = (name, words) => {
     return !withs.some(i => i < m.index && m.index - i <= 28);
   });
 };
+// A name that says a searched word with two different model numbers fits both, so it is the thing's accessory, never
+// the thing itself (31 Dec 2026, 03:5x D1 sweep): "dbramante1928 Greenland - iPhone 18 Pro/iPhone 17 Pro - Clear"
+// (£39.25) ranked FIRST for "iphone" — a case whose name never says "case" — with 7 of the top 8 the same shape, above
+// every real phone. A real product is one model ("Apple iPhone 15 256GB Pink (Renewed)" says iPhone once). Two-letter
+// words (tv) stay out: a real "55 TV / 65 TV" size range must not match. Same rule as the live copy.
+// Every content word must fit two models, or the shopper named the accessory itself: "iphone screen protector" keeps
+// the protector real, while "iphone" and "iphone 15" (a digit is not a content word) still demote it.
+const multiFit = (name, words) => { const s = String(name || '').toLowerCase();
+  const key = words.filter(w => w.length >= 3 && !/^\d+$/.test(w));
+  return key.length > 0 && key.every(w => {
+    const nums = [...s.matchAll(new RegExp('\\b' + stemES(w) + '(?:e?s)?\\b[^a-z0-9]+(\\d+[a-z]*)', 'g'))].map(m => m[1]);
+    return nums.length > 1 && new Set(nums).size > 1; }); };
+// Zero of a thing is not the thing (31 Dec 2026, 03:5x D1 sweep): "Zebra RFD40/RFD90 1DEV SLOT/0 TOASTER RFID reader"
+// (£142.50) ranked as a real toaster — "0 TOASTER" counts its toaster-style charging slots, i.e. it has none.
+// "Size 0" clothing and version numbers stay real: a size is the thing in a size, and the 0 in "HDMI 2.0 SWITCH" is a version digit, not an absence (acc-sweep-31dec-tv.test.mjs read it in the same sweep). Same rule as the live copy.
+const zeroOf = (name, words) => { const s = String(name || '').toLowerCase();
+  return words.some(w => w.length > 2 && new RegExp('(?<!\\bsize )(?<!\\d[.,])\\b0 ' + stemES(w) + '(?:e?s)?\\b').test(s)); };
+// Case and screen-protector makers whose product names never say what the product is (31 Dec 2026, 03:5x D1 sweep):
+// with multiFit in place the "iphone" top 4 were still "Noname SCREENOR EMPERED iPHONE 15" (£19.39, a tempered-glass
+// protector whose name arrives garbled), "Apple Otterbox Iphone 16 MagSafe" (£27.97), "DSLOWN APPLE IPHONE SE 2020
+// TEMPEREDGLASS" (£15.29) and "Krusell Broby Cover iPhone 11 Olive" (£19.03 — "Cover" was forgiven by the "iPhone"
+// after it), all above the first real phone (£147.10). Like GERMAN_PART, only brands read in the feeds join — never a
+// guess — and every feed row of these brands is a case, cover or protector. Searching the brand, or any
+// protective-gear word (shopping FOR a case keeps cases real), skips the rule. Same rule as the live copy.
+const CASEMAKER = /\b(?:otterbox|dbramante1928|krusell|burga|panzerglass|screenor|dslown|xquisite|crong|zagg)\b/;
+const PROTECTIVEISH = /^(?:cases?|covers?|protectors?|screens?|glass|folios?|skins?|temperedglass)$/;
+const caseMaker = (name, words) => CASEMAKER.test(String(name || '').toLowerCase()) && !words.some(q => CASEMAKER.test(q)) && !words.some(q => PROTECTIVEISH.test(q));
 // German accessory compounds, matched as substrings because German writes compounds as one word ("Multifunktionsstandfuß",
 // "Wandhalterung") so \bstand\b never fires. Only stems read in the feeds join — never a guess at a dictionary.
 const GERMAN_PART = /standfu(?:ss|ß)|halterung/;
@@ -201,7 +228,10 @@ export const isAccessory = (name, words) => accWord(name, words)
   || (SERVICEPLAN.test(String(name || '').toLowerCase()) && !words.some(q => SERVICEISH.test(q)))
   || FITFOR.test(String(name || '').toLowerCase())
   || ingOnly(String(name || '').toLowerCase(), words)
-  || forPart(String(name || '').toLowerCase(), words);
+  || forPart(String(name || '').toLowerCase(), words)
+  || multiFit(name, words)
+  || zeroOf(name, words)
+  || caseMaker(name, words);
 // Waits at most ms for a slow call; gives back null (and calls onLate) instead of making the shopper wait.
 export const withTimeout = (p, ms, onLate) => {
   let t;

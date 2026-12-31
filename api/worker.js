@@ -276,7 +276,7 @@ const app = {
       // (£4.99, Simon The Beekeeper — wire for fixing beeswax sheets into frames) first, under real makeup foundations
       // from £6.74. Wire named FOR a thing is not the thing; "Wire Shelving" and "Wire Whisk" stay real (the word
       // right before a searched word describes it), and searching "wire" or "foundation wire" still finds it.
-      const ACC = /\b(case|cases|cover|covers|belt|belts|hose|hoses|brush|brushes|cushion|cushions|pillow|pillows|pad|pads|topper|toppers|stickers|strips|activation|activations|cable|cables|lead|leads|charger|chargers|charging|remote controls?|controller|strap|protector|skin|stand|mount|adapter|replacement|refill|sleeve|holder|bag|grip|dock|docking|cradle|cradles|tips|decal|sticker|compatible|backpack|backpacks|rucksack|rucksacks|riser|risers|lock|locks|pouch|pouches|satchel|satchels|sodimm|dimm|motherboard|motherboards|hinge|hinges|bezel|bezels|hub|hubs|bracket|brackets|transmitter|transmitters|headphone|headphones|folio|folios|atomiser|atomisers|atomizer|atomizers|liner|liners|footrest|footrests|blanket|blankets|cord|cords|antenna|antennas|aerial|aerials|amplifier|amplifiers|clamp|clamps|speaker|speakers|spare|spares|privacy|service|services|iec|c13|c14|c15|wire|wires|accessory|accessories|handle|handles|tray|trays|caddy|caddies|microphone|microphones)\b/g;
+      const ACC = /\b(case|cases|cover|covers|belt|belts|hose|hoses|brush|brushes|cushion|cushions|pillow|pillows|pad|pads|topper|toppers|stickers|strips|activation|activations|cable|cables|lead|leads|charger|chargers|charging|remote controls?|controller|strap|screen protectors?|protector|skin|stand|mount|adapter|replacement|refill|sleeve|holder|bag|grip|dock|docking|cradle|cradles|tips|decal|sticker|compatible|backpack|backpacks|rucksack|rucksacks|riser|risers|lock|locks|pouch|pouches|satchel|satchels|sodimm|dimm|motherboard|motherboards|hinge|hinges|bezel|bezels|hub|hubs|bracket|brackets|transmitter|transmitters|headphone|headphones|folio|folios|atomiser|atomisers|atomizer|atomizers|liner|liners|footrest|footrests|blanket|blankets|cord|cords|antenna|antennas|aerial|aerials|amplifier|amplifiers|clamp|clamps|speaker|speakers|spare|spares|privacy|service|services|iec|c13|c14|c15|wire|wires|accessory|accessories|handle|handles|tray|trays|caddy|caddies|microphone|microphones)\b/g;
       // accessory, handle, tray, caddy, microphone joined 31 Dec 2026 (02:5x D1 sweep): the feed's top "laptop" matches
       // passing as real were "Getac GMHDX7 laptop accessory Laptop handle" (£26.69, FIRST), "CoreParts KIT384 laptop
       // accessory Laptop HDD/SSD caddy" (£32.10), "StarTech.com VESA Laptop Tray - Adjustable Monitor Arm Laptop Tray"
@@ -385,6 +385,34 @@ const app = {
         return !key.some(w => new RegExp('\\b' + word(w) + '\\b').test(name.slice(0, f)))
           && key.some(w => new RegExp('^for\\s+(?:\\S+\\s+){0,4}' + word(w) + '\\b').test(name.slice(f)));
       };
+      // A name that says a searched word with two different model numbers fits both, so it is the thing's accessory,
+      // never the thing itself (31 Dec 2026, 03:5x D1 sweep): "dbramante1928 Greenland - iPhone 18 Pro/iPhone 17 Pro
+      // - Clear" (£39.25) ranked FIRST for "iphone" — a case whose name never says "case" — with 7 of the top 8 the
+      // same shape, above every real phone. A real product is one model ("Apple iPhone 15 256GB Pink (Renewed)" says
+      // iPhone once). Two-letter words (tv) stay out: a real "55 TV / 65 TV" size range must not match. Same rule as
+      // lab/experiments/lib.js.
+      // Every content word must fit two models, or the shopper named the accessory itself: "iphone screen protector"
+      // keeps the PanzerGlass protector real ("screen" and "protector" are not multi-fitted), while "iphone" and
+      // "iphone 15" (a digit is not a content word) still demote it.
+      const multiFit = name => { const key = words.filter(w => w.length >= 3 && !/^\d+$/.test(w));
+        return key.length > 0 && key.every(w => {
+          const nums = [...name.matchAll(new RegExp('\\b' + stemES(w) + '(?:e?s)?\\b[^a-z0-9]+(\\d+[a-z]*)', 'g'))].map(m => m[1]);
+          return nums.length > 1 && new Set(nums).size > 1; }); };
+      // Case and screen-protector makers whose product names never say what the product is (31 Dec 2026, 03:5x D1
+      // sweep): with multiFit in place the "iphone" top 4 were still "Noname SCREENOR EMPERED iPHONE 15" (£19.39, a
+      // tempered-glass protector whose name arrives garbled), "Apple Otterbox Iphone 16 MagSafe" (£27.97), "DSLOWN
+      // APPLE IPHONE SE 2020 TEMPEREDGLASS" (£15.29) and "Krusell Broby Cover iPhone 11 Olive" (£19.03 — "Cover" was
+      // forgiven by the "iPhone" after it), all above the first real phone (£147.10). Like GERMAN_PART, only brands
+      // read in the feeds join — never a guess — and every feed row of these brands is a case, cover or protector.
+      // Searching the brand, or any protective-gear word (shopping FOR a case keeps cases real), skips the rule.
+      const CASEMAKER = /\b(?:otterbox|dbramante1928|krusell|burga|panzerglass|screenor|dslown|xquisite|crong|zagg)\b/;
+      const PROTECTIVEISH = /^(?:cases?|covers?|protectors?|screens?|glass|folios?|skins?|temperedglass)$/;
+      const caseMaker = name => CASEMAKER.test(name) && !words.some(q => CASEMAKER.test(q)) && !words.some(q => PROTECTIVEISH.test(q));
+      // Zero of a thing is not the thing (31 Dec 2026, 03:5x D1 sweep): "Zebra RFD40/RFD90 1DEV SLOT/0 TOASTER RFID
+      // reader" (£142.50) ranked as a real toaster — "0 TOASTER" counts its toaster-style charging slots, i.e. it has
+      // none. "Size 0" clothing and version numbers stay real: a size is the thing in a size, and the 0 in "HDMI 2.0 SWITCH" is a version digit, not an absence (acc-sweep-31dec-tv.test.mjs read it in the same sweep). Same rule as
+      // lab/experiments/lib.js.
+      const zeroOf = name => words.some(w => w.length > 2 && new RegExp('(?<!\\bsize )(?<!\\d[.,])\\b0 ' + stemES(w) + '(?:e?s)?\\b').test(name));
       // An accessory word only counts when it names what the product IS, so two shapes are forgiven (31 Dec 2026,
       // 00:1x D1 sweep of 12 demotion-risk queries — the first sweep to hunt OVER-demotion after a week of new rules):
       // 1) An accessory word right before a searched word describes the searched thing: "StarTech.com 2m (6.6ft) USB-C
@@ -440,7 +468,10 @@ const app = {
         || (SERVICEPLAN.test(name) && !words.some(q => SERVICEISH.test(q)))
         || FITFOR.test(name)
         || ingOnly(name)
-        || forPart(name);
+        || forPart(name)
+        || multiFit(name)
+        || zeroOf(name)
+        || caseMaker(name);
       // Look-alikes move down with the accessories (api/engine/variant.mjs): an electric heat pad for "hot water bottle", a
       // cold-and-flu combo for "paracetamol", a dog shampoo for "shampoo". The care check of 6 Dec found 5 of the top 8 "hot water
       // bottle" results were heat pads; JP approved the Sandbox experiment "variant-not-item" in HQ on 26 Dec 2026 after 131+
