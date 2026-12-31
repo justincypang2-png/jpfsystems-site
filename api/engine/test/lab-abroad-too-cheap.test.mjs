@@ -1,6 +1,6 @@
 // Tests for the Sandbox's "branded item from abroad far below the UK price" check (approved idea #18: a £11 "DualSense"
 // from China against a UK lowest of £47.32, gaps table 17 Dec).
-import exp, { brandsIn, tooCheap, describe, isAddOn, saysUnofficial, TARGETS, RATIO, targetAt } from '../../lab/experiments/abroad-too-cheap.js';
+import exp, { brandsIn, tooCheap, describe, describeAddOns, isAddOn, saysUnofficial, TARGETS, RATIO, targetAt } from '../../lab/experiments/abroad-too-cheap.js';
 import { EXPERIMENTS } from '../../lab/experiments/index.js';
 let pass = 0, fail = 0; const ok = (c, m) => { if (c) { pass++; console.log('ok   ' + m); } else { fail++; console.log('FAIL ' + m); } };
 
@@ -114,6 +114,15 @@ ok(/its own name says custom or unofficial/.test(describe(f)) && /29% of the UK'
 ok(tooCheap([{ name: 'Custom Lego minifigure', price: 3, abroad: true }]).length === 0, 'no UK result sharing the brand: still nothing flagged');
 ok(saysUnofficial('Building Blocks Compatible With Lego Technic') && !saysUnofficial('LEGO Creator Customs Car') && !saysUnofficial('Sony DualSense Controller'), 'own words: custom, MOC, compatible with; plain names are not');
 ok(tooCheap([{ name: 'Sony DualSense Controller', price: 47 }, { name: 'Replica Sony DualSense Controller', price: 40, abroad: true }]).length === 1, 'a replica is flagged even when not far cheaper');
+
+// 17:17 on 31 Dec ("advent calendar"): "1 is an add-on" with no name, so a wrong wave-through could not be checked.
+ok(r.summary.addOnNames.includes('"For PS5 Dualsense EDGE Controller Handle Joystick Cap+Back Button Puller Set" from China at £11.00')
+  && r.summary.addOnNames.split('; ').length === 3, 'the add-ons left alone are named with country and price — ' + r.summary.addOnNames);
+ok(/left alone: "For PS5/.test(r.verdict), 'the verdict names the add-ons it left alone');
+ok(describeAddOns([]) === '' && describeAddOns(null) === '' && describeAddOns([{ name: 'Nozzle for Dyson Airwrap' }]) === '"Nozzle for Dyson Airwrap"', 'no add-ons, no names; missing country and price are left out');
+ok(describeAddOns([1, 2, 3, 4].map(i => ({ name: 'For PS5 cap ' + i, price: 1 }))).split('; ').length === 3, 'at most 3 add-ons are named');
+r = await exp.run({ q: 'kettle', live: async () => ({ products: [] }), target: null });
+ok(r.ok && r.summary.addOnNames === '' && r.summary.targetAddOnNames === '', 'empty when there are no add-ons');
 
 console.log(`\n${pass} passed, ${fail} failed`);
 if (fail) process.exit(1);

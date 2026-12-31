@@ -102,8 +102,14 @@ async function check(live, q) {
   const res = await live('/search?q=' + encodeURIComponent(q));
   if (!res || !Array.isArray(res.products)) return null;
   const all = res.products.filter(p => p && p.name);
-  return { q, abroad: all.filter(p => p.abroad).length, addOns: all.filter(p => p.abroad && isAddOn(p.name)).length, flagged: tooCheap(all) };
+  const ons = all.filter(p => p.abroad && isAddOn(p.name));
+  return { q, abroad: all.filter(p => p.abroad).length, addOns: ons.length, addOnNames: describeAddOns(ons), flagged: tooCheap(all) };
 }
+
+// Name the add-ons the rule leaves alone, so a wrong wave-through can be spotted. The 17:17 "advent calendar" trial on
+// 31 Dec counted "1 is an add-on made to fit it" among 6 overseas results with no way to see which: an advent calendar
+// has no parts or adapters, so that one may be a real calendar the add-on words let through untested. Up to 3 names.
+export const describeAddOns = ps => (ps || []).slice(0, 3).map(p => `"${String(p.name).slice(0, 80)}"${p.fromName || p.from ? ` from ${p.fromName || p.from}` : ''}${Number(p.price) > 0 ? ` at ${money(p.price)}` : ''}`).join('; ');
 
 export default {
   id: 'abroad-too-cheap',
@@ -124,12 +130,12 @@ export default {
       const nq = TARGETS[(TARGETS.indexOf(tq) + 1) % TARGETS.length];
       if (nq && nq !== qq && nq !== tq) { let t2 = null; try { t2 = await check(live, nq); } catch { t2 = null; } if (t2) { empty = tq; t = t2; } }
     }
-    const ons = x => x.addOns ? ` (${x.addOns} ${x.addOns === 1 ? 'is an add-on' : 'are add-ons'} made to fit it, left alone)` : '';
+    const ons = x => x.addOns ? ` (${x.addOns} ${x.addOns === 1 ? 'is an add-on' : 'are add-ons'} made to fit it, left alone${x.addOnNames ? `: ${x.addOnNames}` : ''})` : '';
     const line = x => !x.abroad ? `no overseas results.` : !x.flagged.length ? `${x.abroad} overseas result${x.abroad === 1 ? '' : 's'}${ons(x)}, none suspiciously cheap.`
       : `${x.flagged.length} of ${x.abroad} overseas results${ons(x)} would be marked "probably not the official item": ${describe(x.flagged)}.`;
     return {
       ok: true, flagged: r.flagged,
-      summary: { found: r.flagged.length, abroad: r.abroad, addOns: r.addOns, targetAddOns: t ? t.addOns : 0, flagged: r.flagged.length, flaggedNames: describe(r.flagged),
+      summary: { found: r.flagged.length, abroad: r.abroad, addOns: r.addOns, addOnNames: r.addOnNames || '', targetAddOns: t ? t.addOns : 0, targetAddOnNames: t ? t.addOnNames || '' : '', flagged: r.flagged.length, flaggedNames: describe(r.flagged),
         target: t ? t.q : null, targetAbroad: t ? t.abroad : 0, targetFlagged: t ? t.flagged.length : 0, targetNames: t ? describe(t.flagged) : '', targetEmpty: empty },
       verdict: `"${q}": ${line(r)}${empty ? ` Live check "${empty}": no overseas results, so tried the next one.` : ''}${t ? ` Live check "${t.q}": ${line(t)}` : ''}${r.flagged.length || (t && t.flagged.length) ? ' Check these names: if any is the genuine item at a real discount, the rule is too strict.' : ''}`,
     };
