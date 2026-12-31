@@ -50,6 +50,22 @@ ok(TARGETS.includes(r.summary.target), 'without a target given, the hour picks o
 const oddPicks = new Set([13, 15, 17, 19, 21, 23, 1, 3].map(h => targetAt(new Date(Date.UTC(2026, 11, h < 12 ? 32 : 31, h, 17)))));
 ok(oddPicks.size === TARGETS.length, 'odd-hour trials alone reach all ' + TARGETS.length + ' targets — ' + [...oddPicks].join(', '));
 ok(TARGETS.includes('ps5 console'), '"ps5 console" (abroad from £50.07 vs £549 UK at 07:51 on 31 Dec) is checked');
+// 18:36 on 31 Dec: an hour-picked target with no overseas results hands over to the next target, once.
+{
+  const at = new Date('2026-12-31T19:17:00Z'), first = targetAt(at), next = TARGETS[(TARGETS.indexOf(first) + 1) % TARGETS.length];
+  const seen = [];
+  const lv = async p => { const q = decodeURIComponent(p.split('q=')[1]); seen.push(q);
+    return q === next ? { products: [{ name: 'Wireless Earbuds', price: 30, abroad: true, fromName: 'China' }] } : { products: [{ name: 'Kettle', price: 20 }] }; };
+  let x = await exp.run({ q: 'kettle', live: lv, at });
+  ok(x.ok && seen.length === 3 && x.summary.target === next && x.summary.targetEmpty === first && x.summary.targetAbroad === 1, 'an empty hour target hands over to "' + next + '" — ' + x.verdict);
+  ok(/no overseas results, so tried the next one/.test(x.verdict), 'the verdict says the first target was empty');
+  seen.length = 0;
+  x = await exp.run({ q: 'kettle', live: async p => { seen.push(p); return { products: [] }; }, at });
+  ok(x.ok && seen.length === 3 && x.summary.targetAbroad === 0, 'both empty: two checks, no more — ' + x.verdict);
+  seen.length = 0;
+  x = await exp.run({ q: 'kettle', live: async p => { seen.push(p); return { products: [] }; }, target: 'dyson airwrap' });
+  ok(x.ok && seen.length === 2 && !x.summary.targetEmpty, 'a target given by hand is never swapped');
+}
 
 // 06:17 on 28 Dec: all 6 flagged overseas results were joystick caps "For PS5 ...", parts rather than fakes.
 const CAPS = [{ name: 'Sony DualSense Wireless Controller', price: 42.30 },
