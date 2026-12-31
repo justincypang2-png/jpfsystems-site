@@ -527,6 +527,15 @@ ok(ps5 && /Never showed more than 1 result and 1 of 2 times it found nothing/.te
   const straps = ['Umbrella cover strap', 'Garden umbrella stand', 'Umbrella holder', 'Blue umbrella'].map(name => ({ name }));
   ok(String(selfCheckOf('umbrella', straps)).startsWith('3 of 4'), 'real accessories still raise the warning');
   ok(selfCheckOf('umbrella', straps.slice(0, 3)) === undefined, 'fewer than 4 results stay unjudged, as before');
+  // "Wireless charging Fast charging" describes a charger when a charger was searched, the same forgiveness rank() gives:
+  // the 07:17 "phone charger" trial on 31 Dec flagged 9 of 15 real chargers (Belkin WIA012HQBK and kin) for "charging".
+  const chargers = ['Belkin WIA012HQBK mobile device charger Smartphone Black AC Wireless charging Fast charging Indoor',
+    'Belkin WIA014HQBK mobile device charger Headphones, Smartphone Black USB Wireless charging Fast charging Indoor',
+    'HYPER HJ3004WHGL mobile device charger Headphones, Smartphone, Smartwatch Silver, White DC, USB Wireless charging Fast charging Indoor',
+    'Ugreen PD 20W FAST CHARGER BLACK UK Mobile phone AC Indoor'].map(name => ({ name }));
+  ok(selfCheckOf('phone charger', chargers) === undefined, 'real chargers saying "Wireless charging" raise no accessory warning');
+  const chargerJunk = ['Phone charger case cover', 'Phone charger stand mount', 'Phone charger holder grip', 'Anker 20W phone charger'].map(name => ({ name }));
+  ok(String(selfCheckOf('phone charger', chargerJunk)).startsWith('3 of 4'), 'real charger accessories still raise the warning when a charger was searched');
 }
 
 // Search words count only at word starts in the lab too (18 Dec: the live search was fixed for "Photos" passing as "hot").

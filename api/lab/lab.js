@@ -21,10 +21,16 @@ const ALLOWED_ORIGINS = ['https://www.jpfsystems.co', 'https://jpfsystems.co'];
 // A word the search itself brings in (variantsOf: "extension lead" also tries "surge protector") counts as asked for:
 // the 19:18 "extension lead" trials on 23 Dec said "3 of 4 results look like accessories" about three real Belkin surge
 // protectors, an untrue warning in HQ. Exported so the test can run it on its own.
+// It also judges names the way the engine's rank() does when a cable, lead or charger was searched: "Wireless charging
+// Fast charging" describes a charger, not an accessory. The 07:17 "phone charger" trial on 31 Dec said "9 of 15 results
+// look like accessories" about real Belkin, Ugreen and HYPER mobile device chargers (WIA012HQBK and kin), flagged only
+// for the word "charging" — the same untrue-warning shape as 23 Dec, fixed the same way as own-engine.js's rank().
 export function selfCheckOf(q, items) {
   if (!Array.isArray(items) || items.length < 4) return undefined;
   const words = [...new Set([...wordsOf(q), ...variantsOf(searchWords(q)).flat()])];
-  const odd = items.filter(i => isAccessory(String(i.name || '').toLowerCase(), words)).length;
+  const strip = words.some(w => /^(cable|lead|charger)s?$/.test(w));
+  const nameOf = i => { const n = String(i.name || '').toLowerCase(); return strip ? n.replace(/\bcharging\b/g, '') : n; };
+  const odd = items.filter(i => isAccessory(nameOf(i), words)).length;
   return odd * 2 >= items.length ? `${odd} of ${items.length} results look like accessories or parts for this search` : undefined;
 }
 export const TRIAL_QUERIES = ['air fryer', 'phone charger', 'ps5 controller', 'sunscreen', 'lego'];
