@@ -279,6 +279,12 @@ const app = {
       // "Clamp-On" says how a thing attaches, not what it is: the own engine's rank test keeps "Clamp-On Desk Lamp, White"
       // a real desk lamp (its clamp finding, 28 Dec). Same exception as in lab/experiments/lib.js.
       const CLAMP_OK = /\bclamp[ -]on\b/g;
+      // "Wireless charging" names a feature a product has, not a thing it charges: the 31 Dec 2026 00:1x D1 sweep found
+      // real power banks demoted for it — "eSTUFF ES641101 power bank Wireless charging Black" (£38.20), "Apple
+      // MGPG4ZM/A power bank Wireless charging White" (£113.28) — because "charging" is an accessory word. A wireless
+      // charging PAD or STAND still moves down: only the two-word feature phrase is forgiven, and pad/stand remain.
+      // Same exception as in lab/experiments/lib.js.
+      const FEATURE_OK = /\bwireless charging\b/g;
 
       // A light bulb passing for something else: "Osram LED Filament 4.8w (40w) E27 Candle Bulb - Warm White" (£16.66) passed
       // for a scented candle in the 02:17 trial on 26 Dec. The bare word "bulb" was tried that night and dropped (daffodil
@@ -352,7 +358,35 @@ const app = {
         return !key.some(w => new RegExp('\\b' + word(w) + '\\b').test(name.slice(0, f)))
           && key.some(w => new RegExp('^for\\s+(?:\\S+\\s+){0,2}' + word(w) + '\\b').test(name.slice(f)));
       };
-      const isPart = name => (name.replace(CASE_OK, '').replace(BELT_OK, '').replace(CLAMP_OK, '').match(ACC) || []).some(w => !words.some(q => q === w || q + 's' === w || q === w + 's' || (CABLEISH.test(w) && CABLEISH.test(q))))
+      // An accessory word only counts when it names what the product IS, so two shapes are forgiven (31 Dec 2026,
+      // 00:1x D1 sweep of 12 demotion-risk queries — the first sweep to hunt OVER-demotion after a week of new rules):
+      // 1) An accessory word right before a searched word describes the searched thing: "StarTech.com 2m (6.6ft) USB-C
+      //    Charging Cable 2-Pack" (£16.03) and "Manhattan Dual USB-C Charging Cable" (£20.17) ARE the cables a
+      //    "usb c cable" shopper wants, yet sat demoted under "charging"; "Samsonite Airglow … phone case Sleeve case"
+      //    (£31.90), Hama's two Sleeve cases and "Mobilis 044023 … Pouch case" (£93.01) ARE phone cases, demoted under
+      //    "sleeve"/"pouch". "Kettle Leads" stays down for "kettle" (the accessory word is AFTER the searched one),
+      //    and "Charging Cable" still goes down for "phone charger" ("cable" isn't the searched word). A STATUS word
+      //    (replacement, spare, compatible, refill) says the product's relation to another product, never what kind of
+      //    thing it is, so it is never forgiven: "… Replacement Game Card Slot" stays down for "nintendo switch game"
+      //    (the 22:5x sweep's finding, pinned in acc-sweep-30dec-2300.test.mjs).
+      // 2) An accessory word just after "with" is something the product comes with, not what it is: "Belkin Power Bank
+      //    11K with Retractable Cable" (£72.73) and 22K (£103.56) are real power banks, and "groov-e GVSP772BK Wave Duo
+      //    Portable Bluetooth Speaker with Phone Stand" (£21.98) a real speaker — all three sat demoted. The same
+      //    28-character window as BATT_OK's "with … batteries"; "Backpack with Laptop Compartment" stays down for
+      //    "laptop" because "backpack" sits before the "with". Same two shapes in lab/experiments/lib.js.
+      const accSearched = w => words.some(q => q === w || q + 's' === w || q === w + 's' || (CABLEISH.test(w) && CABLEISH.test(q)));
+      const STATUS_WORD = /^(?:replacement|spares?|compatible|refills?)$/;
+      const accWord = name => {
+        const s = name.replace(CASE_OK, '').replace(BELT_OK, '').replace(CLAMP_OK, '').replace(FEATURE_OK, '');
+        const withs = [...s.matchAll(/\bwith\b/g)].map(m => m.index);
+        return [...s.matchAll(ACC)].some(m => {
+          if (accSearched(m[0])) return false;
+          const next = (s.slice(m.index + m[0].length).match(/^[^a-z0-9]+([a-z0-9]+)/) || [])[1];
+          if (next && accSearched(next) && !STATUS_WORD.test(m[0])) return false;
+          return !withs.some(i => i < m.index && m.index - i <= 28);
+        });
+      };
+      const isPart = name => accWord(name)
         || (LIGHTBULB.test(name) && !words.some(q => BULBISH.test(q)))
         || (GREETCARD.test(name) && !words.some(q => CARDISH.test(q)))
         || (BATTERYFOR.test(name) && !BATT_OK.test(name) && !words.some(q => BATTISH.test(q)))

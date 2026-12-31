@@ -65,6 +65,11 @@ const BELT_OK = /\bbelt[ -](?:sander|grinder|drive|driven)s?\b/g;
 // "Clamp-On" says how a thing attaches, not what it is: the own engine's rank test keeps "Clamp-On Desk Lamp, White"
 // a real desk lamp (its clamp finding, 28 Dec). Same exception in the live copy.
 const CLAMP_OK = /\bclamp[ -]on\b/g;
+// "Wireless charging" names a feature a product has, not a thing it charges: the 31 Dec 2026 00:1x D1 sweep found real
+// power banks demoted for it ("eSTUFF ES641101 power bank Wireless charging Black" £38.20, "Apple MGPG4ZM/A power bank
+// Wireless charging White" £113.28). Only the two-word phrase is forgiven: a wireless charging PAD or STAND still moves
+// down, because pad/stand remain. Same exception in the live copy.
+const FEATURE_OK = /\bwireless charging\b/g;
 
 // A light bulb passing for something else: "Osram LED Filament 4.8w (40w) E27 Candle Bulb - Warm White" (£16.66) passed for a
 // scented candle in the 02:17 trial on 26 Dec. The bare word "bulb" was dropped that night (daffodil bulbs are the real thing
@@ -134,7 +139,27 @@ const forPart = (n, words) => {
   return !key.some(w => new RegExp('\\b' + word(w) + '\\b').test(n.slice(0, f)))
     && key.some(w => new RegExp('^for\\s+(?:\\S+\\s+){0,2}' + word(w) + '\\b').test(n.slice(f)));
 };
-export const isAccessory = (name, words) => (String(name || '').toLowerCase().replace(CASE_OK, '').replace(BELT_OK, '').replace(CLAMP_OK, '').match(ACC) || []).some(w => !words.some(q => q === w || q + 's' === w || q === w + 's' || (CABLEISH.test(w) && CABLEISH.test(q))))
+// An accessory word only counts when it names what the product IS (31 Dec 2026, 00:1x D1 over-demotion sweep; the
+// live copy's isPart carries the full evidence): a word right before a searched word describes the searched thing
+// ("USB-C Charging Cable" for "usb c cable", "Sleeve case" for "phone case"), and a word just after "with" is
+// something the product comes with ("Power Bank with Retractable Cable", "Speaker with Phone Stand" — the same
+// 28-character window as BATT_OK's "with … batteries"). "Kettle Leads" and "Laptop Backpack" stay down: there the
+// accessory word is the product, sitting after the searched word or before the "with". A STATUS word (replacement,
+// spare, compatible, refill) says the product's relation to another product, never what kind of thing it is, so it is
+// never forgiven: "… Replacement Game Card Slot" stays down for "nintendo switch game" (acc-sweep-30dec-2300.test.mjs).
+const STATUS_WORD = /^(?:replacement|spares?|compatible|refills?)$/;
+const accWord = (name, words) => {
+  const searched = w => words.some(q => q === w || q + 's' === w || q === w + 's' || (CABLEISH.test(w) && CABLEISH.test(q)));
+  const s = String(name || '').toLowerCase().replace(CASE_OK, '').replace(BELT_OK, '').replace(CLAMP_OK, '').replace(FEATURE_OK, '');
+  const withs = [...s.matchAll(/\bwith\b/g)].map(m => m.index);
+  return [...s.matchAll(ACC)].some(m => {
+    if (searched(m[0])) return false;
+    const next = (s.slice(m.index + m[0].length).match(/^[^a-z0-9]+([a-z0-9]+)/) || [])[1];
+    if (next && searched(next) && !STATUS_WORD.test(m[0])) return false;
+    return !withs.some(i => i < m.index && m.index - i <= 28);
+  });
+};
+export const isAccessory = (name, words) => accWord(name, words)
   || (LIGHTBULB.test(String(name || '').toLowerCase()) && !words.some(q => BULBISH.test(q)))
   || (GREETCARD.test(String(name || '').toLowerCase()) && !words.some(q => CARDISH.test(q)))
   || (BATTERYFOR.test(String(name || '').toLowerCase()) && !BATT_OK.test(String(name || '').toLowerCase()) && !words.some(q => BATTISH.test(q)))
