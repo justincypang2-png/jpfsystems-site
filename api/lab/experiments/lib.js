@@ -205,6 +205,18 @@ const multiFit = (name, words) => { const s = String(name || '').toLowerCase();
   return key.length > 0 && key.every(w => {
     const nums = [...s.matchAll(new RegExp('\\b' + stemES(w) + '(?:e?s)?\\b[^a-z0-9]+(\\d+[a-z]*)', 'g'))].map(m => m[1]);
     return nums.length > 1 && new Set(nums).size > 1; }); };
+// The searched thing named with the same model code twice, once plain and once with a model word, is a thing made for
+// both models, never the thing itself (31 Dec 2026, 07:5x D1 sweep): "Xiaomi Vacuum Cleaner G20 / G20 Max Fi" (£40.21)
+// ranked FIRST for "vacuum cleaner" — its EAN 6941812791646 is Xiaomi's "Vacuum Cleaner G20 / G20 Max Filter Kit"
+// (mi-home.lv and proshop.nl, read 31 Dec 2026); the feed cuts the name at "Fi". The WHOLE searched phrase must sit
+// right before the twin code, so "…Filter Kit" searched as "vacuum cleaner filter kit" and "Charger for iPhone
+// 15 / 15 Pro" searched as "iphone charger" stay real, as do "55 TV / 65 TV" size ranges (different codes).
+// Same rule as the live copy.
+const twinFit = (name, words) => { const s = String(name || '').toLowerCase();
+  const key = words.filter(w => !/^\d+$/.test(w));
+  if (!key.length || key.join('').length < 3) return false;
+  const phrase = key.map(w => stemES(w) + '(?:e?s)?').join('[^a-z0-9]+');
+  return new RegExp('\\b' + phrase + '\\b[^a-z0-9]+([a-z]{0,3}\\d+[a-z]*)\\s*/\\s*\\1[ -](?:pro|plus|max|mini|lite|ultra|xl|se)\\b').test(s); };
 // Zero of a thing is not the thing (31 Dec 2026, 03:5x D1 sweep): "Zebra RFD40/RFD90 1DEV SLOT/0 TOASTER RFID reader"
 // (£142.50) ranked as a real toaster — "0 TOASTER" counts its toaster-style charging slots, i.e. it has none.
 // "Size 0" clothing and version numbers stay real: a size is the thing in a size, and the 0 in "HDMI 2.0 SWITCH" is a version digit, not an absence (acc-sweep-31dec-tv.test.mjs read it in the same sweep). Same rule as the live copy.
@@ -234,6 +246,7 @@ export const isAccessory = (name, words) => accWord(name, words)
   || ingOnly(String(name || '').toLowerCase(), words)
   || forPart(String(name || '').toLowerCase(), words)
   || multiFit(name, words)
+  || twinFit(name, words)
   || zeroOf(name, words)
   || caseMaker(name, words);
 // Waits at most ms for a slow call; gives back null (and calls onLate) instead of making the shopper wait.

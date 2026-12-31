@@ -403,6 +403,20 @@ const app = {
         return key.length > 0 && key.every(w => {
           const nums = [...name.matchAll(new RegExp('\\b' + stemES(w) + '(?:e?s)?\\b[^a-z0-9]+(\\d+[a-z]*)', 'g'))].map(m => m[1]);
           return nums.length > 1 && new Set(nums).size > 1; }); };
+      // The searched thing named with the same model code twice, once plain and once with a model word, is a thing made
+      // for both models, never the thing itself (31 Dec 2026, 07:5x D1 sweep): "Xiaomi Vacuum Cleaner G20 / G20 Max Fi"
+      // (£40.21, feed category "PC Components > Other") ranked FIRST for "vacuum cleaner", above the real £65.40
+      // Rediffusion stick vacuum — the feed cuts the name at "Fi"; its EAN 6941812791646 is sold by Xiaomi's own shops
+      // as the "Vacuum Cleaner G20 / G20 Max Filter Kit" (mi-home.lv and proshop.nl product pages, read 31 Dec 2026).
+      // No shop names one vacuum "G20 / G20 Max": a real product is one model, as multiFit found for the iPhone cases.
+      // The WHOLE searched phrase must sit right before the twin code, so "…G20 / G20 Max Filter Kit" stays real for
+      // "vacuum cleaner filter kit" (the phrase doesn't end at the code) and "Charger for iPhone 15 / 15 Pro" stays a
+      // real charger for "iphone charger" ("iphone charger" never appears together); "55 TV / 65 TV" size ranges stay
+      // real too (different codes). Same rule as lab/experiments/lib.js.
+      const twinFit = name => { const key = words.filter(w => !/^\d+$/.test(w));
+        if (!key.length || key.join('').length < 3) return false;
+        const phrase = key.map(w => stemES(w) + '(?:e?s)?').join('[^a-z0-9]+');
+        return new RegExp('\\b' + phrase + '\\b[^a-z0-9]+([a-z]{0,3}\\d+[a-z]*)\\s*/\\s*\\1[ -](?:pro|plus|max|mini|lite|ultra|xl|se)\\b').test(name); };
       // Case and screen-protector makers whose product names never say what the product is (31 Dec 2026, 03:5x D1
       // sweep): with multiFit in place the "iphone" top 4 were still "Noname SCREENOR EMPERED iPHONE 15" (£19.39, a
       // tempered-glass protector whose name arrives garbled), "Apple Otterbox Iphone 16 MagSafe" (£27.97), "DSLOWN
@@ -475,6 +489,7 @@ const app = {
         || ingOnly(name)
         || forPart(name)
         || multiFit(name)
+        || twinFit(name)
         || zeroOf(name)
         || caseMaker(name);
       // Look-alikes move down with the accessories (api/engine/variant.mjs): an electric heat pad for "hot water bottle", a
