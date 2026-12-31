@@ -138,6 +138,15 @@ ok(r.summary.addOnNames.includes('"For PS5 Dualsense EDGE Controller Handle Joys
 ok(/left alone: "For PS5/.test(r.verdict), 'the verdict names the add-ons it left alone');
 ok(describeAddOns([]) === '' && describeAddOns(null) === '' && describeAddOns([{ name: 'Nozzle for Dyson Airwrap' }]) === '"Nozzle for Dyson Airwrap"', 'no add-ons, no names; missing country and price are left out');
 ok(describeAddOns([1, 2, 3, 4].map(i => ({ name: 'For PS5 cap ' + i, price: 1 }))).split('; ').length === 3, 'at most 3 add-ons are named');
+{ // 20:17 "airpods pro" on 31 Dec: the same Korean case listed twice was named twice
+  const kc = 'Lookism Official MD Goods Shirooni Earphone PVC Case [Airpods Pro] Korea Webtoon';
+  const d = describeAddOns([{ name: kc, fromName: 'South Korea', price: 12.6 }, { name: kc, fromName: 'South Korea', price: 15.11 }]);
+  ok(d === `2 listings of "${kc}" from South Korea at £12.60 to £15.11`, 'identical listings from one country are named once with their price range: ' + d);
+  ok(describeAddOns([{ name: 'Case for AirPods', from: 'CN', price: 3 }, { name: 'case for airpods', from: 'CN', price: 3 }]) === '2 listings of "Case for AirPods" from CN at £3.00 each', 'same name in other letter case, same price, says each');
+  ok(describeAddOns([{ name: 'Case for AirPods', from: 'CN', price: 3 }, { name: 'Case for AirPods', from: 'HK', price: 4 }]).split('; ').length === 2, 'same name from two countries stays two entries');
+  const four = describeAddOns([{ name: 'A for PS5', price: 1 }, { name: 'A for PS5', price: 2 }, { name: 'B for PS5', price: 1 }, { name: 'C for PS5', price: 1 }]);
+  ok(four.split('; ').length === 3 && four.includes('"C for PS5"'), 'a repeat no longer uses up one of the 3 slots');
+}
 r = await exp.run({ q: 'kettle', live: async () => ({ products: [] }), target: null });
 ok(r.ok && r.summary.addOnNames === '' && r.summary.targetAddOnNames === '', 'empty when there are no add-ons');
 

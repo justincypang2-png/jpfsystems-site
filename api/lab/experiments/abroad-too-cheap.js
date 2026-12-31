@@ -115,7 +115,25 @@ async function check(live, q) {
 // Name the add-ons the rule leaves alone, so a wrong wave-through can be spotted. The 17:17 "advent calendar" trial on
 // 31 Dec counted "1 is an add-on made to fit it" among 6 overseas results with no way to see which: an advent calendar
 // has no parts or adapters, so that one may be a real calendar the add-on words let through untested. Up to 3 names.
-export const describeAddOns = ps => (ps || []).slice(0, 3).map(p => `"${String(p.name).slice(0, 80)}"${p.fromName || p.from ? ` from ${p.fromName || p.from}` : ''}${Number(p.price) > 0 ? ` at ${money(p.price)}` : ''}`).join('; ');
+// Listings with the same name from the same country are named once with their price range: the 20:17 "airpods pro" check
+// on 31 Dec named "Lookism Official MD Goods Shirooni Earphone PVC Case [Airpods Pro] Korea Webtoon" from South Korea twice
+// (£12.60 and £15.11), so a repeat filled a slot a different add-on could have used and read like two different items.
+export const describeAddOns = ps => {
+  const groups = [];
+  (ps || []).forEach(p => {
+    if (!p || !p.name) return;
+    const name = String(p.name).slice(0, 80), from = p.fromName || p.from || '';
+    let g = groups.find(x => x.name.toLowerCase() === name.toLowerCase() && x.from === from);
+    if (!g) groups.push(g = { name, from, prices: [] });
+    if (Number(p.price) > 0) g.prices.push(Number(p.price));
+  });
+  const priced = g => {
+    if (!g.prices.length) return '';
+    const lo = Math.min(...g.prices), hi = Math.max(...g.prices), n = g.prices.length;
+    return n === 1 ? ` at ${money(lo)}` : lo === hi ? ` at ${money(lo)} each` : ` at ${money(lo)} to ${money(hi)}`;
+  };
+  return groups.slice(0, 3).map(g => `${g.prices.length > 1 ? `${g.prices.length} listings of ` : ''}"${g.name}"${g.from ? ` from ${g.from}` : ''}${priced(g)}`).join('; ');
+};
 
 export default {
   id: 'abroad-too-cheap',
