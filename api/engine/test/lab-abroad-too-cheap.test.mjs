@@ -1,6 +1,6 @@
 // Tests for the Sandbox's "branded item from abroad far below the UK price" check (approved idea #18: a £11 "DualSense"
 // from China against a UK lowest of £47.32, gaps table 17 Dec).
-import exp, { brandsIn, tooCheap, describe, isAddOn, TARGETS, RATIO } from '../../lab/experiments/abroad-too-cheap.js';
+import exp, { brandsIn, tooCheap, describe, isAddOn, saysUnofficial, TARGETS, RATIO } from '../../lab/experiments/abroad-too-cheap.js';
 import { EXPERIMENTS } from '../../lab/experiments/index.js';
 let pass = 0, fail = 0; const ok = (c, m) => { if (c) { pass++; console.log('ok   ' + m); } else { fail++; console.log('FAIL ' + m); } };
 
@@ -76,6 +76,24 @@ ok(isAddOn('3D Printing Mini Steering Wheel for PS5 for PS5 Pro/ Slim Racing Gam
 ok(!isAddOn('Wireless Controller for PS5') && !isAddOn('Sony PlayStation 5 DualSense Wireless Controller'), 'a plain controller, fake or real, is still judged');
 ok(isAddOn('3D Printed Steering Wheel for PS5 for PS5 Pro/Slim Controller with Right Stick') && isAddOn('3D Printing Steering Wheel For PS5 Controller'), 'a 3D-printed steering wheel for the controller is an add-on (08:17 trial, 30 Dec)');
 ok(!isAddOn('Wireless Controller for PS5 with 3D printed design') && !isAddOn('Sony DualSense Controller with steering wheel for racing'), 'the controller itself, sold with a printed or wheel extra, is still judged');
+// 10:17 morning trial on 31 Dec, "lego": custom and MOC builds say so themselves; a minifigure pair is just a smaller thing.
+const LEGO = [
+  { name: 'LEGO Classic Creative Bricks 11016', price: 34.43, shop: 'Feeds' },
+  { name: 'Custom Lego Star Wars Hero Toy Mini Figures Han Solo Luke Anakin Skywalker Leia', price: 3.59, abroad: true, fromName: 'China' },
+  { name: 'Moc Lego Jurassic World Dinosaur - Bundle and Save', price: 8.39, abroad: true, fromName: 'Japan' },
+  { name: 'Cute LEGO Gingerbread Man & Woman Minifigures | Genuine LEGO Figures', price: 5.70, abroad: true, fromName: 'China' },
+  { name: 'Custom LEGO Technic Supercar Display Stand Build', price: 30, abroad: true, fromName: 'China' },
+  { name: 'LEGO Creator 3in1 Space Shuttle 31134', price: 9.99, abroad: true, fromName: 'Japan' }];
+f = tooCheap(LEGO);
+const fn = f.map(x => x.name.slice(0, 12));
+ok(f.length === 3 && f.some(x => /^Custom Lego Star/.test(x.name) && x.reason === 'says so itself') && f.some(x => /^Moc Lego/.test(x.name) && x.reason === 'says so itself'), 'custom and MOC builds are flagged by their own words — ' + JSON.stringify(fn));
+ok(!f.some(x => /Gingerbread/.test(x.name)), 'a minifigure pair is not compared with a boxed set, so it is left alone');
+ok(f.some(x => /Space Shuttle/.test(x.name) && x.reason === 'price'), 'a whole set far below the UK price is still flagged by price');
+ok(!f.some(x => /Display Stand/.test(x.name)), 'a stand is still an add-on, custom or not');
+ok(/its own name says custom or unofficial/.test(describe(f)) && /29% of the UK's cheapest lego result/.test(describe(f)), 'plain description for both reasons — ' + describe(f));
+ok(tooCheap([{ name: 'Custom Lego minifigure', price: 3, abroad: true }]).length === 0, 'no UK result sharing the brand: still nothing flagged');
+ok(saysUnofficial('Building Blocks Compatible With Lego Technic') && !saysUnofficial('LEGO Creator Customs Car') && !saysUnofficial('Sony DualSense Controller'), 'own words: custom, MOC, compatible with; plain names are not');
+ok(tooCheap([{ name: 'Sony DualSense Controller', price: 47 }, { name: 'Replica Sony DualSense Controller', price: 40, abroad: true }]).length === 1, 'a replica is flagged even when not far cheaper');
 
 console.log(`\n${pass} passed, ${fail} failed`);
 if (fail) process.exit(1);

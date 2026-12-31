@@ -59,20 +59,36 @@ const FITTING_WORDS = /\b(nozzles?|attachments?|diffusers?|adapters?|adaptors?|a
 const beforeWith = name => String(name || '').split(/\bwith\b/i)[0];
 export const isAddOn = name => FITS_START.test(String(name || '')) || PART_WORDS.test(String(name || '')) || FITTING_WORDS.test(beforeWith(name));
 
-// Overseas results that name a brand and cost under RATIO of the cheapest UK result naming that same brand.
+// The 10:17 morning trial on 31 Dec ("lego", the first everyday flags that were not add-ons) flagged 3 of 6 overseas results:
+// "Custom Lego Star Wars Hero Toy Mini Figures..." (China, £3.59), "Moc Lego Jurassic World Dinosaur..." (Japan, £8.39) and
+// "Cute LEGO Gingerbread Man & Woman Minifigures | Genuine LEGO Figures" (China, £5.70), each against a £34.43 UK Lego set.
+// Two lessons. (1) "Custom" and "MOC" (a fan's own build) mean the listing itself says it is not the official item, which is
+// firmer than any price guess, so such names are flagged whenever a UK result shares the brand, even when not far cheaper,
+// and carry the reason "says so itself". (2) A pair of minifigures is simply a smaller thing than a boxed set; being cheaper
+// than the cheapest set says nothing about whether it is genuine, so minifigures and single figures are left alone unless
+// their own words say custom. Kept narrow: "compatible" mid-name ("building blocks compatible with Lego") counts as saying so.
+export const SAYS_UNOFFICIAL = /\b(custom(?:i[sz]ed)?|moc|replica|unofficial|bootleg|knock-?off|non-?original|compatible with)\b/i;
+const SMALL_PIECE = /\bmini-?fig(ure)?s?\b|\bminifigures?\b|\bsingle figures?\b/i;
+export const saysUnofficial = name => SAYS_UNOFFICIAL.test(String(name || ''));
+export const isSmallPiece = name => SMALL_PIECE.test(String(name || ''));
+
+// Overseas results that name a brand and cost under RATIO of the cheapest UK result naming that same brand, plus overseas
+// results whose own name says they are custom or unofficial (when a UK result shares the brand).
 export function tooCheap(products, ratio = RATIO) {
   const list = (products || []).filter(p => p && p.name && Number(p.price) > 0 && !p.accessory && !(p.abroad && isAddOn(p.name)));
   const uk = list.filter(p => !p.abroad), ukMin = {};
   uk.forEach(p => brandsIn(p.name).forEach(b => { if (!(b in ukMin) || p.price < ukMin[b]) ukMin[b] = Number(p.price); }));
   return list.filter(p => p.abroad).map(p => {
     const b = brandsIn(p.name).filter(x => x in ukMin).sort((x, y) => ukMin[x] - ukMin[y])[0]; // the cheapest UK result sharing a brand word: the cautious comparison
-    if (!b || Number(p.price) >= ratio * ukMin[b]) return null;
-    return { name: String(p.name).slice(0, 120), from: p.fromName || p.from || '', price: Number(p.price), brand: b, ukMin: ukMin[b], pct: Math.round(100 * p.price / ukMin[b]) };
+    if (!b) return null;
+    const own = saysUnofficial(p.name);
+    if (!own && (isSmallPiece(p.name) || Number(p.price) >= ratio * ukMin[b])) return null;
+    return { name: String(p.name).slice(0, 120), from: p.fromName || p.from || '', price: Number(p.price), brand: b, ukMin: ukMin[b], pct: Math.round(100 * p.price / ukMin[b]), reason: own ? 'says so itself' : 'price' };
   }).filter(Boolean);
 }
 
 const money = v => '£' + Number(v).toFixed(2);
-export const describe = fs => fs.slice(0, 3).map(f => `"${f.name}" from ${f.from || 'abroad'} at ${money(f.price)}, ${f.pct}% of the UK's cheapest ${f.brand} result (${money(f.ukMin)})`).join('; ');
+export const describe = fs => fs.slice(0, 3).map(f => `"${f.name}" from ${f.from || 'abroad'} at ${money(f.price)}, ${f.reason === 'says so itself' ? 'its own name says custom or unofficial' : `${f.pct}% of the UK's cheapest ${f.brand} result (${money(f.ukMin)})`}`).join('; ');
 
 async function check(live, q) {
   const res = await live('/search?q=' + encodeURIComponent(q));
