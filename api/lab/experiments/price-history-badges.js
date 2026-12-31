@@ -91,12 +91,30 @@ export function probeNames(shown) {
   return shown.slice(0, 3).map(o => `${o.name} at ${o.shop}, £${Number(o.price).toFixed(2)}: ${o.badge}${o.badgeKind === 'lowest' && o.badgeFrom ? ` (was £${Number(o.badgeFrom).toFixed(2)} at its highest)` : ''}`).join('; ');
 }
 
+// A title that is *about* the searched thing, not the thing (31 Dec, 23:35 R&D run). The 11:17 "dress" trial on 31 Dec named
+// "THE BEAUTY OF ISLAMIC DRESS" at Amsons (£4.00, was £6.00) as its furthest fall: the badge was true, but it is a book, and a
+// badge would make the wrong result stand out more. Book and print titles are typically "The/A <word> of/to ... <thing>", so a
+// name that opens that way and ends on the searched word gets no badge. Quantities stay the thing itself ("A Pack of Nappies",
+// "The Set of 3 Pans"), as do "made of"/"full of". Deliberately narrow: names like "Queen of Hearts Dress" don't open with
+// "The"/"A", so they are still judged on price alone. Pure, so the rule can be tested on its own; returns true for "about".
+const HOLDS = /^(packs?|sets?|box(es)?|bags?|pairs?|rolls?|bottles?|tubs?|tins?|jars?|cases?|cartons?|bundles?|multipacks?|kits?|selection|collection|range|choice|bunch|bouquet|sheets?|pieces?|dozen|lots?|loads?|cups?|glass|slices?|made|full|out|one|two|three|four|five|six|ten)$/;
+export function aboutNotItem(name, words) {
+  const n = String(name || '').toLowerCase().trim();
+  const key = (words || []).map(w => String(w).toLowerCase()).filter(w => w.length > 1 && !/^(for|the|and|with|of|to|a|an)$/.test(w));
+  if (!key.length) return false;
+  const m = n.match(/^(?:the|a|an)\s+((?:[\p{L}'-]+\s+){0,1}?[\p{L}'-]+)\s+(?:of|to)\s+(.+)$/u);
+  if (!m || HOLDS.test(m[1].split(/\s+/).pop())) return false;
+  const tail = m[2].replace(/[^\p{L}\p{N}]+$/u, '');
+  return key.some(k => new RegExp(`(?<![\\p{L}\\p{N}])${k.replace(/[.*+?^${}()|[\]\\]/g, '\\$&')}(?:e?s)?$`, 'u').test(tail));
+}
+
 // One search: NoLag Direct's results with the badge each would get.
 async function badgeSearch(env, q) {
+  const words = String(q || '').toLowerCase().split(/[^\p{L}\p{N}]+/u).filter(w => w.length > 1);
   const res = await own.run({ env, q });
   if (!res.ok) return { res };
   const items = (res.items || []).slice(0, 15);
-  if (!items.length) return { res, out: [], withHistory: 0, maxDays: 0, severalOptions: 0 };
+  if (!items.length) return { res, out: [], withHistory: 0, maxDays: 0, severalOptions: 0, about: [] };
   // Find the tracked product ids: by shop (indexed) and link. One read.
   const shops = [...new Set(items.map(i => i.shopId))], urls = items.map(i => i.url);
   const ids = (await env.DB.prepare(`SELECT id, shop, url, first_seen, variants FROM tracked_products WHERE shop IN (SELECT value FROM json_each(?)) AND url IN (SELECT value FROM json_each(?))`)
@@ -106,18 +124,20 @@ async function badgeSearch(env, q) {
   const rows = pids.length ? (await env.DB.prepare('SELECT pid, ts, price FROM tracked_prices WHERE pid IN (SELECT value FROM json_each(?)) ORDER BY pid, ts')
     .bind(JSON.stringify(pids)).all()).results || [] : [];
   const hist = new Map(); for (const r of rows) { if (!hist.has(r.pid)) hist.set(r.pid, []); hist.get(r.pid).push(r); }
-  let withHistory = 0, maxDays = 0, severalOptions = 0, movedNoBadge = 0;
+  let withHistory = 0, maxDays = 0, severalOptions = 0, movedNoBadge = 0; const about = [];
   const out = items.map(i => {
     const t = byKey.get(i.shopId + '|' + i.url); const h = t ? hist.get(t.id) || [] : [];
     if (h.length) withHistory++;
     const v = t ? Number(t.variants) || 1 : 1;
     if (v > 1 && new Set(h.map(x => x.price)).size > 1) severalOptions++; // moved, but maybe only because a size sold out
-    const b = t ? badgeFor(i, h, t.first_seen, Date.now(), v) : null;
-    if (v <= 1 && !b && new Set(h.map(x => x.price)).size > 1) movedNoBadge++; // changed, but went up or fell too little to say
+    const isAbout = aboutNotItem(i.name, words);
+    let b = t ? badgeFor(i, h, t.first_seen, Date.now(), v) : null;
+    if (b && isAbout) { about.push(i.name); b = null; } // true, but it would spotlight a book about the thing, not the thing
+    if (v <= 1 && !b && !isAbout && new Set(h.map(x => x.price)).size > 1) movedNoBadge++; // changed, but went up or fell too little to say
     if (t && t.first_seen) maxDays = Math.max(maxDays, Math.floor((Date.now() - Date.parse(t.first_seen)) / DAY));
     return { shop: i.shop, name: i.name, price: i.price, total: i.total, arrivesLabel: i.arrivesLabel, url: i.url, priceRows: h.length, badge: b ? b.text : null, badgeKind: b ? b.kind : null, badgeSave: b && b.save ? b.save : 0, badgeFell: b && b.fell ? b.fell : 0, badgeFrom: b && b.from ? b.from : 0 };
   });
-  return { res, out, withHistory, maxDays, severalOptions, movedNoBadge };
+  return { res, out, withHistory, maxDays, severalOptions, movedNoBadge, about };
 }
 
 // The "no badge" sentence (18 Dec, 06:35 R&D run). It used to say every un-badged result's price "hasn't moved since NoLag started
@@ -156,7 +176,10 @@ export default {
     const probeLine = !p ? '' : !p.checked ? ` Probe "${p.q}": no NoLag Direct results.${skipLine}`
       : ` Probe "${p.q}": ${p.badged} of ${p.checked} results earned a badge${p.badged ? `${p.badged > 3 ? ', the 3 biggest falls' : ''}: ${p.names}` : ''}.${skipLine}`;
     const probeSummary = { probe: p ? p.q : null, probeChecked: p ? p.checked : 0, probeBadged: p ? p.badged : 0, probeBadges: p ? p.names : '', probeSkipped: skipped.join(', ') };
-    const { res, out, withHistory, maxDays, severalOptions, movedNoBadge } = m;
+    const { res, out, withHistory, maxDays, severalOptions, movedNoBadge, about } = m;
+    const aboutLine = !about.length ? '' : about.length === 1
+      ? ` "${about[0]}" also fell in price but gets no badge: it reads as a book or print about the thing searched, not the thing itself.`
+      : ` ${about.length} more fell in price but get no badge: they read as books or prints about the thing searched, not the thing itself (first: "${about[0]}").`;
     if (!out.length) return { ok: true, items: [], summary: { checked: 0, withHistory: 0, drops: 0, lowest: 0, ...probeSummary }, verdict: `No NoLag Direct results for this search, so there was nothing to badge. ${res.verdict}${probeLine}` };
     const drops = out.filter(o => o.badgeKind === 'drop'), lowest = out.filter(o => o.badgeKind === 'lowest');
     const best = drops.slice().sort((a, b) => parseFloat(b.badge.slice(1)) - parseFloat(a.badge.slice(1)))[0];
@@ -169,10 +192,10 @@ export default {
     const lowLine = bigLow ? ` Furthest fall: ${bigLow.name} at ${bigLow.shop}, £${Number(bigLow.price).toFixed(2)}, ${bigLow.badge}${bigLow.badgeFrom ? ` (it was £${Number(bigLow.badgeFrom).toFixed(2)} at its highest)` : ''}.` : '';
     return {
       ok: true, items: out,
-      summary: { checked: out.length, withHistory, drops: drops.length, lowest: lowest.length, badged: n, watchedDays: maxDays, skippedSeveralOptions: severalOptions, movedNoBadge, ...probeSummary },
+      summary: { checked: out.length, withHistory, drops: drops.length, lowest: lowest.length, badged: n, watchedDays: maxDays, skippedSeveralOptions: severalOptions, movedNoBadge, aboutNoBadge: about.length, aboutNames: about.slice(0, 3).join('; '), ...probeSummary },
       verdict: (n
         ? `${n} of ${out.length} NoLag Direct results earned a badge from their saved prices: ${drops.length} price drop${drops.length === 1 ? '' : 's'} this week and ${lowest.length} at the lowest price seen.${best ? ` Biggest: ${best.name} at ${best.shop}, ${best.badge}.` : lowLine}`
-        : noBadgeLine(out.length, maxDays, movedNoBadge, severalOptions)) + probeLine,
+        : out.length > about.length ? noBadgeLine(out.length - about.length, maxDays, movedNoBadge, severalOptions) : `None of the ${out.length} NoLag Direct results earned a badge.`) + aboutLine + probeLine,
     };
   },
 };

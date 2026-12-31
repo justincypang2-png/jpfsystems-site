@@ -1,6 +1,6 @@
 // Tests for the Sandbox's price-history badges on NoLag Direct results.
 import { DatabaseSync } from 'node:sqlite'; import { readFileSync } from 'node:fs';
-import exp, { badgeFor, PROBES, probeOrder, probeShown, noBadgeLine, probeNames } from '../../lab/experiments/price-history-badges.js';
+import exp, { badgeFor, PROBES, probeOrder, probeShown, noBadgeLine, probeNames, aboutNotItem } from '../../lab/experiments/price-history-badges.js';
 import { EXPERIMENTS } from '../../lab/experiments/index.js';
 let pass = 0, fail = 0; const ok = (c, m) => { if (c) { pass++; console.log('ok   ' + m); } else { fail++; console.log('FAIL ' + m); } };
 const D = 864e5, now = Date.now(), at = d => new Date(now - d * D).toISOString();
@@ -109,4 +109,19 @@ ok(probeNames([{ name: 'Shawl', shop: 'Wool Co', price: 58.8, badge: 'Lowest pri
   === 'Shawl at Wool Co, £58.80: Lowest price in 19 days (was £98.00 at its highest); Brolly at X, £10.00: £2.00 less than on Mon 28 Dec', 'probe names: earlier price for "lowest", unchanged for drops');
 const pn = await exp.run({ env: { DB: D1 }, q: "kettle", probe: "perfume" });
 ok(pn.summary.probeBadged === 2 && /Probe "perfume": 2 of 2 results earned a badge: .*Oud perfume gift set at Perfume Spot, £35\.00: Lowest price in 15 days \(was £60\.00 at its highest\)/.test(pn.verdict), "a real probe run names the earlier price — " + pn.verdict);
+// 31 Dec (23:35 R&D run): the 11:17 "dress" trial named a book, "THE BEAUTY OF ISLAMIC DRESS" (£4.00, was £6.00), as its furthest fall.
+ok(aboutNotItem('THE BEAUTY OF ISLAMIC DRESS', ['dress']) && aboutNotItem('A History of Lego', ['lego']) && aboutNotItem('The Art of the Kettle', ['kettle']), 'book-style titles about the searched thing are spotted');
+ok(!aboutNotItem('A Pack of Nappies', ['nappies']) && !aboutNotItem('The Set of 3 Pans', ['pans']) && !aboutNotItem('The Range of Kettles', ['kettle']), 'quantities and ranges are still the thing itself');
+ok(!aboutNotItem('Queen of Hearts Dress', ['dress']) && !aboutNotItem('Embroidered Kettle Gold 736', ['kettle']) && !aboutNotItem('A Guide to Air Fryer Cooking', ['air', 'fryer']) && !aboutNotItem('Golf umbrella', ['umbrella']), 'names that do not open with The/A ... of, or do not end on the searched word, are left alone');
+db.prepare("INSERT INTO shop_routes (id, name, site, delivery, cutoff, fee) VALUES ('am', 'Amsons Test', 'https://am.test', 'next_day', '14:00', '£3.95')").run();
+db.prepare("INSERT INTO tracker_runs (ts, shop, method, status, found) VALUES (?, 'am', 'shopify', 'ok', 2)").run(at(0));
+for (const [id, name, was, now2] of [['am:1', 'THE BEAUTY OF ISLAMIC DRESS', 6, 4], ['am:2', 'Short Sleeve Slip Dress Blue', 30, 30]]) {
+  db.prepare('INSERT INTO tracked_products (id, shop, name, price, stock, url, first_seen, last_seen, variants) VALUES (?, ?, ?, ?, ?, ?, ?, ?, 1)').run(id, 'am', name, now2, 'in', 'https://am.test/p/' + id, at(14), at(0));
+  db.prepare('INSERT INTO tracked_prices (pid, ts, price, stock) VALUES (?, ?, ?, ?)').run(id, at(14), was, 'in');
+  if (was !== now2) db.prepare('INSERT INTO tracked_prices (pid, ts, price, stock) VALUES (?, ?, ?, ?)').run(id, at(10), now2, 'in');
+}
+const bk = await exp.run({ env: { DB: D1 }, q: 'dress', probe: '' });
+const book = bk.items.find(i => /ISLAMIC/.test(i.name));
+ok(book && book.badge === null && bk.summary.badged === 0 && bk.summary.aboutNoBadge === 1 && bk.summary.movedNoBadge === 0, 'a real run: the book about dresses gets no badge and is not counted as an ordinary price change — ' + JSON.stringify(bk.summary));
+ok(/None of the 1 NoLag Direct results earned a badge/.test(bk.verdict) && /"THE BEAUTY OF ISLAMIC DRESS" also fell in price but gets no badge: it reads as a book or print about the thing searched/.test(bk.verdict), 'the verdict names the book plainly — ' + bk.verdict);
 console.log(`${pass} passed, ${fail} failed`); if (fail) process.exit(1);
