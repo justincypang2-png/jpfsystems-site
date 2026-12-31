@@ -29,8 +29,8 @@ export const TARGETS = ['ps5 console', 'ps5 dualsense controller', 'airpods pro'
 // did), so with four targets "hour % 4" would only ever pick two of them.
 export const targetAt = at => TARGETS[Math.floor(at.getTime() / 7200000) % TARGETS.length];
 
-// A live check tests something only if at least one overseas result is not an add-on the rule leaves alone.
-export const testable = x => !!x && (x.abroad - (x.addOns || 0)) > 0;
+// A live check tests something only if at least one overseas result is not an add-on or a game the rule leaves alone.
+export const testable = x => !!x && (x.abroad - (x.addOns || 0) - (x.games || 0)) > 0;
 // Where an untestable hour target hands over: "ps5 console" first (25 abroad-cheaper gaps since 24 Dec, from £50.07 vs £549
 // UK at 07:51 on 31 Dec), else the next target in turn; never the hour's own target or the trial's own search.
 export const fallbackFor = (tq, qq = '') => [TARGETS[0], TARGETS[(TARGETS.indexOf(tq) + 1) % TARGETS.length]].find(n => n && n !== tq && n !== qq) || null;
@@ -85,6 +85,17 @@ export const SAYS_UNOFFICIAL = /\b(custom(?:i[sz]ed)?|moc|replica|unofficial|boo
 const SMALL_PIECE = /\bmini-?fig(ure)?s?\b|\bminifigures?\b|\bsingle figures?\b/i;
 export const saysUnofficial = name => SAYS_UNOFFICIAL.test(String(name || ''));
 export const isSmallPiece = name => SMALL_PIECE.test(String(name || ''));
+// The first "ps5 console" live check (22:17 on 31 Dec) flagged 6 of 6 overseas results, and the three it named were
+// Korean PS5 games, not consoles: "ANNO 1800 Console Edition [Korean English Chinese Japanese] PS5" (£40.62), "PS5 ANNO
+// 1800 Console Edition [Korean Version] English + Multi Language" (£44.39) and "PS5 Football Manager 2026 Console Korean
+// English Multi Language FM26" (£51.95), each set against a £475.90 UK console. A game is a smaller, different thing, like a
+// minifigure beside a boxed set: being far cheaper than the console says nothing about whether it is genuine, and telling a
+// shopper an official game is "probably not the official item" would be untrue. So games are left alone (unless their own
+// words say custom) and named, like add-ons, so a wrong wave-through can be checked. Kept narrow on purpose: plain "game" or
+// "games" is not enough, because "PS5 games console" is the console and a "retro game console" clone must still be judged;
+// "Digital Edition" is a real PS5 console, so only "Console Edition" (a game's PC-to-console port) counts.
+export const GAME_WORDS = /\b(console edition|multi[- ]?languages?|(korean|japanese|chinese|asian|english|hong kong|asia) (version|ver\.?)|video ?games?|game dis[ck]s?|game cartridges?)\b/i;
+export const isGame = name => GAME_WORDS.test(String(name || ''));
 
 // Overseas results that name a brand and cost under RATIO of the cheapest UK result naming that same brand, plus overseas
 // results whose own name says they are custom or unofficial (when a UK result shares the brand).
@@ -96,7 +107,7 @@ export function tooCheap(products, ratio = RATIO) {
     const b = brandsIn(p.name).filter(x => x in ukMin).sort((x, y) => ukMin[x] - ukMin[y])[0]; // the cheapest UK result sharing a brand word: the cautious comparison
     if (!b) return null;
     const own = saysUnofficial(p.name);
-    if (!own && (isSmallPiece(p.name) || Number(p.price) >= ratio * ukMin[b])) return null;
+    if (!own && (isSmallPiece(p.name) || isGame(p.name) || Number(p.price) >= ratio * ukMin[b])) return null;
     return { name: String(p.name).slice(0, 120), from: p.fromName || p.from || '', price: Number(p.price), brand: b, ukMin: ukMin[b], pct: Math.round(100 * p.price / ukMin[b]), reason: own ? 'says so itself' : 'price' };
   }).filter(Boolean);
 }
@@ -109,7 +120,8 @@ async function check(live, q) {
   if (!res || !Array.isArray(res.products)) return null;
   const all = res.products.filter(p => p && p.name);
   const ons = all.filter(p => p.abroad && isAddOn(p.name));
-  return { q, abroad: all.filter(p => p.abroad).length, addOns: ons.length, addOnNames: describeAddOns(ons), flagged: tooCheap(all) };
+  const games = all.filter(p => p.abroad && !isAddOn(p.name) && isGame(p.name) && !saysUnofficial(p.name));
+  return { q, abroad: all.filter(p => p.abroad).length, addOns: ons.length, addOnNames: describeAddOns(ons), games: games.length, gameNames: describeAddOns(games), flagged: tooCheap(all) };
 }
 
 // Name the add-ons the rule leaves alone, so a wrong wave-through can be spotted. The 17:17 "advent calendar" trial on
@@ -157,14 +169,15 @@ export default {
     // all four of its 31 Dec checks.
     if (target === undefined && t && !testable(t)) {
       const nq = fallbackFor(tq, qq);
-      if (nq) { let t2 = null; try { t2 = await check(live, nq); } catch { t2 = null; } if (t2) { empty = tq; emptyWhy = t.abroad ? 'only add-ons' : 'no overseas results'; t = t2; } }
+      if (nq) { let t2 = null; try { t2 = await check(live, nq); } catch { t2 = null; } if (t2) { empty = tq; emptyWhy = !t.abroad ? 'no overseas results' : t.games && t.addOns ? 'only add-ons and games' : t.games ? 'only games' : 'only add-ons'; t = t2; } }
     }
-    const ons = x => x.addOns ? ` (${x.addOns} ${x.addOns === 1 ? 'is an add-on' : 'are add-ons'} made to fit it, left alone${x.addOnNames ? `: ${x.addOnNames}` : ''})` : '';
+    const ons = x => (x.addOns ? ` (${x.addOns} ${x.addOns === 1 ? 'is an add-on' : 'are add-ons'} made to fit it, left alone${x.addOnNames ? `: ${x.addOnNames}` : ''})` : '')
+      + (x.games ? ` (${x.games} ${x.games === 1 ? 'is a game' : 'are games'}, a different thing, left alone${x.gameNames ? `: ${x.gameNames}` : ''})` : '');
     const line = x => !x.abroad ? `no overseas results.` : !x.flagged.length ? `${x.abroad} overseas result${x.abroad === 1 ? '' : 's'}${ons(x)}, none suspiciously cheap.`
       : `${x.flagged.length} of ${x.abroad} overseas results${ons(x)} would be marked "probably not the official item": ${describe(x.flagged)}.`;
     return {
       ok: true, flagged: r.flagged,
-      summary: { found: r.flagged.length, abroad: r.abroad, addOns: r.addOns, addOnNames: r.addOnNames || '', targetAddOns: t ? t.addOns : 0, targetAddOnNames: t ? t.addOnNames || '' : '', flagged: r.flagged.length, flaggedNames: describe(r.flagged),
+      summary: { found: r.flagged.length, abroad: r.abroad, addOns: r.addOns, addOnNames: r.addOnNames || '', targetAddOns: t ? t.addOns : 0, targetAddOnNames: t ? t.addOnNames || '' : '', games: r.games, gameNames: r.gameNames || '', targetGames: t ? t.games : 0, targetGameNames: t ? t.gameNames || '' : '', flagged: r.flagged.length, flaggedNames: describe(r.flagged),
         target: t ? t.q : null, targetAbroad: t ? t.abroad : 0, targetFlagged: t ? t.flagged.length : 0, targetNames: t ? describe(t.flagged) : '', targetEmpty: empty, targetEmptyWhy: emptyWhy },
       verdict: `"${q}": ${line(r)}${empty ? ` Live check "${empty}": ${emptyWhy}, nothing to test, so tried "${t.q}" instead.` : ''}${t ? ` Live check "${t.q}": ${line(t)}` : ''}${r.flagged.length || (t && t.flagged.length) ? ' Check these names: if any is the genuine item at a real discount, the rule is too strict.' : ''}`,
     };

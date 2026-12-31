@@ -1,6 +1,6 @@
 // Tests for the Sandbox's "branded item from abroad far below the UK price" check (approved idea #18: a £11 "DualSense"
 // from China against a UK lowest of £47.32, gaps table 17 Dec).
-import exp, { brandsIn, tooCheap, describe, describeAddOns, isAddOn, saysUnofficial, TARGETS, RATIO, targetAt, testable, fallbackFor } from '../../lab/experiments/abroad-too-cheap.js';
+import exp, { brandsIn, tooCheap, describe, describeAddOns, isAddOn, saysUnofficial, isGame, TARGETS, RATIO, targetAt, testable, fallbackFor } from '../../lab/experiments/abroad-too-cheap.js';
 import { EXPERIMENTS } from '../../lab/experiments/index.js';
 let pass = 0, fail = 0; const ok = (c, m) => { if (c) { pass++; console.log('ok   ' + m); } else { fail++; console.log('FAIL ' + m); } };
 
@@ -146,6 +146,28 @@ ok(describeAddOns([1, 2, 3, 4].map(i => ({ name: 'For PS5 cap ' + i, price: 1 })
   ok(describeAddOns([{ name: 'Case for AirPods', from: 'CN', price: 3 }, { name: 'Case for AirPods', from: 'HK', price: 4 }]).split('; ').length === 2, 'same name from two countries stays two entries');
   const four = describeAddOns([{ name: 'A for PS5', price: 1 }, { name: 'A for PS5', price: 2 }, { name: 'B for PS5', price: 1 }, { name: 'C for PS5', price: 1 }]);
   ok(four.split('; ').length === 3 && four.includes('"C for PS5"'), 'a repeat no longer uses up one of the 3 slots');
+}
+// 22:17 on 31 Dec, the first "ps5 console" live check: 6 of 6 flagged, and the three named were Korean PS5 games.
+{
+  const KG = [{ name: 'Sony PlayStation 5 Console Slim', price: 475.90 },
+    { name: 'ANNO 1800 Console Edition [Korean English Chinese Japanese] PS5', price: 40.62, abroad: true, fromName: 'South Korea' },
+    { name: 'PS5 ANNO 1800 Console Edition [Korean Version] English + Multi Language', price: 44.39, abroad: true, fromName: 'South Korea' },
+    { name: 'PS5 Football Manager 2026 Console Korean English Multi Language FM26', price: 51.95, abroad: true, fromName: 'South Korea' },
+    { name: 'Sony PS5 Console', price: 50.07, abroad: true, fromName: 'South Korea' }];
+  const g = tooCheap(KG);
+  ok(g.length === 1 && g[0].name === 'Sony PS5 Console', 'the 22:17 Korean games are left alone, a £50 "PS5 Console" is still flagged — ' + JSON.stringify(g.map(x => x.name)));
+  ok(isGame('Super Mario Odyssey Nintendo Switch Japanese Version') && isGame('PS5 video game Elden Ring') && isGame('Gran Turismo 7 PS5 game disc'), 'other game wordings are recognised');
+  ok(!isGame('Sony PlayStation 5 Digital Edition Console') && !isGame('PS5 games console 1TB') && !isGame('Retro game console 10000 games') && !isGame('Sony DualSense Controller'), 'consoles (Digital Edition, games console, clones) and controllers are not games');
+  ok(tooCheap([{ name: 'Sony PS5 Console', price: 475 }, { name: 'Custom PS5 Console Edition skin', price: 30, abroad: true }]).length === 0, 'a skin is still an add-on');
+  ok(!testable({ abroad: 3, addOns: 1, games: 2 }) && testable({ abroad: 3, addOns: 1, games: 1 }), 'games, like add-ons, do not make a check testable');
+  const x = await exp.run({ q: 'ps5 console', live: async () => ({ products: KG }), target: null });
+  ok(x.ok && x.summary.games === 3 && x.summary.flagged === 1 && /3 are games, a different thing, left alone: "ANNO 1800/.test(x.verdict), 'the verdict counts and names the games — ' + x.verdict);
+  const at = new Date('2026-12-31T20:17:00Z'), first = targetAt(at);
+  const y = await exp.run({ q: 'cat litter', at, live: async p => { const q = decodeURIComponent(p.split('q=')[1]);
+    if (q === first) return { products: [KG[0], { ...KG[1], name: 'AirPods Pro game disc' }] };
+    if (q === fallbackFor(first, 'cat litter')) return { products: KG };
+    return { products: [] }; } });
+  ok(y.summary.targetEmpty === first && y.summary.targetEmptyWhy === 'only games' && y.summary.target === 'ps5 console', 'a games-only target hands over too — ' + y.verdict);
 }
 r = await exp.run({ q: 'kettle', live: async () => ({ products: [] }), target: null });
 ok(r.ok && r.summary.addOnNames === '' && r.summary.targetAddOnNames === '', 'empty when there are no add-ons');
