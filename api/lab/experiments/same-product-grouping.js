@@ -553,8 +553,13 @@ export default {
     // A refused ask is named apart from a slow one: "found 0" after an error is not "no listings" (see the ebay.failed note above).
     const failedLine = ebayFailed ? ` eBay answered ${plural(ebayFailed, 'barcode ask')} with an error ("${cleanText(ebayError, 120)}"), so eBay offers may be missing.` : '';
     const items = g.shown.flatMap(x => x.offers.map(o => ({ ...o, gtin: x.gtin })));
+    // Groups are counted as groups, not "results" (changed 31 Dec 2026, 16:50 sprint run): the 16:17 "fan heater" trial
+    // that day said "1 of the results are the same product" while the hour's own search found 0 results — the group was
+    // built entirely from a feed seed and eBay offers, so the sentence miscounted (a group spans several offers, none of
+    // them necessarily a search result) and broke its grammar at one group. The probe line already says "N groups of the
+    // same product at several shops"; the main line now counts the same way.
     const main = g.shown.length
-      ? `${g.shown.length} of the results are the same product at several shops; a shopper comparing them saves up to £${g.shown[0].saving.toFixed(2)}. Best: ${groupLine(g.shown[0])}.`
+      ? `${g.shown.length} group${g.shown.length === 1 ? '' : 's'} of the same product at several shops; a shopper comparing them saves up to £${g.shown[0].saving.toFixed(2)}. Best: ${groupLine(g.shown[0])}.`
       : g.withBarcode || g.feedSeeds
         ? `${g.withBarcode + (g.feedSeeds || 0)} of the search's products carry a valid barcode (${g.withBarcode} tracked, ${g.feedSeeds || 0} from feeds), but no other shop sells those exact products right now, so nothing groups.`
         : `None of the results carries a valid barcode yet (most shops' pages don't publish one, and seller codes like "CLE5026" don't count), so nothing can be grouped honestly.`;

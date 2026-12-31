@@ -201,6 +201,10 @@ ok(r.ok && r.summary.groups === 1 && r.summary.withBarcode >= 1, 'the two shops\
 ok(r.items.length === 3 && r.items[0].total <= r.items[1].total && r.items[1].total <= r.items[2].total && r.items[0].gtin === '05055150292008', 'the group lists all three shops\' offers, cheapest first');
 ok(r.items[0].shop === 'Crafty Feeds' && r.items[0].total === 47.99, 'the feed row sharing the barcode (13-digit written form) joins the group; the out-of-stock one never does');
 ok(/same product at several shops/.test(r.verdict) && /PermaJet £51\.91/.test(r.verdict) && /On Line Paper £52\.90/.test(r.verdict) && /Crafty Feeds £47\.99, probably tomorrow/.test(r.verdict), 'the verdict shows each shop\'s all-in total — ' + r.verdict);
+// 31 Dec 2026 (16:50 sprint run): the 16:17 "fan heater" trial that day said "1 of the results are the same product"
+// while the hour's own search found 0 results (the group was a feed seed plus eBay offers), so the verdict now counts
+// groups, the way the probe line always has, and reads grammatically at one group.
+ok(/^1 group of the same product at several shops;/.test(r.verdict), 'one shown group is counted as "1 group", never "1 of the results are" — ' + r.verdict.slice(0, 80));
 ok(/^Canvas Stapling Gun 71 Series —/.test(r.verdict.split('Best: ')[1] || ''), 'the group headline is a shop\'s own name for the product (a feed is the shop\'s own data; the cheapest shop source leads)');
 ok(/Caution: the sources name this barcode differently/.test(r.verdict) && r.summary.nameClash.includes('71 Series'), 'the feed\'s different name for the same barcode is flagged for a human, never auto-resolved — ' + r.summary.nameClash);
 r = await exp.run({ env, q: 'staples pack', probe: '', now: monday });
