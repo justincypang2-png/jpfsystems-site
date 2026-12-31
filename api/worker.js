@@ -265,7 +265,20 @@ const app = {
       // £67.00, second night running; the feeds hold "Dynaudio LYD-5 Active Nearfield Monitor Speaker" £364.97): an audio
       // "monitor" is a speaker, not the screen a shopper means. Clamp and speaker join the list (here and in
       // lab/experiments/lib.js). Searching "clamp", "speaker" or "bluetooth speaker" has the word, so those stay real.
-      const ACC = /\b(case|cases|cover|covers|belt|belts|hose|hoses|brush|brushes|cushion|cushions|pillow|pillows|pad|pads|topper|toppers|stickers|strips|activation|activations|cable|cables|lead|leads|charger|chargers|charging|controller|strap|protector|skin|stand|mount|adapter|replacement|refill|sleeve|holder|bag|grip|dock|docking|cradle|cradles|tips|decal|sticker|compatible|backpack|backpacks|rucksack|rucksacks|riser|risers|lock|locks|pouch|pouches|satchel|satchels|sodimm|dimm|motherboard|motherboards|hinge|hinges|bezel|bezels|hub|hubs|bracket|brackets|transmitter|transmitters|headphone|headphones|folio|folios|atomiser|atomisers|atomizer|atomizers|liner|liners|footrest|footrests|blanket|blankets|cord|cords|antenna|antennas|aerial|aerials|amplifier|amplifiers|clamp|clamps|speaker|speakers|spare|spares|privacy|service|services|iec|c13|c14|c15)\b/g;
+      // 31 Dec sprint (00:5x D1 sweep of never-swept queries): "tv" led with "Savio RC-07 do TV Samsung remote control"
+      // (£34.07) and "Sony RMF-TX200E remote control TV" sat among real TVs — a remote is the TV's accessory. Only the
+      // two-word phrase "remote control" joins the list: bare "remote" is spec wording on real products the same sweep
+      // read ("Targus Laser Presentation Remote", "LogiLink Cable Tester … with remote unit", Microsoft Remote Desktop
+      // licences), so it stays off, as "plug" and "lcd" did before it. Typing either word ("tv remote", "remote
+      // control car") keeps remotes real — see accSearched — and "HDMI SWITCH WITH REMOTE CONTROL" is forgiven by the
+      // "with" window like any bundled extra. Same rule as lab/experiments/lib.js.
+      const ACC = /\b(case|cases|cover|covers|belt|belts|hose|hoses|brush|brushes|cushion|cushions|pillow|pillows|pad|pads|topper|toppers|stickers|strips|activation|activations|cable|cables|lead|leads|charger|chargers|charging|remote controls?|controller|strap|protector|skin|stand|mount|adapter|replacement|refill|sleeve|holder|bag|grip|dock|docking|cradle|cradles|tips|decal|sticker|compatible|backpack|backpacks|rucksack|rucksacks|riser|risers|lock|locks|pouch|pouches|satchel|satchels|sodimm|dimm|motherboard|motherboards|hinge|hinges|bezel|bezels|hub|hubs|bracket|brackets|transmitter|transmitters|headphone|headphones|folio|folios|atomiser|atomisers|atomizer|atomizers|liner|liners|footrest|footrests|blanket|blankets|cord|cords|antenna|antennas|aerial|aerials|amplifier|amplifiers|clamp|clamps|speaker|speakers|spare|spares|privacy|service|services|iec|c13|c14|c15)\b/g;
+      // German accessory compounds pass the word-boundary list: the same 31 Dec sweep ranked "Gembird TV Standfuß mit
+      // Rollen 37 - 100" (a rolling TV stand, £558.48) second for "tv", above every real TV, and the feeds hold
+      // "ONEFORALL … TV Wandhalterung" and ID11's "Halterung" mounting kits. German writes compounds as one word
+      // ("Multifunktionsstandfuß"), so \bstand\b never fires; these two stems match as substrings instead. Only stems
+      // read in the feeds join — never a guess at a dictionary.
+      const GERMAN_PART = /standfu(?:ss|ß)|halterung/;
       // "Stainless Steel Case" is how watchmakers describe the watch body, not a phone-style case: the 17 Dec sweep found the
       // real "Apple Watch Series 9 … Graphite Stainless Steel Case" (£621.32) demoted below straps. Material + "case" doesn't count.
       const CASE_OK = /\b(?:stainless steel|steel|aluminium|aluminum|titanium|ceramic|gold|silver|\d+ ?mm)[ -]case\b/g;
@@ -374,19 +387,24 @@ const app = {
       //    Portable Bluetooth Speaker with Phone Stand" (£21.98) a real speaker — all three sat demoted. The same
       //    28-character window as BATT_OK's "with … batteries"; "Backpack with Laptop Compartment" stays down for
       //    "laptop" because "backpack" sits before the "with". Same two shapes in lab/experiments/lib.js.
-      const accSearched = w => words.some(q => q === w || q + 's' === w || q === w + 's' || (CABLEISH.test(w) && CABLEISH.test(q)));
+      // A phrase match ("remote control") is forgiven when ANY of its words was typed: "tv remote" and "remote control
+      // car" both mean the remote-controlled thing itself (31 Dec, with the phrase above).
+      const accSearched = w => w.split(' ').some(part => words.some(q => q === part || q + 's' === part || q === part + 's' || (CABLEISH.test(part) && CABLEISH.test(q))));
       const STATUS_WORD = /^(?:replacement|spares?|compatible|refills?)$/;
       const accWord = name => {
         const s = name.replace(CASE_OK, '').replace(BELT_OK, '').replace(CLAMP_OK, '').replace(FEATURE_OK, '');
         const withs = [...s.matchAll(/\bwith\b/g)].map(m => m.index);
         return [...s.matchAll(ACC)].some(m => {
           if (accSearched(m[0])) return false;
+          // A phrase match ("remote control") is the product's whole name, never a descriptor of the word after it:
+          // "Sony RMF-TX200E remote control TV Press buttons" is the TV's remote, not a "remote-control TV" (31 Dec).
           const next = (s.slice(m.index + m[0].length).match(/^[^a-z0-9]+([a-z0-9]+)/) || [])[1];
-          if (next && accSearched(next) && !STATUS_WORD.test(m[0])) return false;
+          if (next && accSearched(next) && !STATUS_WORD.test(m[0]) && !m[0].includes(' ')) return false;
           return !withs.some(i => i < m.index && m.index - i <= 28);
         });
       };
       const isPart = name => accWord(name)
+        || (GERMAN_PART.test(name) && !words.some(q => GERMAN_PART.test(q)))
         || (LIGHTBULB.test(name) && !words.some(q => BULBISH.test(q)))
         || (GREETCARD.test(name) && !words.some(q => CARDISH.test(q)))
         || (BATTERYFOR.test(name) && !BATT_OK.test(name) && !words.some(q => BATTISH.test(q)))

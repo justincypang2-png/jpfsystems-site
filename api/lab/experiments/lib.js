@@ -50,7 +50,12 @@ export const cleanText = (v, max) => String(v ?? '').replace(/[<>]/g, '').replac
 // Studio Monitor Speakers" (£67.00, NoLag Direct, second night running) and the feeds hold "Dynaudio LYD-5 Active
 // Nearfield Monitor Speaker" (£364.97) — an audio "monitor" is a speaker, not the screen a shopper means, so speaker
 // joins the list. Searching "speaker", "speakers" or "bluetooth speaker" has the word, so real speakers stay real.
-const ACC =/\b(case|cases|cover|covers|belt|belts|hose|hoses|brush|brushes|cushion|cushions|pillow|pillows|topper|toppers|stickers|strips|activation|activations|cable|cables|lead|leads|charger|chargers|charging|controller|strap|protector|skin|stand|mount|adapter|replacement|refill|sleeve|holder|bag|grip|dock|docking|cradle|cradles|tips|decal|sticker|compatible|feet|foot|rack|racks|liner|liners|paper|tray|trays|basket|baskets|mat|mats|pad|pads|lid|lids|knob|knobs|handle|handles|seal|gasket|filter|filters|spare|spares|part|parts|accessory|accessories|insert|inserts|backpack|backpacks|rucksack|rucksacks|riser|risers|lock|locks|pouch|pouches|satchel|satchels|sodimm|dimm|motherboard|motherboards|hinge|hinges|bezel|bezels|hub|hubs|bracket|brackets|transmitter|transmitters|headphone|headphones|ridecase|ridecases|folio|folios|atomiser|atomisers|atomizer|atomizers|cord|cords|antenna|antennas|aerial|aerials|amplifier|amplifiers|clamp|clamps|speaker|speakers|privacy|service|services|iec|c13|c14|c15)\b/g;
+// 31 Dec sprint (00:5x D1 sweep): "tv" led with "Savio RC-07 do TV Samsung remote control" (£34.07) — only the
+// two-word phrase "remote control" joins (bare "remote" is spec wording on real cable testers, presentation remotes
+// and Remote Desktop licences), typed either word keeps remotes real, and German accessory compounds ("Gembird TV
+// Standfuß mit Rollen" £558.48, ONEFORALL's "TV Wandhalterung") match GERMAN_PART below as substrings, because German
+// writes compounds as one word. Same rules as the live copy.
+const ACC =/\b(case|cases|cover|covers|belt|belts|hose|hoses|brush|brushes|cushion|cushions|pillow|pillows|topper|toppers|stickers|strips|activation|activations|cable|cables|lead|leads|charger|chargers|charging|remote controls?|controller|strap|protector|skin|stand|mount|adapter|replacement|refill|sleeve|holder|bag|grip|dock|docking|cradle|cradles|tips|decal|sticker|compatible|feet|foot|rack|racks|liner|liners|paper|tray|trays|basket|baskets|mat|mats|pad|pads|lid|lids|knob|knobs|handle|handles|seal|gasket|filter|filters|spare|spares|part|parts|accessory|accessories|insert|inserts|backpack|backpacks|rucksack|rucksacks|riser|risers|lock|locks|pouch|pouches|satchel|satchels|sodimm|dimm|motherboard|motherboards|hinge|hinges|bezel|bezels|hub|hubs|bracket|brackets|transmitter|transmitters|headphone|headphones|ridecase|ridecases|folio|folios|atomiser|atomisers|atomizer|atomizers|cord|cords|antenna|antennas|aerial|aerials|amplifier|amplifiers|clamp|clamps|speaker|speakers|privacy|service|services|iec|c13|c14|c15)\b/g;
 // "Stainless Steel Case" is how watchmakers describe the watch body, not a phone-style case: the 17 Dec sweep found the real
 // "Apple Watch Series 9 … Graphite Stainless Steel Case" (£621.32) flagged as an accessory. Material + "case" doesn't count.
 const CASE_OK = /\b(?:stainless steel|steel|aluminium|aluminum|titanium|ceramic|gold|silver|\d+ ?mm)[ -]case\b/g;
@@ -149,17 +154,24 @@ const forPart = (n, words) => {
 // never forgiven: "… Replacement Game Card Slot" stays down for "nintendo switch game" (acc-sweep-30dec-2300.test.mjs).
 const STATUS_WORD = /^(?:replacement|spares?|compatible|refills?)$/;
 const accWord = (name, words) => {
-  const searched = w => words.some(q => q === w || q + 's' === w || q === w + 's' || (CABLEISH.test(w) && CABLEISH.test(q)));
+  // A phrase match ("remote control") is forgiven when ANY of its words was typed ("tv remote", "remote control car"),
+  // and is the product's whole name, never a descriptor of the word after it: "Sony RMF-TX200E remote control TV
+  // Press buttons" is the TV's remote, not a "remote-control TV" (31 Dec, same as the live copy).
+  const searched = w => w.split(' ').some(part => words.some(q => q === part || q + 's' === part || q === part + 's' || (CABLEISH.test(part) && CABLEISH.test(q))));
   const s = String(name || '').toLowerCase().replace(CASE_OK, '').replace(BELT_OK, '').replace(CLAMP_OK, '').replace(FEATURE_OK, '');
   const withs = [...s.matchAll(/\bwith\b/g)].map(m => m.index);
   return [...s.matchAll(ACC)].some(m => {
     if (searched(m[0])) return false;
     const next = (s.slice(m.index + m[0].length).match(/^[^a-z0-9]+([a-z0-9]+)/) || [])[1];
-    if (next && searched(next) && !STATUS_WORD.test(m[0])) return false;
+    if (next && searched(next) && !STATUS_WORD.test(m[0]) && !m[0].includes(' ')) return false;
     return !withs.some(i => i < m.index && m.index - i <= 28);
   });
 };
+// German accessory compounds, matched as substrings because German writes compounds as one word ("Multifunktionsstandfuß",
+// "Wandhalterung") so \bstand\b never fires. Only stems read in the feeds join — never a guess at a dictionary.
+const GERMAN_PART = /standfu(?:ss|ß)|halterung/;
 export const isAccessory = (name, words) => accWord(name, words)
+  || (GERMAN_PART.test(String(name || '').toLowerCase()) && !words.some(q => GERMAN_PART.test(q)))
   || (LIGHTBULB.test(String(name || '').toLowerCase()) && !words.some(q => BULBISH.test(q)))
   || (GREETCARD.test(String(name || '').toLowerCase()) && !words.some(q => CARDISH.test(q)))
   || (BATTERYFOR.test(String(name || '').toLowerCase()) && !BATT_OK.test(String(name || '').toLowerCase()) && !words.some(q => BATTISH.test(q)))
