@@ -277,6 +277,16 @@ export function fullerNameWhy(r, name) {
 }
 export function fullerName(r, name) { return fullerNameWhy(r, name).name; }
 
+// 31 Dec 2026: the Coes feed (116078, first imported 10:49 that day) writes one row per size or colour variant —
+// its 25,000 rows held only 7,366 distinct name+price pairs, and "21oz Standard Flex Straw Cap Water Bottle"
+// (Hydro Flask, £35) sat there 4 times with the same picture and price, differing only in aw_product_id.
+// The worker already shows at most one row per shop+name (worker.js, its seen set), so the copies never reached
+// a shopper; they only spent the daily write allowance (the tracker ran out of it at 12:52 that day), filled the
+// index's LIMIT 120 with repeats, and padded the shop's product count. The import keeps one row per
+// shop+name+price per feed: a same-named variant at a DIFFERENT price is kept, so the cheapest offer — the one
+// the worker ranks first among same-scored rows — is never the one dropped.
+export const variantKey = p => `${p.shop}|${p.name}|${p.price}`.toLowerCase();
+
 export function productFrom(r, shopName, feedId) {
   // Decoded since 17 Dec 2026: the overnight sweep found names like "StarTech.com 13-inch MacBook Pro &amp; MacBook Air…"
   // reaching shoppers with the entities still in them.
@@ -424,7 +434,7 @@ async function importAwin() {
     let done = null;
     for (let attempt = 1; attempt <= 3 && !done; attempt++) {
       const mark = { changes, nextRid };
-      const feedSeen = new Set(), stmts = []; let kept = 0, shop = null, complete = true;
+      const feedSeen = new Set(), variantSeen = new Set(), stmts = []; let kept = 0, shop = null, complete = true;
       // 26 Dec 2026: IT-Supplies' product_name arrives cut at ~55 chars ("...MacBook Pro 14" Messen"),
       // hiding the words the ranking needs. Log each feed's real columns and how often the name looks
       // cut, so the sprint can pick a fuller name column and the barcode column from the run's log.
@@ -442,6 +452,8 @@ async function importAwin() {
           }
           const p = productFrom(r, shopName, f['feed id']);
           if (!p || seen.has(p.id) || feedSeen.has(p.id)) continue;
+          if (variantSeen.has(variantKey(p))) continue; // a size/colour copy of a row this feed already gave (see variantKey)
+          variantSeen.add(variantKey(p));
           feedSeen.add(p.id); kept++; shop = shop || p.shop;
           const old = existing.get(p.id);
           if (old && old.h === p.h) continue;
