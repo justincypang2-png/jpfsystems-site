@@ -19,7 +19,15 @@ export const BRANDS = ['sony', 'playstation', 'ps5', 'ps4', 'dualsense', 'ninten
   'samsung', 'dyson', 'airwrap', 'ghd', 'bose', 'beats', 'jbl', 'sennheiser', 'garmin', 'fitbit', 'lego', 'nike', 'adidas',
   'ugg', 'pandora', 'chanel', 'dior', 'rolex', 'canon', 'nikon', 'gopro', 'philips', 'oral-b', 'braun', 'ninja', 'stanley', 'yeti'];
 export const RATIO = 0.4;
-export const TARGETS = ['ps5 dualsense controller', 'airpods pro', 'dyson airwrap'];
+// "ps5 console" joined on 31 Dec: since the live engine's 31 Dec accessory rules (7ff4844 nozzles, a282e0f parts "for" a
+// thing) every overseas "dyson airwrap" result is now an add-on the live search hides, so its live check found 0 overseas
+// results at 02:17, 08:17, 11:17 and 17:17 on 31 Dec (4 to 6 on 30 Dec), and "ps5 dualsense controller" 0 at 06:17, 09:17
+// and 15:17: those checks test nothing. The gaps table still had "ps5 console" from abroad from £50.07 (South Korea)
+// against £549 in the UK at 07:51 on 31 Dec, 25 such gaps since 24 Dec, the case this experiment was built for.
+export const TARGETS = ['ps5 console', 'ps5 dualsense controller', 'airpods pro', 'dyson airwrap'];
+// Targets take turns every two hours, not every hour: the trials mostly land on odd hours (all four 31 Dec afternoon trials
+// did), so with four targets "hour % 4" would only ever pick two of them.
+export const targetAt = at => TARGETS[Math.floor(at.getTime() / 7200000) % TARGETS.length];
 
 const esc = s => s.replace(/[.*+?^${}()|[\]\\-]/g, '\\$&');
 const BRAND_RE = BRANDS.map(b => [b, new RegExp('(^|[^a-z0-9])' + esc(b) + '($|[^a-z0-9])')]);
@@ -104,7 +112,7 @@ export default {
     try { r = live ? await check(live, q) : null; } catch { r = null; }
     if (!r) return { ok: false, error: `The live search didn’t answer for “${q}”, so the lab couldn’t check its overseas results.` };
     const qq = String(q || '').toLowerCase().trim();
-    const tq = target !== undefined ? target : TARGETS[at.getUTCHours() % TARGETS.length];
+    const tq = target !== undefined ? target : targetAt(at);
     let t = null;
     if (tq && tq !== qq) { try { t = await check(live, tq); } catch { t = null; } } // a failing target check never fails the trial
     const ons = x => x.addOns ? ` (${x.addOns} ${x.addOns === 1 ? 'is an add-on' : 'are add-ons'} made to fit it, left alone)` : '';

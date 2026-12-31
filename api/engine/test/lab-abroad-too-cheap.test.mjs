@@ -1,6 +1,6 @@
 // Tests for the Sandbox's "branded item from abroad far below the UK price" check (approved idea #18: a £11 "DualSense"
 // from China against a UK lowest of £47.32, gaps table 17 Dec).
-import exp, { brandsIn, tooCheap, describe, isAddOn, saysUnofficial, TARGETS, RATIO } from '../../lab/experiments/abroad-too-cheap.js';
+import exp, { brandsIn, tooCheap, describe, isAddOn, saysUnofficial, TARGETS, RATIO, targetAt } from '../../lab/experiments/abroad-too-cheap.js';
 import { EXPERIMENTS } from '../../lab/experiments/index.js';
 let pass = 0, fail = 0; const ok = (c, m) => { if (c) { pass++; console.log('ok   ' + m); } else { fail++; console.log('FAIL ' + m); } };
 
@@ -46,6 +46,10 @@ r = await exp.run({ q: 'kettle', live: async () => { throw new Error('down'); } 
 ok(!r.ok && /didn’t answer/.test(r.error), 'a live search failure is a failed run, not a made-up result');
 r = await exp.run({ q: 'kettle', live: async () => ({ products: [] }), at: new Date('2026-12-28T07:17:00Z') });
 ok(TARGETS.includes(r.summary.target), 'without a target given, the hour picks one — ' + r.summary.target);
+// 31 Dec: trials land mostly on odd hours, so the rotation must still reach every target from odd hours alone.
+const oddPicks = new Set([13, 15, 17, 19, 21, 23, 1, 3].map(h => targetAt(new Date(Date.UTC(2026, 11, h < 12 ? 32 : 31, h, 17)))));
+ok(oddPicks.size === TARGETS.length, 'odd-hour trials alone reach all ' + TARGETS.length + ' targets — ' + [...oddPicks].join(', '));
+ok(TARGETS.includes('ps5 console'), '"ps5 console" (abroad from £50.07 vs £549 UK at 07:51 on 31 Dec) is checked');
 
 // 06:17 on 28 Dec: all 6 flagged overseas results were joystick caps "For PS5 ...", parts rather than fakes.
 const CAPS = [{ name: 'Sony DualSense Wireless Controller', price: 42.30 },
