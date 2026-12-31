@@ -329,6 +329,10 @@ export function productFrom(r, shopName, feedId) {
   // can group one product across shops once feed rows join it. Digits of GTIN length only; anything else a feed writes
   // there (a seller code, "N/A") is not a barcode and is left out. Set only when present, so rows without one keep the
   // hash they had and are not all rewritten against the daily write allowance.
+  // 31 Dec 2026: Coes' 25,000 rows hold 0 barcodes because its feed publishes none — the 10:49 import that day logged its
+  // columns (data_feed_id … search_price, stock_quantity, parent_product_id) with no ean, mpn or any barcode column at
+  // all, unlike IT-Supplies' feed (95,679 of 182,953 rows with one). Nothing for the importer to read; a feed with EANs
+  // is Coes' (and JP's) side. IT-Supplies stays the only feed seeding cross-shop groups for now.
   const bc = DIRECT.gtinOf(pick(r, 'ean', 'product_gtin', 'gtin', 'upc', 'barcode'));
   if (bc) p.barcode = bc;
   p.h = createHash('sha1').update(JSON.stringify(p)).digest('hex').slice(0, 12);
