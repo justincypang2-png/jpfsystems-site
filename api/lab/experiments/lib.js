@@ -55,7 +55,9 @@ export const cleanText = (v, max) => String(v ?? '').replace(/[<>]/g, '').replac
 // and Remote Desktop licences), typed either word keeps remotes real, and German accessory compounds ("Gembird TV
 // Standfuß mit Rollen" £558.48, ONEFORALL's "TV Wandhalterung") match GERMAN_PART below as substrings, because German
 // writes compounds as one word. Same rules as the live copy.
-const ACC =/\b(case|cases|cover|covers|belt|belts|hose|hoses|brush|brushes|cushion|cushions|pillow|pillows|topper|toppers|stickers|strips|activation|activations|cable|cables|lead|leads|charger|chargers|charging|remote controls?|controller|strap|protector|skin|stand|mount|adapter|replacement|refill|sleeve|holder|bag|grip|dock|docking|cradle|cradles|tips|decal|sticker|compatible|feet|foot|rack|racks|liner|liners|paper|tray|trays|basket|baskets|mat|mats|pad|pads|lid|lids|knob|knobs|handle|handles|seal|gasket|filter|filters|spare|spares|part|parts|accessory|accessories|insert|inserts|backpack|backpacks|rucksack|rucksacks|riser|risers|lock|locks|pouch|pouches|satchel|satchels|sodimm|dimm|motherboard|motherboards|hinge|hinges|bezel|bezels|hub|hubs|bracket|brackets|transmitter|transmitters|headphone|headphones|ridecase|ridecases|folio|folios|atomiser|atomisers|atomizer|atomizers|cord|cords|antenna|antennas|aerial|aerials|amplifier|amplifiers|clamp|clamps|speaker|speakers|privacy|service|services|iec|c13|c14|c15|wire|wires)\b/g;
+const ACC =/\b(case|cases|cover|covers|belt|belts|hose|hoses|brush|brushes|cushion|cushions|pillow|pillows|topper|toppers|stickers|strips|activation|activations|cable|cables|lead|leads|charger|chargers|charging|remote controls?|controller|strap|protector|skin|stand|mount|adapter|replacement|refill|sleeve|holder|bag|grip|dock|docking|cradle|cradles|tips|decal|sticker|compatible|feet|foot|rack|racks|liner|liners|paper|tray|trays|basket|baskets|mat|mats|pad|pads|lid|lids|knob|knobs|handle|handles|seal|gasket|filter|filters|spare|spares|part|parts|accessory|accessories|insert|inserts|backpack|backpacks|rucksack|rucksacks|riser|risers|lock|locks|pouch|pouches|satchel|satchels|sodimm|dimm|motherboard|motherboards|hinge|hinges|bezel|bezels|hub|hubs|bracket|brackets|transmitter|transmitters|headphone|headphones|ridecase|ridecases|folio|folios|atomiser|atomisers|atomizer|atomizers|cord|cords|antenna|antennas|aerial|aerials|amplifier|amplifiers|clamp|clamps|speaker|speakers|privacy|service|services|iec|c13|c14|c15|wire|wires|caddy|caddies|microphone|microphones)\b/g;
+// caddy, microphone joined 31 Dec 2026 (02:5x D1 sweep): "CoreParts KIT384 laptop accessory Laptop HDD/SSD caddy"
+// (£32.10) and "NATEC ASP Black Laptop microphone" (£30.97) passed as real laptops — things bought FOR a laptop.
 // "wire" joined on 31 Dec 2026: the 01:5x overnight rank sweep for "foundation" put "250g Galvanised Steel Foundation
 // Wire" (£4.99, Simon The Beekeeper) first, under real makeup foundations from £6.74. "Wire Shelving" and "Wire Whisk"
 // stay real (descriptor before a searched word), and searching "wire" keeps wire products. Same as the live copy.
@@ -158,7 +160,17 @@ const forPart = (n, words) => {
 // accessory word is the product, sitting after the searched word or before the "with". A STATUS word (replacement,
 // spare, compatible, refill) says the product's relation to another product, never what kind of thing it is, so it is
 // never forgiven: "… Replacement Game Card Slot" stays down for "nintendo switch game" (acc-sweep-30dec-2300.test.mjs).
-const STATUS_WORD = /^(?:replacement|spares?|compatible|refills?)$/;
+// Two 31 Dec 2026 changes (02:5x D1 sweep, same as the live copy):
+// 1) "accessory" joined the STATUS words: "CoreParts KIT384 laptop accessory Laptop HDD/SSD caddy" (£32.10) passed as
+//    a real laptop because "accessory" sat right before the searched "Laptop" and was forgiven — but a shop that
+//    writes "accessory" has said what the product is.
+// 2) "refill(s)" IS forgiven when the word just before it was searched, and "compatible" when the words before it,
+//    skipping refill/cartridge words, reach a searched word: every InkLab "printer ink refill Compatible" row
+//    (£12.06–£12.59), which IS printer ink, sat demoted for "printer ink" while a £1,456.76 label printer ranked
+//    first. A refill of ink is ink; "replacement" and "spare" stay unforgiven (a kettle's replacement lid is a part),
+//    and searching "printer" alone still demotes the refills ("ink" was not searched).
+const STATUS_WORD = /^(?:replacement|spares?|compatible|refills?|accessor(?:y|ies))$/;
+const REFILLISH = /^(?:refills?|cartridges?)$/;
 const accWord = (name, words) => {
   // A phrase match ("remote control") is forgiven when ANY of its words was typed ("tv remote", "remote control car"),
   // and is the product's whole name, never a descriptor of the word after it: "Sony RMF-TX200E remote control TV
@@ -166,8 +178,12 @@ const accWord = (name, words) => {
   const searched = w => w.split(' ').some(part => words.some(q => q === part || q + 's' === part || q === part + 's' || (CABLEISH.test(part) && CABLEISH.test(q))));
   const s = String(name || '').toLowerCase().replace(CASE_OK, '').replace(BELT_OK, '').replace(CLAMP_OK, '').replace(FEATURE_OK, '');
   const withs = [...s.matchAll(/\bwith\b/g)].map(m => m.index);
+  const prevSearched = at => { let head = s.slice(0, at);
+    for (;;) { const m2 = head.match(/([a-z0-9]+)[^a-z0-9]*$/); if (!m2) return false;
+      if (searched(m2[1])) return true; if (!REFILLISH.test(m2[1])) return false; head = head.slice(0, m2.index); } };
   return [...s.matchAll(ACC)].some(m => {
     if (searched(m[0])) return false;
+    if (/^(?:refills?|compatible)$/.test(m[0]) && prevSearched(m.index)) return false;
     const next = (s.slice(m.index + m[0].length).match(/^[^a-z0-9]+([a-z0-9]+)/) || [])[1];
     if (next && searched(next) && !STATUS_WORD.test(m[0]) && !m[0].includes(' ')) return false;
     return !withs.some(i => i < m.index && m.index - i <= 28);

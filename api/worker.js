@@ -276,7 +276,13 @@ const app = {
       // (£4.99, Simon The Beekeeper — wire for fixing beeswax sheets into frames) first, under real makeup foundations
       // from £6.74. Wire named FOR a thing is not the thing; "Wire Shelving" and "Wire Whisk" stay real (the word
       // right before a searched word describes it), and searching "wire" or "foundation wire" still finds it.
-      const ACC = /\b(case|cases|cover|covers|belt|belts|hose|hoses|brush|brushes|cushion|cushions|pillow|pillows|pad|pads|topper|toppers|stickers|strips|activation|activations|cable|cables|lead|leads|charger|chargers|charging|remote controls?|controller|strap|protector|skin|stand|mount|adapter|replacement|refill|sleeve|holder|bag|grip|dock|docking|cradle|cradles|tips|decal|sticker|compatible|backpack|backpacks|rucksack|rucksacks|riser|risers|lock|locks|pouch|pouches|satchel|satchels|sodimm|dimm|motherboard|motherboards|hinge|hinges|bezel|bezels|hub|hubs|bracket|brackets|transmitter|transmitters|headphone|headphones|folio|folios|atomiser|atomisers|atomizer|atomizers|liner|liners|footrest|footrests|blanket|blankets|cord|cords|antenna|antennas|aerial|aerials|amplifier|amplifiers|clamp|clamps|speaker|speakers|spare|spares|privacy|service|services|iec|c13|c14|c15|wire|wires)\b/g;
+      const ACC = /\b(case|cases|cover|covers|belt|belts|hose|hoses|brush|brushes|cushion|cushions|pillow|pillows|pad|pads|topper|toppers|stickers|strips|activation|activations|cable|cables|lead|leads|charger|chargers|charging|remote controls?|controller|strap|protector|skin|stand|mount|adapter|replacement|refill|sleeve|holder|bag|grip|dock|docking|cradle|cradles|tips|decal|sticker|compatible|backpack|backpacks|rucksack|rucksacks|riser|risers|lock|locks|pouch|pouches|satchel|satchels|sodimm|dimm|motherboard|motherboards|hinge|hinges|bezel|bezels|hub|hubs|bracket|brackets|transmitter|transmitters|headphone|headphones|folio|folios|atomiser|atomisers|atomizer|atomizers|liner|liners|footrest|footrests|blanket|blankets|cord|cords|antenna|antennas|aerial|aerials|amplifier|amplifiers|clamp|clamps|speaker|speakers|spare|spares|privacy|service|services|iec|c13|c14|c15|wire|wires|accessory|accessories|handle|handles|tray|trays|caddy|caddies|microphone|microphones)\b/g;
+      // accessory, handle, tray, caddy, microphone joined 31 Dec 2026 (02:5x D1 sweep): the feed's top "laptop" matches
+      // passing as real were "Getac GMHDX7 laptop accessory Laptop handle" (£26.69, FIRST), "CoreParts KIT384 laptop
+      // accessory Laptop HDD/SSD caddy" (£32.10), "StarTech.com VESA Laptop Tray - Adjustable Monitor Arm Laptop Tray"
+      // (£31.80) and "NATEC ASP Black Laptop microphone" (£30.97) — all things bought FOR a laptop, none a laptop.
+      // "accessory" is also a STATUS word below, so "laptop accessory Laptop handle" can never be forgiven for naming
+      // the laptop right after it: a shop that writes "accessory" has said what the product is.
       // German accessory compounds pass the word-boundary list: the same 31 Dec sweep ranked "Gembird TV Standfuß mit
       // Rollen 37 - 100" (a rolling TV stand, £558.48) second for "tv", above every real TV, and the feeds hold
       // "ONEFORALL … TV Wandhalterung" and ID11's "Halterung" mounting kits. German writes compounds as one word
@@ -398,12 +404,26 @@ const app = {
       // A phrase match ("remote control") is forgiven when ANY of its words was typed: "tv remote" and "remote control
       // car" both mean the remote-controlled thing itself (31 Dec, with the phrase above).
       const accSearched = w => w.split(' ').some(part => words.some(q => q === part || q + 's' === part || q === part + 's' || (CABLEISH.test(part) && CABLEISH.test(q))));
-      const STATUS_WORD = /^(?:replacement|spares?|compatible|refills?)$/;
+      const STATUS_WORD = /^(?:replacement|spares?|compatible|refills?|accessor(?:y|ies))$/;
+      // A refill right AFTER a searched word is the searched thing in another form, not its accessory (31 Dec 2026,
+      // 02:5x D1 sweep): "printer ink" was answered FIRST by "Epson ColorWorks D3800e dye ink label printer"
+      // (£1,456.76 — a printer, not ink) because every InkLab "printer ink refill Compatible" row (£12.06–£12.59),
+      // which IS printer ink, sat demoted under "refill" and "compatible". A refill of ink is ink; a trailing
+      // "Compatible" after that refill only says it is third-party, not what it is. So "refill(s)" is forgiven when
+      // the word just before it was searched, and "compatible" when the words before it, skipping refill/cartridge
+      // words, reach a searched word. "replacement" and "spare" stay unforgiven everywhere: a kettle's replacement
+      // lid is a part, not a kettle. Searching "printer" alone still demotes the refills ("ink" was not searched),
+      // so refills never outrank printers. Same rule as lab/experiments/lib.js.
+      const REFILLISH = /^(?:refills?|cartridges?)$/;
+      const prevSearched = (s, at) => { let head = s.slice(0, at);
+        for (;;) { const m2 = head.match(/([a-z0-9]+)[^a-z0-9]*$/); if (!m2) return false;
+          if (accSearched(m2[1])) return true; if (!REFILLISH.test(m2[1])) return false; head = head.slice(0, m2.index); } };
       const accWord = name => {
         const s = name.replace(CASE_OK, '').replace(BELT_OK, '').replace(CLAMP_OK, '').replace(FEATURE_OK, '');
         const withs = [...s.matchAll(/\bwith\b/g)].map(m => m.index);
         return [...s.matchAll(ACC)].some(m => {
           if (accSearched(m[0])) return false;
+          if (/^(?:refills?|compatible)$/.test(m[0]) && prevSearched(s, m.index)) return false;
           // A phrase match ("remote control") is the product's whole name, never a descriptor of the word after it:
           // "Sony RMF-TX200E remote control TV Press buttons" is the TV's remote, not a "remote-control TV" (31 Dec).
           const next = (s.slice(m.index + m[0].length).match(/^[^a-z0-9]+([a-z0-9]+)/) || [])[1];
