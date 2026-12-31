@@ -305,6 +305,13 @@ export const notPlainHdmi = (n, words) => words.includes('hdmi') && words.some(w
 // Now each trailing word is judged on its own: "Extension Lead Clamp" is a part (the clamp wasn't searched), while
 // "Extension Cable Lead" is the lead itself (a lead, cable or cord searched counts for the other two, same as lib.js).
 // "clamps" joins the trailing words; a "Clamp-On Desk Lamp" is safe (nothing searched comes just before "clamp").
+// 31 Dec 01:4x overnight rank sweep for "watch": the "for" branch's two-word window was too narrow — FoneFunShop's
+// "Rear Housing For Series 4 Apple Watch 44MM GPS Cellular LTE A2008" (£78, a spare back casing) ranked 7th and its
+// "iBus S2 Tool For MFC Dongle Flash Apple Watch S2 & S3" (£143, a repair tool) 9th among real watches, because three
+// and four words sit between "for" and "watch". Now up to four words count; a name saying the word before "for" still stays real.
+// The same night's "foundation" sweep put "250g Galvanised Steel Foundation Wire" (£4.99, Simon The Beekeeper — wire
+// for fixing beeswax sheets into frames) first, under real makeup foundations from £6.74, so "wires?" joins the
+// trailing words; searching "foundation wire" or "wire" still finds it.
 const CABLEISH = /^(leads?|cables?|cords?)$/;
 const esc = s => s.replace(/[.*+?^${}()|[\]\\]/g, '\\$&');
 export const partFor = (n, words) => {
@@ -313,14 +320,14 @@ export const partFor = (n, words) => {
   const has = (s, w) => new RegExp(`(?<![\\p{L}\\p{N}])${esc(w)}(?:e?s)?(?![\\p{L}\\p{N}])`, 'u').test(s);
   const askedFor = t => words.some(w => stem(w) === stem(t)) || (CABLEISH.test(t) && words.some(w => CABLEISH.test(w)));
   for (const w of key) {
-    const trail = [...n.matchAll(new RegExp(`(?<![\\p{L}\\p{N}])${esc(w.replace(/([^s])s$/, '$1'))}(?:e?s)?\\s+(leads?|cables?|cords?|plugs?|bps?|arms?|socks?|toys?|books?|clamps?)\\b`, 'gu'))];
+    const trail = [...n.matchAll(new RegExp(`(?<![\\p{L}\\p{N}])${esc(w.replace(/([^s])s$/, '$1'))}(?:e?s)?\\s+(leads?|cables?|cords?|plugs?|bps?|arms?|socks?|toys?|books?|clamps?|wires?)\\b`, 'gu'))];
     if (trail.some(m => !askedFor(m[1]))) return true;
   }
   const f = n.search(/\bfor\b/);
   if (f >= 0) {
     const before = n.slice(0, f), after = n.slice(f);
     if (!key.some(w => has(before, w))
-      && key.some(w => new RegExp(`^for\\s+(?:\\S*[\\p{L}\\p{N}]\\S*\\s+){0,2}${esc(w)}(?:e?s)?(?![\\p{L}\\p{N}])`, 'u').test(after))) return true;
+      && key.some(w => new RegExp(`^for\\s+(?:\\S*[\\p{L}\\p{N}]\\S*\\s+){0,4}${esc(w)}(?:e?s)?(?![\\p{L}\\p{N}])`, 'u').test(after))) return true;
   }
   // A thing used *in* the searched item is not the item: the 14 Dec overnight sweep found "2 Lakeland Toastabags -
   // Toasted Sandwiches In A Toaster" (£6.66) would have been the cheapest "toaster". A name whose only mention of the

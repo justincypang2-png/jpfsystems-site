@@ -272,7 +272,11 @@ const app = {
       // licences), so it stays off, as "plug" and "lcd" did before it. Typing either word ("tv remote", "remote
       // control car") keeps remotes real — see accSearched — and "HDMI SWITCH WITH REMOTE CONTROL" is forgiven by the
       // "with" window like any bundled extra. Same rule as lab/experiments/lib.js.
-      const ACC = /\b(case|cases|cover|covers|belt|belts|hose|hoses|brush|brushes|cushion|cushions|pillow|pillows|pad|pads|topper|toppers|stickers|strips|activation|activations|cable|cables|lead|leads|charger|chargers|charging|remote controls?|controller|strap|protector|skin|stand|mount|adapter|replacement|refill|sleeve|holder|bag|grip|dock|docking|cradle|cradles|tips|decal|sticker|compatible|backpack|backpacks|rucksack|rucksacks|riser|risers|lock|locks|pouch|pouches|satchel|satchels|sodimm|dimm|motherboard|motherboards|hinge|hinges|bezel|bezels|hub|hubs|bracket|brackets|transmitter|transmitters|headphone|headphones|folio|folios|atomiser|atomisers|atomizer|atomizers|liner|liners|footrest|footrests|blanket|blankets|cord|cords|antenna|antennas|aerial|aerials|amplifier|amplifiers|clamp|clamps|speaker|speakers|spare|spares|privacy|service|services|iec|c13|c14|c15)\b/g;
+      // "wire": the 31 Dec 01:5x overnight rank sweep for "foundation" put "250g Galvanised Steel Foundation Wire"
+      // (£4.99, Simon The Beekeeper — wire for fixing beeswax sheets into frames) first, under real makeup foundations
+      // from £6.74. Wire named FOR a thing is not the thing; "Wire Shelving" and "Wire Whisk" stay real (the word
+      // right before a searched word describes it), and searching "wire" or "foundation wire" still finds it.
+      const ACC = /\b(case|cases|cover|covers|belt|belts|hose|hoses|brush|brushes|cushion|cushions|pillow|pillows|pad|pads|topper|toppers|stickers|strips|activation|activations|cable|cables|lead|leads|charger|chargers|charging|remote controls?|controller|strap|protector|skin|stand|mount|adapter|replacement|refill|sleeve|holder|bag|grip|dock|docking|cradle|cradles|tips|decal|sticker|compatible|backpack|backpacks|rucksack|rucksacks|riser|risers|lock|locks|pouch|pouches|satchel|satchels|sodimm|dimm|motherboard|motherboards|hinge|hinges|bezel|bezels|hub|hubs|bracket|brackets|transmitter|transmitters|headphone|headphones|folio|folios|atomiser|atomisers|atomizer|atomizers|liner|liners|footrest|footrests|blanket|blankets|cord|cords|antenna|antennas|aerial|aerials|amplifier|amplifiers|clamp|clamps|speaker|speakers|spare|spares|privacy|service|services|iec|c13|c14|c15|wire|wires)\b/g;
       // German accessory compounds pass the word-boundary list: the same 31 Dec sweep ranked "Gembird TV Standfuß mit
       // Rollen 37 - 100" (a rolling TV stand, £558.48) second for "tv", above every real TV, and the feeds hold
       // "ONEFORALL … TV Wandhalterung" and ID11's "Halterung" mounting kits. German writes compounds as one word
@@ -357,9 +361,13 @@ const app = {
         return s.length > 2 && !/ing$/.test(s)
           && new RegExp('\\b' + s + 'ings?\\b').test(name)
           && !new RegExp('\\b' + s + '(?:e?s)?\\b').test(name); });
-      // A thing whose name only mentions a searched word just after "for" (at most two words between), and never before
-      // it, is made FOR the thing, not the thing: the same 30 Dec sweep found "Bosch X440 Best for Wood and Paint"
+      // A thing whose name only mentions a searched word just after "for" (at most four words between), and never before
+      // it, is made FOR the thing, not the thing: the 30 Dec sweep found "Bosch X440 Best for Wood and Paint"
       // (jigsaw blades, £31.21–£31.70, 3 rows) among real paints — noted unfixed in that evening's sweep, now caught.
+      // The two-word window was too narrow: the 31 Dec 01:4x overnight rank sweep of the tracker's own rows for "watch"
+      // put FoneFunShop's "Rear Housing For Series 4 Apple Watch 44MM GPS Cellular LTE A2008" (£78, a spare back casing)
+      // 7th and its "iBus S2 Tool For MFC Dongle Flash Apple Watch S2 & S3" (£143, a repair tool) 9th among real watches —
+      // three and four words sit between "for" and "watch", so now up to four count.
       // The own engine has run this rule since 12 Dec 2026 ("Smeg KLF03 Spout Mesh Grill Filter for KLF03 Kettle",
       // api/lab/experiments/own-engine.js partFor); a name that says the word before "for" ("Smeg Mini Kettle for
       // travel", "Perfume Gift Set for Him" — perfume comes first) stays real. Same rule as lab/experiments/lib.js.
@@ -369,7 +377,7 @@ const app = {
         if (f < 0) return false;
         const word = w => stemES(w) + '(?:e?s)?';
         return !key.some(w => new RegExp('\\b' + word(w) + '\\b').test(name.slice(0, f)))
-          && key.some(w => new RegExp('^for\\s+(?:\\S+\\s+){0,2}' + word(w) + '\\b').test(name.slice(f)));
+          && key.some(w => new RegExp('^for\\s+(?:\\S+\\s+){0,4}' + word(w) + '\\b').test(name.slice(f)));
       };
       // An accessory word only counts when it names what the product IS, so two shapes are forgiven (31 Dec 2026,
       // 00:1x D1 sweep of 12 demotion-risk queries — the first sweep to hunt OVER-demotion after a week of new rules):

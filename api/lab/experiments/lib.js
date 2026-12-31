@@ -55,7 +55,10 @@ export const cleanText = (v, max) => String(v ?? '').replace(/[<>]/g, '').replac
 // and Remote Desktop licences), typed either word keeps remotes real, and German accessory compounds ("Gembird TV
 // Standfuß mit Rollen" £558.48, ONEFORALL's "TV Wandhalterung") match GERMAN_PART below as substrings, because German
 // writes compounds as one word. Same rules as the live copy.
-const ACC =/\b(case|cases|cover|covers|belt|belts|hose|hoses|brush|brushes|cushion|cushions|pillow|pillows|topper|toppers|stickers|strips|activation|activations|cable|cables|lead|leads|charger|chargers|charging|remote controls?|controller|strap|protector|skin|stand|mount|adapter|replacement|refill|sleeve|holder|bag|grip|dock|docking|cradle|cradles|tips|decal|sticker|compatible|feet|foot|rack|racks|liner|liners|paper|tray|trays|basket|baskets|mat|mats|pad|pads|lid|lids|knob|knobs|handle|handles|seal|gasket|filter|filters|spare|spares|part|parts|accessory|accessories|insert|inserts|backpack|backpacks|rucksack|rucksacks|riser|risers|lock|locks|pouch|pouches|satchel|satchels|sodimm|dimm|motherboard|motherboards|hinge|hinges|bezel|bezels|hub|hubs|bracket|brackets|transmitter|transmitters|headphone|headphones|ridecase|ridecases|folio|folios|atomiser|atomisers|atomizer|atomizers|cord|cords|antenna|antennas|aerial|aerials|amplifier|amplifiers|clamp|clamps|speaker|speakers|privacy|service|services|iec|c13|c14|c15)\b/g;
+const ACC =/\b(case|cases|cover|covers|belt|belts|hose|hoses|brush|brushes|cushion|cushions|pillow|pillows|topper|toppers|stickers|strips|activation|activations|cable|cables|lead|leads|charger|chargers|charging|remote controls?|controller|strap|protector|skin|stand|mount|adapter|replacement|refill|sleeve|holder|bag|grip|dock|docking|cradle|cradles|tips|decal|sticker|compatible|feet|foot|rack|racks|liner|liners|paper|tray|trays|basket|baskets|mat|mats|pad|pads|lid|lids|knob|knobs|handle|handles|seal|gasket|filter|filters|spare|spares|part|parts|accessory|accessories|insert|inserts|backpack|backpacks|rucksack|rucksacks|riser|risers|lock|locks|pouch|pouches|satchel|satchels|sodimm|dimm|motherboard|motherboards|hinge|hinges|bezel|bezels|hub|hubs|bracket|brackets|transmitter|transmitters|headphone|headphones|ridecase|ridecases|folio|folios|atomiser|atomisers|atomizer|atomizers|cord|cords|antenna|antennas|aerial|aerials|amplifier|amplifiers|clamp|clamps|speaker|speakers|privacy|service|services|iec|c13|c14|c15|wire|wires)\b/g;
+// "wire" joined on 31 Dec 2026: the 01:5x overnight rank sweep for "foundation" put "250g Galvanised Steel Foundation
+// Wire" (£4.99, Simon The Beekeeper) first, under real makeup foundations from £6.74. "Wire Shelving" and "Wire Whisk"
+// stay real (descriptor before a searched word), and searching "wire" keeps wire products. Same as the live copy.
 // "Stainless Steel Case" is how watchmakers describe the watch body, not a phone-style case: the 17 Dec sweep found the real
 // "Apple Watch Series 9 … Graphite Stainless Steel Case" (£621.32) flagged as an accessory. Material + "case" doesn't count.
 const CASE_OK = /\b(?:stainless steel|steel|aluminium|aluminum|titanium|ceramic|gold|silver|\d+ ?mm)[ -]case\b/g;
@@ -131,9 +134,12 @@ const ingOnly = (n, words) => words.some(w => { const s = stemES(w);
   return s.length > 2 && !/ing$/.test(s)
     && new RegExp('\\b' + s + 'ings?\\b').test(n)
     && !new RegExp('\\b' + s + '(?:e?s)?\\b').test(n); });
-// A thing whose name only mentions a searched word just after "for" (at most two words between), and never before it,
-// is made FOR the thing, not the thing: the same 30 Dec sweep found "Bosch X440 Best for Wood and Paint" (jigsaw
-// blades, £31.21–£31.70, 3 rows) among real paints. The own engine has run this rule since 12 Dec 2026 ("Smeg KLF03
+// A thing whose name only mentions a searched word just after "for" (at most four words between), and never before it,
+// is made FOR the thing, not the thing: the 30 Dec sweep found "Bosch X440 Best for Wood and Paint" (jigsaw
+// blades, £31.21–£31.70, 3 rows) among real paints. The 31 Dec 01:4x overnight rank sweep for "watch" found a two-word
+// window too narrow: "Rear Housing For Series 4 Apple Watch 44MM GPS Cellular LTE A2008" (£78, FoneFunShop) and
+// "iBus S2 Tool For MFC Dongle Flash Apple Watch S2 & S3" (£143) passed for watches, with three and four words between
+// "for" and "watch". The own engine has run this rule since 12 Dec 2026 ("Smeg KLF03
 // Spout Mesh Grill Filter for KLF03 Kettle", own-engine.js partFor); a name that says the word before "for"
 // ("Smeg Mini Kettle for travel", "Perfume Gift Set for Him") stays real. Same rule as the live copy.
 const forPart = (n, words) => {
@@ -142,7 +148,7 @@ const forPart = (n, words) => {
   if (f < 0) return false;
   const word = w => stemES(w) + '(?:e?s)?';
   return !key.some(w => new RegExp('\\b' + word(w) + '\\b').test(n.slice(0, f)))
-    && key.some(w => new RegExp('^for\\s+(?:\\S+\\s+){0,2}' + word(w) + '\\b').test(n.slice(f)));
+    && key.some(w => new RegExp('^for\\s+(?:\\S+\\s+){0,4}' + word(w) + '\\b').test(n.slice(f)));
 };
 // An accessory word only counts when it names what the product IS (31 Dec 2026, 00:1x D1 over-demotion sweep; the
 // live copy's isPart carries the full evidence): a word right before a searched word describes the searched thing
