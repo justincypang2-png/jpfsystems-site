@@ -312,6 +312,10 @@ export const notPlainHdmi = (n, words) => words.includes('hdmi') && words.some(w
 // The same night's "foundation" sweep put "250g Galvanised Steel Foundation Wire" (£4.99, Simon The Beekeeper — wire
 // for fixing beeswax sheets into frames) first, under real makeup foundations from £6.74, so "wires?" joins the
 // trailing words; searching "foundation wire" or "wire" still finds it.
+// 31 Dec 05:17 "printer" probe (parts-not-products, lab_runs 3085): "CLEVERCLOGS Printer Head Kit" (£19.94, a set of
+// replacement printheads) ranked among NoLag Direct's real printers. A head named after the searched thing is its
+// spare (printer head, mop head, razor head), so "heads?" joins the trailing words; searching "head", "shower head"
+// or "brush head" types the word and keeps real heads real.
 const CABLEISH = /^(leads?|cables?|cords?)$/;
 const esc = s => s.replace(/[.*+?^${}()|[\]\\]/g, '\\$&');
 export const partFor = (n, words) => {
@@ -320,7 +324,7 @@ export const partFor = (n, words) => {
   const has = (s, w) => new RegExp(`(?<![\\p{L}\\p{N}])${esc(w)}(?:e?s)?(?![\\p{L}\\p{N}])`, 'u').test(s);
   const askedFor = t => words.some(w => stem(w) === stem(t)) || (CABLEISH.test(t) && words.some(w => CABLEISH.test(w)));
   for (const w of key) {
-    const trail = [...n.matchAll(new RegExp(`(?<![\\p{L}\\p{N}])${esc(w.replace(/([^s])s$/, '$1'))}(?:e?s)?\\s+(leads?|cables?|cords?|plugs?|bps?|arms?|socks?|toys?|books?|clamps?|wires?)\\b`, 'gu'))];
+    const trail = [...n.matchAll(new RegExp(`(?<![\\p{L}\\p{N}])${esc(w.replace(/([^s])s$/, '$1'))}(?:e?s)?\\s+(leads?|cables?|cords?|plugs?|bps?|arms?|socks?|toys?|books?|clamps?|wires?|heads?)\\b`, 'gu'))];
     if (trail.some(m => !askedFor(m[1]))) return true;
   }
   const f = n.search(/\bfor\b/);
