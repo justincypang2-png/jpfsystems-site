@@ -507,6 +507,12 @@ export default {
     const m = await groupedSearch(env, q, now, 4, stopAt); // the hour's search may ask eBay for up to 4 barcodes
     if (!m.grouped) return { ...m.res, verdict: m.res.error || m.res.verdict };
     const g = m.grouped;
+    // The search's own eBay leg, kept apart from the probe's (31 Dec 2026, 17:50 sprint run): the 13:18 "backpack" trial
+    // that day said "13 of the search's products carry a valid barcode ... but no other shop sells those exact products
+    // right now" while counting ebayCalls 5, ebayFound 6, ebayOffers 3 — all merged with the probe's, so nobody reading
+    // it could tell whether eBay had in fact listed nothing under the backpacks' own barcodes or the probe's SanDisk
+    // card accounted for every number. se is never touched by the probe merges below.
+    const se = m.ebay;
     let ebayCalls = m.ebay.asked, ebayFound = m.ebay.found, ebayOffers = m.ebay.added, ebaySlow = m.ebay.timedOut, ebaySkipped = m.ebay.skipped;
     let ebayFailed = m.ebay.failed, ebayError = m.ebay.error;
     const searchMs = Date.now() - t0; let probesSkipped = 0;
@@ -558,14 +564,26 @@ export default {
     // built entirely from a feed seed and eBay offers, so the sentence miscounted (a group spans several offers, none of
     // them necessarily a search result) and broke its grammar at one group. The probe line already says "N groups of the
     // same product at several shops"; the main line now counts the same way.
+    // When nothing groups, the verdict says what eBay answered for the SEARCH's own barcodes (31 Dec 2026, 17:50 sprint
+    // run — the "backpack" case above): "no other shop sells those exact products" alone left eBay's answer unknowable.
+    // Silent when an ask failed or timed out (failedLine and slowLine already say so) and when offers were added but
+    // dropped (droppedLine names them).
+    const ebayAskLine = !g.shown.length && se.asked && !se.failed && !se.timedOut
+      ? se.found === 0
+        ? ` eBay was asked about ${se.asked === 1 ? 'one of those barcodes' : se.asked + ' of those barcodes'} and listed nothing either.`
+        : se.added === 0
+          ? ` eBay listed ${se.found} item${se.found === 1 ? '' : 's'} under ${se.asked === 1 ? 'one of those barcodes' : se.asked + ' of those barcodes'}, but none was new, in the UK and priced with postage, so none counts as an all-in offer.`
+          : ''
+      : '';
     const main = g.shown.length
       ? `${g.shown.length} group${g.shown.length === 1 ? '' : 's'} of the same product at several shops; a shopper comparing them saves up to £${g.shown[0].saving.toFixed(2)}. Best: ${groupLine(g.shown[0])}.`
       : g.withBarcode || g.feedSeeds
-        ? `${g.withBarcode + (g.feedSeeds || 0)} of the search's products carry a valid barcode (${g.withBarcode} tracked, ${g.feedSeeds || 0} from feeds), but no other shop sells those exact products right now, so nothing groups.`
+        ? `${g.withBarcode + (g.feedSeeds || 0)} of the search's products carry a valid barcode (${g.withBarcode} tracked, ${g.feedSeeds || 0} from feeds), but no other shop sells those exact products right now, so nothing groups.${ebayAskLine}`
         : `None of the results carries a valid barcode yet (most shops' pages don't publish one, and seller codes like "CLE5026" don't count), so nothing can be grouped honestly.`;
     return { ok: true, items,
       summary: { found: m.res.items?.length || 0, withBarcode: g.withBarcode, feedSeeds: g.feedSeeds || 0, groups: g.shown.length,
         biggestSaving: g.shown.length ? g.shown[0].saving : null, ebayCalls, ebayFound, ebayOffers,
+        ebaySearchAsked: se.asked, ebaySearchFound: se.found, ebaySearchOffers: se.added, // the search's own leg, apart from the probe's (31 Dec, see above)
         ebaySlow, ebaySkipped, ebayFailed, ebayError: cleanText(ebayError, 160), probesSkipped, searchMs, totalMs: Date.now() - t0,
         shopReused: reusedN, sellerRepeats: repeatsN, ebayDropped: misfiled + oddPriced, ebayMisfiled: misfiled, ebayOddPriced: oddPriced,
         ebayDroppedNames: cleanText(droppedNames.join(' | '), 500),

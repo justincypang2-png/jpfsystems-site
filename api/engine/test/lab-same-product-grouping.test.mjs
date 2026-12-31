@@ -240,6 +240,11 @@ ok(String(askedHeaders[0]['X-EBAY-C-ENDUSERCTX'] || '').includes('country%3DGB')
 ok(r.summary.ebayFound === 2, 'the trial counts the raw listings eBay returned, so "0 offers" can be told apart from "0 found" — ' + JSON.stringify(r.summary));
 ok(r.summary.ebayCalls === 1 && r.summary.ebayOffers === 1 && r.items.some(o => o.shop === 'eBay (artsuppliesuk)' && o.total === 45.99),
   'the new GB listing joins the group all-in; the used one never does — ' + JSON.stringify(r.summary));
+// 31 Dec 2026 (17:50 sprint run): the 13:18 "backpack" trial counted ebayCalls 5, ebayFound 6, ebayOffers 3 — the
+// search's asks and the probe's merged — so nobody could tell whether eBay had listed nothing under the backpacks' own
+// barcodes or the probe's SanDisk accounted for everything. The search's own leg is now counted apart.
+ok(r.summary.ebaySearchAsked === 1 && r.summary.ebaySearchFound === 2 && r.summary.ebaySearchOffers === 1,
+  'the search\'s own eBay leg is counted apart from the probe\'s — ' + JSON.stringify(r.summary));
 // (d2) the time budget (28 Dec): the 02:17 "bluetooth speaker" trial hit the lab's 20 s limit and saved nothing. A stuck
 // eBay barcode ask must now give up by itself and the trial still answer, saying eBay was slow.
 let hung = 0;
@@ -297,6 +302,26 @@ ok(/same product at several shops/.test(r.verdict), 'the verdict reads the same 
 r = await exp.run({ env, q: 'pizza oven', probe: '', now: monday });
 ok(r.ok && r.summary.groups === 0 && r.summary.feedSeeds === 1 && /1 of the search's products carry a valid barcode \(0 tracked, 1 from feeds\)/.test(r.verdict),
   'a lone feed seed shows nothing but the verdict counts it honestly — ' + r.verdict);
+ok(!/eBay was asked/.test(r.verdict) && !/eBay listed/.test(r.verdict), 'with no eBay keys the verdict claims nothing about eBay');
+// 31 Dec 2026 (17:50 sprint run, the "backpack" case): when nothing groups, the verdict now says what eBay answered for
+// the search's own barcodes — "listed nothing" and "listed items that failed the all-in filters" are different findings.
+globalThis.fetch = async (u) => String(u).includes('/identity/v1/oauth2/token')
+  ? { ok: true, status: 200, json: async () => ({ access_token: 't', expires_in: 7200 }) }
+  : { ok: true, status: 200, json: async () => ({ itemSummaries: [{ ...ebItem, conditionId: '3000' }] }) };
+try {
+  r = await exp.run({ env: { DB: D1, EBAY_CLIENT_ID: 'id', EBAY_CLIENT_SECRET: 'secret' }, q: 'pizza oven', probe: '', now: monday });
+} finally { globalThis.fetch = realFetch; }
+ok(r.ok && r.summary.groups === 0 && r.summary.ebaySearchAsked === 1 && r.summary.ebaySearchFound === 1 && r.summary.ebaySearchOffers === 0
+  && /eBay listed 1 item under one of those barcodes, but none was new, in the UK and priced with postage/.test(r.verdict),
+  'listings that all fail the all-in filters are named as such, never passed off as "nothing listed" — ' + r.verdict);
+globalThis.fetch = async (u) => String(u).includes('/identity/v1/oauth2/token')
+  ? { ok: true, status: 200, json: async () => ({ access_token: 't', expires_in: 7200 }) }
+  : { ok: true, status: 200, json: async () => ({ itemSummaries: [] }) };
+try {
+  r = await exp.run({ env: { DB: D1, EBAY_CLIENT_ID: 'id', EBAY_CLIENT_SECRET: 'secret' }, q: 'pizza oven', probe: '', now: monday });
+} finally { globalThis.fetch = realFetch; }
+ok(r.ok && r.summary.ebaySearchFound === 0 && /eBay was asked about one of those barcodes and listed nothing either\./.test(r.verdict),
+  'an empty eBay answer is said plainly — ' + r.verdict);
 r = await exp.run({ env, q: 'stapling gun', probe: '', now: monday });
 ok(r.summary.groups === 1 && r.items.filter(o => o.shop === 'Crafty Feeds').length === 1,
   'a feed row that is both a seed and a barcode match appears once, never doubled — ' + r.items.map(o => o.shop).join(', '));
