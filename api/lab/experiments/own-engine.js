@@ -256,6 +256,14 @@ const OTHER_THING = /\b(hubs?|docks?|docking|duplicators?|cloners?|displayport|h
 // A hot water bottle is a different thing from a water bottle unless "hot" was searched: the same trial listed two.
 const HOT_BOTTLE = /\bhot[\s-]*water[\s-]*bottles?\b/;
 const FITTED = /\b(?:in[\s-]*)?(ceiling|wall)[\s-]*(?:mount(?:ed)?\s+)?speakers?\b/g;
+// A studio monitor is a speaker, not a screen: the 21:17 "kids headphones" trial on 30 Dec (parts-not-products, probe
+// "monitor") found "Gemini Sound SMX-3BT 100W Bluetooth Studio Monitor Speakers" (£67.00) among NoLag Direct's real
+// computer monitors. "Monitor" searched on its own means the display, and the audio trade's own name for these speakers
+// is "studio monitor" / "monitor speakers", so a name saying either is a different product there. It still shows when
+// the shopper types what it is: "studio monitor", "monitor speakers" or "audio monitor" all keep it real.
+const SPEAKER_MONITOR = /\b(?:studio\s+monitors?|monitor\s+speakers?)\b/;
+export const speakerNotMonitor = (n, words) => words.some(w => /^monitors?$/.test(w))
+  && !words.some(w => /^(studio|speakers?|audio)$/.test(w)) && SPEAKER_MONITOR.test(n);
 // A toy version is a different thing unless a toy was searched: the same "kettle" trial listed Le Toy Van's wooden toy kettles
 // (£14.21 and £15) among the kettles. It counts as a toy when the name says "toy <searched word>" or comes from Le Toy Van.
 const TOY_WORDS = /^(toys?|kids?|childs?|children|play|wooden|pretend)$/;
@@ -316,6 +324,11 @@ export const notPlainHdmi = (n, words) => words.includes('hdmi') && words.some(w
 // replacement printheads) ranked among NoLag Direct's real printers. A head named after the searched thing is its
 // spare (printer head, mop head, razor head), so "heads?" joins the trailing words; searching "head", "shower head"
 // or "brush head" types the word and keeps real heads real.
+// 31 Dec 02:17 "christmas tree" probe (theme-not-item, 06:50 sprint read of lab_runs): "Golden Mirror Acrylic Christmas
+// Tree Ornaments DIY Hanging Decorations - 20PCS" (£9.00), a "DIY Christmas Tree Craft Kit Handmade Ornaments" (£11.00)
+// and a "Christmas Tree Garland Banner" (£11.00) passed for the tree itself. Ornaments and a garland named after the
+// searched thing hang ON it — they are not it — so "ornaments?" and "garlands?" join the trailing words; searching
+// "ornaments", "christmas garland" or "tree ornaments" types the word and still finds them.
 const CABLEISH = /^(leads?|cables?|cords?)$/;
 const esc = s => s.replace(/[.*+?^${}()|[\]\\]/g, '\\$&');
 export const partFor = (n, words) => {
@@ -324,7 +337,7 @@ export const partFor = (n, words) => {
   const has = (s, w) => new RegExp(`(?<![\\p{L}\\p{N}])${esc(w)}(?:e?s)?(?![\\p{L}\\p{N}])`, 'u').test(s);
   const askedFor = t => words.some(w => stem(w) === stem(t)) || (CABLEISH.test(t) && words.some(w => CABLEISH.test(w)));
   for (const w of key) {
-    const trail = [...n.matchAll(new RegExp(`(?<![\\p{L}\\p{N}])${esc(w.replace(/([^s])s$/, '$1'))}(?:e?s)?\\s+(leads?|cables?|cords?|plugs?|bps?|arms?|socks?|toys?|books?|clamps?|wires?|heads?)\\b`, 'gu'))];
+    const trail = [...n.matchAll(new RegExp(`(?<![\\p{L}\\p{N}])${esc(w.replace(/([^s])s$/, '$1'))}(?:e?s)?\\s+(leads?|cables?|cords?|plugs?|bps?|arms?|socks?|toys?|books?|clamps?|wires?|heads?|ornaments?|garlands?)\\b`, 'gu'))];
     if (trail.some(m => !askedFor(m[1]))) return true;
   }
   const f = n.search(/\bfor\b/);
@@ -400,6 +413,7 @@ export const otherThing = (name, words) => {
   if (notACandle(n, words)) return true;
   if (words.some(w => /^bottles?$/.test(w)) && !words.includes('hot') && HOT_BOTTLE.test(n)) return true;
   if (words.some(w => /^speakers?$/.test(w)) && [...n.matchAll(FITTED)].some(m => !words.some(w => stem(w) === m[1]))) return true;
+  if (speakerNotMonitor(n, words)) return true;
   return words.some(w => /^(cable|lead)s?$/.test(w))
     && (n.match(OTHER_THING) || []).some(t => !words.some(w => stem(w) === stem(t) || (t === 'docking' && stem(w) === 'dock')));
 };
