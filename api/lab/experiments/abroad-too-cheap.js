@@ -29,6 +29,12 @@ export const TARGETS = ['ps5 console', 'ps5 dualsense controller', 'airpods pro'
 // did), so with four targets "hour % 4" would only ever pick two of them.
 export const targetAt = at => TARGETS[Math.floor(at.getTime() / 7200000) % TARGETS.length];
 
+// A live check tests something only if at least one overseas result is not an add-on the rule leaves alone.
+export const testable = x => !!x && (x.abroad - (x.addOns || 0)) > 0;
+// Where an untestable hour target hands over: "ps5 console" first (25 abroad-cheaper gaps since 24 Dec, from £50.07 vs £549
+// UK at 07:51 on 31 Dec), else the next target in turn; never the hour's own target or the trial's own search.
+export const fallbackFor = (tq, qq = '') => [TARGETS[0], TARGETS[(TARGETS.indexOf(tq) + 1) % TARGETS.length]].find(n => n && n !== tq && n !== qq) || null;
+
 const esc = s => s.replace(/[.*+?^${}()|[\]\\-]/g, '\\$&');
 const BRAND_RE = BRANDS.map(b => [b, new RegExp('(^|[^a-z0-9])' + esc(b) + '($|[^a-z0-9])')]);
 export const brandsIn = name => { const n = String(name || '').toLowerCase(); return BRAND_RE.filter(([, re]) => re.test(n)).map(([b]) => b); };
@@ -119,16 +125,21 @@ export default {
     if (!r) return { ok: false, error: `The live search didn’t answer for “${q}”, so the lab couldn’t check its overseas results.` };
     const qq = String(q || '').toLowerCase().trim();
     const tq = target !== undefined ? target : targetAt(at);
-    let t = null, empty = null;
+    let t = null, empty = null, emptyWhy = '';
     if (tq && tq !== qq) { try { t = await check(live, tq); } catch { t = null; } } // a failing target check never fails the trial
     // When the hour picked the target itself and it came back with no overseas results, try the next target once. The
     // 15:17 ("ps5 dualsense controller") and 17:17 ("dyson airwrap") checks on 31 Dec both found 0 overseas results, as did
     // every airwrap check that day (02:17, 08:17, 11:17), so half the live checks tested nothing while "airpods pro" still
     // had 2 or 3 overseas results each time (04:17, 07:17, 10:17, 13:17). One extra live search at most (about 7 eBay calls),
     // so the lab stays well under its 1,000 a day.
-    if (target === undefined && t && !t.abroad) {
-      const nq = TARGETS[(TARGETS.indexOf(tq) + 1) % TARGETS.length];
-      if (nq && nq !== qq && nq !== tq) { let t2 = null; try { t2 = await check(live, nq); } catch { t2 = null; } if (t2) { empty = tq; t = t2; } }
+    // From 20:36 on 31 Dec "nothing to test" also covers a target whose overseas results are all add-ons the rule leaves
+    // alone: "airpods pro" had 2 overseas results at 07:17, 10:17, 13:17 and 20:17 on 31 Dec and both were add-ons every time
+    // (the 20:17 pair two Korean earphone cases), so those checks tested nothing either. The hand-over now goes to "ps5 console"
+    // first (see fallbackFor), not simply the next in turn, because the next after "airpods pro" is "dyson airwrap", empty in
+    // all four of its 31 Dec checks.
+    if (target === undefined && t && !testable(t)) {
+      const nq = fallbackFor(tq, qq);
+      if (nq) { let t2 = null; try { t2 = await check(live, nq); } catch { t2 = null; } if (t2) { empty = tq; emptyWhy = t.abroad ? 'only add-ons' : 'no overseas results'; t = t2; } }
     }
     const ons = x => x.addOns ? ` (${x.addOns} ${x.addOns === 1 ? 'is an add-on' : 'are add-ons'} made to fit it, left alone${x.addOnNames ? `: ${x.addOnNames}` : ''})` : '';
     const line = x => !x.abroad ? `no overseas results.` : !x.flagged.length ? `${x.abroad} overseas result${x.abroad === 1 ? '' : 's'}${ons(x)}, none suspiciously cheap.`
@@ -136,8 +147,8 @@ export default {
     return {
       ok: true, flagged: r.flagged,
       summary: { found: r.flagged.length, abroad: r.abroad, addOns: r.addOns, addOnNames: r.addOnNames || '', targetAddOns: t ? t.addOns : 0, targetAddOnNames: t ? t.addOnNames || '' : '', flagged: r.flagged.length, flaggedNames: describe(r.flagged),
-        target: t ? t.q : null, targetAbroad: t ? t.abroad : 0, targetFlagged: t ? t.flagged.length : 0, targetNames: t ? describe(t.flagged) : '', targetEmpty: empty },
-      verdict: `"${q}": ${line(r)}${empty ? ` Live check "${empty}": no overseas results, so tried the next one.` : ''}${t ? ` Live check "${t.q}": ${line(t)}` : ''}${r.flagged.length || (t && t.flagged.length) ? ' Check these names: if any is the genuine item at a real discount, the rule is too strict.' : ''}`,
+        target: t ? t.q : null, targetAbroad: t ? t.abroad : 0, targetFlagged: t ? t.flagged.length : 0, targetNames: t ? describe(t.flagged) : '', targetEmpty: empty, targetEmptyWhy: emptyWhy },
+      verdict: `"${q}": ${line(r)}${empty ? ` Live check "${empty}": ${emptyWhy}, nothing to test, so tried "${t.q}" instead.` : ''}${t ? ` Live check "${t.q}": ${line(t)}` : ''}${r.flagged.length || (t && t.flagged.length) ? ' Check these names: if any is the genuine item at a real discount, the rule is too strict.' : ''}`,
     };
   },
 };

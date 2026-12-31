@@ -1,6 +1,6 @@
 // Tests for the Sandbox's "branded item from abroad far below the UK price" check (approved idea #18: a £11 "DualSense"
 // from China against a UK lowest of £47.32, gaps table 17 Dec).
-import exp, { brandsIn, tooCheap, describe, describeAddOns, isAddOn, saysUnofficial, TARGETS, RATIO, targetAt } from '../../lab/experiments/abroad-too-cheap.js';
+import exp, { brandsIn, tooCheap, describe, describeAddOns, isAddOn, saysUnofficial, TARGETS, RATIO, targetAt, testable, fallbackFor } from '../../lab/experiments/abroad-too-cheap.js';
 import { EXPERIMENTS } from '../../lab/experiments/index.js';
 let pass = 0, fail = 0; const ok = (c, m) => { if (c) { pass++; console.log('ok   ' + m); } else { fail++; console.log('FAIL ' + m); } };
 
@@ -52,19 +52,36 @@ ok(oddPicks.size === TARGETS.length, 'odd-hour trials alone reach all ' + TARGET
 ok(TARGETS.includes('ps5 console'), '"ps5 console" (abroad from £50.07 vs £549 UK at 07:51 on 31 Dec) is checked');
 // 18:36 on 31 Dec: an hour-picked target with no overseas results hands over to the next target, once.
 {
-  const at = new Date('2026-12-31T19:17:00Z'), first = targetAt(at), next = TARGETS[(TARGETS.indexOf(first) + 1) % TARGETS.length];
+  const at = new Date('2026-12-31T19:17:00Z'), first = targetAt(at), next = fallbackFor(first, 'kettle');
   const seen = [];
   const lv = async p => { const q = decodeURIComponent(p.split('q=')[1]); seen.push(q);
     return q === next ? { products: [{ name: 'Wireless Earbuds', price: 30, abroad: true, fromName: 'China' }] } : { products: [{ name: 'Kettle', price: 20 }] }; };
   let x = await exp.run({ q: 'kettle', live: lv, at });
   ok(x.ok && seen.length === 3 && x.summary.target === next && x.summary.targetEmpty === first && x.summary.targetAbroad === 1, 'an empty hour target hands over to "' + next + '" — ' + x.verdict);
-  ok(/no overseas results, so tried the next one/.test(x.verdict), 'the verdict says the first target was empty');
+  ok(/no overseas results, nothing to test, so tried/.test(x.verdict), 'the verdict says the first target was empty — ' + x.verdict);
   seen.length = 0;
   x = await exp.run({ q: 'kettle', live: async p => { seen.push(p); return { products: [] }; }, at });
   ok(x.ok && seen.length === 3 && x.summary.targetAbroad === 0, 'both empty: two checks, no more — ' + x.verdict);
   seen.length = 0;
   x = await exp.run({ q: 'kettle', live: async p => { seen.push(p); return { products: [] }; }, target: 'dyson airwrap' });
   ok(x.ok && seen.length === 2 && !x.summary.targetEmpty, 'a target given by hand is never swapped');
+}
+// 20:17 on 31 Dec: "airpods pro" had 2 overseas results, both Korean earphone cases (add-ons), so it tested nothing.
+{
+  ok(fallbackFor('airpods pro') === 'ps5 console' && fallbackFor('ps5 console') === 'ps5 dualsense controller', 'hand-over goes to "ps5 console" first, else the next in turn');
+  ok(fallbackFor('airpods pro', 'ps5 console') === 'dyson airwrap', 'never the trial\'s own search');
+  ok(!testable({ abroad: 2, addOns: 2 }) && !testable({ abroad: 0, addOns: 0 }) && testable({ abroad: 3, addOns: 2 }), 'only non-add-on overseas results make a check testable');
+  const at = new Date('2026-12-31T20:17:00Z'), first = targetAt(at), seen = [];
+  const CASE = { name: 'Lookism Official MD Goods Shirooni Earphone PVC Case [Airpods Pro] Korea Webtoon', price: 12.6, abroad: true, fromName: 'South Korea' };
+  const lv = async p => { const q = decodeURIComponent(p.split('q=')[1]); seen.push(q);
+    if (q === first) return { products: [{ name: 'Apple AirPods Pro (2nd generation)', price: 199 }, CASE, { ...CASE, price: 15.11 }] };
+    if (q === fallbackFor(first, 'cat litter')) return { products: [{ name: 'Sony PlayStation 5 console', price: 549 }, { name: 'Sony PS5 console', price: 50.07, abroad: true, fromName: 'South Korea' }] };
+    return { products: [] }; };
+  const x = await exp.run({ q: 'cat litter', live: lv, at });
+  ok(first === 'airpods pro', 'the 20:17 slot picks "airpods pro" — ' + first);
+  ok(x.ok && seen.length === 3 && x.summary.targetEmpty === 'airpods pro' && x.summary.targetEmptyWhy === 'only add-ons' && x.summary.target === 'ps5 console' && x.summary.targetFlagged === 1,
+    'an add-ons-only target hands over to "ps5 console", which then tests something — ' + x.verdict);
+  ok(/"airpods pro": only add-ons, nothing to test, so tried "ps5 console" instead/.test(x.verdict), 'the verdict says why it moved on');
 }
 
 // 06:17 on 28 Dec: all 6 flagged overseas results were joystick caps "For PS5 ...", parts rather than fakes.
