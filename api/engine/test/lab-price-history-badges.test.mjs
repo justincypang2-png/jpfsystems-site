@@ -1,6 +1,6 @@
 // Tests for the Sandbox's price-history badges on NoLag Direct results.
 import { DatabaseSync } from 'node:sqlite'; import { readFileSync } from 'node:fs';
-import exp, { badgeFor, PROBES, probeOrder, probeShown, noBadgeLine } from '../../lab/experiments/price-history-badges.js';
+import exp, { badgeFor, PROBES, probeOrder, probeShown, noBadgeLine, probeNames } from '../../lab/experiments/price-history-badges.js';
 import { EXPERIMENTS } from '../../lab/experiments/index.js';
 let pass = 0, fail = 0; const ok = (c, m) => { if (c) { pass++; console.log('ok   ' + m); } else { fail++; console.log('FAIL ' + m); } };
 const D = 864e5, now = Date.now(), at = d => new Date(now - d * D).toISOString();
@@ -103,4 +103,10 @@ for (const [id, name, was, now2] of [['ps:1', 'Rose perfume gift set', 40, 30], 
 const lw = await exp.run({ env: { DB: D1 }, q: 'perfume', probe: '' });
 ok(lw.summary.drops === 0 && lw.summary.lowest === 2 && /Furthest fall: Oud perfume gift set at Perfume Spot, £35\.00, Lowest price in 15 days \(it was £60\.00 at its highest\)\./.test(lw.verdict), 'only "lowest" badges: the verdict names the one that fell furthest, with its highest price — ' + lw.verdict);
 ok(!/Furthest fall/.test(r.verdict) && /Biggest: Golf umbrella/.test(r.verdict), 'when a drop is named, no "lowest" example is added');
+// 31 Dec (16:36 R&D run): the 16:17 "cashmere shawl" probe named three shawls "Lowest price in 19 days" at £58.80 with no sign the
+// price had moved; probe names now carry the highest earlier price behind a "lowest" badge, and drops stay as they were.
+ok(probeNames([{ name: 'Shawl', shop: 'Wool Co', price: 58.8, badge: 'Lowest price in 19 days', badgeKind: 'lowest', badgeFrom: 98 }, { name: 'Brolly', shop: 'X', price: 10, badge: '£2.00 less than on Mon 28 Dec', badgeKind: 'drop', badgeFrom: 12 }])
+  === 'Shawl at Wool Co, £58.80: Lowest price in 19 days (was £98.00 at its highest); Brolly at X, £10.00: £2.00 less than on Mon 28 Dec', 'probe names: earlier price for "lowest", unchanged for drops');
+const pn = await exp.run({ env: { DB: D1 }, q: "kettle", probe: "perfume" });
+ok(pn.summary.probeBadged === 2 && /Probe "perfume": 2 of 2 results earned a badge: .*Oud perfume gift set at Perfume Spot, £35\.00: Lowest price in 15 days \(was £60\.00 at its highest\)/.test(pn.verdict), "a real probe run names the earlier price — " + pn.verdict);
 console.log(`${pass} passed, ${fail} failed`); if (fail) process.exit(1);

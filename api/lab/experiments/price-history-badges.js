@@ -82,6 +82,15 @@ export function probeShown(out) {
     .sort((a, b) => (b.o.badgeSave || 0) - (a.o.badgeSave || 0) || a.i - b.i).map(x => x.o);
 }
 
+// Probe names show the earlier price behind a "lowest" badge (31 Dec, 16:36 R&D run). The 16:17 "cashmere shawl" probe said
+// "11 of 15 results earned a badge" and named three shawls at £58.80, each "Lowest price in 19 days", with nothing to show the
+// price ever moved: eleven identical badges read like a bug. They are real (Cashmere Matty Shawl Chianti at The Wool Company was
+// saved at £98.00 on 11 Dec and £58.80 from 14 Dec, read that run), but JP could not tell that from the words. The main verdict
+// already names the highest earlier price for a "lowest" badge (28 Dec); now the probe line does too. Drops already say "£X less".
+export function probeNames(shown) {
+  return shown.slice(0, 3).map(o => `${o.name} at ${o.shop}, £${Number(o.price).toFixed(2)}: ${o.badge}${o.badgeKind === 'lowest' && o.badgeFrom ? ` (was £${Number(o.badgeFrom).toFixed(2)} at its highest)` : ''}`).join('; ');
+}
+
 // One search: NoLag Direct's results with the badge each would get.
 async function badgeSearch(env, q) {
   const res = await own.run({ env, q });
@@ -137,7 +146,7 @@ export default {
     for (const pq of list) {
       try {
         const c = await badgeSearch(env, pq);
-        if (c.out) { const b = probeShown(c.out); p = { q: pq, checked: c.out.length, badged: b.length, names: b.slice(0, 3).map(o => `${o.name} at ${o.shop}, £${Number(o.price).toFixed(2)}: ${o.badge}`).join('; ') }; }
+        if (c.out) { const b = probeShown(c.out); p = { q: pq, checked: c.out.length, badged: b.length, names: probeNames(b) }; }
       } catch { p = null; } // a probe failing must never fail the trial itself
       if (p && p.checked) break;
       skipped.push(pq); // no NoLag Direct results right now (e.g. its shop wasn't read in the last 3 days): try the next one
