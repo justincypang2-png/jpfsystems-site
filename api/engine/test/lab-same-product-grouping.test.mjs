@@ -316,8 +316,10 @@ ok(r.items.length === 2 && r.items[0].shop === 'Feed Shop A' && r.items[0].total
   'the group lists both feed shops all-in, cheapest first — ' + JSON.stringify(r.items.map(o => [o.shop, o.total])));
 ok(/same product at several shops/.test(r.verdict), 'the verdict reads the same as a tracked group\'s');
 r = await exp.run({ env, q: 'pizza oven', probe: '', now: monday });
-ok(r.ok && r.summary.groups === 0 && r.summary.feedSeeds === 1 && /1 of the search's products carry a valid barcode \(0 tracked, 1 from feeds\)/.test(r.verdict),
-  'a lone feed seed shows nothing but the verdict counts it honestly — ' + r.verdict);
+// "carries" at one (31 Dec 2026, 19:50 sprint run): the 19:17 "cordless drill" trial on 30 Dec read "1 of the search's
+// products carry a valid barcode" — the same broken grammar at one that the group count had at 16:17 the next day.
+ok(r.ok && r.summary.groups === 0 && r.summary.feedSeeds === 1 && /1 of the search's products carries a valid barcode \(0 tracked, 1 from feeds\)/.test(r.verdict),
+  'a lone feed seed shows nothing but the verdict counts it honestly, in whole sentences — ' + r.verdict);
 ok(!/eBay was asked/.test(r.verdict) && !/eBay listed/.test(r.verdict), 'with no eBay keys the verdict claims nothing about eBay');
 // 31 Dec 2026 (17:50 sprint run, the "backpack" case): when nothing groups, the verdict now says what eBay answered for
 // the search's own barcodes — "listed nothing" and "listed items that failed the all-in filters" are different findings.
@@ -341,6 +343,25 @@ ok(r.ok && r.summary.ebaySearchFound === 0 && /eBay was asked about one of those
 r = await exp.run({ env, q: 'stapling gun', probe: '', now: monday });
 ok(r.summary.groups === 1 && r.items.filter(o => o.shop === 'Crafty Feeds').length === 1,
   'a feed row that is both a seed and a barcode match appears once, never doubled — ' + r.items.map(o => o.shop).join(', '));
+// (e2) the search asks eBay about up to 8 of its barcodes (raised 4 -> 8, 31 Dec 2026, 19:50 sprint run): the 13:18
+// "backpack" trial that day had 13 valid barcodes and asked about 4, while the day's only everyday groups ("fan heater"
+// 16:17, "ps5 controller" 08:17) both formed through eBay — an unasked barcode is an unformed group.
+const ean13 = p => [...Array(10)].map((_, d) => String(p) + d).find(c => gtinKey(c));
+db.exec('BEGIN');
+for (let i = 0; i < 9; i++) { const bc = ean13(500123450600 + i);
+  db.prepare("INSERT INTO products (id, shop, name, price, url, stock, speed, dfee, barcode) VALUES (?, 'Feed Shop A', ?, 15.00, ?, 'in', 'tomorrow', 'Free delivery', ?)")
+    .run('w:' + i, 'Willow Watering Can ' + i, 'https://fa.test/w/' + i, bc); }
+db.exec('COMMIT');
+db.exec("INSERT INTO pfts (rowid, name, brand, cat) SELECT rid, name, '', '' FROM products WHERE id LIKE 'w:%'");
+globalThis.fetch = async (u) => String(u).includes('/identity/v1/oauth2/token')
+  ? { ok: true, status: 200, json: async () => ({ access_token: 't', expires_in: 7200 }) }
+  : (asked.push(String(u)), { ok: true, status: 200, json: async () => ({ itemSummaries: [] }) });
+asked.length = 0;
+try {
+  r = await exp.run({ env: { DB: D1, EBAY_CLIENT_ID: 'id', EBAY_CLIENT_SECRET: 'secret' }, q: 'willow watering can', probe: '', now: monday });
+} finally { globalThis.fetch = realFetch; }
+ok(r.ok && r.summary.feedSeeds === 9 && r.summary.ebaySearchAsked === 8 && asked.length === 8,
+  'a search with 9 valid barcodes asks eBay about 8, never fewer (the backpack case) and never all — ' + JSON.stringify(r.summary));
 r = await exp.run({ env, q: '', probe: '' });
 ok(!r.ok, 'an empty search fails cleanly like the own engine');
 ok(PROBES.length >= 4 && probeOrder(7).length === 3 && probeOrder(7).every(p => PROBES.includes(p)), 'there are probe searches, three tried per trial');

@@ -523,9 +523,14 @@ export default {
     const t0 = Date.now(), stopAt = t0 + budgetMs;
     // Raised 2 -> 4 on 27 Dec (19:51 sprint run): the feeds hold only one barcode-bearing shop (a 27 Dec read found all
     // 74,420 feed barcodes at IT-Supplies (UK)), so an everyday group can only form feed+tracked or feed+eBay — and the
-    // 18:17 "hdmi cable" trial that day had 12 valid feed barcodes but asked eBay about just 2. Four asks a search is
-    // ~25 calls a trial with the probe, ~600 a day of the 5,000 eBay allows, and adds at most ~2s to a ~2s trial.
-    const m = await groupedSearch(env, q, now, 4, stopAt); // the hour's search may ask eBay for up to 4 barcodes
+    // 18:17 "hdmi cable" trial that day had 12 valid feed barcodes but asked eBay about just 2.
+    // Raised 4 -> 8 on 31 Dec (19:50 sprint run): seed-rich everyday searches still left most barcodes unasked — the
+    // 13:18 "backpack" trial that day had 13 valid barcodes (1 tracked, 12 from feeds) and asked eBay about 4, and the
+    // 01:18 "kettle" trial on 30 Dec had 9 and asked 4 — while the only everyday groups that formed all came through
+    // eBay (the 16:17 "fan heater" and 08:17 "ps5 controller" trials, 31 Dec), so unasked barcodes are unformed groups.
+    // Eight asks a search is ~11 calls a trial with the probe, ~750 a day of the 5,000 eBay allows, and the time budget
+    // below already skips asks (counted, named in the verdict) rather than overrun, so a slow hour costs groups, not trials.
+    const m = await groupedSearch(env, q, now, 8, stopAt); // the hour's search may ask eBay for up to 8 barcodes
     if (!m.grouped) return { ...m.res, verdict: m.res.error || m.res.verdict };
     const g = m.grouped;
     // The search's own eBay leg, kept apart from the probe's (31 Dec 2026, 17:50 sprint run): the 13:18 "backpack" trial
@@ -599,7 +604,9 @@ export default {
     const main = g.shown.length
       ? `${g.shown.length} group${g.shown.length === 1 ? '' : 's'} of the same product at several shops; a shopper comparing them saves up to £${g.shown[0].saving.toFixed(2)}. Best: ${groupLine(g.shown[0])}.`
       : g.withBarcode || g.feedSeeds
-        ? `${g.withBarcode + (g.feedSeeds || 0)} of the search's products carry a valid barcode (${g.withBarcode} tracked, ${g.feedSeeds || 0} from feeds), but no other shop sells those exact products right now, so nothing groups.${ebayAskLine}`
+        // "carries" at one (31 Dec 2026, 19:50 sprint run): the 19:17 "cordless drill" trial on 30 Dec read
+        // "1 of the search's products carry a valid barcode", which breaks its grammar exactly as the group count once did.
+        ? `${g.withBarcode + (g.feedSeeds || 0)} of the search's products ${g.withBarcode + (g.feedSeeds || 0) === 1 ? 'carries' : 'carry'} a valid barcode (${g.withBarcode} tracked, ${g.feedSeeds || 0} from feeds), but no other shop sells those exact products right now, so nothing groups.${ebayAskLine}`
         : `None of the results carries a valid barcode yet (most shops' pages don't publish one, and seller codes like "CLE5026" don't count), so nothing can be grouped honestly.`;
     return { ok: true, items,
       summary: { found: m.res.items?.length || 0, withBarcode: g.withBarcode, feedSeeds: g.feedSeeds || 0, groups: g.shown.length,
