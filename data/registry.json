@@ -1,6 +1,6 @@
 {
   "about": "NoLag shop registry: the one place for every delivery fact the site and the engine use. Each service says where its facts come from and when they were last checked. Times are UK time. Edit this file to change a cut-off; the site and the engine pick it up within minutes.",
-  "updated": "2026-12-26",
+  "updated": "2026-12-31",
   "bankHolidays": {
     "england-wales": [
       "2026-12-25",
@@ -197,11 +197,11 @@
       "sources": [
         {
           "url": "https://www.aboutamazon.co.uk/news/retail/amazon-now",
-          "summary": "Amazon's own article (updated 24 Jul 2026): about 30 minutes or less, seven days a week; sites in Southwark, Bethnal Green, Battersea, Lewisham, Hampstead, Notting Hill, Haringey, Walthamstow, Wembley and East Manchester; Prime from £1.99, others £3.99, free over £20; £2 fee under £15. Opening hours not published.",
-          "checked": "2026-12-17"
+          "summary": "Amazon's own article (updated 24 Jul 2026): about 30 minutes or less, seven days a week; sites in Southwark, Bethnal Green, Battersea, Lewisham, Hampstead, Notting Hill, Haringey, Walthamstow, Wembley and East Manchester; Prime from £1.99, others £3.99, free over £20; £2 fee under £15. Opening hours not published (re-read 31 Dec 2026: unchanged).",
+          "checked": "2026-12-31"
         }
       ],
-      "nextCheck": "2026-12-31"
+      "nextCheck": "2027-01-14"
     },
     {
       "id": "johnlewis",
@@ -282,9 +282,14 @@
           "url": "https://www.londonbusinessinsider.co.uk/which-shops-are-open-on-boxing-day/",
           "summary": "Boxing Day 2026: 34 of John Lewis's 36 shops stay closed (only Stratford City and Trafford trade) — so rapid delivery, picked from the shops, isn't running on 26 Dec. Also reported by boxingdaydeals.co.uk/guides/boxing-day-opening-hours.",
           "checked": "2026-12-26"
+        },
+        {
+          "url": "https://www.johnlewis.com/our-services/delivery-providers",
+          "summary": "John Lewis delivery-providers page (copy of 16 Dec 2026, read 31 Dec): trial within 8km of Bluewater, Canary Wharf, Kingston, Oxford Street, Peter Jones, Stratford City, White City and Welwyn; standard Deliveroo/Uber Eats fees; same prices as in store. Hours not published.",
+          "checked": "2026-12-31"
         }
       ],
-      "nextCheck": "2026-12-31"
+      "nextCheck": "2027-01-14"
     },
     {
       "id": "boots",
