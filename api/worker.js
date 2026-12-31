@@ -432,6 +432,23 @@ const app = {
       // none. "Size 0" clothing and version numbers stay real: a size is the thing in a size, and the 0 in "HDMI 2.0 SWITCH" is a version digit, not an absence (acc-sweep-31dec-tv.test.mjs read it in the same sweep). Same rule as
       // lab/experiments/lib.js.
       const zeroOf = name => words.some(w => w.length > 2 && new RegExp('(?<!\\bsize )(?<!\\d[.,])\\b0 ' + stemES(w) + '(?:e?s)?\\b').test(name));
+      // A searched word written between a separator and a plain colour is the product's COLOUR, never the product
+      // (31 Dec 2026, 14:5x D1 sweep): "Fujifilm Instax mini LiPlay - Matcha Green VN EX D…" (£143.52, an instant
+      // camera) was the feeds' ONLY answer for "matcha" — "Matcha Green" is the camera's shade, written the way shops
+      // write colours after a dash ("… - Sage Green"). Only that whole shape counts: a spaced dash must sit right
+      // before the searched word and a base colour right after it (a comma is a list, not a colour position: real
+      // chargers say "… charger Headset, Smartphone Black …", the devices they charge plus the colour), so "Russell Hobbs Kettle White" and "Casio Watch
+      // Black" (the product, then its colour, no dash) stay real, as does "Kettle - White" (the dash isn't before a
+      // searched word). A colour of tea or its servings is the drink, not a shade ("Teapigs - Matcha Green Tea" stays
+      // real), a name that also says the word outside the colour phrase stays real ("Matcha Whisk - Matcha Green"),
+      // and typing the colour ("matcha green") keeps colour-named items real. Same rule as lab/experiments/lib.js.
+      const COLOUR_BASE = '(?:green|blue|black|white|grey|gray|red|pink|purple|yellow|orange|brown|silver|gold|beige)';
+      const colourNamed = name => !words.some(q => new RegExp('^' + COLOUR_BASE + '$').test(q)) && words.some(w => {
+        if (w.length < 3 || /^\d+$/.test(w)) return false;
+        const word = '\\b' + stemES(w) + '(?:e?s)?\\b';
+        if (!new RegExp('[-–]\\s+' + word + '\\s+' + COLOUR_BASE + '\\b(?!\\s+(?:teas?|powders?|blends?|lattes?)\\b)').test(name)) return false;
+        return [...name.matchAll(new RegExp(word, 'g'))].length === [...name.matchAll(new RegExp('[-–]\\s+' + word + '\\s+' + COLOUR_BASE + '\\b', 'g'))].length;
+      });
       // An accessory word only counts when it names what the product IS, so two shapes are forgiven (31 Dec 2026,
       // 00:1x D1 sweep of 12 demotion-risk queries — the first sweep to hunt OVER-demotion after a week of new rules):
       // 1) An accessory word right before a searched word describes the searched thing: "StarTech.com 2m (6.6ft) USB-C
@@ -491,6 +508,7 @@ const app = {
         || multiFit(name)
         || twinFit(name)
         || zeroOf(name)
+        || colourNamed(name)
         || caseMaker(name);
       // Look-alikes move down with the accessories (api/engine/variant.mjs): an electric heat pad for "hot water bottle", a
       // cold-and-flu combo for "paracetamol", a dog shampoo for "shampoo". The care check of 6 Dec found 5 of the top 8 "hot water
