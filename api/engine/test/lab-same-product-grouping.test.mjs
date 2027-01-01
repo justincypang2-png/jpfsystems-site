@@ -321,6 +321,11 @@ r = await exp.run({ env, q: 'pizza oven', probe: '', now: monday });
 ok(r.ok && r.summary.groups === 0 && r.summary.feedSeeds === 1 && /1 of the search's products carries a valid barcode \(0 tracked, 1 from feeds\)/.test(r.verdict),
   'a lone feed seed shows nothing but the verdict counts it honestly, in whole sentences — ' + r.verdict);
 ok(!/eBay was asked/.test(r.verdict) && !/eBay listed/.test(r.verdict), 'with no eBay keys the verdict claims nothing about eBay');
+// An empty search is said as empty (1 Jan 2027, 06:36 R&D run; the 10:17 "lego" trial on 31 Dec had 0 results and 0 seeds
+// but read "None of the results carries a valid barcode yet").
+r = await exp.run({ env, q: 'zzqx nothing sells this', probe: '', now: monday });
+ok(r.ok && r.summary.found === 0 && r.summary.feedSeeds === 0 && /NoLag Direct found nothing for "zzqx nothing sells this" this time/.test(r.verdict) && !/None of the results/.test(r.verdict),
+  'a search with no results and no barcoded feed rows says so, not that its results lack barcodes — ' + r.verdict);
 // 31 Dec 2026 (17:50 sprint run, the "backpack" case): when nothing groups, the verdict now says what eBay answered for
 // the search's own barcodes — "listed nothing" and "listed items that failed the all-in filters" are different findings.
 globalThis.fetch = async (u) => String(u).includes('/identity/v1/oauth2/token')

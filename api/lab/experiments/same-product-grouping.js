@@ -625,7 +625,12 @@ export default {
         // "carries" at one (31 Dec 2026, 19:50 sprint run): the 19:17 "cordless drill" trial on 30 Dec read
         // "1 of the search's products carry a valid barcode", which breaks its grammar exactly as the group count once did.
         ? `${g.withBarcode + (g.feedSeeds || 0)} of the search's products ${g.withBarcode + (g.feedSeeds || 0) === 1 ? 'carries' : 'carry'} a valid barcode (${g.withBarcode} tracked, ${g.feedSeeds || 0} from feeds), but no other shop sells those exact products right now, so nothing groups.${ebayAskLine}`
-        : `None of the results carries a valid barcode yet (most shops' pages don't publish one, and seller codes like "CLE5026" don't count), so nothing can be grouped honestly.`;
+        // An empty search is said as empty (1 Jan 2027, 06:36 R&D run): the 10:17 "lego" trial on 31 Dec read "None of
+        // the results carries a valid barcode yet" while NoLag Direct had found 0 results and no feed row for it had a
+        // barcode — a reader would think there were results and the barcodes were the gap, when there was nothing to group.
+        : (m.res.items?.length || 0) === 0
+          ? `NoLag Direct found nothing for "${cleanText(q, 60)}" this time and no feed product for it carries a valid barcode, so there was nothing to group.`
+          : `None of the results carries a valid barcode yet (most shops' pages don't publish one, and seller codes like "CLE5026" don't count), so nothing can be grouped honestly.`;
     return { ok: true, items,
       summary: { found: m.res.items?.length || 0, withBarcode: g.withBarcode, feedSeeds: g.feedSeeds || 0, groups: g.shown.length,
         biggestSaving: g.shown.length ? g.shown[0].saving : null, ebayCalls, ebayFound, ebayOffers,
