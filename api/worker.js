@@ -297,7 +297,7 @@ const app = {
       // thing, never is it, and searching "dongle" or "hdmi dongle" types the word, so real dongles stay real. Not
       // "stick": "Memory Stick" is the real thing for "usb memory", so the Fire TV Sticks stay put for now (noted
       // leftover, like "plug" and "lcd" before). Same word joins lab/experiments/lib.js.
-      const ACC = /\b(case|cases|cover|covers|belt|belts|hose|hoses|brush|brushes|cushion|cushions|pillow|pillows|pad|pads|topper|toppers|stickers|strips|activation|activations|cable|cables|lead|leads|charger|chargers|charging|remote controls?|controller|strap|screen protectors?|protector|skin|stand|mount|adapter|dongle|dongles|replacement|refill|filter|filters|sleeve|holder|bag|grip|dock|docking|cradle|cradles|tips|decal|sticker|compatible|backpack|backpacks|rucksack|rucksacks|riser|risers|lock|locks|pouch|pouches|satchel|satchels|sodimm|dimm|motherboard|motherboards|hinge|hinges|bezel|bezels|hub|hubs|bracket|brackets|transmitter|transmitters|headphone|headphones|folio|folios|atomiser|atomisers|atomizer|atomizers|liner|liners|footrest|footrests|blanket|blankets|cord|cords|antenna|antennas|aerial|aerials|amplifier|amplifiers|clamp|clamps|speaker|speakers|spare|spares|privacy|service|services|iec|c13|c14|c15|wire|wires|nozzle|nozzles|accessory|accessories|handle|handles|tray|trays|caddy|caddies|microphone|microphones)\b/g;
+      const ACC = /\b(case|cases|cover|covers|belt|belts|hose|hoses|brush|brushes|cushion|cushions|pillow|pillows|pad|pads|topper|toppers|stickers|strips|activation|activations|cable|cables|lead|leads|charger|chargers|charging|remote controls?|controller|strap|screen protectors?|protector|skin|stand|mount|adapter|dongle|dongles|replacement|refill|filter|filters|sleeve|holder|bag|grip|dock|docking|cradle|cradles|tips|decal|sticker|compatible|back supports?|back rests?|backpack|backpacks|rucksack|rucksacks|riser|risers|lock|locks|pouch|pouches|satchel|satchels|sodimm|dimm|motherboard|motherboards|hinge|hinges|bezel|bezels|hub|hubs|bracket|brackets|transmitter|transmitters|headphone|headphones|folio|folios|atomiser|atomisers|atomizer|atomizers|liner|liners|footrest|footrests|blanket|blankets|cord|cords|antenna|antennas|aerial|aerials|amplifier|amplifiers|clamp|clamps|speaker|speakers|spare|spares|privacy|service|services|iec|c13|c14|c15|wire|wires|nozzle|nozzles|accessory|accessories|handle|handles|tray|trays|caddy|caddies|microphone|microphones)\b/g;
       // accessory, handle, tray, caddy, microphone joined 31 Dec 2026 (02:5x D1 sweep): the feed's top "laptop" matches
       // passing as real were "Getac GMHDX7 laptop accessory Laptop handle" (£26.69, FIRST), "CoreParts KIT384 laptop
       // accessory Laptop HDD/SSD caddy" (£32.10), "StarTech.com VESA Laptop Tray - Adjustable Monitor Arm Laptop Tray"
@@ -307,6 +307,15 @@ const app = {
       // (lab/experiments/lib.js) has had the word all along; the live list never did. "Filter Coffee Machine" stays a
       // real coffee machine (accessory word right before a searched word describes it), and searching "filter",
       // "water filter" or "hepa filter" types the word, so real filters stay real.
+      // "back support(s)" and "back rest(s)" joined 1 Jan 2027 (19:5x sprint D1 sweep): "Fellowes 8026501 chair back
+      // support Black" (£40.19) and "Kensington SmartFit Conform Back Rest" (£73.26) passed as real chairs for
+      // "office chair" — their feed category is literally "Office Furniture Accessories>chair back supports", but no
+      // single word could join ACC ("support" is spec wording on cables, a one-word "backrest" describes real chairs:
+      // "LC-Power ... Padded seat Padded backrest"). A 19:5x read found every feed name with either phrase IS a back
+      // support (8 rows, all Fellowes/Kensington), so the phrases are safe; typing "back support" or "lumbar support"
+      // keeps them real (a phrase is forgiven when any of its words was typed), and "Chair with back support" is
+      // forgiven by the "with" shape. The sibling "Back Support for Office Chair" rows were already down (made FOR a
+      // thing); these two names just never said "for".
       // "accessory" is also a STATUS word below, so "laptop accessory Laptop handle" can never be forgiven for naming
       // the laptop right after it: a shop that writes "accessory" has said what the product is.
       // German accessory compounds pass the word-boundary list: the same 31 Dec sweep ranked "Gembird TV Standfuß mit
