@@ -136,7 +136,7 @@ h2{font-size:clamp(30px,4.3vw,54px);letter-spacing:-.025em;line-height:1.06;max-
   <h2>Two ways to earn.</h2>
   <p class="lead">Searching is free for shoppers.</p>
   <div class="earn">
-    <div><h3>Commission</h3><p>When someone buys at a partner shop, the shop’s affiliate network pays Vefra a share of the sale. <span data-n="feedShops">2</span> partner shops’ full ranges are connected so far.</p></div>
+    <div><h3>Commission</h3><p>When someone buys at a partner shop, the shop’s affiliate network pays Vefra a share of the sale. <span data-n="feedShops">2</span> partner shops’ product files are connected so far.</p></div>
     <div><h3>Subscriptions</h3><p>Independent shops can list their own products directly. It’s free while Vefra launches; a paid plan comes later.</p></div>
   </div>
 </div></section>
@@ -193,7 +193,7 @@ fetch(API + '/pulse').then(r => r.json()).then(p => {
   if (ruled) { put('ruled', num(ruled)); VC.split($('split'), [{ name: 'Yes', n: n.allowed }, { name: 'Not clear yet', n: n.partly }, { name: 'No', n: n.refused }], 'shops'); }
   const t = p.tests, h = p.health;
   $('tests').textContent = (h.uptime === 100 ? `All ${num(h.checks)} self-checks passed` : `${h.uptime}% of ${num(h.checks)} self-checks passed`) + (t && t.ok && t.checks ? `, and the latest full test passed all ${num(t.checks)} of its own.` : '.');
-  $('asof').textContent = `Every number on this page comes from the live system. Last updated ${new Date(p.ts).toLocaleString('en-GB', { day: 'numeric', month: 'long', year: 'numeric', hour: '2-digit', minute: '2-digit', timeZone: 'Europe/London' })}, UK time.`;
+  $('asof').textContent = `Apart from the drawn example, every number on this page comes from the live system. Last updated ${new Date(p.ts).toLocaleString('en-GB', { day: 'numeric', month: 'long', year: 'numeric', hour: '2-digit', minute: '2-digit', timeZone: 'Europe/London' })}, UK time.`;
 }).catch(() => {
   // The engine didn't answer: the dated numbers stay, and a chart that can't be drawn says so
   ['g1', 'g2', 'g3', 'board', 'split'].forEach(id => { const p = document.createElement('p'); p.className = 'key'; p.textContent = 'The live chart didn’t load. Reload the page to try again.'; $(id).replaceChildren(p); });

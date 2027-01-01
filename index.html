@@ -89,6 +89,7 @@
   /* A cursor ring was tried here on 28 Dec and scrapped the same night — JP: "quite weird". */
   *{box-sizing:border-box}
   html{scroll-behavior:smooth}
+  html.framed{scrollbar-width:none} html.framed::-webkit-scrollbar{display:none}
   body{margin:0;background:var(--paper);color:var(--ink);font-family:var(--font);font-size:calc((18px) * var(--fs,1));line-height:1.6;-webkit-text-size-adjust:100%}
   a{color:var(--blue);text-underline-offset:3px}
   a:hover{color:var(--blue-dark)}
@@ -1465,6 +1466,7 @@
   const DEMO = PREVIEW_FLAG || !/(^|\.)jpfsystems\.co$/.test(location.hostname);
   // Shown inside the phone on the pitch page: whoever is trying it there is being shown Vefra, not shopping, so it isn't counted as a visitor.
   const FRAMED = window.top !== window.self;
+  if(FRAMED) document.documentElement.classList.add('framed'); // a phone has no scrollbar down its side (Windows draws one)
   // Anonymous event recording: no names, emails or cookies; postcode trimmed to its area by the server.
   const SESSION = Math.random().toString(36).slice(2,10);
   function track(type, data){
