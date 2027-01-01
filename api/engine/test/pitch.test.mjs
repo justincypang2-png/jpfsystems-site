@@ -42,6 +42,11 @@ for (let i = 1; i <= 400; i++) { const max = Math.round(1.05 ** i * 1.3), s = st
 ok(steps(216220, 4).join() === '0,50000,100000,150000,200000,250000' && steps(1, 3).join() === '0,1' && steps(0, 3).join() === '0,1', 'axes start at zero with round, whole steps');
 ok(short(250000) === '250K' && short(2500) === '2,500' && short(1.5e6) === '1.5M' && num(216220) === '216,220', 'numbers read the same way everywhere');
 
+// The 24-hour board fits the box it is in, not the window: on 1 Jan 2027 a 1,000px window (the menu takes 216 of them) squeezed the
+// squares to slivers and ran the hours into each other, though 1,440px and phone sizes had both looked right.
+ok(/\.board\{[^}]*container-type:inline-size/.test(css) && /@container \(max-width:900px\)\{\.bo\{grid-template-columns:minmax\(0,1fr\) auto\}/.test(css), 'the board stacks by its own width');
+ok(/\.o2\{container-type:inline-size\}@container \(max-width:640px\)\{\.tiles/.test(hq), 'the four growth tiles go two by two when six figures would not fit');
+
 // Colours: measured, not guessed (WCAG AA: 4.5 for text, 3 for marks)
 const L = h => { const r = [1, 3, 5].map(i => parseInt(h.slice(i, i + 2), 16) / 255).map(c => c <= .03928 ? c / 12.92 : ((c + .055) / 1.055) ** 2.4); return .2126 * r[0] + .7152 * r[1] + .0722 * r[2]; };
 const C = (a, b) => { const [x, y] = [L(a), L(b)].sort((p, q) => q - p); return (x + .05) / (y + .05); };

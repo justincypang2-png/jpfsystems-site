@@ -45,7 +45,7 @@ a{color:var(--accent);text-underline-offset:3px}
 
 /* The 24-hour board: one row per background job, one square per hour. On the night panel the squares are lit ivory, like windows in a
    building that never closes; brighter means that job did more that hour. */
-.board{display:grid;gap:7px}
+.board{display:grid;gap:7px;container-type:inline-size}
 .bo{display:grid;grid-template-columns:minmax(150px,265px) minmax(0,1fr) minmax(0,172px);gap:4px 18px;align-items:center}
 .bo .t{font-size:15px;line-height:1.25}.bo .n{font-size:14px;color:var(--muted);text-align:right;font-variant-numeric:tabular-nums;line-height:1.25}
 .bo .c{display:grid;grid-template-columns:repeat(24,minmax(0,1fr));gap:3px}
@@ -54,7 +54,11 @@ a{color:var(--accent);text-underline-offset:3px}
 .bo i.at{outline:2px solid #FFB000;outline-offset:1px}
 .bo.ax{margin-top:-1px}.bo.ax .c{font-size:13px;color:var(--muted);font-variant-numeric:tabular-nums}.bo.ax .c span{grid-column:span 3;white-space:nowrap}
 .key{display:flex;flex-wrap:wrap;gap:6px 18px;align-items:center;color:var(--muted);font-size:14px;margin:12px 0 0}.key i{display:inline-block;width:12px;height:12px;border-radius:3px;margin-right:7px;vertical-align:-1px}
-@media(max-width:760px){.bo{grid-template-columns:minmax(0,1fr) auto}.bo .c{grid-column:1/-1;grid-row:2;gap:2px}.bo i{height:16px;border-radius:2px}.bo.ax .t,.bo.ax .n{display:none}.bo.ax .c{grid-row:1}.board{gap:10px}}
+/* Under 900px of its own width (not the window's: the menu takes some) each job's name goes above its squares, so they stay square-ish and the
+   hours don't run into each other. Seen on JP's screen on 1 Jan 2027: a 1,000px window squeezed them to slivers. */
+@container (max-width:900px){.bo{grid-template-columns:minmax(0,1fr) auto}.bo+.bo{margin-top:4px}.bo .c{grid-column:1/-1;grid-row:2}.bo i{height:18px}.bo.ax .t,.bo.ax .n{display:none}.bo.ax .c{grid-row:1}}
+@container (max-width:520px){.bo .c{gap:2px}.bo i{height:16px;border-radius:2px}}
+@container (max-width:345px){.bo.ax .c span{grid-column:span 6}.bo.ax .c span:nth-child(even){display:none}}
 
 /* One whole, split into parts */
 .split{display:flex;gap:2px;height:28px}.split i{display:flex;align-items:center;padding-left:9px;border-radius:4px;font:700 14px/1 var(--head);font-style:normal;color:#fff;white-space:nowrap;overflow:visible}

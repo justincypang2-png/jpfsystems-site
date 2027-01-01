@@ -93,7 +93,8 @@ iframe{width:100%;height:calc(100vh - 170px);min-height:600px;border:1px solid v
 .hb .tr{display:flex;gap:2px;height:14px}.hb .tr i{display:block;border-radius:0 4px 4px 0;background:var(--accent);min-width:2px}.hb .tr i.rest{background:var(--low)}.hb .tr i+i{border-radius:0 4px 4px 0}
 .hb b{font:700 16px/1.2 var(--head);text-align:right}.hb .cap{line-height:1.3}
 @media(max-width:1080px){.ov{display:flex;flex-direction:column;align-items:stretch;gap:18px}.ov .col{display:contents}.o1{order:1}.o2{order:2}.o3{order:3}.o4{order:4}}
-@media(max-width:760px){.tiles{grid-template-columns:repeat(2,minmax(0,1fr))}}
+/* four tiles in a row only where four six-figure numbers fit */
+.o2{container-type:inline-size}@container (max-width:640px){.tiles{grid-template-columns:repeat(2,minmax(0,1fr))}}
 @media(max-width:860px){.top{position:static}.when{flex-basis:100%;order:3}.shell{grid-template-columns:minmax(0,1fr);align-content:start}nav{border-right:0;border-bottom:1px solid var(--line);padding:0;position:sticky;top:0;z-index:5;background:var(--bg)}
   nav .in{position:static;flex-direction:row;overflow-x:auto;padding:6px 10px;scrollbar-width:none}nav b{display:none}nav a{white-space:nowrap;flex:0 0 auto}.part{grid-template-columns:minmax(0,1fr)}.part .pill{justify-self:start}}
 @media(max-width:600px){table{font-size:14px}.stack thead{display:none}.stack tr{display:grid;padding-block:10px;border-bottom:1px solid var(--line)}.stack td{display:flow-root;border:0;padding:3px 0;padding-inline-start:7.5em;text-align:start}.stack td::before{content:attr(data-l);float:inline-start;width:7em;margin-inline-start:-7.5em;color:var(--muted)}.stack td:empty{display:none}td.n{text-align:start}
@@ -427,7 +428,7 @@ function drawSub(){
   const p=PULSE, out=[]; if(!p||!p.health) return;
   const broken=((H&&H.checks)||[]).some(c=>c.status==='fail'); // these counts can be half an hour old: never say "none failed" under a headline that says something is broken
   if(p.health.checks&&!broken) out.push(p.health.uptime===100?`${VC.num(p.health.checks)} checks in the last 24 hours, and none failed.`:`${p.health.uptime}% of ${VC.num(p.health.checks)} checks passed in the last 24 hours.`);
-  if(p.tests&&p.tests.checks) out.push(p.tests.ok?`The latest full test passed all ${VC.num(p.tests.checks)} checks (${when(p.tests.ts)}).`:`The latest full test found a problem (${when(p.tests.ts)}).`);
+  if(p.tests&&p.tests.checks) out.push(p.tests.ok?`The latest full test passed all ${VC.num(p.tests.checks)} checks (${when(p.tests.ts).replace(/ /g,'\u00a0')}).`:`The latest full test found a problem (${when(p.tests.ts)}).`);
   if(p.speed.typical) out.push(`A typical search takes ${(p.speed.typical/1000).toFixed(1)} seconds.`);
   $('ov-sub').textContent=out.join(' ');
 }
