@@ -86,7 +86,7 @@ const app = {
       const one = async (sql, ...a) => { try { const st = env.DB.prepare(sql); return ((await (a.length ? st.bind(...a) : st).all()).results || [])[0] || {}; } catch { return {}; } };
       const week = new Date(Date.now() - 7 * 864e5).toISOString();
       const [cat, loc, ev, gap] = await Promise.all([
-        one("SELECT SUM(id NOT LIKE 'local:%') AS products, SUM(id LIKE 'local:%') AS local_products, MAX(updated) AS last_product FROM products"),
+        catalogueNow(env).then(c => (c ? { products: c.products, local_products: c.local } : {})), // saved once a day, never counted per visit
         one('SELECT COUNT(*) AS shops, MAX(updated) AS last FROM local_shops'),
         one("SELECT SUM(type = 'search') AS searches, SUM(type = 'click') AS clicks, SUM(type = 'doit') AS doit, MAX(ts) AS last FROM events WHERE ts >= ?", week),
         one('SELECT COUNT(*) AS n, SUM(uk_min > abroad_min) AS cheaper FROM gaps WHERE ts >= ?', week),
@@ -898,7 +898,8 @@ const app = {
       const one = async (sql) => { try { return (((await env.DB.prepare(sql).all()).results || [])[0] || {}).t || null; } catch { return null; } };
       const mods = [
         { id: 'watchdog', name: 'Watchdog (self-checks and fixes)', where: 'Cloudflare, every 30 min', everyMin: 40, t: await one('SELECT MAX(ts) AS t FROM checks') },
-        { id: 'feeds', name: 'Product feeds (signed-up shops, hourly in the day)', where: 'GitHub', everyMin: 90, t: await one('SELECT MAX(updated) AS t FROM products') },
+        { id: 'feeds', name: 'Product feeds (signed-up shops, several times a day)', where: 'GitHub', everyMin: 390, // asked for hourly, but GitHub skips most slots: gaps of up to 6 hours are normal (27 Dec 2026 run history)
+          t: await one('SELECT MAX(t) AS t FROM (SELECT MAX(updated) AS t FROM shops UNION ALL SELECT MAX(feed_ok) FROM direct_shops)') }, // every run reads the test shop's file, so its time is the last run
         { id: 'tracker', name: 'Vefra Direct tracker (reads allowed shops nightly)', where: 'GitHub', everyMin: 1560, t: await one('SELECT MAX(ts) AS t FROM tracker_runs') },
         { id: 'permscan', name: 'Permission scan (green, amber, red; daily)', where: 'GitHub', everyMin: 1560, t: await one("SELECT ts AS t FROM lab_cache WHERE k = 'permscan|summary'") },
         { id: 'sourcefinder', name: 'Source finder (new shops and facts, hourly)', where: 'Claude', everyMin: 90, t: await one('SELECT MAX(updated) AS t FROM shop_routes') },
@@ -917,8 +918,8 @@ const app = {
       const byId = Object.fromEntries(mods.map(m => [m.id, m]));
       const wd = await row("SELECT COUNT(DISTINCT name) AS n, COUNT(DISTINCT CASE WHEN status != 'ok' THEN name END) AS bad, SUM(CASE WHEN COALESCE(fixed, '') != '' THEN 1 ELSE 0 END) AS fixed FROM checks WHERE ts >= datetime('now', '-35 minutes')");
       if (wd && wd.n) byId.watchdog.made = `last half hour: ${wd.n - (wd.bad || 0)} of ${wd.n} checks fine${wd.bad ? `, ${wd.bad} with warnings` : ''}${wd.fixed ? `, ${wd.fixed} fixed by itself` : ''}`;
-      const fe = await row('SELECT COUNT(*) AS n, COUNT(DISTINCT shop) AS s FROM products');
-      if (fe) byId.feeds.made = fe.n ? `${fe.n} products live from ${fe.s} signed-up shop${fe.s === 1 ? '' : 's'}` : 'nothing to load yet: no signed-up shops and no network feed';
+      const fe = await catalogueNow(env);
+      if (fe) byId.feeds.made = fe.products ? `${fe.products} products live from ${fe.shops.length} signed-up shop${fe.shops.length === 1 ? '' : 's'}` : 'nothing to load yet: no signed-up shops and no network feed';
       const tr = await row("SELECT COUNT(*) AS shops, SUM(found) AS found, SUM(added) AS added, SUM(changed) AS changed FROM tracker_runs WHERE ts >= datetime('now', '-1 day')");
       if (tr && tr.shops) byId.tracker.made = `last 24h: read ${tr.shops} shops, saw ${tr.found || 0} products, ${tr.added || 0} new, ${tr.changed || 0} price changes`;
       const ps = await row("SELECT SUM(json_extract(v, '$.overall') = 'green') AS g, SUM(json_extract(v, '$.overall') = 'amber') AS a, SUM(json_extract(v, '$.overall') = 'red') AS r FROM lab_cache WHERE k LIKE 'permscan|%' AND k != 'permscan|summary'");
@@ -974,6 +975,7 @@ const app = {
 };
 import { checkFeed, googleRows, fromRow, parseCSV, sheetLink, fileType, hostOf, onSite, arrival, cutoffHour, dayList, feeOf, publicLink, CLOSED_MD, notAShopSigns } from './engine/direct.mjs';
 import { noClickReportChecked, checkOneNoClick } from './engine/noclick.mjs';
+import { catalogueNow } from './engine/pulse.mjs';
 import { rescueLinks } from './engine/rescue.mjs';
 import { amazonHour, AMAZON_CRON } from './engine/amazonhour.mjs';
 import { variantOf } from './engine/variant.mjs';
@@ -1221,7 +1223,8 @@ async function healthReport(env) {
   const all = async (sql, ...a) => { try { const st = env.DB.prepare(sql); return ((await (a.length ? st.bind(...a) : st).all()).results) || []; } catch { return []; } };
   const day = new Date(Date.now() - 864e5).toISOString();
   const [latest, hist, incidents, ideas] = await Promise.all([
-    all('SELECT c.* FROM checks c JOIN (SELECT name, MAX(ts) AS t FROM checks GROUP BY name) m ON c.name = m.name AND c.ts = m.t'),
+    // The last 3 days is enough to find each check's latest result; looking through all 14 read about 19,000 rows per HQ refresh.
+    all('SELECT c.* FROM checks c JOIN (SELECT name, MAX(ts) AS t FROM checks WHERE ts >= ? GROUP BY name) m ON c.name = m.name AND c.ts = m.t', new Date(Date.now() - 3 * 864e5).toISOString()),
     all('SELECT name, status, ts FROM checks WHERE ts >= ? ORDER BY ts', day),
     all('SELECT * FROM incidents ORDER BY opened DESC LIMIT 25'),
     all("SELECT * FROM ideas ORDER BY CASE status WHEN 'proposed' THEN 0 WHEN 'approved' THEN 1 WHEN 'building' THEN 2 WHEN 'done' THEN 3 ELSE 4 END, id DESC LIMIT 60"),

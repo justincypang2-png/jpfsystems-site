@@ -754,7 +754,8 @@ $('keyform').addEventListener('submit',e=>{ e.preventDefault(); const v=$('ckey'
 $('keyclear').addEventListener('click',()=>{ try{ localStorage.removeItem('nolag-control-key'); }catch(e){} $('keymsg').textContent='Removed from this device.'; $('keymsg').className='msg good'; if(H){ drawSettings(); drawOverview(); } loadSuppliers(); });
 
 $('runnow').addEventListener('click',async()=>{ const b=$('runnow'); b.disabled=true; b.textContent='Checking every part…'; await load(true); b.disabled=false; b.textContent='Run checks now'; });
-show(); load().then(loadSuppliers).then(loadLab).then(loadDirect); setInterval(()=>load(),60000);
+show(); load().then(loadSuppliers).then(loadLab).then(loadDirect); // Every 5 minutes, and only while someone is looking: each refresh reads the database, and its free daily allowance is shared with search.
+setInterval(()=>{ if(!document.hidden) load(); },300000);
 }
 </script>
 </body>

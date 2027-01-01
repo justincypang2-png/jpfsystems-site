@@ -26,6 +26,7 @@ import { tmpdir } from 'node:os';
 import { join, dirname } from 'node:path';
 import { fileURLToPath } from 'node:url';
 import * as DIRECT from './direct.mjs';
+import { CATALOGUE_KEY, COUNT_SQL, catalogueOf } from './pulse.mjs';
 
 const HERE = dirname(fileURLToPath(import.meta.url));
 const env = process.env;
@@ -394,7 +395,17 @@ export async function main() {
   const l = await importLocal();
   const dr = await importDirect();
   await recheckApplications().catch(e => log('Vefra Direct: could not re-check waiting applications (' + e.message + ')'));
+  await saveCatalogue(full).catch(e => log('Could not save the product count for HQ (' + e.message + ')'));
   return { changes: a.changes + l.changes + dr.changes, removed: a.removed + l.removed + dr.removed, stoppedEarly: a.stoppedEarly, local: l, direct: dr };
+}
+
+// HQ and the pitch page read this one saved row instead of counting every product on each visit (see pulse.mjs). A full load
+// counts again; the smaller daytime runs keep the last count and only note that they ran.
+export async function saveCatalogue(recount, now = Date.now()) {
+  const old = await d1(`SELECT v FROM lab_cache WHERE k = '${CATALOGUE_KEY}'`).then(r => JSON.parse(r[0].v)).catch(() => null);
+  const v = recount || !old ? catalogueOf(await d1(COUNT_SQL), old, now, true) : { ...old, runs: catalogueOf([], old, now, true).runs };
+  await run([`INSERT OR REPLACE INTO lab_cache (k, ts, v) VALUES ('${CATALOGUE_KEY}', ${lit(new Date(now).toISOString())}, ${lit(JSON.stringify(v))})`]);
+  log(`HQ's product count: ${v.products} from ${v.shops.length} shop${v.shops.length === 1 ? '' : 's'}`);
 }
 
 async function importAwin() {
