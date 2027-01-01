@@ -22,7 +22,7 @@ for decisions — lives in JP's Claude Project ("NoLag — Project Log"), not in
 - **Database**: Cloudflare D1 `nolag`. The free plan allows 100,000 row writes/day for everything —
   Cloudflare counts index rows too. Write little; stop cleanly on `/limit/` errors; reads are fine.
 - **Background machines** (do not duplicate their work; pull before you push): hourly product feeds,
-  daily tracker (04:41 UTC), daily permission scan, nightly deep test, self-heal dispatch inside the
+  daily tracker (04:41 UTC), daily permission scan, hourly Amazon prices (official API, at :11/:26/:41/:56, one turn an hour), nightly deep test, self-heal dispatch inside the
   feeds workflow; Claude scheduled tasks: source finder (hourly :05), R&D (hourly :35), overnight
   improver (01:23 London), supplier research (02:37), care check (05:47), morning report (08:40).
 

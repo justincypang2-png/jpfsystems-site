@@ -32,4 +32,6 @@ binding = "AI"
 # Watchdog: checks every part of NoLag every 30 minutes (see watchdog() in worker.js).
 [triggers]
 # And at :17 past each hour: check one search nobody clicked (published from the Sandbox, 26 Dec; see noClickHour in worker.js).
-crons = ["*/30 * * * *", "17 * * * *"]
+# And at :11, :26, :41 and :56 (1 Jan 2027): the hourly Amazon prices. One of the four does the work each hour, so the
+# minute changes from hour to hour (see engine/amazonhour.mjs). Account total: 5 timer entries, the free plan's limit.
+crons = ["*/30 * * * *", "17 * * * *", "11,26,41,56 * * * *"]

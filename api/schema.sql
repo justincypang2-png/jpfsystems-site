@@ -63,6 +63,10 @@ CREATE INDEX IF NOT EXISTS idx_lab_log_ts ON lab_log (ts);
 CREATE TABLE IF NOT EXISTS lab_cache (k TEXT PRIMARY KEY, ts TEXT, v TEXT);
 -- Why nobody clicked: the live engine's hourly check of one no-click search (published from no-click-why, 26 Dec 2026).
 CREATE TABLE IF NOT EXISTS noclick_checks (k TEXT PRIMARY KEY, search TEXT, ts TEXT, reason TEXT, nums TEXT);
+-- Hourly Amazon prices (1 Jan 2027, engine/amazonhour.mjs): one row per search, from Amazon's official Creators API only.
+-- items is a JSON list of {name, brand, price, was, stock, prime, seller, deal, url, img}. Rows older than 24 hours are
+-- deleted (Amazon's rule for what its API returns), so this is never a price history. Not shown to shoppers.
+CREATE TABLE IF NOT EXISTS amazon_searches (q TEXT PRIMARY KEY, ts TEXT, n INTEGER, items TEXT);
 
 -- Source finder: shops NoLag could connect and the permitted route for each (filled by the source finder research task).
 -- routes: JSON list of {via (ebay, amazon, awin, cj, kelkoo, rakuten, impact, webgains, partnerize, tradedoubler, sovrn, api, file, link), detail, url (source), status (found, applied, approved, connected)}

@@ -890,6 +890,9 @@ const app = {
         { id: 'rnd', name: 'Research and development (builds in the Sandbox, hourly)', where: 'Claude', everyMin: 150, t: await one("SELECT MAX(replace(ts, ' ', 'T')) AS t FROM lab_log WHERE who != 'JP'") },  // some writers store "2026-12-28 01:02:50" (no T), which MAX() ranks below every ISO ts of the day
         { id: 'suppliers', name: 'Overseas supplier research (nightly)', where: 'Claude', everyMin: 1560, t: await one('SELECT MAX(ts) AS t FROM supplier_changes') },
       ];
+      // Hourly Amazon prices (1 Jan 2027): listed only once the Creators API keys are saved, so HQ doesn't show a red
+      // "Never" for a machine that is simply waiting for Amazon. 130 minutes: two turns can be up to 105 minutes apart (:11 then :56).
+      if (sourceOn(env, 'amazon')) mods.push({ id: 'amazonhour', name: 'Amazon prices (official API, hourly)', where: 'Cloudflare', everyMin: 130, t: await one('SELECT MAX(ts) AS t FROM amazon_searches') });
       const now = Date.now();
       for (const m of mods) { const age = m.t ? Math.round((now - Date.parse(m.t)) / 60000) : null;
         m.ageMin = age; m.status = age == null ? 'never' : age <= m.everyMin ? 'ok' : age <= m.everyMin * 2 ? 'late' : 'overdue'; delete m.everyMin; }
@@ -911,6 +914,8 @@ const app = {
       const ex = await row("SELECT SUM(status = 'ready') AS r, SUM(status = 'testing' OR status = 'building') AS t, SUM(status = 'idea') AS i FROM experiments");
       if (ex) byId.rnd.made = `${ex.r || 0} waiting for your Approve, ${ex.t || 0} in work, ${ex.i || 0} ideas queued`;
       const su = await row("SELECT (SELECT COUNT(*) FROM suppliers) AS n, COUNT(*) AS ch, COUNT(DISTINCT supplier) AS s FROM supplier_changes WHERE ts >= datetime('now', '-1 day')");
+      const az = byId.amazonhour && await row("SELECT COUNT(*) AS n, SUM(n) AS p FROM amazon_searches WHERE ts >= datetime('now', '-130 minutes')");
+      if (az && az.n) byId.amazonhour.made = `last 2 hours: ${az.n} searches refreshed, ${az.p || 0} Prime products held (kept 24 hours at most)`;
       if (su) byId.suppliers.made = su.ch ? `last 24h: ${su.ch} facts updated on ${su.s} supplier${su.s === 1 ? '' : 's'} (${su.n} listed)` : `${su.n} suppliers listed; nothing new in 24h`;
       // Approved idea #17: a permission scan that crashed or was killed shows as Failed the same morning, not only once the
       // summary is a day old (16 Dec: the 01:22 and 03:14 scans crashed and nothing flagged it; 19 Dec 10:52: killed at 30 min).
@@ -954,6 +959,7 @@ const app = {
 import { checkFeed, googleRows, fromRow, parseCSV, sheetLink, fileType, hostOf, onSite, arrival, cutoffHour, dayList, feeOf, publicLink, CLOSED_MD, notAShopSigns } from './engine/direct.mjs';
 import { noClickReportChecked, checkOneNoClick } from './engine/noclick.mjs';
 import { rescueLinks } from './engine/rescue.mjs';
+import { amazonHour, AMAZON_CRON } from './engine/amazonhour.mjs';
 import { variantOf } from './engine/variant.mjs';
 import ownEngine from './lab/experiments/own-engine.js';
 
@@ -972,7 +978,11 @@ export default {
   // Every 30 minutes (wrangler.toml): check every part, fix what can be fixed safely, log the rest.
   // The :17 timer (added 26 Dec when JP approved "Why did nobody click?") checks one no-click search; it has its own run so its
   // searches don't eat into the watchdog's allowance of outside calls.
-  scheduled: (event, env, ctx) => ctx.waitUntil(event && event.cron === NOCLICK_CRON ? noClickHour(env, ctx) : watchdog(env, ctx, app)),
+  // The :11/:26/:41/:56 timer (1 Jan 2027, asked for by JP): the hourly Amazon prices; only one of the four does the work
+  // each hour (engine/amazonhour.mjs), and like the :17 timer it never runs the watchdog.
+  scheduled: (event, env, ctx) => ctx.waitUntil(event && event.cron === AMAZON_CRON
+    ? amazonHour(env, q => amazonFetch(env, q), new Date(event.scheduledTime || Date.now()), { on: sourceOn(env, 'amazon'), allowed: q => !BLOCKED.test(q) })
+    : event && event.cron === NOCLICK_CRON ? noClickHour(env, ctx) : watchdog(env, ctx, app)),
 };
 const NOCLICK_CRON = '17 * * * *';
 async function noClickHour(env, ctx) {
@@ -1601,6 +1611,11 @@ async function amazonLive(env, q) {
   if (!env.AMAZON_CREDENTIAL_ID || !env.AMAZON_CREDENTIAL_SECRET || !env.AMAZON_PARTNER_TAG || !q) return [];
   const hit = AMZ_CACHE.get(q);
   if (hit && Date.now() - hit.t < 15 * 60 * 1000) return hit.v;
+  return (await amazonFetch(env, q)).items;
+}
+// One fresh call to Amazon. ok says whether Amazon answered, so the hourly Amazon prices (engine/amazonhour.mjs) can tell
+// "Amazon has nothing for this" from "Amazon refused", and never replace a saved answer with a refusal.
+async function amazonFetch(env, q) {
   const token = await amazonToken(env);
   const r = await fetch(env.AMAZON_API_URL || 'https://creatorsapi.amazon/catalog/v1/searchItems', {
     method: 'POST',
@@ -1608,8 +1623,8 @@ async function amazonLive(env, q) {
     body: JSON.stringify({ partnerTag: env.AMAZON_PARTNER_TAG, marketplace: 'www.amazon.co.uk', keywords: q, itemCount: 10, condition: 'New',
       availability: 'Available', deliveryFlags: ['Prime'], resources: AMZ_RESOURCES }),
   });
-  if (r.status === 401) { AMZ_TOKEN = null; return []; }
-  if (!r.ok) return [];
+  if (r.status === 401) { AMZ_TOKEN = null; return { ok: false, items: [] }; }
+  if (!r.ok) return { ok: false, items: [] };
   const j = await r.json();
   const v = (j.searchResult?.items || []).map(it => {
     const ls = it.offersV2?.listings || [], l = ls.find(x => x.isBuyBoxWinner) || ls[0];
@@ -1630,7 +1645,7 @@ async function amazonLive(env, q) {
   }).filter(p => p && p.price > 0 && p.url && p.name);
   if (AMZ_CACHE.size > 500) AMZ_CACHE.clear();
   AMZ_CACHE.set(q, { t: Date.now(), v });
-  return v;
+  return { ok: true, items: v };
 }
 
 // ---------- search assistant settings ----------
