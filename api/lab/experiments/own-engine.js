@@ -332,7 +332,9 @@ export const notPlainHdmi = (n, words) => words.includes('hdmi') && words.some(w
 const CABLEISH = /^(leads?|cables?|cords?)$/;
 const esc = s => s.replace(/[.*+?^${}()|[\]\\]/g, '\\$&');
 export const partFor = (n, words) => {
-  const key = words.filter(w => w.length > 1 && !/^(for|the|and|with)$/.test(w));
+  // "gift" and "set" name a bundle, not the thing in it (1 Jan 2027 02:5x D1 sweep): "Barbour Fragrance for Her Trio
+  // Gift Set" read as made-for-the-thing for "perfume gift set" because "gift" sat after "for". Same rule as the live copy.
+  const key = words.filter(w => w.length > 1 && !/^(for|the|and|with|gift|sets?)$/.test(w));
   if (!key.length) return false;
   const has = (s, w) => new RegExp(`(?<![\\p{L}\\p{N}])${esc(w)}(?:e?s)?(?![\\p{L}\\p{N}])`, 'u').test(s);
   const askedFor = t => words.some(w => stem(w) === stem(t)) || (CABLEISH.test(t) && words.some(w => CABLEISH.test(w)));

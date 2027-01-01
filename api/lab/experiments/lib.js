@@ -149,7 +149,9 @@ const ingOnly = (n, words) => words.some(w => { const s = stemES(w);
 // Spout Mesh Grill Filter for KLF03 Kettle", own-engine.js partFor); a name that says the word before "for"
 // ("Smeg Mini Kettle for travel", "Perfume Gift Set for Him") stays real. Same rule as the live copy.
 const forPart = (n, words) => {
-  const key = words.filter(w => !/^(for|the|and|with)$/.test(w));
+  // "gift" and "set" name a bundle, not the thing in it (1 Jan 2027 02:5x D1 sweep): "Barbour Fragrance for Her Trio
+  // Gift Set" was demoted for "perfume gift set" because "gift" sat after "for". Same rule as the live copy.
+  const key = words.filter(w => !/^(for|the|and|with|gift|sets?)$/.test(w));
   const f = key.length ? n.search(/\bfor\b/) : -1;
   if (f < 0) return false;
   const word = w => stemES(w) + '(?:e?s)?';

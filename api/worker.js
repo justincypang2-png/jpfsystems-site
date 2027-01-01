@@ -139,6 +139,10 @@ const app = {
       if (!words.some(w => w.length > 1)) return out({ products: [] });
       // Shops write "PlayStation 5" where people type "ps5", so each word also matches what shops call it.
       const SYN = { ps5: ['playstation 5'], ps4: ['playstation 4'], airpod: ['airpods'], telly: ['tv', 'television'], tv: ['television'], tele: ['tv'], hoover: ['vacuum'], nappies: ['nappy'], nappy: ['nappies'], phone: ['smartphone', 'mobile'], mobile: ['phone'], headphones: ['earphones', 'earbuds'], earbuds: ['earphones', 'headphones'], laptop: ['notebook', 'macbook', 'chromebook'], hairdryer: ['hair dryer'], straighteners: ['straightener'], fridge: ['refrigerator'], specs: ['glasses'], charger: ['adapter', 'plug'],
+        // perfume ↔ fragrance (1 Jan 2027 02:5x D1 sweep): shops write "fragrance" where shoppers type "perfume" — the
+        // feeds' real perfume gift sets ("Barbour Fragrance for Her Trio Gift Set" £39.95) never matched "perfume gift
+        // set", so the most-words fallback filled the top 10 with sock, beanie and scrunchie gift sets instead.
+        perfume: ['fragrance'], fragrance: ['perfume'],
         // kids → kidz/children: the 27 Dec whole-words check found 4 real groov-e children's headphones ("Kidz DJ-Style…",
         // "Kidz Bluetooth … Children's Headphones") that only ever matched "kids" through a quirk of the old prefix star.
         kids: ['kidz', 'children'] };
@@ -181,7 +185,13 @@ const app = {
         if (!rows.length && words.length > 2) {
           const need = Math.ceil(words.length / 2);
           const head = words.length <= 3 ? [...words].reverse().find(w => !/\d/.test(w)) || words[words.length - 1] : null;
-          rows = (await find(words.map(term).join(' OR '))).filter(r => { const n = r.name.toLowerCase(); return (!head || has(n, head)) && words.filter(w => has(n, w)).length >= need; });
+          // "gift" and "set" name a bundle, not the thing in it (1 Jan 2027 02:5x D1 sweep): for "perfume gift set"
+          // those two words alone let "Barbour Dog Socks Gift Set" (£29.95) and "GANT Essential Beanie & Glove Gift
+          // Set" (£56.95) fill the feeds' whole top 10 with no perfume in sight. A result here must also match a word
+          // that says what the thing is — unless the search itself has no such word (engine.test.mjs).
+          const BUNDLE = ['gift', 'set'], plain = words.filter(w => !BUNDLE.includes(w));
+          rows = (await find(words.map(term).join(' OR '))).filter(r => { const n = r.name.toLowerCase();
+            return (!head || has(n, head)) && words.filter(w => has(n, w)).length >= need && (!plain.length || plain.some(w => has(n, w))); });
         }
       } catch (e) { rows = []; feedErr = 'feeds search failed: ' + ((e && e.message) || e); } // 28 Dec: a 6.5s D1 stall showed "product tables not created yet" while products held 182,957 rows — name the real error, because the old words sent the debugging to the wrong place
       const isLocal = r => String(r.id).startsWith('local:');
@@ -383,7 +393,10 @@ const app = {
       // api/lab/experiments/own-engine.js partFor); a name that says the word before "for" ("Smeg Mini Kettle for
       // travel", "Perfume Gift Set for Him" — perfume comes first) stays real. Same rule as lab/experiments/lib.js.
       const forPart = name => {
-        const key = words.filter(w => w.length > 1 && !/^(for|the|and|with)$/.test(w));
+        // "gift" and "set" name a bundle, not the thing in it, so neither can be the word that makes a name "made for
+        // the thing" (1 Jan 2027 02:5x D1 sweep): "Barbour Fragrance for Her Trio Gift Set" (£60) was demoted for
+        // "perfume gift set" because "gift" sat inside "for Her Trio Gift Set" — a recipient, not a part.
+        const key = words.filter(w => w.length > 1 && !/^(for|the|and|with|gift|sets?)$/.test(w));
         const f = key.length ? name.search(/\bfor\b/) : -1;
         if (f < 0) return false;
         const word = w => stemES(w) + '(?:e?s)?';
