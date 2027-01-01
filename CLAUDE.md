@@ -3,7 +3,7 @@
 Vefra (www.jpfsystems.co) is a UK same-day/next-day shopping search run by JP (first-time founder).
 Shoppers search once, see which shops can deliver fastest with real prices and arrival dates, and buy
 at the shop. Revenue model: commission and subscriptions. The project log — the single source of truth
-for decisions — lives in JP's Claude Project ("NoLag — Project Log"), not in this repo.
+for decisions — lives in JP's Claude Project ("Vefra — Project Log, part 2"; part 1 is "NoLag — Project Log"), not in this repo.
 
 ## Architecture
 
