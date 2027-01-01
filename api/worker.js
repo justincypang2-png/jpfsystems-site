@@ -885,12 +885,16 @@ const app = {
     // Read-only, built from the rows each machine writes anyway, so it stays truthful even when saves are capped.
     // The Progress sheet, as data and as a spreadsheet file (newest first)
     if ((url.pathname === '/stats' || url.pathname === '/stats.csv') && req.method === 'GET') {
-      let rows = [];
-      try { rows = (await env.DB.prepare('SELECT * FROM daily_stats ORDER BY day DESC LIMIT 400').all()).results || []; } catch {}
+      const rows = await statRows(env); // searches and clicks come from the visitor log, not from the midnight row
       if (url.pathname === '/stats') return new Response(JSON.stringify({ rows }), { headers: { 'Content-Type': 'application/json', 'Access-Control-Allow-Origin': '*', 'Cache-Control': 'public, max-age=300' } });
       const cols = rows.length ? Object.keys(rows[0]) : ['day'];
       const csv = '\ufeff' + [cols.join(','), ...rows.map(r => cols.map(k => r[k] ?? '').join(','))].join('\r\n');
       return new Response(csv, { headers: { 'Content-Type': 'text/csv; charset=utf-8', 'Content-Disposition': 'attachment; filename="vefra-progress.csv"', 'Access-Control-Allow-Origin': '*' } });
+    }
+
+    // Every number the charts in HQ and on the pitch page need, saved for 30 minutes at a time (engine/pulse.mjs)
+    if (url.pathname === '/pulse' && req.method === 'GET') {
+      return new Response(JSON.stringify(await pulse(env)), { headers: { 'Content-Type': 'application/json', 'Access-Control-Allow-Origin': '*', 'Cache-Control': 'public, max-age=300' } });
     }
 
     if (url.pathname === '/modules' && req.method === 'GET') {
@@ -975,7 +979,7 @@ const app = {
 };
 import { checkFeed, googleRows, fromRow, parseCSV, sheetLink, fileType, hostOf, onSite, arrival, cutoffHour, dayList, feeOf, publicLink, CLOSED_MD, notAShopSigns } from './engine/direct.mjs';
 import { noClickReportChecked, checkOneNoClick } from './engine/noclick.mjs';
-import { catalogueNow } from './engine/pulse.mjs';
+import { catalogueNow, statRows, pulse } from './engine/pulse.mjs';
 import { rescueLinks } from './engine/rescue.mjs';
 import { amazonHour, AMAZON_CRON } from './engine/amazonhour.mjs';
 import { variantOf } from './engine/variant.mjs';
@@ -1176,24 +1180,26 @@ async function lastRunTime(env) {
   try { return ((await env.DB.prepare("SELECT MAX(ts) AS t FROM checks WHERE name != 'deep'").all()).results[0] || {}).t || null; } catch { return null; }
 }
 // ---------- the Progress sheet: one row per day, written by the watchdog, downloadable as a spreadsheet ----------
-const STAT_COLS = ['vendors', 'green', 'fact_checked', 'engine_products', 'engine_shops', 'price_rows', 'direct_shops', 'searches', 'shop_clicks', 'overseas'];
+const STAT_COLS = ['vendors', 'green', 'fact_checked', 'engine_products', 'engine_shops', 'price_rows', 'direct_shops', 'searches', 'shop_clicks', 'overseas', 'in_stock', 'feed_products'];
 async function dailyStats(env) {
   const day = londonNow().date;
   try {
     const got = (await env.DB.prepare('SELECT day FROM daily_stats WHERE day = ?').bind(day).all()).results || [];
     if (got.length) return; // today's row already written
     const n = async sql => { try { return Number((((await env.DB.prepare(sql).all()).results || [])[0] || {}).n) || 0; } catch { return 0; } };
+    // One pass over the tracked products gives all three numbers (two passes until 1 Jan 2027: 433,000 rows read instead of 217,000).
+    let own = {}; try { own = ((await env.DB.prepare("SELECT COUNT(*) AS n, SUM(stock = 'in') AS stock, COUNT(DISTINCT CASE WHEN stock != 'gone' THEN shop END) AS shops FROM tracked_products").all()).results || [])[0] || {}; } catch {}
+    const cat = await catalogueNow(env);
     const row = [
       await n('SELECT COUNT(*) AS n FROM shop_routes'),
       await n(`SELECT COUNT(*) AS n FROM lab_cache WHERE k LIKE 'permscan|%' AND k != 'permscan|summary' AND v LIKE '%"overall":"green"%'`),
       await n(`SELECT COUNT(*) AS n FROM shop_routes WHERE status != 'candidate'`),
-      await n('SELECT COUNT(*) AS n FROM tracked_products'),
-      await n(`SELECT COUNT(DISTINCT shop) AS n FROM tracked_products WHERE stock != 'gone'`),
-      await n('SELECT COUNT(*) AS n FROM tracked_prices'),
+      Number(own.n) || 0, Number(own.shops) || 0,
+      await n('SELECT MAX(id) AS n FROM tracked_prices'), // prices ever recorded: ids are never reused or skipped (checked 1 Jan 2027), and this reads 1 row, not 311,258
       await n(`SELECT COUNT(*) AS n FROM direct_shops WHERE status = 'live'`),
-      await n(`SELECT COUNT(*) AS n FROM events WHERE kind = 'search' AND ts >= '${day}'`),
-      await n(`SELECT COUNT(*) AS n FROM events WHERE kind = 'shop' AND ts >= '${day}'`),
+      0, 0, // searches and clicks: a new day has none yet; statRows() counts them from the visitor log when the rows are read
       await n('SELECT COUNT(*) AS n FROM suppliers'),
+      own.stock == null ? null : Number(own.stock), cat ? cat.products : null,
     ];
     await env.DB.prepare(`INSERT OR IGNORE INTO daily_stats (day, ${STAT_COLS.join(', ')}) VALUES (?, ${STAT_COLS.map(() => '?').join(', ')})`).bind(day, ...row).run();
   } catch { /* table missing or saves refused today: tries again on the next watchdog run */ }

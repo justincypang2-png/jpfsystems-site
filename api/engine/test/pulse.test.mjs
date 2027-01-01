@@ -8,7 +8,8 @@ const db = new DatabaseSync(':memory:');
 read('api/schema.sql').split(';').map(s => s.trim()).filter(Boolean).forEach(s => db.exec(s));
 const seen = [];
 const D1 = { prepare(sql) { const st = db.prepare(sql); let a = []; return { bind(...x) { a = x; return this; },
-  async all() { seen.push(sql); return { results: st.all(...a) }; }, async run() { seen.push(sql); return st.run(...a); } }; } };
+  async all() { seen.push(sql); return { results: st.all(...a) }; }, async run() { seen.push(sql); return st.run(...a); }, _run() { return st.run(...a); } }; },
+  async batch(l) { return l.map(x => x._run()); } };
 globalThis.fetch = async u => String(u).includes('registry.json') ? new Response(JSON.stringify({ updated: 'x', services: [] })) : new Response('{}', { status: 404 });
 const { default: worker } = await import('../../worker.js');
 const P = await import('../pulse.mjs');
@@ -57,5 +58,70 @@ const every = [...hq.matchAll(/setInterval\([^;]*;?\s*\},\s*(\d+)\)/g)].map(x =>
 ok(every.length && every.every(ms => ms >= 300000) && /document\.hidden/.test(hq), 'HQ refreshes at most every 5 minutes, and only while it is on screen');
 const wf = read('.github/workflows/deploy-api.yml');
 ok(wf.includes("'api/engine/pulse.mjs'"), 'a change to this file deploys the engine');
+
+
+// ---------- /pulse: the charts' numbers ----------
+const H = 3600e3, top = Math.floor(now / H) * H; // the hour now running
+const run = (sql, ...a) => db.prepare(sql).run(...a);
+// visitors: the log's column is "type"; the midnight row had asked for "kind" since it was written and so always saved 0
+run("INSERT INTO daily_stats (day, vendors, green, engine_products, engine_shops, price_rows, searches, shop_clicks, overseas) VALUES ('2026-12-08', 507, 164, 73406, 22, 73859, 0, 0, 56)");
+run("INSERT INTO daily_stats (day, vendors, green, engine_products, engine_shops, price_rows, searches, shop_clicks, overseas, in_stock, feed_products) VALUES ('2027-01-01', 2179, 722, 216220, 84, 301733, 0, 0, 142, 154334, 191726)");
+for (const [ts, type, typed] of [['2026-11-24T13:42:36Z', 'search', 'secret gift for mum'], ['2026-12-08T10:00:00Z', 'search', 'kettle'], ['2026-12-08T10:01:00Z', 'search', 'kettle'], ['2026-12-08T10:02:00Z', 'click', null], ['2026-12-08T10:03:00Z', 'sort', null]])
+  run('INSERT INTO events (ts, type, typed, area, session) VALUES (?, ?, ?, ?, ?)', ts, type, typed, 'DH1', 'sess-123');
+const stats = (await get('/stats')).rows;
+ok(stats[0].day === '2027-01-01' && stats[1].searches === 2 && stats[1].shop_clicks === 1, 'Progress: each day shows the searches and clicks the visitor log holds (' + JSON.stringify([stats[1].searches, stats[1].shop_clicks]) + ')');
+const csv = await (await worker.fetch(new Request('https://api.test/stats.csv'), { DB: D1 }, { waitUntil() {} })).text();
+ok(/2026-12-08,.*,2,1,56/.test(csv), 'and so does the spreadsheet');
+
+const chk = (ago, name, status, detail = '') => { const t = iso(now - ago); run('INSERT INTO checks (ts, run, name, status, detail) VALUES (?, ?, ?, ?, ?)', t, t.slice(0, 16), name, status, detail); };
+db.exec('DELETE FROM checks');
+chk(0, 'search', 'ok', '"kettle": 16 products in 1200 ms'); chk(0, 'activity', 'info');
+chk(2 * H, 'search', 'warn', '"hdmi cable": 16 products in 12249 ms (slow)'); chk(2 * H, 'database', 'ok');
+chk(3 * H, 'search', 'ok', '"phone case": 14 products in 1400 ms'); chk(3 * H, 'website', 'fail', 'down');
+chk(5 * H, 'deep', 'ok', '2553 engine checks passed, 0 test files failing; live site steps passed: 10 of 10');
+chk(30 * H, 'search', 'ok', '"kettle": 16 products in 900 ms');
+for (const [k, v] of [['a', 'green'], ['b', 'green'], ['c', 'amber'], ['d', 'red']]) run('INSERT INTO lab_cache (k, ts, v) VALUES (?, ?, ?)', 'permscan|' + k, iso(now - 4 * H), JSON.stringify({ overall: v }));
+run('INSERT INTO lab_cache (k, ts, v) VALUES (?, ?, ?)', 'permscan|summary', iso(now), '{}');
+for (const [id, st2, d, c] of [['s1', 'checked', 'next_day', 1], ['s2', 'checked', 'same_day', 1], ['s3', 'checked', 'standard', 1], ['s4', 'candidate', 'next_day', 40]]) run('INSERT INTO shop_routes (id, name, status, delivery, checked) VALUES (?, ?, ?, ?, ?)', id, 'Secret Shop ' + id, st2, d, iso(now - c * H));
+for (const [who, t] of [['Claude', iso(now)], ['Overnight', iso(now - H).replace('T', ' ')], ['JP', iso(now)], ['Source finder', iso(now)]]) run('INSERT INTO lab_log (ts, who, text) VALUES (?, ?, ?)', t, who, 'x');
+run("INSERT INTO tracker_runs (ts, shop, found) VALUES (?, 's1', 10)", iso(now - 23 * H)); run("INSERT INTO tracker_runs (ts, shop, found) VALUES (?, 's1', 10)", iso(now - 24.5 * H));
+run("INSERT INTO experiments (id, title, status) VALUES ('e1', 'x', 'published')"); run("INSERT INTO experiments (id, title, status) VALUES ('e2', 'x', 'ready')");
+
+run("DELETE FROM lab_cache WHERE k = 'hq|catalogue'"); P.forgetCatalogue(); await get('/status'); // a fresh saved count, as after an import
+P.forgetPulse(); seen.length = 0;
+const p = await get('/pulse'), R = Object.fromEntries(p.hours.rows.map(r => [r.id, r.n]));
+ok(counts() === 0, 'the charts never read a big table');
+ok(p.now.products === 216220 + 4 && p.now.inStock === 154334 + 4 && p.now.day === '2027-01-01', 'products: the own engine’s last midnight count plus the partner files (' + p.now.products + ', ' + p.now.inStock + ' in stock)');
+ok(p.now.allowed === 2 && p.now.partly === 1 && p.now.refused === 1, 'shops’ rules: the summary row is not a shop');
+ok(p.now.fast === 2 && p.now.shops === 4, 'fast shops: only those whose own delivery page was checked');
+ok(p.days.length === 2 && p.days[0].day === '2026-12-08' && p.days[0].products === 73406 && p.visits.reduce((a, v) => a + v.searches, 0) === 3, 'growth is oldest first, and every visitor search is counted');
+ok(p.hours.rows.every(r => r.n.length === 24) && Date.parse(p.hours.from) === top - 23 * H, 'the last 24 hours, by the hour, ending now');
+ok(R.checks[23] === 1 && R.checks[21] === 1 && R.checks[20] === 1 && R.checks.reduce((a, b) => a + b) === 3, 'self-checks land in the hour they ran (' + R.checks.join('') + ')');
+ok(R.build[23] === 1 && R.build[22] === 1 && R.build.reduce((a, b) => a + b) === 2, 'building: the helpers’ steps only, whichever way the time was written down');
+ok(R.prices[0] === 1 && R.prices.reduce((a, b) => a + b) === 1, 'work from before the window is left out');
+ok(R.shops[22] === 3 && R.rules[19] === 4, 'shops checked and rules re-read');
+ok(p.speed.runs.length === 3 && p.speed.typical === 1400 && p.speed.runs.some(x => x.ms === 12249), 'search speed: the typical answer, with the slow ones still in the list');
+ok(p.health.runs.map(r => r[1]).join() === 'fail,warn,ok' && p.health.uptime === 80, 'health: each half hour shows its worst part (' + p.health.uptime + '%)');
+ok(p.tests.checks === 2553 && p.tests.steps === '10 of 10' && p.tests.ok === true, 'the nightly test’s own numbers');
+ok(p.ideas.live === 1 && p.ideas.waiting === 1, 'ideas by stage');
+ok(!/Secret Shop|secret gift|sess-123|DH1/.test(JSON.stringify(p)), 'no shop is named and nothing about a visitor is in it');
+
+seen.length = 0; P.forgetPulse(); await get('/pulse');
+ok(seen.length === 1, 'for the next half hour each visit reads one saved row (' + seen.length + ')');
+run("UPDATE lab_cache SET v = json_set(v, '$.ts', ?) WHERE k = 'hq|pulse'", iso(now - 31 * 60e3)); seen.length = 0; P.forgetPulse(); await get('/pulse');
+ok(seen.length > 5, 'and after 30 minutes it is worked out again');
+P.forgetPulse(); P.forgetCatalogue();
+const empty = await P.pulse({ DB: { prepare() { throw new Error('down'); } } });
+ok(empty.now.products === null && empty.now.inStock === null && empty.days.length === 0 && empty.speed.typical === null, 'no database: empty charts, never made-up numbers');
+
+// The midnight row reads the tracked products once, and the price count reads one row
+db.exec('DELETE FROM daily_stats');
+run("INSERT INTO tracked_products (id, shop, name, stock) VALUES ('t1', 's1', 'A', 'in')"); run("INSERT INTO tracked_products (id, shop, name, stock) VALUES ('t2', 's2', 'B', 'out')"); run("INSERT INTO tracked_products (id, shop, name, stock) VALUES ('t3', 's3', 'C', 'gone')");
+run("INSERT INTO tracked_prices (pid, ts, price) VALUES ('t1', ?, 1)", iso(now)); run("INSERT INTO tracked_prices (pid, ts, price) VALUES ('t1', ?, 2)", iso(now));
+P.forgetCatalogue(); seen.length = 0;
+const jobs = []; worker.scheduled({}, { DB: D1 }, { waitUntil: x => jobs.push(x) }); await Promise.all(jobs);
+const day = db.prepare('SELECT * FROM daily_stats').get();
+ok(day && day.engine_products === 3 && day.engine_shops === 2 && day.in_stock === 1 && day.price_rows === 2 && day.feed_products === 4, 'the midnight row: ' + JSON.stringify(day));
+ok(seen.filter(x => /FROM tracked_products/.test(x)).length === 1 && !seen.some(x => /COUNT\(\*\) AS n FROM tracked_prices/.test(x)), 'and writing it reads the big table once, not twice');
 
 console.log(`${passed} passed, ${failed} failed`);

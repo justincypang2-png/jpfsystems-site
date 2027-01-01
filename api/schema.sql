@@ -101,4 +101,4 @@ CREATE INDEX IF NOT EXISTS idx_tracked_prices ON tracked_prices (pid, ts);
 CREATE TABLE IF NOT EXISTS tracker_runs (id INTEGER PRIMARY KEY AUTOINCREMENT, ts TEXT, shop TEXT, method TEXT, status TEXT, found INTEGER, added INTEGER, changed INTEGER, removed INTEGER, note TEXT);
 
 -- The Progress sheet: one row per day (written by the watchdog's first run after midnight), shown in HQ and downloadable at /stats.csv
-CREATE TABLE IF NOT EXISTS daily_stats (day TEXT PRIMARY KEY, vendors INTEGER, green INTEGER, fact_checked INTEGER, engine_products INTEGER, engine_shops INTEGER, price_rows INTEGER, direct_shops INTEGER, searches INTEGER, shop_clicks INTEGER, overseas INTEGER);
+CREATE TABLE IF NOT EXISTS daily_stats (day TEXT PRIMARY KEY, vendors INTEGER, green INTEGER, fact_checked INTEGER, engine_products INTEGER, engine_shops INTEGER, price_rows INTEGER, direct_shops INTEGER, searches INTEGER, shop_clicks INTEGER, overseas INTEGER, in_stock INTEGER, feed_products INTEGER);
