@@ -125,7 +125,8 @@ async function check(live, q) {
   const all = res.products.filter(p => p && p.name);
   const ons = all.filter(p => p.abroad && isAddOn(p.name));
   const games = all.filter(p => p.abroad && !isAddOn(p.name) && isGame(p.name) && !saysUnofficial(p.name));
-  return { q, abroad: all.filter(p => p.abroad).length, addOns: ons.length, addOnNames: describeAddOns(ons), games: games.length, gameNames: describeAddOns(games), flagged: tooCheap(all) };
+  const branded = all.filter(p => p.abroad && !isAddOn(p.name) && !games.includes(p) && brandsIn(p.name).length).length;
+  return { q, abroad: all.filter(p => p.abroad).length, branded, addOns: ons.length, addOnNames: describeAddOns(ons), games: games.length, gameNames: describeAddOns(games), flagged: tooCheap(all) };
 }
 
 // Name the add-ons the rule leaves alone, so a wrong wave-through can be spotted. The 17:17 "advent calendar" trial on
@@ -177,13 +178,20 @@ export default {
     }
     const ons = x => (x.addOns ? ` (${x.addOns} ${x.addOns === 1 ? 'is an add-on' : 'are add-ons'} made to fit it, left alone${x.addOnNames ? `: ${x.addOnNames}` : ''})` : '')
       + (x.games ? ` (${x.games} ${x.games === 1 ? 'is a game' : 'are games'}, a different thing, left alone${x.gameNames ? `: ${x.gameNames}` : ''})` : '');
+    // Whether this trial met at least one overseas item the rule could judge. The 22:17 and 02:17 checks on 31 Dec / 1 Jan
+    // met only games, add-ons or nothing in both the hour's search and the live check (02:17: "wrapping paper" 4 overseas
+    // results, all unbranded; "ps5 dualsense controller" only add-ons; "ps5 console" 6 of 6 games), and the gaps table has
+    // had no cheap overseas "ps5 console" since 07:51 on 31 Dec. Counting these hours lets the findings say how often the
+    // rule is actually exercised, so JP can judge whether it is still worth publishing.
+    const judged = x => !!x && (x.flagged.length > 0 || (x.branded || 0) > 0);
+    const tested = judged(r) || judged(t);
     const line = x => !x.abroad ? `no overseas results.` : !x.flagged.length ? `${x.abroad} overseas result${x.abroad === 1 ? '' : 's'}${ons(x)}, none suspiciously cheap.`
       : `${x.flagged.length} of ${x.abroad} overseas results${ons(x)} would be marked "probably not the official item": ${describe(x.flagged)}.`;
     return {
       ok: true, flagged: r.flagged,
       summary: { found: r.flagged.length, abroad: r.abroad, addOns: r.addOns, addOnNames: r.addOnNames || '', targetAddOns: t ? t.addOns : 0, targetAddOnNames: t ? t.addOnNames || '' : '', games: r.games, gameNames: r.gameNames || '', targetGames: t ? t.games : 0, targetGameNames: t ? t.gameNames || '' : '', flagged: r.flagged.length, flaggedNames: describe(r.flagged),
-        target: t ? t.q : null, targetAbroad: t ? t.abroad : 0, targetFlagged: t ? t.flagged.length : 0, targetNames: t ? describe(t.flagged) : '', targetEmpty: empty, targetEmptyWhy: emptyWhy },
-      verdict: `"${q}": ${line(r)}${empty ? ` Live check "${empty}": ${emptyWhy}, nothing to test, so tried "${t.q}" instead.` : ''}${t ? ` Live check "${t.q}": ${line(t)}` : ''}${r.flagged.length || (t && t.flagged.length) ? ' Check these names: if any is the genuine item at a real discount, the rule is too strict.' : ''}`,
+        target: t ? t.q : null, targetAbroad: t ? t.abroad : 0, targetFlagged: t ? t.flagged.length : 0, targetNames: t ? describe(t.flagged) : '', targetEmpty: empty, targetEmptyWhy: emptyWhy, tested },
+      verdict: `"${q}": ${line(r)}${empty ? ` Live check "${empty}": ${emptyWhy}, nothing to test, so tried "${t.q}" instead.` : ''}${t ? ` Live check "${t.q}": ${line(t)}` : ''}${r.flagged.length || (t && t.flagged.length) ? ' Check these names: if any is the genuine item at a real discount, the rule is too strict.' : ''}${tested ? '' : ' No branded overseas item to judge this hour, so the rule was not exercised.'}`,
     };
   },
 };

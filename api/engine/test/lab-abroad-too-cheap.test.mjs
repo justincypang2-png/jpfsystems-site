@@ -171,6 +171,16 @@ ok(describeAddOns([1, 2, 3, 4].map(i => ({ name: 'For PS5 cap ' + i, price: 1 })
     if (q === fallbackFor(first, 'cat litter')) return { products: KG };
     return { products: [] }; } });
   ok(y.summary.targetEmpty === first && y.summary.targetEmptyWhy === 'only games' && y.summary.target === 'ps5 console', 'a games-only target hands over too — ' + y.verdict);
+  // 02:17 on 1 Jan: unbranded search, add-on-only target, games-only hand-over -> the rule judged nothing.
+  const GAMES = [{ name: 'Sony PS5 Console', price: 659.5 }, { name: 'Football Manager 2024 Console - PS5', price: 40.6, abroad: true, fromName: 'Japan' }, { name: 'ANNO 1800 Console Edition [Korean English Chinese Japanese] PS5', price: 40.62, abroad: true, fromName: 'South Korea' }];
+  const z = await exp.run({ q: 'wrapping paper', live: async p => { const q = decodeURIComponent(p.split('q=')[1]);
+    if (q === 'wrapping paper') return { products: [{ name: 'Christmas wrapping paper 10m', price: 3.2, abroad: true, fromName: 'China' }] };
+    return { products: GAMES }; }, target: 'ps5 console' });
+  ok(z.ok && z.summary.tested === false && /rule was not exercised/.test(z.verdict), 'an hour with only unbranded items and games says the rule was not exercised — ' + z.verdict);
+  const w = await exp.run({ q: 'wrapping paper', live: async () => ({ products: [{ name: 'Sony PS5 Console', price: 659.5 }, { name: 'Sony PS5 Slim Console 1TB', price: 520, abroad: true, fromName: 'Japan' }] }), target: null });
+  ok(w.summary.tested === true && w.summary.flagged === 0 && !/not exercised/.test(w.verdict), 'a branded overseas console at a fair price counts as judged');
+  const v = await exp.run({ q: 'ps5 console', live: async () => ({ products: KG }), target: null });
+  ok(v.summary.tested === true, 'a flagged item counts as judged');
 }
 r = await exp.run({ q: 'kettle', live: async () => ({ products: [] }), target: null });
 ok(r.ok && r.summary.addOnNames === '' && r.summary.targetAddOnNames === '', 'empty when there are no add-ons');
