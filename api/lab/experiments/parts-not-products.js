@@ -107,7 +107,13 @@ export function partOf(name, words) {
   const bulbShaped = (word, end) => /^bulbs?$/.test(word)
     && /(?<![\p{L}\p{N}])(cameras?|cctv|speakers?)\s+$/u.test(n.slice(0, end - word.length))
     && !/(?<![\p{L}\p{N}])(for|replacement|compatible|fits?|flash)(?![\p{L}\p{N}])/u.test(n);
-  const ok = (word, end) => !searched(word) && !isTheThing(word) && !isPowerBank(word) && !lcdFeature(word, end) && !batteryPowered(word, end) && !lampNotPart(word) && !bulbShaped(word, end) && !NOT_A_PART_AFTER.test(n.slice(end));
+  // Added in the 16:35 R&D run, 1 Jan, while shipping this rule to the live search: the live test of 26 Dec (acc-sweep-26dec)
+  // has "Daffodil Bulbs Mixed Spring Flowering x 25" (£9.99) as the real thing for "daffodil", and rule (a) read it as a "bulbs"
+  // part ("Daffodil Bulbs"). A flower bulb is a plant, not a spare light, so "bulb" never counts when the name speaks of
+  // flowers, planting or a garden plant.
+  const plantBulb = word => /^bulbs?$/.test(word)
+    && /(?<![\p{L}\p{N}])(daffodils?|tulips?|alliums?|crocus(es)?|hyacinths?|lil(y|ies)|dahlias?|snowdrops?|iris(es)?|narcissus|gladioli|flowers?|flowering|bloom(s|ing)?|planting|plants?|perennials?)(?![\p{L}\p{N}])/u.test(n);
+  const ok = (word, end) => !searched(word) && !isTheThing(word) && !isPowerBank(word) && !lcdFeature(word, end) && !batteryPowered(word, end) && !lampNotPart(word) && !bulbShaped(word, end) && !plantBulb(word) && !NOT_A_PART_AFTER.test(n.slice(end));
   // Added in the 22:35 R&D run, 17 Dec: the 22:17 "jeans" trial flagged "Mens PU Leather Belts With Buckle - 100% Genuine Full
   // Grain For Jeans Trousers" (£6.96 and £7.31, 3 listings) as "belts" by rule (b). Moving a belt below jeans is right (it isn't
   // jeans), but it is something you wear with them, not a spare part like a vacuum or printer belt, so the label says so.

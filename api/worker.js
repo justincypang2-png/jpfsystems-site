@@ -590,7 +590,11 @@ const app = {
       // cold-and-flu combo for "paracetamol", a dog shampoo for "shampoo". The care check of 6 Dec found 5 of the top 8 "hot water
       // bottle" results were heat pads; JP approved the Sandbox experiment "variant-not-item" in HQ on 26 Dec 2026 after 131+
       // trials that all worked. Like accessories, they are moved below the real things, never removed.
-      const isAcc = name => isPart(name) || !!variantOf(name, words);
+      // Spare parts named by word order move down too (Sandbox "parts-not-products", approved by JP in HQ on 1 Jan 2027
+      // 15:27 UTC after 382 trials that all worked): "Laptop Battery", "Keyboard for Lenovo laptop", "BTI Projector Lamp for
+      // Epson ..." read as parts, while "Laptop, 16GB RAM" stays a laptop. The Sandbox's rule is reused unchanged, like the
+      // price-history badges; moved below the real things, never removed.
+      const isAcc = name => isPart(name) || !!variantOf(name, words) || !!partOf(name, words);
       // A searched word that lives only inside the shop's stated brand is the maker's name, not the thing itself: the
       // 29 Dec 2026 D1 sweep showed all 12 top feed matches for "gloves" were ProGlove barcode-scanner gear and care
       // contracts ("PRO GLOVE Reel Lanyard" £14.05, "PRO GLOVE LANA PROGLOVE CARE 3Y" £343.56, brand "PRO GLOVE") —
@@ -989,6 +993,8 @@ import { variantOf } from './engine/variant.mjs';
 import ownEngine from './lab/experiments/own-engine.js';
 // Price-history badges (approved by JP in HQ, 1 Jan 2027 15:27 UTC): the Sandbox's rules, reused unchanged, like the own engine.
 import { badgeFor as histBadgeFor, aboutNotItem as histAbout } from './lab/experiments/price-history-badges.js';
+// Spare parts still pass for the product (approved by JP in HQ, 1 Jan 2027 15:27 UTC): the Sandbox's rule, reused unchanged.
+import { partOf } from './lab/experiments/parts-not-products.js';
 
 // A failed save (for example Cloudflare's free daily write limit) must answer politely, with CORS headers:
 // without them the browser can only say "Failed to fetch" and HQ can't show the real reason.

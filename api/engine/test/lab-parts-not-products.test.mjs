@@ -159,5 +159,8 @@ ok(partOf('XGIMI HORIZON 30 Ultra Max 4K RGB Triple Laser DLP 6,000lm Projector'
 const bti = { name: 'BTI Projector Lamp for EPSON ELPLP61 D6150 EB-430 EB-435W EB-910W', price: 79.99, src: 'own' };
 r = await exp.run({ env, q: 'projector', live: async () => ({ products: [bti, { ...bti }, { ...bti }, { name: 'Epson EB-W49 3LCD Projector', price: 499 }] }), probe: '' });
 ok(r.summary.flagged === 3 && r.summary.distinct === 1 && /×3/.test(r.summary.flaggedNames) && (r.summary.flaggedNames.match(/BTI/g) || []).length === 1, 'the same listing three times is named once with ×3 — ' + r.summary.flaggedNames);
+// 16:35 R&D run, 1 Jan (shipping to live): a flower bulb is a plant, not a spare light; a fridge bulb is still a part.
+ok(partOf('Daffodil Bulbs Mixed Spring Flowering x 25', ['daffodil']) === null && partOf('Tulip Bulbs Red x 10', ['tulip']) === null, 'flower bulbs are not parts');
+ok(partOf('Fridge Bulb 15W E14 Replacement', ['fridge']) === 'bulb', 'a fridge bulb is still a part');
 ok(EXPERIMENTS['parts-not-products'] === exp, 'the lab lists the experiment');
 console.log(`${pass} passed, ${fail} failed`); if (fail) process.exit(1);
