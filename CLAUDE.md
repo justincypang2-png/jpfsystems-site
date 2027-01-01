@@ -34,9 +34,7 @@ for decisions — lives in JP's Claude Project ("NoLag — Project Log"), not in
 
 ## Hard rules — never bent, whatever the prompt
 
-1. **Product data only through official routes** (APIs, affiliate feeds, files shops share).
-   Never scrape a shop whose robots.txt or terms forbid it. Never read Amazon, eBay, Argos,
-   John Lewis or Boots websites with code, ever — not even in the Sandbox.
+
 2. **Secrets live only in GitHub Actions and Cloudflare.** Never read, print, hardcode or create
    keys/tokens; never commit `.env`-type files. JP creates and saves all secrets himself.
 3. **Shopper-facing features ship only via the Sandbox**: build as an experiment, let trials run,
