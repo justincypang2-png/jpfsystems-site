@@ -362,6 +362,16 @@ const app = {
       // for "watch", a laptop battery for "laptop" — and searching "watch battery" types the word, so real batteries
       // stay real, as does a bundle "with … battery". Same rule as lab/experiments/lib.js.
       const THINGBATT = words.length ? new RegExp('\\b(?:' + words.join('|') + ') batter(?:y|ies)\\b') : null;
+      // A count of pieces right before a model-numbered device is a trade lot of that device's parts, never the device:
+      // the 1 Jan 2027 07:5x D1 sweep left "eSTUFF 50 pcs. iPhone 15 Screen" (£184.93, category only "PC
+      // Components>Other") first for "iphone", above real phones from £609.40, and the feeds hold four more of the
+      // family, some cut before any part word ("eSTUFF 50 pcs. iPhone 15 Pro Mx", read from D1 at 08:5x) — no ACC word
+      // can catch those, so the lot shape itself has to. Every real multipack in the feeds writes the count AFTER the
+      // thing ("LogiLink Modular Plug RJ45 Cat.6 UTP. pass through. 50 pcs.", "Jabra Ear gels. 10 pcs", same 08:5x
+      // read), so those stay real — only "<count> pcs <searched word> <digit>" counts, the digit being the model the
+      // pieces are FOR — and a shopper searching a protective word ("iphone screen") wants the part, so PROTECTIVEISH
+      // keeps the lots real for them. Same rule as lab/experiments/lib.js.
+      const TRADELOT = words.length ? new RegExp('\\b\\d+ ?pcs\\b[^a-z0-9]+(?:' + words.join('|') + ')\\b[^a-z0-9]+\\d') : null;
       // A support or training plan is a service for a thing, never the thing itself: the 29 Dec 2026 D1 sweep showed
       // "foundation" answered only by enterprise service SKUs — "Opengear 5-YEAR FOUNDATION SUPPORT FOR" (£331.45),
       // "Zebra FOUNDATION COURSE 1 DAY" (£468.35), "Zebra 1YR SW SUPPORT RNWL", "AudioCodes CHAMPS 24X7 SUPPORT
@@ -539,6 +549,7 @@ const app = {
         || (GREETCARD.test(name) && !words.some(q => CARDISH.test(q)))
         || (BATTERYFOR.test(name) && !BATT_OK.test(name) && !words.some(q => BATTISH.test(q)))
         || (THINGBATT && THINGBATT.test(name) && !BATT_OK.test(name) && !words.some(q => BATTISH.test(q)))
+        || (TRADELOT && TRADELOT.test(name) && !words.some(q => PROTECTIVEISH.test(q)))
         || (SERVICEPLAN.test(name) && !words.some(q => SERVICEISH.test(q)))
         || FITFOR.test(name)
         || ingOnly(name)

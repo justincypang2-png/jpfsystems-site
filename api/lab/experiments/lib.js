@@ -118,6 +118,14 @@ const BATTERYFOR = /\bbatter(?:y|ies)(?: pack)? for\b/, BATT_OK = /\bwith\b[^]{0
 // as does a bundle "with … battery". Same rule as the live copy.
 const thingBatt = words => { const ws = (words || []).map(w => String(w).toLowerCase()).filter(w => /^[a-z0-9]+$/.test(w));
   return ws.length ? new RegExp('\\b(?:' + ws.join('|') + ') batter(?:y|ies)\\b') : null; };
+// A count of pieces right before a model-numbered device is a trade lot of that device's parts, never the device:
+// the 1 Jan 2027 07:5x D1 sweep left "eSTUFF 50 pcs. iPhone 15 Screen" (£184.93) first for "iphone", above real
+// phones from £609.40, and the feeds hold "eSTUFF 50 pcs. iPhone 15 Pro Mx", cut before any part word — the lot
+// shape itself has to catch it. Real multipacks write the count AFTER the thing ("LogiLink Modular Plug RJ45 …
+// 50 pcs.", "Jabra Ear gels. 10 pcs"), so those stay real, and searching a protective word ("iphone screen")
+// keeps the lots real. Same rule as the live copy.
+const tradeLot = words => { const ws = (words || []).map(w => String(w).toLowerCase()).filter(w => /^[a-z0-9]+$/.test(w));
+  return ws.length ? new RegExp('\\b\\d+ ?pcs\\b[^a-z0-9]+(?:' + ws.join('|') + ')\\b[^a-z0-9]+\\d') : null; };
 // A support or training plan is a service for a thing, never the thing itself: the 29 Dec 2026 D1 sweep showed
 // "foundation" answered only by enterprise service SKUs ("Opengear 5-YEAR FOUNDATION SUPPORT FOR" £331.45, "Zebra
 // FOUNDATION COURSE 1 DAY" £468.35, "Zebra 1YR SW SUPPORT RNWL", "AudioCodes CHAMPS 24X7 SUPPORT CONTRACT"). Bare
@@ -278,6 +286,7 @@ export const isAccessory = (name, words) => accWord(name, words)
   || (GREETCARD.test(String(name || '').toLowerCase()) && !words.some(q => CARDISH.test(q)))
   || (BATTERYFOR.test(String(name || '').toLowerCase()) && !BATT_OK.test(String(name || '').toLowerCase()) && !words.some(q => BATTISH.test(q)))
   || (() => { const tb = thingBatt(words); return tb && tb.test(String(name || '').toLowerCase()) && !BATT_OK.test(String(name || '').toLowerCase()) && !words.some(q => BATTISH.test(q)); })()
+  || (() => { const tl = tradeLot(words); return tl && tl.test(String(name || '').toLowerCase()) && !words.some(q => PROTECTIVEISH.test(q)); })()
   || (SERVICEPLAN.test(String(name || '').toLowerCase()) && !words.some(q => SERVICEISH.test(q)))
   || FITFOR.test(String(name || '').toLowerCase())
   || ingOnly(String(name || '').toLowerCase(), words)
