@@ -68,20 +68,23 @@ ok(TARGETS.includes('ps5 console'), '"ps5 console" (abroad from £50.07 vs £549
 }
 // 20:17 on 31 Dec: "airpods pro" had 2 overseas results, both Korean earphone cases (add-ons), so it tested nothing.
 {
-  ok(fallbackFor('airpods pro') === 'ps5 console' && fallbackFor('ps5 console') === 'ps5 dualsense controller', 'hand-over goes to "ps5 console" first, else the next in turn');
-  ok(fallbackFor('airpods pro', 'ps5 console') === 'dyson airwrap', 'never the trial\'s own search');
+  ok(fallbackFor('airpods pro') === 'lego' && fallbackFor('ps5 console') === 'lego' && fallbackFor('lego') === 'ps5 console', 'hand-over goes to "lego" first, else the next in turn');
+  ok(fallbackFor('ps5 console', 'lego') === 'ps5 dualsense controller' && fallbackFor('airpods pro', 'lego') === 'ps5 console', 'never the trial\'s own search');
+  ok(TARGETS.includes('lego') && !TARGETS.includes('dyson airwrap'), '"lego" (the only search that exercised the rule, 10:17 on 31 Dec) replaced "dyson airwrap" (0 overseas results all of 31 Dec)');
   ok(!testable({ abroad: 2, addOns: 2 }) && !testable({ abroad: 0, addOns: 0 }) && testable({ abroad: 3, addOns: 2 }), 'only non-add-on overseas results make a check testable');
   const at = new Date('2026-12-31T20:17:00Z'), first = targetAt(at), seen = [];
+  // The 10:17 "lego" trial on 31 Dec: a custom minifigure set from abroad at £3.59.
+  const LEGO = [{ name: 'LEGO Star Wars Millennium Falcon 75375', price: 79.99 }, { name: 'Custom Lego Star Wars Minifigures Set', price: 3.59, abroad: true, fromName: 'China' }];
   const CASE = { name: 'Lookism Official MD Goods Shirooni Earphone PVC Case [Airpods Pro] Korea Webtoon', price: 12.6, abroad: true, fromName: 'South Korea' };
   const lv = async p => { const q = decodeURIComponent(p.split('q=')[1]); seen.push(q);
     if (q === first) return { products: [{ name: 'Apple AirPods Pro (2nd generation)', price: 199 }, CASE, { ...CASE, price: 15.11 }] };
-    if (q === fallbackFor(first, 'cat litter')) return { products: [{ name: 'Sony PlayStation 5 console', price: 549 }, { name: 'Sony PS5 console', price: 50.07, abroad: true, fromName: 'South Korea' }] };
+    if (q === fallbackFor(first, 'cat litter')) return { products: LEGO };
     return { products: [] }; };
   const x = await exp.run({ q: 'cat litter', live: lv, at });
   ok(first === 'airpods pro', 'the 20:17 slot picks "airpods pro" — ' + first);
-  ok(x.ok && seen.length === 3 && x.summary.targetEmpty === 'airpods pro' && x.summary.targetEmptyWhy === 'only add-ons' && x.summary.target === 'ps5 console' && x.summary.targetFlagged === 1,
-    'an add-ons-only target hands over to "ps5 console", which then tests something — ' + x.verdict);
-  ok(/"airpods pro": only add-ons, nothing to test, so tried "ps5 console" instead/.test(x.verdict), 'the verdict says why it moved on');
+  ok(x.ok && seen.length === 3 && x.summary.targetEmpty === 'airpods pro' && x.summary.targetEmptyWhy === 'only add-ons' && x.summary.target === 'lego' && x.summary.targetFlagged === 1,
+    'an add-ons-only target hands over to "lego", which then tests something — ' + x.verdict);
+  ok(/"airpods pro": only add-ons, nothing to test, so tried "lego" instead/.test(x.verdict), 'the verdict says why it moved on');
 }
 
 // 06:17 on 28 Dec: all 6 flagged overseas results were joystick caps "For PS5 ...", parts rather than fakes.
@@ -170,7 +173,7 @@ ok(describeAddOns([1, 2, 3, 4].map(i => ({ name: 'For PS5 cap ' + i, price: 1 })
     if (q === first) return { products: [KG[0], { ...KG[1], name: 'AirPods Pro game disc' }] };
     if (q === fallbackFor(first, 'cat litter')) return { products: KG };
     return { products: [] }; } });
-  ok(y.summary.targetEmpty === first && y.summary.targetEmptyWhy === 'only games' && y.summary.target === 'ps5 console', 'a games-only target hands over too — ' + y.verdict);
+  ok(y.summary.targetEmpty === first && y.summary.targetEmptyWhy === 'only games' && y.summary.target === 'lego', 'a games-only target hands over too — ' + y.verdict);
   // 02:17 on 1 Jan: unbranded search, add-on-only target, games-only hand-over -> the rule judged nothing.
   const GAMES = [{ name: 'Sony PS5 Console', price: 659.5 }, { name: 'Football Manager 2024 Console - PS5', price: 40.6, abroad: true, fromName: 'Japan' }, { name: 'ANNO 1800 Console Edition [Korean English Chinese Japanese] PS5', price: 40.62, abroad: true, fromName: 'South Korea' }];
   const z = await exp.run({ q: 'wrapping paper', live: async p => { const q = decodeURIComponent(p.split('q=')[1]);

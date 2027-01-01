@@ -24,16 +24,23 @@ export const RATIO = 0.4;
 // results at 02:17, 08:17, 11:17 and 17:17 on 31 Dec (4 to 6 on 30 Dec), and "ps5 dualsense controller" 0 at 06:17, 09:17
 // and 15:17: those checks test nothing. The gaps table still had "ps5 console" from abroad from £50.07 (South Korea)
 // against £549 in the UK at 07:51 on 31 Dec, 25 such gaps since 24 Dec, the case this experiment was built for.
-export const TARGETS = ['ps5 console', 'ps5 dualsense controller', 'airpods pro', 'dyson airwrap'];
+// "lego" replaced "dyson airwrap" on 1 Jan: of the 17 trials from 00:17 on 31 Dec to 04:17 on 1 Jan only one exercised the
+// rule on real branded items, the 10:17 "lego" search on 31 Dec (6 overseas results, 3 flagged, among them a "Custom Lego
+// Star Wars" minifigure set at £3.59), while all six "dyson airwrap" checks in that time found 0 overseas results and the
+// last four "ps5 console" checks met only games. It takes airwrap's turn in the rotation, and the hand-over (fallbackFor)
+// now tries it first.
+export const TARGETS = ['ps5 console', 'ps5 dualsense controller', 'airpods pro', 'lego'];
 // Targets take turns every two hours, not every hour: the trials mostly land on odd hours (all four 31 Dec afternoon trials
 // did), so with four targets "hour % 4" would only ever pick two of them.
 export const targetAt = at => TARGETS[Math.floor(at.getTime() / 7200000) % TARGETS.length];
 
 // A live check tests something only if at least one overseas result is not an add-on or a game the rule leaves alone.
 export const testable = x => !!x && (x.abroad - (x.addOns || 0) - (x.games || 0)) > 0;
-// Where an untestable hour target hands over: "ps5 console" first (25 abroad-cheaper gaps since 24 Dec, from £50.07 vs £549
-// UK at 07:51 on 31 Dec), else the next target in turn; never the hour's own target or the trial's own search.
-export const fallbackFor = (tq, qq = '') => [TARGETS[0], TARGETS[(TARGETS.indexOf(tq) + 1) % TARGETS.length]].find(n => n && n !== tq && n !== qq) || null;
+// Where an untestable hour target hands over: "lego" first (from 1 Jan; before that "ps5 console", whose checks now meet only
+// games), else the next targets in turn; never the hour's own target or the trial's own search.
+export const HANDOVER = 'lego';
+export const fallbackFor = (tq, qq = '') => { const i = TARGETS.indexOf(tq), n = TARGETS.length;
+  return [HANDOVER, TARGETS[(i + 1) % n], TARGETS[(i + 2) % n]].find(x => x && x !== tq && x !== qq) || null; };
 
 const esc = s => s.replace(/[.*+?^${}()|[\]\\-]/g, '\\$&');
 const BRAND_RE = BRANDS.map(b => [b, new RegExp('(^|[^a-z0-9])' + esc(b) + '($|[^a-z0-9])')]);
