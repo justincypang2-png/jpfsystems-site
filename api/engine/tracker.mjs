@@ -112,7 +112,12 @@ export function jsonLdProduct(html, pageUrl) {
     const pick = (inStock.length ? inStock : gbp).reduce((a, b) => (b.p < a.p ? b : a));
     const brand = typeof p.brand === 'string' ? p.brand : p.brand?.name;
     return { key: clean(p.sku || p.productID || p.mpn || pageUrl, 120), name: clean(p.name), brand: clean(brand, 80), category: clean(p.category, 80),
-      price: pick.p, was: null, stock: inStock.length ? 'in' : 'out', sku: clean(p.sku, 60) || null, gtin: clean(p.gtin13 || p.gtin || p.gtin12 || p.gtin14 || p.gtin8, 20) || null,
+      // 1 Jan 2027 (14:50 sprint run): the gtin fields go through gtinOf, the same gate as every other route (feeds
+      // importer, shopifyItem, directProduct). This path alone stored whatever text the shop wrote there, and a read
+      // that day found 500 of the 6,944 stored gtins were not GTIN-shaped — seller codes ("CLE5026" on PermaJet paper,
+      // saved at two shops) and 9-10 digit internal IDs ("1000002600") — junk the grouping experiment must re-refuse
+      // on every trial. A non-GTIN value in a gtin field now stays NULL, as it already did on the Shopify path.
+      price: pick.p, was: null, stock: inStock.length ? 'in' : 'out', sku: clean(p.sku, 60) || null, gtin: gtinOf(p.gtin13 || p.gtin || p.gtin12 || p.gtin14 || p.gtin8) || null,
       url: clean(pick.url || p.url || pageUrl, 500), variants: gbp.length };
   }
   return null;

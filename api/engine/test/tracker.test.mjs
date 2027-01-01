@@ -57,6 +57,11 @@ const j = T.jsonLdProduct(page, 'https://shop.test/p/golf');
 ok(j && j.name === 'Golf umbrella' && j.price === 29.99 && j.brand === 'Fulton' && j.gtin === '5012345678900' && j.stock === 'in', 'structured data: name, GBP price, brand, barcode, stock');
 ok(T.jsonLdProduct('<script type="application/ld+json">{"@type":"Product","name":"X","offers":{"@type":"AggregateOffer","lowPrice":"12.5","priceCurrency":"GBP","availability":"OutOfStock"}}</script>', 'u').price === 12.5, 'structured data: price ranges use the lowest price');
 ok(T.jsonLdProduct('<script type="application/ld+json">{"@type":"Product","name":"Y","offers":{"price":"10","priceCurrency":"USD"}}</script>', 'u') === null, 'prices not in pounds are left out');
+// 1 Jan 2027: the JSON-LD gtin fields go through gtinOf like every other route — a 1 Jan read found 500 of the 6,944
+// stored gtins were seller codes ("CLE5026" on PermaJet paper) or 9-10 digit internal IDs stored by this path alone.
+ok(T.jsonLdProduct('<script type="application/ld+json">{"@type":"Product","name":"Paper","gtin13":"CLE5026","offers":{"price":"20","priceCurrency":"GBP"}}</script>', 'u').gtin === null, 'structured data: a seller code in a gtin field is not a barcode');
+ok(T.jsonLdProduct('<script type="application/ld+json">{"@type":"Product","name":"Lamp","gtin":"1000002600","offers":{"price":"15","priceCurrency":"GBP"}}</script>', 'u').gtin === null, 'structured data: a 10-digit internal ID in a gtin field is not a barcode');
+ok(T.jsonLdProduct('<script type="application/ld+json">{"@type":"Product","name":"Umbrella","gtin13":"5012345678900","offers":{"price":"29.99","priceCurrency":"GBP"}}</script>', 'u').gtin === '5012345678900', 'structured data: a real EAN-13 in a gtin field is kept');
 ok(T.sitemapLocs('<urlset><url><loc>https://shop.test/product/a</loc></url><url><loc> https://shop.test/about </loc></url></urlset>').length === 2 && T.isIndex('<sitemapindex>') && T.looksLikeProduct('https://shop.test/product/a') && !T.looksLikeProduct('https://shop.test/category/a/'), 'sitemaps: pages, indexes and product-looking addresses');
 
 // ---------- a fake web ----------
