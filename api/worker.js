@@ -568,6 +568,30 @@ const app = {
       const softwareLine = r => { const b = String(r.brand || '').toLowerCase();
         return SOFTWARE_LINES.some(l => b.includes(l.brand) && !words.some(q => stem1(q) === l.brand)
           && words.some(q => stem1(q) === l.line) && inName(String(r.name || '').toLowerCase(), l.line)); };
+      // The feed's own category says what a product IS, even where the feed cuts the name off before the telling word
+      // (1 Jan 2027 04:5x D1 sweep): "laptop"'s top feed result was "Tucano IDEA Notebook 13"/14" and MacBook Pro 14"
+      // Messen" (£22.56) — a messenger BAG, cut mid-word, filed by the shop under "Laptops > Cases & Covers" — with
+      // "Kensington FLYLIGHT USB NOTEBOOK" (a clip-on light, "Laptops > Laptop Accessories") 4th and two Manhattan
+      // charging cabinets ("Portable Device Management Carts & Cabinets", £946.37 and £1,238.99) 6th and 7th, above
+      // every real Chromebook; "nintendo switch game" ranked the "Nintendo Switch 2 Piranha Kamera Camera" ("Console
+      // Accessories > Game Accessories") 8th. The name rules can't see a word the feed cut away, but the shop filed
+      // the row under a path whose LEAF (the segment before the doubled ">PCHub Root" copy) names its kind, so that
+      // leaf counts as the shop's word for what the row is. Only leaves read in the feeds join, each with the kind
+      // words a shopper could type to mean it: typing one ("laptop case", "monitor arm") keeps those rows real, real
+      // products' leaves that sweep showed (Laptops, Monitors, Power Banks, Portable Consoles, Games) never join, and
+      // a demoted row moves below real things, never removed. Feed rows only: the live sources carry no category.
+      const CAT_KINDS = new Map([
+        ['cases & covers', ['case', 'cover']], ['laptop accessories', ['accessory']],
+        ['arms & stands', ['arm', 'stand']], ['cable locks', ['lock']],
+        ['portable device management carts & cabinets', ['cart', 'cabinet']],
+        ['rechargeable batteries', ['battery']], ['game accessories', ['accessory']],
+        ['console cases', ['case']],
+      ]);
+      const catLeaf = c => { const s = String(c || '').toLowerCase(), i = s.indexOf('>pchub root');
+        const path = i >= 0 ? s.slice(0, i) : s; return path.slice(path.lastIndexOf('>') + 1).trim(); };
+      const norm1 = w => w.replace(/ies$/, 'y').replace(/([^s])s$/, '$1');
+      const catKind = r => { const kinds = CAT_KINDS.get(catLeaf(r.cat));
+        return !!kinds && !words.some(q => kinds.includes(norm1(q))); };
       // Rows imported before 17 Dec 2026 still carry feed HTML entities ("&amp;", "&#039;"): show the real character until
       // the next feed run rewrites them (the importer decodes on the way in since that date).
       const unent = s => String(s || '').replace(/&quot;/g, '"').replace(/&#0?39;|&apos;/g, "'").replace(/&lt;/g, '<').replace(/&gt;/g, '>').replace(/&amp;/g, '&');
@@ -582,7 +606,7 @@ const app = {
       live.forEach(p => { TR[p.src].matched = (TR[p.src].matched || 0) + 1; });
       if (trace) live.forEach(p => { const t = TR[p.src], d = p.arriveDate || 'no estimate'; t.byDay = t.byDay || {}; t.byDay[d] = (t.byDay[d] || 0) + 1; }); // when matching items would arrive
       const liveCount = {};
-      rows.map(r => ({ ...r, acc: isAcc(r.name.toLowerCase()) || brandOnly(r) || softwareLine(r) ? 1 : 0 }))
+      rows.map(r => ({ ...r, acc: isAcc(r.name.toLowerCase()) || brandOnly(r) || softwareLine(r) || catKind(r) ? 1 : 0 }))
         .sort((a, b) => a.acc - b.acc || a.score - b.score || a.price - b.price)
         .forEach(r => {
           // The shop's name in small letters, as NoLag Direct and the live sources below write it. Until 14 Dec 2026 it was
