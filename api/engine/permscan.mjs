@@ -132,11 +132,18 @@ export function summaryOf(out, ts = new Date().toISOString()) {
   return s;
 }
 
+// How many shops are scanned at once. Each shop is handled start-to-finish by one worker (robots, home, terms, with
+// 800 ms pauses between its own pages), so a shop's site never sees parallel requests from NoLag whatever this number
+// is; workers only spread across *different* shops. 3 workers took 44 min for 2,112 shops on 30 Dec, but the 13:16
+// scheduled scan on 31 Dec (2,179 shops, a slow day of near-timeout hosts) hit the workflow's 90-minute limit and was
+// cancelled with nothing saved — HQ showed 30 Dec data all of 31 Dec. 8 workers cover that worst measured pace
+// (90 min × 3 workers ÷ 2,179 shops ≈ 7.4 s/shop) for 3,000+ shops inside the limit.
+export const WORKERS = 8;
 export async function main() {
   const shops = await d1('SELECT id, name, site, direct_fit FROM shop_routes WHERE site IS NOT NULL ORDER BY direct_fit DESC, name');
   const out = []; let i = 0;
   const worker = async () => { while (i < shops.length) { const s = shops[i++]; try { out.push(await scanShop(s)); } catch (e) { out.push({ id: s.id, name: s.name, overall: 'amber', error: String(e.message).slice(0, 120) }); } } };
-  await Promise.all([worker(), worker(), worker()]);
+  await Promise.all(Array.from({ length: WORKERS }, worker));
   out.sort((a, b) => a.name.localeCompare(b.name));
   const summary = summaryOf(out);
   const stmts = out.map(x => `INSERT OR REPLACE INTO lab_cache (k, ts, v) VALUES (${lit('permscan|' + x.id)}, ${lit(x.checked)}, ${lit(JSON.stringify(x))})`);

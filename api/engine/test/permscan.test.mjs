@@ -43,4 +43,16 @@ ok(textOf('<p>Hi&nbsp;there</p><script>var x=1</script>') === 'Hi there', 'page 
   ok(m.checked === 3 && m.green.join() === 'Lakeland' && m.red === 2 && m.amber === 0 && m.corrected.join() === 'Amazon UK', 'the Sandbox reads the compact summary, naming a corrected shop from its own list');
 }
 
+// The scan must finish inside the workflow's 90-minute limit, or the day's scan is lost whole: the 13:16 scheduled scan
+// on 31 Dec (2,179 shops, 3 workers) was cancelled at 90 minutes with nothing saved, and HQ showed 30 Dec data all day.
+// Worst measured pace that day: 90 min × 3 workers ÷ 2,179 shops ≈ 7.4 s per shop. At that pace the worker count must
+// cover the list with room to grow (3,000 shops) inside 90 minutes.
+{
+  const { WORKERS } = await import('../permscan.mjs');
+  const worstSecPerShop = (90 * 60 * 3) / 2179;
+  const minutesFor = shops => (shops * worstSecPerShop) / WORKERS / 60;
+  ok(minutesFor(3000) < 90, `at the 31 Dec worst pace, ${WORKERS} workers scan 3,000 shops in ${minutesFor(3000).toFixed(0)} min, inside the 90-minute limit`);
+  ok(WORKERS >= 3, 'no fewer workers than the 3 that finished every scan before 31 Dec');
+}
+
 console.log(`\n${pass} passed, ${fail} failed`); if (fail) process.exit(1);
