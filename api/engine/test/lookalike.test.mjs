@@ -12,6 +12,10 @@ const answers = {
     item('Fashy 2L Classic Hot Water Bottle', 9.99, 3), item('Hot Water Bottle 2 Litre Natural Rubber', 7.5, 4)],
   'paracetamol': [item('Paracetamol Cold and Flu Capsules 16', 3.2, 5), item('Paracetamol 500mg Tablets 32', 1.99, 6)],
   'electric blanket': [item('Silentnight Electric Blanket Double', 39.99, 7), item('Dreamland Electric Blanket King', 59.99, 8)],
+  // The 15:5x live sweep on 1 Jan 2027: "water bottle" led with "Aroma Home Hot Water Bottle" (£14.99), and two more hot
+  // water bottles sat 6th and 7th — a hot water bottle is a different thing that shares both words (rule d3).
+  'water bottle': [item('Aroma Home Hot Water Bottle', 14.99, 9), item('Highland Cow Long Hot Water Bottle', 24.99, 10),
+    item('Owala Freesip Stainless Steel Water Bottle', 32, 11), item('Adidas Performance Water Bottle 0.5 L', 3, 12)],
 };
 globalThis.fetch = async (u) => {
   const s = String(u);
@@ -35,4 +39,11 @@ ok(p[1] && p[1].accessory, 'the cold-and-flu combo is still shown, below');
 
 const e = (await s('electric blanket')).filter(x => x.shop === 'eBay');
 ok(e.length === 2 && e.every(x => !x.accessory), 'searching "electric blanket" keeps electric blankets as the real thing');
+
+// Rule (d3), from the 15:5x live sweep on 1 Jan 2027: for "water bottle", hot water bottles move below drinking bottles.
+const w = (await s('water bottle')).filter(x => x.shop === 'eBay');
+ok(w.length === 4, 'nothing is removed: all 4 water bottle results stay (got ' + w.length + ')');
+ok(w[0] && /Owala|Adidas/.test(w[0].name) && w[1] && /Owala|Adidas/.test(w[1].name), 'the two drinking bottles come first for "water bottle" (got "' + (w[0] || {}).name + '", "' + (w[1] || {}).name + '")');
+ok(w.slice(2).every(p => p.accessory && /Hot Water Bottle/.test(p.name)), 'the two hot water bottles are still shown, below');
+ok(h.filter(p => /Fashy|Natural Rubber/.test(p.name)).every(p => !p.accessory), 'searching "hot water bottle" still keeps real hot water bottles the real thing');
 console.log(`${pass} passed, ${fail} failed`);

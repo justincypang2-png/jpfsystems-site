@@ -76,6 +76,13 @@ export function variantOf(name, words) {
   // (d) a different thing sharing some of the words of a multi-word thing (after (a) and (b), which name the kind more exactly)
   const cp = COMPOUNDS.find(p => has(q, p));
   if (cp && !has(n, cp)) return 'other thing';
+  // (d3) 1 Jan 2027 (15:5x live sweep): the reverse of (d). The live "water bottle" search was answered FIRST by "Aroma
+  // Home Hot Water Bottle" (Coes, £14.99), with "Aroma Home Long Hot Water Bottle" and "Highland Cow Long Hot Water
+  // Bottle" (both £24.99) 6th and 7th — a hot water bottle keeps a bed warm, and someone typing "water bottle" wants
+  // something to drink from. When the search says "water bottle" without "hot", a name that says "hot water bottle"
+  // (hyphen and run-together spellings allowed, as in (d)) is the other thing. Typing "hot" anywhere keeps them real,
+  // so "hot water bottle" searches are untouched. Moves down, never out, like every rule here.
+  if (has(q, 'water bottles?') && !searched('hot') && has(n, 'hot[\\s-]?water[\\s-]+bottles?')) return 'other thing';
   // (e) 22 Dec (03:40): a word with two meanings. The 03:17 "trainers" trial's Vefra Direct results included "Fitness Mad Safety
   // Resistance Trainer Medium - Blue" (an exercise band, £1.00 off at Central Sports), which the price-history check then badged as
   // a price drop: someone searching "trainers" wants shoes. So for a "trainers" search, a name that calls itself a resistance,
