@@ -1,10 +1,10 @@
-// Experiment: price-history badges on NoLag Direct results ("Lowest price in 12 days", "£8 less than last week").
+// Experiment: price-history badges on NoLag Direct results ("Lowest price in 12 days", "Down £8.00 in the last 7 days (was £37.99)").
 // Why: JP asked on 14 Dec (00:03) to take ideas from price.com.hk and booking.com; price history is their signature feature, and
 // NoLag already holds it: the daily tracker has saved 151,409 price rows since 7 Dec 2026 (tracked_prices, read 14 Dec 00:50 UTC),
 // unused by shoppers so far.
 // How: runs the own engine's search (experiments/own-engine.js, unchanged), finds each result's tracked product by shop and link,
 // reads that product's saved prices, and gives a badge only when the history really shows it:
-//   - "£X less than on <day>" when the price fell in the last 7 days (at least £1 and 5%, so pennies don't count);
+//   - "Down £X in the last 7 days (was £Y)" when the price fell in the last 7 days (at least £1 and 5%, so pennies don't count);
 //   - "Lowest price in <N> days" when today's price is the lowest NoLag has seen AND it was higher before, after at least 3 days of
 //     watching (a price that never moved, or moved by pennies, earns no badge: "lowest" would be true but meaningless).
 // Only for products sold in one version (one size, one colour). The tracker saves a product's cheapest option that can be bought
@@ -18,7 +18,6 @@ import own from './own-engine.js';
 import { r2 } from './lib.js';
 
 const DAY = 864e5, WEEK = 7 * DAY, MIN_WATCH_DAYS = 3;
-const dayLabel = iso => new Date(iso).toLocaleDateString('en-GB', { weekday: 'short', day: 'numeric', month: 'short', timeZone: 'Europe/London' });
 
 // item: an own-engine result { price, shopId }; hist: [{ ts, price }] oldest first, as saved (before any VAT fix); firstSeen: ISO.
 // Pure, so the rules can be tested on their own.
@@ -39,7 +38,12 @@ export function badgeFor(item, hist, firstSeen, now = Date.now(), variants = 1) 
   if (week.length) {
     const top = week.reduce((a, b) => (b.p > a.p ? b : a));
     const save = r2(top.p - cur);
-    if (save >= 1 && save / top.p >= 0.05) return { kind: 'drop', save, from: top.p, text: `£${save.toFixed(2)} less than on ${dayLabel(new Date(top.t).toISOString())}`, days };
+    // Wording changed 1 Jan 2027 (05:35 R&D run): it said "£X less than on <day the higher price was saved>", but that day can be
+    // weeks old. The 03:17 "slippers" trial on 1 Jan badged Essie Nail Lacquer Ballet Slippers at Justmylook "£2.25 less than on
+    // Tue 8 Dec": it cost £8.99 from 8 Dec and fell to £6.74 on 29 Dec, so a fall two days old read like a three-week-old
+    // comparison. NoLag can't name the last day the old price held (rows are saved only on change), so the badge says only what
+    // is certain by construction: the higher price was in force within the last 7 days and today's is lower by this much.
+    if (save >= 1 && save / top.p >= 0.05) return { kind: 'drop', save, from: top.p, text: `Down £${save.toFixed(2)} in the last 7 days (was £${top.p.toFixed(2)})`, days };
   }
   // Same materiality as a drop: the highest earlier price must be at least £1 and 5% above today's, or "lowest" says nothing useful.
   const high = Math.max(...prices.map(h => h.p));

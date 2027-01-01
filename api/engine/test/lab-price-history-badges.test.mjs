@@ -7,7 +7,7 @@ const D = 864e5, now = Date.now(), at = d => new Date(now - d * D).toISOString()
 
 // The rules on their own.
 const drop = badgeFor({ price: 29.99, shopId: 'x' }, [{ ts: at(10), price: 34.99 }, { ts: at(3), price: 37.99 }, { ts: at(0), price: 29.99 }], at(10), now);
-ok(drop && drop.kind === 'drop' && drop.save === 8 && /^£8\.00 less than on /.test(drop.text), 'a fall this week shows how much less, against the week’s highest saved price — ' + JSON.stringify(drop));
+ok(drop && drop.kind === 'drop' && drop.save === 8 && drop.text === 'Down £8.00 in the last 7 days (was £37.99)', 'a fall this week shows how much less, against the week’s highest saved price — ' + JSON.stringify(drop));
 ok(badgeFor({ price: 9.8, shopId: 'x' }, [{ ts: at(2), price: 9.99 }, { ts: at(0), price: 9.8 }], at(9), now) === null, 'pennies don’t count (under £1 or 5%)');
 const low = badgeFor({ price: 20, shopId: 'x' }, [{ ts: at(6), price: 25 }, { ts: at(0), price: 20 }], at(12), now);
 ok(low && low.kind === 'drop', 'a recent drop is said as a drop first');
@@ -24,7 +24,10 @@ ok(badgeFor({ price: 85.95, shopId: 'x' }, [{ ts: at(5), price: 94.5 }, { ts: at
 ok(badgeFor({ price: 85.95, shopId: 'x' }, [{ ts: at(5), price: 94.5 }, { ts: at(0), price: 85.95 }], at(9), now, 1)?.kind === 'drop', 'the same fall on a one-version product is a real drop');
 // Rows are saved only when a price changes (08:35 R&D run, 14 Dec): a price saved 8 days ago that held until 4 days ago was in force this week.
 const held = badgeFor({ price: 43.75, shopId: 'x' }, [{ ts: at(8), price: 46.95 }, { ts: at(4), price: 43.75 }], at(8), now);
-ok(held && held.kind === 'drop' && held.save === 3.2 && /^£3\.20 less than on /.test(held.text), 'a price saved before the week but still in force during it counts as this week’s — ' + JSON.stringify(held));
+ok(held && held.kind === 'drop' && held.save === 3.2 && held.text === 'Down £3.20 in the last 7 days (was £46.95)', 'a price saved before the week but still in force during it counts as this week’s — ' + JSON.stringify(held));
+// 1 Jan 2027 (05:35 R&D run): £8.99 saved 24 days ago, £6.74 from 2 days ago must not name the old day as if the fall were that old.
+const essie = badgeFor({ price: 6.74, shopId: 'x' }, [{ ts: at(24), price: 8.99 }, { ts: at(2), price: 6.74 }], at(24), now);
+ok(essie && essie.kind === 'drop' && essie.text === 'Down £2.25 in the last 7 days (was £8.99)' && !/ on /.test(essie.text), 'an old saved price that fell this week names no old day — ' + JSON.stringify(essie));
 ok(badgeFor({ price: 43.75, shopId: 'x' }, [{ ts: at(12), price: 46.95 }, { ts: at(9), price: 43.75 }], at(12), now)?.kind === 'lowest', 'a fall more than a week ago is still only “lowest”, not a drop');
 
 // The whole run on a small database.
@@ -39,7 +42,7 @@ db.prepare('INSERT INTO tracked_prices (pid, ts, price, stock) VALUES (?, ?, ?, 
 db.prepare('INSERT INTO tracked_prices (pid, ts, price, stock) VALUES (?, ?, ?, ?), (?, ?, ?, ?)').run('uh:3', at(5), 12, 'in', 'uh:3', at(0), 9, 'in');
 const r = await exp.run({ env: { DB: D1 }, q: 'umbrella' });
 const golf = r.items.find(i => i.name === 'Golf umbrella'), compact = r.items.find(i => i.name === 'Compact umbrella'), hat = r.items.find(i => /hat/.test(i.name));
-ok(r.ok && golf && /^£5\.00 less than on /.test(golf.badge) && compact && compact.badge === null, 'a real run badges the umbrella whose price fell and leaves the unchanged one alone — ' + JSON.stringify(r.summary));
+ok(r.ok && golf && golf.badge === 'Down £5.00 in the last 7 days (was £34.99)' && compact && compact.badge === null, 'a real run badges the umbrella whose price fell and leaves the unchanged one alone — ' + JSON.stringify(r.summary));
 ok(hat && hat.badge === null && r.summary.skippedSeveralOptions === 1, 'the umbrella hat in 3 colours fell from £12 to £9 but gets no badge, and is counted as skipped');
 ok(r.summary.checked === 3 && r.summary.withHistory === 3 && r.summary.badged === 1 && /1 of 3 NoLag Direct results earned a badge/.test(r.verdict), 'the summary counts results, histories and badges plainly');
 const none = await exp.run({ env: { DB: D1 }, q: 'kettle' });
@@ -48,7 +51,7 @@ ok(EXPERIMENTS['price-history-badges'] === exp, 'the lab lists the experiment');
 
 // The probe (06:35 R&D run, 14 Dec): one search where real price falls exist, reported next to the main one.
 const pr = await exp.run({ env: { DB: D1 }, q: 'kettle', probe: 'umbrella' });
-ok(pr.ok && pr.items.length === 0 && pr.summary.probe === 'umbrella' && pr.summary.probeChecked === 3 && pr.summary.probeBadged === 1 && /Golf umbrella at Umbrella Heaven, £29\.99: £5\.00 less than on /.test(pr.summary.probeBadges), 'the probe search is badged and its badges reported — ' + JSON.stringify(pr.summary));
+ok(pr.ok && pr.items.length === 0 && pr.summary.probe === 'umbrella' && pr.summary.probeChecked === 3 && pr.summary.probeBadged === 1 && /Golf umbrella at Umbrella Heaven, £29\.99: Down £5\.00 in the last 7 days \(was £34\.99\)/.test(pr.summary.probeBadges), 'the probe search is badged and its badges reported — ' + JSON.stringify(pr.summary));
 ok(/Probe "umbrella": 1 of 3 results earned a badge/.test(pr.verdict), 'the verdict says what the probe found — ' + pr.verdict);
 const same = await exp.run({ env: { DB: D1 }, q: 'umbrella', probe: 'umbrella' });
 ok(same.summary.probe === null && !/Probe/.test(same.verdict) && same.summary.badged === 1, 'no probe when it is the same search as the trial');
@@ -72,7 +75,7 @@ for (const [id, name, was, now2] of [['uh:p1', 'Beach parasol small', 12, 10], [
   db.prepare('INSERT INTO tracked_prices (pid, ts, price, stock) VALUES (?, ?, ?, ?), (?, ?, ?, ?)').run(id, at(5), was, 'in', id, at(0), now2, 'in');
 }
 const big = await exp.run({ env: { DB: D1 }, q: 'kettle', probe: 'parasol' });
-ok(big.summary.probeChecked === 5 && big.summary.probeBadged === 4 && /^Beach parasol large .*£15\.00 less.*; Garden parasol .*£8\.00 less.*; (Beach parasol small|Patio parasol) /.test(big.summary.probeBadges) && big.summary.probeBadges.split('; ').length === 3, 'with more than 3 badges the biggest falls are named first — ' + big.summary.probeBadges);
+ok(big.summary.probeChecked === 5 && big.summary.probeBadged === 4 && /^Beach parasol large .*Down £15\.00 .*; Garden parasol .*Down £8\.00 .*; (Beach parasol small|Patio parasol) /.test(big.summary.probeBadges) && big.summary.probeBadges.split('; ').length === 3, 'with more than 3 badges the biggest falls are named first — ' + big.summary.probeBadges);
 ok(/Probe "parasol": 4 of 5 results earned a badge, the 3 biggest falls: Beach parasol large/.test(big.verdict), 'the verdict says only the 3 biggest are named — ' + big.verdict);
 ok(/Probe "umbrella": 1 of 3 results earned a badge: Golf/.test((await exp.run({ env: { DB: D1 }, q: 'kettle', probe: 'umbrella' })).verdict), 'with 3 or fewer badges nothing is said about a cut');
 const order = probeShown([{ badge: 'Lowest price since Mon', badgeSave: 0 }, { badge: '£2.00 less', badgeSave: 2 }, { badge: null }, { badge: '£9.00 less', badgeSave: 9 }]);
@@ -105,8 +108,8 @@ ok(lw.summary.drops === 0 && lw.summary.lowest === 2 && /Furthest fall: Oud perf
 ok(!/Furthest fall/.test(r.verdict) && /Biggest: Golf umbrella/.test(r.verdict), 'when a drop is named, no "lowest" example is added');
 // 31 Dec (16:36 R&D run): the 16:17 "cashmere shawl" probe named three shawls "Lowest price in 19 days" at £58.80 with no sign the
 // price had moved; probe names now carry the highest earlier price behind a "lowest" badge, and drops stay as they were.
-ok(probeNames([{ name: 'Shawl', shop: 'Wool Co', price: 58.8, badge: 'Lowest price in 19 days', badgeKind: 'lowest', badgeFrom: 98 }, { name: 'Brolly', shop: 'X', price: 10, badge: '£2.00 less than on Mon 28 Dec', badgeKind: 'drop', badgeFrom: 12 }])
-  === 'Shawl at Wool Co, £58.80: Lowest price in 19 days (was £98.00 at its highest); Brolly at X, £10.00: £2.00 less than on Mon 28 Dec', 'probe names: earlier price for "lowest", unchanged for drops');
+ok(probeNames([{ name: 'Shawl', shop: 'Wool Co', price: 58.8, badge: 'Lowest price in 19 days', badgeKind: 'lowest', badgeFrom: 98 }, { name: 'Brolly', shop: 'X', price: 10, badge: 'Down £2.00 in the last 7 days (was £12.00)', badgeKind: 'drop', badgeFrom: 12 }])
+  === 'Shawl at Wool Co, £58.80: Lowest price in 19 days (was £98.00 at its highest); Brolly at X, £10.00: Down £2.00 in the last 7 days (was £12.00)', 'probe names: earlier price for "lowest", unchanged for drops');
 const pn = await exp.run({ env: { DB: D1 }, q: "kettle", probe: "perfume" });
 ok(pn.summary.probeBadged === 2 && /Probe "perfume": 2 of 2 results earned a badge: .*Oud perfume gift set at Perfume Spot, £35\.00: Lowest price in 15 days \(was £60\.00 at its highest\)/.test(pn.verdict), "a real probe run names the earlier price — " + pn.verdict);
 // 31 Dec (23:35 R&D run): the 11:17 "dress" trial named a book, "THE BEAUTY OF ISLAMIC DRESS" (£4.00, was £6.00), as its furthest fall.
