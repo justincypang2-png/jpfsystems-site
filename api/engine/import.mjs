@@ -13,6 +13,7 @@
 //   D1_DATABASE_ID         the nolag database ID
 // Optional: MAX_CHANGES (default 25000 a night, keeps inside D1's free daily write allowance)
 //           LOCAL_ONLY=1 reads only the local shops (the daytime runs)
+//           LIST_ONLY=1 saves only which shops' product files Awin shows us (lab_cache 'awin|feedlist')
 // For local testing: LOCAL_DB=/path/file.sqlite writes to a local SQLite file instead of Cloudflare.
 // 6. Reads the product file of every live Vefra Direct shop (table direct_shops: online shops that signed up with Vefra themselves),
 //    checks it to retail standard, and keeps its products fresh. A file that can't be read for 48 hours takes its products off Vefra.
@@ -389,6 +390,10 @@ export function needsFullRun(lastTs, now) {
 
 export async function main() {
   if (!env.LOCAL_DB && !(env.CLOUDFLARE_API_TOKEN && env.CLOUDFLARE_ACCOUNT_ID && env.D1_DATABASE_ID)) { log('No Cloudflare keys saved yet, so there is nowhere to save products. Nothing to do.'); return { changes: 0, removed: 0 }; }
+  if (env.LIST_ONLY) { // only the list of files, no products: one row saved
+    const list = await readFeedList(); await saveFeedList(list);
+    log(`${list.length} product files listed and saved by name`); return { changes: 0, removed: 0 };
+  }
   await run(SCHEMA.split(';').map(s => s.trim()).filter(Boolean));
   let full = !env.LOCAL_ONLY;
   if (!full && env.FEED_LIST_URL) {
@@ -415,9 +420,24 @@ export async function saveCatalogue(recount, now = Date.now()) {
   log(`HQ's product count: ${v.products} from ${v.shops.length} shop${v.shops.length === 1 ? '' : 's'}`);
 }
 
-async function importAwin() {
-  if (!env.FEED_LIST_URL) { log('No Awin feed list link saved yet (secret AWIN_FEED_LIST_URL). Skipping Awin shops.'); return { changes: 0, removed: 0 }; }
+// Which shops' product files this Awin account can see, saved for JP's supplier list. Names and numbers only: each file's link
+// carries the Awin key, so links are never saved or printed. Why: on 1 Jan 2027 the list held 559 files and only the 2 from
+// shops that had approved Vefra were read, and nobody knew whose the other 557 were. Awin shows a file before you join when the
+// shop approves every publisher by itself (help.awin.com/developers/docs/faqs-for-publishers, "soft membership").
+export const FEEDLIST_KEY = 'awin|feedlist';
+export function feedListRow(list, max = 90000) { // one database statement holds about 100 KB
+  const rows = list.map(f => [f['advertiser id'] || '', f['advertiser name'] || '', f['membership status'] || '', f['primary region'] || '', f['vertical'] || '', f['language'] || '',
+    Number(f['no of products']) || 0, String(f['last imported'] || '').slice(0, 10)]);
+  const whole = JSON.stringify(rows); if (whole.length <= max) return whole;
+  const fit = [], uk = r => /GB|UK/i.test(r[3]) ? 0 : 1; let size = 2; // too long: UK shops first, without dates, as many as fit
+  for (const r of rows.map(r => r.slice(0, 7)).sort((x, y) => uk(x) - uk(y))) { const n = JSON.stringify(r).length + 1; if (size + n > max) break; fit.push(r); size += n; }
+  return JSON.stringify(fit);
+}
+async function saveFeedList(list) {
+  await run([`INSERT OR REPLACE INTO lab_cache (k, ts, v) VALUES (${lit(FEEDLIST_KEY)}, ${lit(new Date().toISOString())}, ${lit(feedListRow(list))})`]);
+}
 
+async function readFeedList() {
   log('Reading your Awin feed list');
   // 16 Dec 2026: Awin's Create-a-Feed page now hands out a ui.awin.com "darwin" link, which
   // redirect-loops for scripts (the 10:16 run failed all 3 tries, "redirect count exceeded").
@@ -431,7 +451,13 @@ async function importAwin() {
     try { listText = await download(u); break; }
     catch (e) { if (i === urls.length - 1) throw e; log('  that address form failed; trying the saved link as given'); }
   }
-  const list = parseCSV(listText);
+  return parseCSV(listText);
+}
+
+async function importAwin() {
+  if (!env.FEED_LIST_URL) { log('No Awin feed list link saved yet (secret AWIN_FEED_LIST_URL). Skipping Awin shops.'); return { changes: 0, removed: 0 }; }
+  const list = await readFeedList();
+  await saveFeedList(list).catch(e => log('Could not save the list of files (' + e.message + ')'));
   const feeds = list.filter(f => {
     const status = (f['membership status'] || '').toLowerCase();
     const region = (f['primary region'] || 'GB').toUpperCase();
