@@ -198,6 +198,16 @@ ok(P.filter(p => p.hist).length === 1, 'only the product whose saved price reall
 db.prepare("UPDATE tracked_products SET variants = 3 WHERE id = 'uh:2'").run(); SEARCH_CACHE.clear();
 P = (await search('umbrella', KEYS)).products;
 ok(!P.some(p => p.hist), 'the same fall on a product with several sizes or colours earns no badge (the cheapest size may just be back in stock)');
+// Vefra Direct's items pass the same accessory rules as every other source. The 17:50 sprint run on 1 Jan 2027 found
+// live "laptop" STILL led by "Screwdriver Set Relife RL728B Laptop Repair" (£19, FoneFunShop) 45 minutes after e456ed3
+// taught partOf to catch it: the rule was deployed, but own-engine rows were the one source merged without isAcc.
+track('uh:4', 'Umbrella Repair Tool Kit with Tweezers', 3);
+SEARCH_CACHE.clear();
+P = (await search('umbrella', KEYS)).products;
+const tool = P.find(p => p.src === 'own' && /Repair Tool Kit/.test(p.name));
+ok(tool && tool.accessory === true, 'a repair tool kit from Vefra Direct is flagged as not the thing itself (got ' + (tool ? 'accessory: ' + tool.accessory : 'no such result') + ')');
+const ownG = tool ? P.filter(p => p.src === 'own' && p.speed === tool.speed) : [];
+ok(ownG.length >= 2 && ownG[0].name === 'Compact umbrella' && ownG[ownG.length - 1] === tool, 'within Vefra Direct, the real umbrella comes before the repair tool (got ' + ownG.map(p => p.name).join(' | ') + ')');
 const plain = await (await worker.fetch(new Request('https://api.test/search?q=umbrella&area=SE15'), { DB: D1, OWN_GATE_MS: 0, ...KEYS }, { waitUntil() {} })).json();
 ok(plain.products.length === P.length && plain.products.every(p => !('src' in p)) && !('rescue' in plain), 'the shopper’s (untraced) answer has the same products, without source tags or rescue links');
 console.log(`\n${pass} passed, ${fail} failed`);

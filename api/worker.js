@@ -687,12 +687,21 @@ const app = {
             ...(r.direct ? { direct: true, shopId: r.shopId, arriveDate: r.arriveDate || undefined } : {}) });
         });
       // Vefra Direct (the own engine): after the shops that signed up, before the marketplaces, at most 8 per arrival group.
-      (await ownPromise).forEach(p => {
-        const g = groups[p.speed] || groups.unknown;
-        const key = p.shop.toLowerCase() + '|' + p.name.toLowerCase();
-        if (seen.has(key) || g.length >= 8) return;
-        seen.add(key); g.push({ src: 'own', ...p });
-      });
+      // Its items pass the same accessory rules as every other source: the 17:50 sprint run on 1 Jan 2027 found live
+      // "laptop" STILL led by "Screwdriver Set Relife RL728B Laptop Repair" (£19, FoneFunShop) 45 minutes after e456ed3
+      // taught partOf to catch it — the rule was deployed, but own-engine rows were the one source pushed without isAcc,
+      // so the set arrived with no accessory flag, led the list (FoneFunShop delivers fast) and could even be chosen as
+      // a pick. Flagged and sorted below the engine's real things now, never removed, like every other source's accessories.
+      (await ownPromise).map(p => ({ ...p, acc: isAcc(p.name.toLowerCase()) ? 1 : 0 }))
+        .sort((a, b) => a.acc - b.acc)
+        .forEach(p => {
+          const g = groups[p.speed] || groups.unknown;
+          const key = p.shop.toLowerCase() + '|' + p.name.toLowerCase();
+          if (seen.has(key) || g.length >= 8) return;
+          seen.add(key);
+          const { acc, ...rest } = p;
+          g.push({ src: 'own', ...rest, accessory: !!acc });
+        });
       // Next day first: a live source can fill the today and tomorrow groups (up to 8 each), but adds only 3 slower items
       // once something faster exists, so the page leads with what arrives soonest. With nothing fast, it shows up to 6 slower ones.
       const liveFast = live.some(p => (p.speed === 'today' || p.speed === 'tomorrow') && !isAcc(p.name.toLowerCase()));
