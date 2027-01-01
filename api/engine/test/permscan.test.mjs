@@ -105,11 +105,13 @@ ok(textOf('<p>Hi&nbsp;there</p><script>var x=1</script>') === 'Hi there', 'page 
   let threw = false; try { originOf(''); } catch { threw = true; } ok(threw, 'a shop with no address at all is still an error, not a guess');
 
   const yes = [['/policies/terms-of-service', 'Terms of service'], ['/acatalog/T---Cs.html', 'T &amp; Cs'], ['/shop/t-c-39-s/info_3.html', ''], ['/info', 'Terms &amp; Conditions'], ['/content/8-termsconditions', ''],
-    ['/conditions', ''], ['/terms_and_conditions.aspx', ''], ['/tandc', ''], ['/help', 'Ts &amp; Cs'], ['/trading-terms', 'Trading Terms'], ['/x', 'Conditions of Trade'], ['/pages/legal', 'Legal'], ['/terms-of-business', '']];
+    ['/conditions', ''], ['/terms_and_conditions.aspx', ''], ['/tandc', ''], ['/help', 'Ts &amp; Cs'], ['/trading-terms', 'Trading Terms'], ['/x', 'Conditions of Trade'], ['/pages/legal', 'Legal'], ['/terms-of-business', ''], ['/legal', 'Website terms, privacy and cookies']];
   const no = [['/collections/blanket-and-cushions-crochet-kits', 'Blanket and cushion kits'], ['/blogs/little-lifters-blog/7-fun-parent-and-child-workouts-you-can-do-together', 'Workouts'],
     ['/health/skin-conditions/rashes', 'Rashes'], ['/collections/shop-by-foot-conditions-for-women', 'Foot conditions'], ['/condition/heart-conditions', 'Heart conditions'], ['/gift-aid-terms', 'Gift Aid terms'],
     ['/pages/klarna', 'Klarna terms'], ['/family-card-terms-and-conditions/', 'Family Card'], ['/sim-terms-and-conditions/', 'SIM terms'], ['/uk/en/UGC-terms', 'UGC terms'], ['/products/reverse-osmosis-hot-and-cold-water-dispenser', 'Dispenser'],
-    ['/en/c/legal/blt6011b3365551842b/payment-methods', 'Payment methods'], ['/pages/delivery', 'Delivery terms']];
+    ['/en/c/legal/blt6011b3365551842b/payment-methods', 'Payment methods'], ['/pages/delivery', 'Delivery terms'],
+    ['/pages/our-gift-card-terms-of-use', 'Gift card terms of use'], ['/pages/black-friday-terms-conditions', 'Black Friday T&amp;Cs'], ['/pages/christmas-terms-and-conditions', ''], ['/campaign/terms-and-conditions/NOTHSWelcome', 'Terms &amp; conditions'],
+    ['/mobile-terms-of-service', ''], ['/pages/accessibility-legal', 'Accessibility'], ['/business-tcs/', 'Business T&amp;Cs']];
   ok(yes.every(([p, l]) => namesTerms(p, l)), 'real terms pages are recognised: ' + (yes.filter(([p, l]) => !namesTerms(p, l)).join(' ') || 'all ' + yes.length));
   ok(no.every(([p, l]) => !namesTerms(p, l)), 'pages that only look alike are not (green shops of 1 Jan 2027): ' + (no.filter(([p, l]) => namesTerms(p, l)).join(' ') || 'all ' + no.length));
 

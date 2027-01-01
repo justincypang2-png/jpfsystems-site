@@ -52,11 +52,15 @@ export const originOf = site => { const s = String(site || '').trim(); return ne
 // Electric's Klarna page, British Garden Centres' family card).
 const words = s => { let t = String(s || ''); try { t = decodeURIComponent(t); } catch { /* a stray % */ } return ' ' + t.toLowerCase().replace(/&amp;/g, '&').replace(/[^a-z0-9&]+/g, ' ').trim() + ' '; };
 const TERMS_NAME = / (terms?|terms?(and|&)?conditions?|t ?s? ?(&|and|n)? ?c ?s?|conditions of (use|website|service|trade|trading|business)|website use|acceptable use|user agreement|legal) |^ conditions $/;
-const OTHER_TERMS = / (cookies?|privacy|delivery|returns?|shipping|sale|promotions?|promotional|competitions?|giveaways?|prizes?|gift|vouchers?|credit|finance|klarna|clearpay|trade|loyalty|rewards?|subscriptions?|warranty|guarantee|offers?|affiliates?|referrals?|club|card|members?|membership|sim|ugc|slavery|payments?|hire|rental|jobs?|careers?) /;
+// Terms about one offer, card or scheme never stand for the website's own, even when they say "terms of use": the first re-check
+// on 1 Jan 2027 judged Run4It on its gift card's terms of use, Meroda on Black Friday's and Not On The High Street on a campaign's.
+const NEVER_TERMS = / (gift|vouchers?|cards?|klarna|clearpay|loyalty|rewards?|club|competitions?|giveaways?|prizes?|promotions?|promotional|campaigns?|black friday|christmas|easter|affiliates?|referrals?|sim|ugc|slavery|jobs?|careers?|mobile|sms|accessibility|suppliers?|hire|rental) /;
+const OTHER_TERMS = / (cookies?|privacy|delivery|returns?|shipping|sale|credit|finance|trade|business|subscriptions?|warranty|guarantee|offers?|members?|membership|payments?) /;
 const WEBSITE_TERMS = / (terms of (use|service|website)|website terms|website use|(terms|conditions) of (trade|trading|business)|conditions of use) /;
 export function namesTerms(path, label = '') {
   const p = words(path), l = words(label);
   if (!TERMS_NAME.test(p) && !TERMS_NAME.test(l)) return false;
+  if (NEVER_TERMS.test(p) || NEVER_TERMS.test(l)) return false;
   return WEBSITE_TERMS.test(p) || WEBSITE_TERMS.test(l) || !(OTHER_TERMS.test(p) || OTHER_TERMS.test(l));
 }
 
