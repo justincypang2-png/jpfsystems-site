@@ -430,6 +430,25 @@ const app = {
         if (!key.length || key.join('').length < 3) return false;
         const phrase = key.map(w => stemES(w) + '(?:e?s)?').join('[^a-z0-9]+');
         return new RegExp('\\b' + phrase + '\\b[^a-z0-9]+([a-z]{0,3}\\d+[a-z]*)\\s*/\\s*\\1[ -](?:pro|plus|max|mini|lite|ultra|xl|se)\\b').test(name); };
+      // A run of three or more codes sharing a letter prefix is a fits-list, never the thing itself (1 Jan 2027: the
+      // 04:5x D1 sweep's noted leftover, rows re-read from D1 at 06:0x): "StarTech.com 14-inch MacBook Pro M1 M2 M3 M4
+      // M5 Magnetic Laptop…" (£45.74) and its 16-inch twin (£51.74) — privacy screens whose names the feed cuts before
+      // "Privacy", leaf bare "Peripherals" — still passed for "laptop" after the category-leaf rule, but no real laptop
+      // is five chips. Likewise one model base said twice with two different model words: "StarTech.com 13-inch MacBook
+      // Pro & MacBook Air Magnetic Laptop…" (£43.28) — no shop names one laptop both Pro and Air, as twinFit found for
+      // "G20 / G20 Max". A searched word BEFORE the fit phrase says what the product is first, so "StarTech.com USB-C
+      // Docking Station for MacBook Pro / Air M1 M2 M3 M4 M" (£176.69, same sweep) stays a real docking station for
+      // "docking station", and "LogiLink Cable Tester RJ11. RJ12 & RJ45. with remote unit" (the 31 Dec tv sweep's
+      // fixture) a real tester for "cable tester" — a code run after the thing's own name lists its ports or chips,
+      // not what it hangs off. Paper sizes are a size range, not a fits-list: an "A4 A5 A6" notebook set stays real
+      // for "notebook". Same two rules as lab/experiments/lib.js.
+      const saidBefore = head => words.some(w => w.length > 1 && !/^\d+$/.test(w) && new RegExp('\\b' + stemES(w) + '(?:e?s)?\\b').test(head));
+      const fitRun = name => { const m = /\b([a-z]{1,3})\d+[a-z]*(?:[^a-z0-9]+\1\d+[a-z]*){2,}/.exec(name);
+        if (!m || /^a\d(?:[^a-z0-9]+a\d)+$/.test(m[0])) return false;
+        return !saidBefore(name.slice(0, m.index)); };
+      const MODEL_WORD = '(pro|air|plus|max|mini|lite|ultra|xl|se)';
+      const pairFit = name => { const m = new RegExp('\\b([a-z]{3,}[0-9]*) ' + MODEL_WORD + '\\b[^a-z0-9]+\\1 (?!\\2\\b)' + MODEL_WORD + '\\b').exec(name);
+        return !!m && !saidBefore(name.slice(0, m.index)); };
       // Case and screen-protector makers whose product names never say what the product is (31 Dec 2026, 03:5x D1
       // sweep): with multiFit in place the "iphone" top 4 were still "Noname SCREENOR EMPERED iPHONE 15" (£19.39, a
       // tempered-glass protector whose name arrives garbled), "Apple Otterbox Iphone 16 MagSafe" (£27.97), "DSLOWN
@@ -520,6 +539,8 @@ const app = {
         || forPart(name)
         || multiFit(name)
         || twinFit(name)
+        || fitRun(name)
+        || pairFit(name)
         || zeroOf(name)
         || colourNamed(name)
         || caseMaker(name);

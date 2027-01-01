@@ -219,6 +219,21 @@ const twinFit = (name, words) => { const s = String(name || '').toLowerCase();
   if (!key.length || key.join('').length < 3) return false;
   const phrase = key.map(w => stemES(w) + '(?:e?s)?').join('[^a-z0-9]+');
   return new RegExp('\\b' + phrase + '\\b[^a-z0-9]+([a-z]{0,3}\\d+[a-z]*)\\s*/\\s*\\1[ -](?:pro|plus|max|mini|lite|ultra|xl|se)\\b').test(s); };
+// A run of three or more codes sharing a letter prefix ("M1 M2 M3 M4 M5") is a fits-list, and one model base said
+// twice with two different model words ("MacBook Pro & MacBook Air") fits both models — neither is ever the thing
+// itself (1 Jan 2027, the 04:5x D1 sweep's noted leftover: three StarTech privacy screens, names cut before "Privacy",
+// leaf bare "Peripherals", still passing for "laptop"). A searched word BEFORE the fit phrase says what the product
+// is first and keeps it real ("Cable Tester RJ11. RJ12 & RJ45" lists its ports, not what it hangs off); an
+// "A4 A5 A6" paper-size range is not a fits-list. Same two rules as the live copy.
+const saidBefore = (head, words) => words.some(w => w.length > 1 && !/^\d+$/.test(w) && new RegExp('\\b' + stemES(w) + '(?:e?s)?\\b').test(head));
+const fitRun = (name, words) => { const s = String(name || '').toLowerCase();
+  const m = /\b([a-z]{1,3})\d+[a-z]*(?:[^a-z0-9]+\1\d+[a-z]*){2,}/.exec(s);
+  if (!m || /^a\d(?:[^a-z0-9]+a\d)+$/.test(m[0])) return false;
+  return !saidBefore(s.slice(0, m.index), words); };
+const MODEL_WORD = '(pro|air|plus|max|mini|lite|ultra|xl|se)';
+const pairFit = (name, words) => { const s = String(name || '').toLowerCase();
+  const m = new RegExp('\\b([a-z]{3,}[0-9]*) ' + MODEL_WORD + '\\b[^a-z0-9]+\\1 (?!\\2\\b)' + MODEL_WORD + '\\b').exec(s);
+  return !!m && !saidBefore(s.slice(0, m.index), words); };
 // Zero of a thing is not the thing (31 Dec 2026, 03:5x D1 sweep): "Zebra RFD40/RFD90 1DEV SLOT/0 TOASTER RFID reader"
 // (£142.50) ranked as a real toaster — "0 TOASTER" counts its toaster-style charging slots, i.e. it has none.
 // "Size 0" clothing and version numbers stay real: a size is the thing in a size, and the 0 in "HDMI 2.0 SWITCH" is a version digit, not an absence (acc-sweep-31dec-tv.test.mjs read it in the same sweep). Same rule as the live copy.
@@ -266,6 +281,8 @@ export const isAccessory = (name, words) => accWord(name, words)
   || forPart(String(name || '').toLowerCase(), words)
   || multiFit(name, words)
   || twinFit(name, words)
+  || fitRun(name, words)
+  || pairFit(name, words)
   || zeroOf(name, words)
   || colourNamed(name, words)
   || caseMaker(name, words);
