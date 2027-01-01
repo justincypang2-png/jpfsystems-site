@@ -188,5 +188,26 @@ ok(describeAddOns([1, 2, 3, 4].map(i => ({ name: 'For PS5 cap ' + i, price: 1 })
 r = await exp.run({ q: 'kettle', live: async () => ({ products: [] }), target: null });
 ok(r.ok && r.summary.addOnNames === '' && r.summary.targetAddOnNames === '', 'empty when there are no add-ons');
 
+// 07:17 "phone charger" trial on 1 Jan: real chargers were left alone as "add-ons" because "charger" is a part word.
+{
+  const { claimedBrands } = await import('../../lab/experiments/abroad-too-cheap.js');
+  const GENERIC = '4-Port Phone Charger Plug UK Fast USB Quick Charge Type C PD 120W iPhone Samsung';
+  ok(isAddOn(GENERIC) && !isAddOn(GENERIC, 'phone charger'), 'a charger is an add-on to a phone, but the thing itself in a "phone charger" search');
+  ok(isAddOn('Dyson Airwrap storage case', 'dyson airwrap') && !isAddOn('iPhone 15 clear cases', 'iphone case'), 'plural part words match the typed word ("cases" = "case")');
+  ok(isAddOn('For iPhone 15 Fast Charger', 'phone charger'), 'a name starting "For ..." is still left alone');
+  ok(claimedBrands(GENERIC, 'phone charger').length === 0, 'phones listed after "charger" are what it charges, not a claimed brand');
+  ok(claimedBrands('Apple 20W USB-C Power Adapter Charger', 'phone charger').join() === 'apple', 'a maker named before the item word is a claim');
+  ok(claimedBrands('iPhone 15 Case Clear', 'iphone case').length === 0, 'a device named before the item word only says what it fits');
+  ok(claimedBrands('Sony DualSense Controller', 'ps5 controller').join() === 'sony,dualsense', 'no typed part word in the name: every brand counts as before');
+  const CH = [{ name: 'Apple 20W USB-C Power Adapter Charger', price: 19 }, { name: 'Samsung 25W Super Fast Charger', price: 14.99 },
+    { name: GENERIC, price: 1.19, abroad: true, fromName: 'China' },
+    { name: 'Apple 20W USB-C Charger Original', price: 1.99, abroad: true, fromName: 'China' }];
+  const fc = tooCheap(CH, RATIO, 'phone charger');
+  ok(fc.length === 1 && /^Apple 20W/.test(fc[0].name) && fc[0].brand === 'apple', 'a £1.99 "Apple" charger is judged and flagged; the generic charger is not — ' + JSON.stringify(fc));
+  ok(tooCheap(CH).length === 0, 'without the search words both were add-ons and nothing was judged (the old behaviour)');
+  const x = await exp.run({ q: 'phone charger', live: async () => ({ products: CH }), target: null });
+  ok(x.ok && x.summary.addOns === 0 && x.summary.flagged === 1 && x.summary.tested === true, 'the trial no longer calls the chargers add-ons — ' + x.verdict);
+}
+
 console.log(`\n${pass} passed, ${fail} failed`);
 if (fail) process.exit(1);

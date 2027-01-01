@@ -78,7 +78,28 @@ const PART_WORDS = /\b(caps?|thumb ?grips?|grips?|puller|skins?|stickers?|decals
 // controller, so "3D printed/printing" and "steering wheel(s) for" count as fitting words too (still only before "with").
 const FITTING_WORDS = /\b(nozzles?|attachments?|diffusers?|adapters?|adaptors?|accessory|accessories|batter(y|ies)|mini (racing |steering )*wheels?|auxiliary wheels?|clip-?ons?|3d[ -]?print(ed|ing)|steering wheels? for)\b/i;
 const beforeWith = name => String(name || '').split(/\bwith\b/i)[0];
-export const isAddOn = name => FITS_START.test(String(name || '')) || PART_WORDS.test(String(name || '')) || FITTING_WORDS.test(beforeWith(name));
+// A part word the shopper typed is the thing itself, not an add-on. The 07:17 "phone charger" trial on 1 Jan left all 6
+// overseas results alone as "add-ons made to fit it", among them "4-Port Phone Charger Plug UK Fast USB Quick Charge Type C
+// PD 120W iPhone Samsung" (China, £1.19 to £1.67): real chargers, caught only because "charger" is on the part list. So a
+// search for a charger, a case or a battery would never judge a fake branded charger, case or battery at all. From 1 Jan a
+// part or fitting word counts only when the search does not name it (plurals matched: "cases" = "case").
+const stem = w => w.replace(/ies$/, 'y').replace(/(?<![su])s$/, '');
+const qWords = q => new Set((String(q || '').toLowerCase().match(/[a-z0-9]+/g) || []).map(stem));
+const firstOwnWord = (re, text, qs) => { const g = new RegExp(re.source, 'gi'); let m; while ((m = g.exec(text))) { const ws = m[0].toLowerCase().match(/[a-z0-9]+/g) || []; if (!ws.some(w => qs.has(stem(w)))) return m; } return null; };
+export const isAddOn = (name, q = '') => { const n = String(name || ''), qs = qWords(q);
+  return FITS_START.test(n) || !!firstOwnWord(PART_WORDS, n, qs) || !!firstOwnWord(FITTING_WORDS, beforeWith(n), qs); };
+// The brands a listing claims to be. When the searched-for item word is in the name (a charger in a "phone charger"
+// search), only brands written before it count: "Apple 20W USB-C Charger" claims Apple, but "Phone Charger Plug ... iPhone
+// Samsung" lists the phones it charges, as the 07:17 listings above do, and a generic charger is not posing as an Apple one.
+export const claimedBrands = (name, q = '') => {
+  const n = String(name || ''), qs = qWords(q), low = n.toLowerCase();
+  let cut = -1;
+  (low.match(/[a-z0-9]+/g) || []).some(w => { if (qs.has(stem(w)) && (PART_WORDS.test(w) || FITTING_WORDS.test(w)) && !brandsIn(w).length) { cut = low.search(new RegExp('(^|[^a-z0-9])' + esc(w) + '($|[^a-z0-9])')); return true; } return false; });
+  // Before the item word, only a maker's name is a claim: "iPhone 15 Case" or "PS5 Controller Charger" names the device it
+  // fits, while "Apple 20W Charger" or "Samsung 25W Charger" says who made it.
+  return cut < 0 ? brandsIn(n) : brandsIn(n.slice(0, cut)).filter(b => !DEVICE_NAMES.has(b));
+};
+const DEVICE_NAMES = new Set(['playstation', 'ps5', 'ps4', 'dualsense', 'xbox', 'airpods', 'iphone', 'ipad', 'airwrap']);
 
 // The 10:17 morning trial on 31 Dec ("lego", the first everyday flags that were not add-ons) flagged 3 of 6 overseas results:
 // "Custom Lego Star Wars Hero Toy Mini Figures..." (China, £3.59), "Moc Lego Jurassic World Dinosaur..." (Japan, £8.39) and
@@ -110,12 +131,12 @@ export const isGame = name => GAME_WORDS.test(String(name || ''));
 
 // Overseas results that name a brand and cost under RATIO of the cheapest UK result naming that same brand, plus overseas
 // results whose own name says they are custom or unofficial (when a UK result shares the brand).
-export function tooCheap(products, ratio = RATIO) {
-  const list = (products || []).filter(p => p && p.name && Number(p.price) > 0 && !p.accessory && !(p.abroad && isAddOn(p.name)));
+export function tooCheap(products, ratio = RATIO, q = '') {
+  const list = (products || []).filter(p => p && p.name && Number(p.price) > 0 && !p.accessory && !(p.abroad && isAddOn(p.name, q)));
   const uk = list.filter(p => !p.abroad), ukMin = {};
-  uk.forEach(p => brandsIn(p.name).forEach(b => { if (!(b in ukMin) || p.price < ukMin[b]) ukMin[b] = Number(p.price); }));
+  uk.forEach(p => claimedBrands(p.name, q).forEach(b => { if (!(b in ukMin) || p.price < ukMin[b]) ukMin[b] = Number(p.price); }));
   return list.filter(p => p.abroad).map(p => {
-    const b = brandsIn(p.name).filter(x => x in ukMin).sort((x, y) => ukMin[x] - ukMin[y])[0]; // the cheapest UK result sharing a brand word: the cautious comparison
+    const b = claimedBrands(p.name, q).filter(x => x in ukMin).sort((x, y) => ukMin[x] - ukMin[y])[0]; // the cheapest UK result sharing a brand word: the cautious comparison
     if (!b) return null;
     const own = saysUnofficial(p.name);
     if (!own && (isSmallPiece(p.name) || isGame(p.name) || Number(p.price) >= ratio * ukMin[b])) return null;
@@ -130,10 +151,10 @@ async function check(live, q) {
   const res = await live('/search?q=' + encodeURIComponent(q));
   if (!res || !Array.isArray(res.products)) return null;
   const all = res.products.filter(p => p && p.name);
-  const ons = all.filter(p => p.abroad && isAddOn(p.name));
-  const games = all.filter(p => p.abroad && !isAddOn(p.name) && isGame(p.name) && !saysUnofficial(p.name));
-  const branded = all.filter(p => p.abroad && !isAddOn(p.name) && !games.includes(p) && brandsIn(p.name).length).length;
-  return { q, abroad: all.filter(p => p.abroad).length, branded, addOns: ons.length, addOnNames: describeAddOns(ons), games: games.length, gameNames: describeAddOns(games), flagged: tooCheap(all) };
+  const ons = all.filter(p => p.abroad && isAddOn(p.name, q));
+  const games = all.filter(p => p.abroad && !isAddOn(p.name, q) && isGame(p.name) && !saysUnofficial(p.name));
+  const branded = all.filter(p => p.abroad && !isAddOn(p.name, q) && !games.includes(p) && claimedBrands(p.name, q).length).length;
+  return { q, abroad: all.filter(p => p.abroad).length, branded, addOns: ons.length, addOnNames: describeAddOns(ons), games: games.length, gameNames: describeAddOns(games), flagged: tooCheap(all, RATIO, q) };
 }
 
 // Name the add-ons the rule leaves alone, so a wrong wave-through can be spotted. The 17:17 "advent calendar" trial on
