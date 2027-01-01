@@ -79,6 +79,17 @@
 // out as a "shade" when nothing searched is a beauty or paint word. Kept: removers, base and top coats, brushes, lamps and sets
 // or duos (the searched word may name what comes with it: "Salted Caramel Scented ... Nail Polish Remover"), and anything joined
 // with "&"/"and"/"with" ("Eau De Parfum & Lipstick Gift Set" is a perfume set).
+// Improved 1 Jan (10:35 R&D run): the rule assumed the searched word always names a physical thing, but a film, game or
+// cartoon name does not. A read of real NoLag Direct names that hour found it would leave out exactly what a fan searches for:
+// "Monnalisa Girls Disney Toy Story Best Friends T-Shirt" and two "Disney 101 Dalmations" tops for "disney" (brand Monnalisa,
+// so the brand check does not save them), "Adidas Marvel Spider-Man Socks Kids" for "marvel" and "Childsplay ... Paw Patrol
+// Bundle (Colouring Book, 2 Activity Packs)" for "paw patrol". Someone searching only "disney" or "paw patrol" wants the
+// shirts, pyjamas, books and mugs, so a search naming one of the characters or franchises in FRANCHISE now keeps everything,
+// like "christmas" does. Words that are also everyday things ("frozen", "stitch", "thomas", "lego") are left off the list on
+// purpose, so "frozen peas" or a "lego" search are judged the normal way. "Brain Train Logic Puzzles" (the 09:17 "train" probe)
+// stays left out for "train", rightly; a "brain train" search would still drop it, which no word-order rule can tell apart from
+// "christmas tree card", so that one is noted, not forced. The "harry potter" and "star wars" probes (which franchise searches now
+// keep whole anyway) are swapped for "disney" and "paw patrol", where the wrong catches were found.
 // Publishing plan (only if JP approves in HQ): the same rule joins the live NoLag Direct filter (otherThing in own-engine.js).
 import own from './own-engine.js';
 
@@ -104,6 +115,8 @@ const SHADE = /(?<![\p{L}\p{N}])(nail (?:lacquer|polish|varnish|colou?r)|gel (?:
 const SHADE_KEEP = /(?<![\p{L}\p{N}])(removers?|base coat|top coat|primers?|brush(?:es)?|lamps?|dryers?|sets?|duo|trio|packs?|kits?|bags?|palettes?|gift)(?![\p{L}\p{N}])|[&+]|(?<![\p{L}\p{N}])(and|with|plus)(?![\p{L}\p{N}])/u;
 // Searches about beauty or paint themselves: the shade rule stays out of them ("essie ballet slippers", "red lipstick", "grey paint").
 const BEAUTY = /^(nails?|polish|lacquer|varnish|gel|manicure|pedicure|lips?|lipsticks?|gloss|liner|eyes?|eyeshadows?|shadow|makeup|make-up|cosmetics?|beauty|shades?|colou?rs?|dye|hair|paint|paints|emulsion|matt|silk|essie|opi|halo|glitterbels|revlon|nyx|rimmel|maybelline|dulux|crown|shellac)$/;
+// Films, games and cartoon characters: the name is a theme, so merchandise IS what the shopper wants ("disney", "paw patrol").
+const FRANCHISE = /(?<![\p{L}\p{N}])(disney|pixar|marvel|avengers|spider-?man|spidey|batman|superman|harry potter|hogwarts|star wars|mandalorian|pokemon|pok\u00e9mon|pikachu|minecraft|fortnite|roblox|super mario|mario kart|peppa pig|paw patrol|bluey|hey duggee|gruffalo|paddington|peter rabbit|hello kitty|barbie|toy story|mickey mouse|minnie mouse|jurassic world|jurassic park|sonic the hedgehog|moomins?|miffy|snoopy|peanuts|sesame street|cocomelon|encanto|my little pony|transformers|teenage mutant ninja turtles|ninja turtles|hot wheels|wednesday addams|stranger things|lord of the rings|hobbit|doctor who|dr who)(?![\p{L}\p{N}])/u;
 const esc = s => s.replace(/[.*+?^${}()|[\]\\]/g, '\\$&');
 const stem = w => w.replace(/-/g, '').replace(/(?:es|s)$/, '');
 
@@ -119,6 +132,8 @@ export function themeOf(name, words, brand) {
   // and "mothers"/"day"/"gift" alone are not enough to count, so "day bag" or "gift wrap" are judged normally.
   if (key.some(w => /^(christmas|xmas|birthday|easter|halloween|valentines?|valentine's|wedding|anniversary|diwali|eid|hanukkah|chanukah|thanksgiving|santa)$/.test(w))
     && key.every(w => OCCASION.test(w) || FOR_WHOM.test(w))) return null;
+  // A franchise search ("disney", "paw patrol", "harry potter mug"): the shirts, books and mugs are the things being looked for.
+  if (FRANCHISE.test(key.join(' '))) return null;
   const searched = new Set(key.map(stem));
   let last = -1; // where the last mention of any searched word starts
   for (const w of key) {
@@ -144,7 +159,7 @@ export function themeOf(name, words, brand) {
 export const PROBES = ['tv', 'watch', 'christmas tree', 'dinosaur', 'unicorn', 'football', 'dog bed', 'cat', 'kettle', 'game', 'air fryer', 'mouse',
   'golf', 'horse', 'camera', 'rainbow', 'tennis', 'teddy', 'reindeer', 'penguin', 'coffee', 'bike', 'shark', 'christmas',
   'elephant', 'fox', 'flamingo', 'mermaid', 'tractor', 'rugby', 'cricket', 'pizza', 'space', 'train', 'bee', 'music',
-  'gaming', 'cycling', 'harry potter', 'dragon', 'owl', 'sloth', 'llama', 'frog', 'guitar', 'star wars', 'fishing', 'panda'];
+  'gaming', 'cycling', 'disney', 'dragon', 'owl', 'sloth', 'llama', 'frog', 'guitar', 'paw patrol', 'fishing', 'panda'];
 // Which probe a trial uses: by hour and by day, so the 48 words alternate days (each hour gets a different word tomorrow).
 export function probeFor(d = new Date()) {
   return PROBES[(Math.floor(d.getTime() / 86400000) * 24 + d.getUTCHours()) % PROBES.length];

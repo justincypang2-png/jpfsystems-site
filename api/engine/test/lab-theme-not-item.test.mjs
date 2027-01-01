@@ -120,5 +120,16 @@ ok(themeOf('Nails Inc. Salted Caramel Scented Rapid Nail Polish Remover Pot 50ml
 ok(themeOf('Givenchy L\'Interdit Eau De Parfum & Lipstick Gift Set 50ml', ['perfume', 'gift', 'set']) === null, 'a perfume and lipstick set is not a shade');
 ok(themeOf('Dunlop Mens Ballet Slippers Navy', ['slippers']) === null, 'real slippers stay');
 ok(themeOf('The Ordinary Niacinamide 5% Face & Body Emulsion 100ml', ['face']) === null, 'a skincare emulsion is not paint');
+// 1 Jan (10:35 R&D run): franchise and character searches want the merchandise.
+ok(themeOf('Monnalisa Girls Disney Toy Story Best Friends T-Shirt in Ivory', ['disney'], 'Monnalisa') === null, 'a Disney T-shirt stays for "disney"');
+ok(themeOf('Adidas Marvel Spider-Man Socks Kids - Black/Dark Blue/White KR2366', ['marvel'], 'Adidas') === null, 'Marvel socks stay for "marvel"');
+ok(themeOf('Childsplay Beeswax Crayons Kids Paw Patrol Bundle (Colouring Book, 2 Activity Packs)', ['paw', 'patrol']) === null, 'a Paw Patrol colouring bundle stays');
+ok(themeOf('Harry Potter Travel Mug 295ml', ['harry', 'potter', 'mug']) === null, 'a Harry Potter mug stays for "harry potter mug"');
+ok(themeOf('Star Wars Darth Vader T-Shirt', ['star', 'wars']) === null, 'a Star Wars T-shirt stays for "star wars"');
+ok(themeOf('Frozen Peas Fridge Magnet', ['frozen', 'peas']) === 'magnet', '"frozen" is not a franchise word, so a magnet is still left out');
+ok(themeOf('Bullseye TV Game Show Custom Dart Shirt', ['tv']) === 'shirt', 'ordinary searches are unchanged');
+ok(themeOf('Brain Train Logic Puzzles', ['train']) === 'puzzles', 'a puzzle book is not a train');
+ok(themeOf('Wars Of The Roses Poster', ['roses']) === 'poster', '"wars" alone is not star wars');
+ok(PROBES.includes('disney') && PROBES.includes('paw patrol'), 'franchise probes re-check the fix');
 ok(EXPERIMENTS['theme-not-item'] === exp, 'the lab lists the experiment');
 console.log(`${pass} passed, ${fail} failed`); if (fail) process.exit(1);
