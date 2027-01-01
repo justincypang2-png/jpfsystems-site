@@ -421,6 +421,12 @@ ok(PROBES.filter(p => p.startsWith('sandisk')).length === 2, 'two probes cover t
   const solo = buildGroups([], new Map(), [e('friends', 'e1', 46.01), e('friends', 'e3', 48.09)]);
   ok(solo.shown.length === 0 && solo.sellerRepeats === 1, 'one seller listing twice is not a comparison, so nothing is shown');
   ok(oneListingPerSeller([item('a', 'u1', 'X', 5), item('a', 'u2', 'X', 6)]).length === 2, 'shops are left to the shop rule, not folded here');
+  // 1 Jan 2027, 13:17 "perfume gift set" trial: the probe group read "— 5 shops: eBay (wowzer-uk) £11.11; eBay
+  // (shk-retail) £12.49 …" with three of the five being individual eBay sellers. eBay sellers are not shops, so the
+  // line now counts them apart; a group with no eBay offer reads exactly as before (the stapler test above).
+  ok(groupLine(pg.shown[0]).includes('— 1 shop and 2 eBay sellers:'), 'eBay sellers are counted apart from shops — ' + groupLine(pg.shown[0]));
+  const eOnly = buildGroups([], new Map(), [e('friends', 'e1', 46.01), e('akshat', 'e2', 49.99)]);
+  ok(groupLine(eOnly.shown[0]).includes('— 2 eBay sellers:'), 'a group of eBay sellers alone says just that — ' + groupLine(eOnly.shown[0]));
 }
 // (c2c) a brand said twice is said once (01:17 "paint" trial, 1 Jan 2027: "Black & Decker BLACK+DECKER HVLP200-GB ...")
 {
