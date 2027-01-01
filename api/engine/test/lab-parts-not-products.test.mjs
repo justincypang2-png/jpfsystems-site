@@ -129,6 +129,16 @@ const ET = ['electric', 'toothbrush'];
 ok(partOf('Oral-B Vitality Pro Electric Toothbrush - 2 Toothbrush Heads & 3 Modes (Black)', ET) === null, 'a toothbrush that comes with 2 heads stays (real 03:17 live name, 28 Dec)');
 ok(partOf('Philips Sonicare 4 Toothbrush Heads', ET) === 'heads', 'a pack of heads with no toothbrush named first is still a part');
 ok(partOf('Replacement Heads for Oral-B Toothbrush, 8 Toothbrush Heads', ET) === 'heads', 'replacement heads stay a part even with a count');
+// 08:17 "ps5 controller" trial, 1 Jan, and tracked_products names read that run: spare thumbsticks are not controllers
+const P5 = ['ps5', 'controller'];
+ok(partOf('20x PS5 Controller Thumb Stick Analog Analogs Grips, PlayStation 5 Joysticks', P5) === 'thumb stick', 'a pack of spare thumb sticks is a part (real 08:17 overseas name, 1 Jan)');
+ok(partOf('Replacement Analogue Joystick Thumbstick Twin Pack For Xbox One / PS4 / PS5 Controller', P5) === 'analogue joystick', 'replacement analogue sticks for a PS5 controller are a part (real tracked name)');
+ok(partOf('Sony DualSense PS5 Wireless Controller - White', P5) === null, 'a real DualSense stays');
+ok(partOf('Arcade Fight Stick Joystick for PS5 and PC', P5) === null, 'an arcade stick is a controller, so a bare "joystick" never counts');
+ok(partOf('QTX 192 Channel DMX Controller with Joystick', ['dmx', 'controller']) === null, 'a controller with a joystick stays (real tracked name)');
+ok(partOf('PS5 Controller Thumb Stick Caps 8 Pack', ['controller', 'thumb', 'stick']) === null, 'searching for thumb sticks keeps them');
+ok(partOf('PS5 Controller Thumbstick Replacement', ['controller', 'thumbstick']) === null, 'a thumbstick typed joined is searched too');
+ok(partOf('PS5 Controller Thumb Stick Replacement', ['controller', 'thumbstick']) === null, 'typed joined, a spaced "thumb stick" in the name still counts as searched');
 ok(PROBES.includes('printer ink'),'the ink fix of 15 Dec is re-checked by a probe');
 ok(!PROBES.includes('cordless drill') && !PROBES.includes('smoke alarm'), 'probes with no NoLag Direct results were replaced');
 ok(EXPERIMENTS['parts-not-products'] === exp, 'the lab lists the experiment');

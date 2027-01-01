@@ -18,7 +18,12 @@
 // results move below the real things, like cases and cables do now. Nothing is removed.
 import own from './own-engine.js';
 
-const PART = '(keyboards?|keycaps|batter(?:y|ies)|screens?|fans?|speakers?|memory|ram|ssd|hdd|adhesive|digiti[sz]ers?|lcd|palmrests?|cool(?:er|ers|ing)|heads?|brush(?:es)?|nozzles?|hoses?|belts?|cartridges?|bulbs?|privacy)';
+// Thumbsticks added in the 08:35 R&D run, 1 Jan: the 08:17 "ps5 controller" trial's overseas results held "20x PS5 Controller Thumb
+// Stick Analog Analogs Grips, PlayStation 5 Joysticks" (£5.57), and a check of tracked_products names that run found "Replacement
+// Analogue Joystick Thumbstick Twin Pack For Xbox One / PS4 / PS5 Controller": spare sticks, not controllers, and no part word caught
+// either. A bare "joystick" is left out on purpose, because finished controllers say it ("Arcade Fight Stick Joystick for PS5",
+// "QTX 192 Channel DMX Controller with Joystick"); only a thumbstick or an analog(ue) stick counts.
+const PART = '(keyboards?|keycaps|batter(?:y|ies)|screens?|fans?|speakers?|memory|ram|ssd|hdd|adhesive|digiti[sz]ers?|lcd|palmrests?|cool(?:er|ers|ing)|heads?|brush(?:es)?|nozzles?|hoses?|belts?|cartridges?|bulbs?|privacy|thumb ?sticks?|analog(?:ue)?s? (?:joy|thumb ?)?sticks?)';
 const B = '(?<![\\p{L}\\p{N}])', E = '(?![\\p{L}\\p{N}])';
 // "included"/"incl" added in the 16:35 R&D run, 14 Dec: the 16:17 "hair dryer" trial flagged "2200W Pro Hair Dryer Concentrator
 // Nozzle Included for Home Salon Hair Styling" (£10.99), a hair dryer that comes with a nozzle, not a nozzle.
@@ -39,7 +44,9 @@ export function partOf(name, words) {
   const n = String(name || '').toLowerCase();
   const key = (words || []).map(w => String(w).toLowerCase()).filter(w => w.length > 1 && !/^(for|the|and|with)$/.test(w));
   if (!key.length) return null;
-  const searched = w => key.some(k => same(k, w));
+  // A part of two words ("thumb stick") counts as searched when each of its words was, or when it was typed joined ("thumbstick").
+  const searched = w => key.some(k => same(k, w) || same(k, w.replace(/\s+/g, '')))
+    || (/\s/.test(w) && w.split(/\s+/).every(p => key.some(k => same(k, p))));
   // Same 16:17 trial: "Professional Hair dryer Nozzle Low Noise 2200w Ionic Blow Dryerwith Diffuser Red" (£11.99) is a hair dryer;
   // its name says "dryer" again later, as the thing itself. So in rule (a), a searched word that comes back after the part word
   // means the listing names the product again, unless "for"/"fits"/"compatible"/"replacement" comes first ("Laptop Battery for Dell
