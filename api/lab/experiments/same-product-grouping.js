@@ -433,8 +433,16 @@ export function sisterNote(g) {
   const and = a => a.length > 1 ? a.slice(0, -1).join(', ') + ' and ' + a[a.length - 1] : a[0];
   return { sellers, note: pairs.map(s => `${and([...s])} are one company`).join('; ') };
 }
+// eBay sellers are not called shops (1 Jan 2027, 13:50 sprint run). The 13:17 "perfume gift set" trial that day
+// headlined its probe group "SanDisk Ultra USB flash drive 64 GB … — 5 shops: eBay (wowzer-uk) £11.11; eBay
+// (shk-retail) £12.49 …": three of the five were individual eBay sellers, so "5 shops" oversold the choice the same
+// way counting two sister shops as two did (29 Dec). The line now counts them apart — "2 shops and 3 eBay sellers" —
+// and a group of eBay sellers alone says just that. Groups with no eBay offer read exactly as before.
+const whoCount = g => { const e = g.offers.filter(o => o.from === 'ebay').length, s = g.offers.length - e;
+  const shops = s ? `${s} shop${s === 1 ? '' : 's'}` : '', sellers = e ? `${e} eBay seller${e === 1 ? '' : 's'}` : '';
+  return shops && sellers ? `${shops} and ${sellers}` : shops || sellers; };
 export const groupLine = g => { const b = g.offers[0], w = g.offers[g.offers.length - 1], sis = sisterNote(g);
-  return `${headlineOf(g)} — ${g.offers.length} shops${sis.note ? ` (${sis.note}, so ${sis.sellers} seller${sis.sellers === 1 ? '' : 's'})` : ''}: ${g.offers.map(o => `${o.shop} £${o.total.toFixed(2)}${o.feeKnown ? '' : ' plus delivery'}${o.arrivesLabel && o.arrivesLabel !== 'Delivery time not known' ? ', ' + o.arrivesLabel : ''}`).join('; ')}${g.saving >= 0.01 ? ` (£${g.saving.toFixed(2)} apart${w.feeKnown && b.feeKnown ? ', delivery counted' : ''})` : ''}`; };
+  return `${headlineOf(g)} — ${whoCount(g)}${sis.note ? ` (${sis.note}, so ${sis.sellers} seller${sis.sellers === 1 ? '' : 's'})` : ''}: ${g.offers.map(o => `${o.shop} £${o.total.toFixed(2)}${o.feeKnown ? '' : ' plus delivery'}${o.arrivesLabel && o.arrivesLabel !== 'Delivery time not known' ? ', ' + o.arrivesLabel : ''}`).join('; ')}${g.saving >= 0.01 ? ` (£${g.saving.toFixed(2)} apart${w.feeKnown && b.feeKnown ? ', delivery counted' : ''})` : ''}`; };
 
 // One search, grouped. Returns { res, grouped, ebay } ; grouped is null when the search itself failed. ebayCap says for
 // how many of the search's barcodes eBay is asked (0 = not at all).
