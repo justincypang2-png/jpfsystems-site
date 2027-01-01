@@ -1206,7 +1206,11 @@ async function dailyStats(env) {
     if (got.length) return; // today's row already written
     const n = async sql => { try { return Number((((await env.DB.prepare(sql).all()).results || [])[0] || {}).n) || 0; } catch { return 0; } };
     // One pass over the tracked products gives all three numbers (two passes until 1 Jan 2027: 433,000 rows read instead of 217,000).
-    let own = {}; try { own = ((await env.DB.prepare("SELECT COUNT(*) AS n, SUM(stock = 'in') AS stock, COUNT(DISTINCT CASE WHEN stock != 'gone' THEN shop END) AS shops FROM tracked_products").all()).results || [])[0] || {}; } catch {}
+    // "In stock" is what the pitch page calls "products in stock to search", so it follows the search's own rule (FRESH_MS in
+    // own-engine.js): only shops with a good read in the last 3 days. Until 2 Jan 2027 it counted every saved row, 11 shops and
+    // about 25,000 products more than a search could show.
+    const fresh = new Date(Date.now() - 3 * 864e5).toISOString();
+    let own = {}; try { own = ((await env.DB.prepare("SELECT COUNT(*) AS n, SUM(stock = 'in' AND shop IN (SELECT shop FROM tracker_runs WHERE status = 'ok' AND ts >= ?)) AS stock, COUNT(DISTINCT CASE WHEN stock != 'gone' THEN shop END) AS shops FROM tracked_products").bind(fresh).all()).results || [])[0] || {}; } catch {}
     const cat = await catalogueNow(env);
     const row = [
       await n('SELECT COUNT(*) AS n FROM shop_routes'),

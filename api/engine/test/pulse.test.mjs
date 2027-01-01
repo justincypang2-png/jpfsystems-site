@@ -129,11 +129,13 @@ ok(q.days[1].day === '2027-01-01' && q.days[1].shops === q.now.shops && q.days[1
 // The midnight row reads the tracked products once, and the price count reads one row
 db.exec('DELETE FROM daily_stats');
 run("INSERT INTO tracked_products (id, shop, name, stock) VALUES ('t1', 's1', 'A', 'in')"); run("INSERT INTO tracked_products (id, shop, name, stock) VALUES ('t2', 's2', 'B', 'out')"); run("INSERT INTO tracked_products (id, shop, name, stock) VALUES ('t3', 's3', 'C', 'gone')");
+run("INSERT INTO tracked_products (id, shop, name, stock) VALUES ('t4', 's1', 'D', 'in')"); run("INSERT INTO tracked_products (id, shop, name, stock) VALUES ('t5', 's2', 'E', 'in')"); // s2's last good read is 5 days old: search leaves it out
+run("INSERT INTO tracker_runs (ts, shop, status, found) VALUES (?, 's1', 'ok', 2)", iso(Date.now() - 2 * 864e5)); run("INSERT INTO tracker_runs (ts, shop, status, found) VALUES (?, 's2', 'ok', 2)", iso(Date.now() - 5 * 864e5));
 run("INSERT INTO tracked_prices (pid, ts, price) VALUES ('t1', ?, 1)", iso(now)); run("INSERT INTO tracked_prices (pid, ts, price) VALUES ('t1', ?, 2)", iso(now));
 P.forgetCatalogue(); seen.length = 0;
 const jobs = []; worker.scheduled({}, { DB: D1 }, { waitUntil: x => jobs.push(x) }); await Promise.all(jobs);
 const day = db.prepare('SELECT * FROM daily_stats').get();
-ok(day && day.engine_products === 3 && day.engine_shops === 2 && day.in_stock === 1 && day.price_rows === 2 && day.feed_products === 4, 'the midnight row: ' + JSON.stringify(day));
+ok(day && day.engine_products === 5 && day.engine_shops === 2 && day.in_stock === 2 && day.price_rows === 2 && day.feed_products === 4, 'the midnight row, with only what a search can show as in stock: ' + JSON.stringify(day));
 ok(seen.filter(x => /FROM tracked_products/.test(x)).length === 1 && !seen.some(x => /COUNT\(\*\) AS n FROM tracked_prices/.test(x)), 'and writing it reads the big table once, not twice');
 
 console.log(`${passed} passed, ${failed} failed`);
