@@ -55,4 +55,44 @@ ok(textOf('<p>Hi&nbsp;there</p><script>var x=1</script>') === 'Hi there', 'page 
   ok(WORKERS >= 3, 'no fewer workers than the 3 that finished every scan before 31 Dec');
 }
 
+
+// 1 Jan care check: the scan was killed at 90 min with no output three runs in a row (31 Dec 10:49, 13:16, 1 Jan 01:34).
+// A robots.txt rule with a run of stars made the old regex matcher backtrack for minutes-to-hours and freeze Node.
+{
+  const { allowed, ruleMatches } = await import('../../lab/experiments/shop-permissions.js');
+  const t0 = Date.now();
+  for (const n of [12, 20, 40]) allowed([{ allow: false, path: '/' + '*'.repeat(n) + 'zz' }, { allow: false, path: '/*' + 'e*'.repeat(n) + 'q$' }], '/products/example-item');
+  ok(Date.now() - t0 < 200, `robots rules with 12-40 stars are matched at once (${Date.now() - t0} ms; 12 stars took 3,400 ms before)`);
+  // Same answers as the old regex matcher on thousands of random rules and paths (old one only on short rules, where it's quick).
+  const oldMatch = (rule, path) => new RegExp('^' + rule.split('*').map(x => x.replace(/[.+?^${}()|[\]\\]/g, '\\$&')).join('.*').replace(/\\\$$/, '$')).test(path);
+  let seed = 7; const rnd = n => (seed = (seed * 1103515245 + 12345) % 2147483648) % n;
+  const alpha = ['/', 'p', 'e', '-', '*', '*', '$', '?', 'x'];
+  const paths = ['/products/example-item', '/product/example-item', '/p/example-item', '/', '/pe$x', '/p?e', '/search?q=x'];
+  let diff = 0, tried = 0;
+  for (let k = 0; k < 4000; k++) {
+    let r = '/'; const len = 1 + rnd(7); for (let j = 0; j < len; j++) r += alpha[rnd(alpha.length)];
+    for (const path of paths) { tried++; if (oldMatch(r, path) !== ruleMatches(r, path)) { diff++; if (diff < 4) console.log('  differs:', JSON.stringify(r), path); } }
+  }
+  ok(diff === 0, `new robots matcher agrees with the old one on ${tried} random rule/path pairs (${diff} differ)`);
+  ok(ruleMatches('/products/', '/products/x') && !ruleMatches('/products/$', '/products/x') && ruleMatches('/*.pdf$', '/a/b.pdf') && !ruleMatches('/*.pdf$', '/a/b.pdf?x') && ruleMatches('/*?', '/p?e'), 'prefix, $ end and * still work as robots.txt says');
+}
+{
+  const { scanAll, saveBatches, withPrevious } = await import('../permscan.mjs');
+  const shops = Array.from({ length: 50 }, (_, i) => ({ id: 's' + i, name: 'Shop ' + i }));
+  let clock = 0; const logs = [];
+  const r = await scanAll(shops, { scan: async s => { clock += 60e3; return { id: s.id, name: s.name, overall: 'green' }; }, workers: 2, budgetMs: 10 * 60e3, now: () => clock, log: m => logs.push(m) });
+  ok(r.stopped && r.out.length > 0 && r.out.length < 50, `a scan that runs out of time stops starting shops and keeps what it has (${r.out.length} of 50)`);
+  const full = await scanAll(shops, { scan: async s => ({ id: s.id, name: s.name, overall: 'amber' }), workers: 3, log: m => logs.push(m) });
+  ok(!full.stopped && full.out.length === 50, 'a scan inside its time budget covers every shop');
+  const many = Array.from({ length: 401 }, (_, i) => ({ id: 'm' + i, name: 'M' + i }));
+  const lg = []; await scanAll(many, { scan: async s => ({ id: s.id, name: s.name, overall: 'red' }), workers: 4, log: m => lg.push(m) });
+  ok(lg.length === 2 && /200 of 401 shops scanned/.test(lg[0]), 'the log shows progress every 200 shops, so a slow scan is visible in Actions: ' + lg[0]);
+  const rows = Array.from({ length: 2200 }, (_, i) => ({ k: 'permscan|shop' + i, ts: '2027-01-01T05:00:00Z', v: JSON.stringify({ id: 'shop' + i, name: "O'Neill & Co " + i, quote: 'x'.repeat(300) }) }));
+  const st = saveBatches(rows);
+  ok(st.length < 60 && st.every(x => x.length < 100000), `2,200 shops save in ${st.length} statements, each under D1's ~100 KB limit (largest ${Math.max(...st.map(x => x.length))} bytes)`);
+  ok(st.join('').split("O''Neill").length - 1 === 2200, 'every row is saved once, quotes escaped');
+  const merged = withPrevious([{ id: 'a', name: 'A', overall: 'red' }], [{ id: 'a', name: 'A' }, { id: 'b', name: 'B' }, { id: 'c', name: 'C' }, { id: 'd', name: 'D' }], { shops: [{ id: 'b', name: 'B', overall: 'green' }], amberIds: ['c'], redIds: ['a'] });
+  ok(merged.length === 3 && merged.find(x => x.id === 'b').overall === 'green' && merged.find(x => x.id === 'a').overall === 'red', 'a cut-short summary keeps the last colour for shops it didn\u2019t reach (and today\u2019s for those it did)');
+}
+
 console.log(`\n${pass} passed, ${fail} failed`); if (fail) process.exit(1);

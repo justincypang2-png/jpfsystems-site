@@ -77,7 +77,8 @@ const lit = v => v == null || v === '' ? 'NULL' : "'" + String(v).replace(/'/g, 
 async function d1(sql) {
   if (env.LOCAL_DB) { const { DatabaseSync } = await import('node:sqlite'); const db = new DatabaseSync(env.LOCAL_DB); return /^\s*select/i.test(sql) ? db.prepare(sql).all() : (db.exec(sql), []); }
   const res = await fetch(`https://api.cloudflare.com/client/v4/accounts/${env.CLOUDFLARE_ACCOUNT_ID}/d1/database/${env.D1_DATABASE_ID}/query`, {
-    method: 'POST', headers: { Authorization: `Bearer ${env.CLOUDFLARE_API_TOKEN}`, 'Content-Type': 'application/json' }, body: JSON.stringify({ sql }) });
+    method: 'POST', headers: { Authorization: `Bearer ${env.CLOUDFLARE_API_TOKEN}`, 'Content-Type': 'application/json' }, body: JSON.stringify({ sql }),
+    signal: AbortSignal.timeout(60000) });  // a stuck database call must fail, not hold the scan until the workflow kills it
   const j = await res.json().catch(() => ({}));
   if (!res.ok || !j.success) throw new Error('D1: ' + JSON.stringify(j.errors || res.status).slice(0, 300));
   return (j.result || []).at(-1)?.results || [];
@@ -139,19 +140,65 @@ export function summaryOf(out, ts = new Date().toISOString()) {
 // cancelled with nothing saved — HQ showed 30 Dec data all of 31 Dec. 8 workers cover that worst measured pace
 // (90 min × 3 workers ÷ 2,179 shops ≈ 7.4 s/shop) for 3,000+ shops inside the limit.
 export const WORKERS = 8;
+// Time budget: stop starting new shops after this long, so the save (and the log) always happens before the
+// workflow's 90-minute kill. Shops not reached keep their previous permscan|<id> row, so a short scan loses nothing;
+// the summary says how many were reached. The 31 Dec and 1 Jan kills saved nothing and printed nothing.
+export const BUDGET_MS = 70 * 60e3;
+// Rows saved per database call. One INSERT per shop meant ~2,200 calls in a row at the end; a multi-row INSERT cuts
+// that to a few dozen. The byte cap keeps each statement well under D1's ~100 KB limit (SQLITE_TOOBIG).
+export const SAVE_BYTES = 80000;
+export function saveBatches(rows, maxBytes = SAVE_BYTES) {
+  const out = []; let cur = [], size = 0;
+  for (const r of rows) {
+    const v = `(${lit(r.k)}, ${lit(r.ts)}, ${lit(r.v)})`;
+    if (cur.length && size + v.length > maxBytes) { out.push(cur); cur = []; size = 0; }
+    cur.push(v); size += v.length + 2;
+  }
+  if (cur.length) out.push(cur);
+  return out.map(b => `INSERT OR REPLACE INTO lab_cache (k, ts, v) VALUES ${b.join(', ')}`);
+}
+export async function scanAll(shops, { scan = scanShop, workers = WORKERS, budgetMs = BUDGET_MS, log = console.log, now = Date.now } = {}) {
+  const out = []; let i = 0; const t0 = now(); let stopped = false;
+  const worker = async () => {
+    while (i < shops.length) {
+      if (now() - t0 > budgetMs) { stopped = true; return; }
+      const s = shops[i++];
+      try { out.push(await scan(s)); } catch (e) { out.push({ id: s.id, name: s.name, overall: 'amber', error: String(e.message).slice(0, 120) }); }
+      if (out.length % 200 === 0) log(`${out.length} of ${shops.length} shops scanned, ${Math.round((now() - t0) / 60e3)} min`);
+    }
+  };
+  await Promise.all(Array.from({ length: workers }, worker));
+  return { out, stopped, total: shops.length };
+}
+// For the summary of a scan cut short: shops it didn't reach keep the colour the last summary gave them (so a green
+// shop doesn't drop out of the Sandbox's list just because today's scan ran out of time). Summary only: their own
+// permscan|<id> rows aren't rewritten.
+export function withPrevious(out, shops, prev) {
+  const seen = new Set(out.map(x => x.id)), was = new Map();
+  if (prev) {
+    for (const x of prev.shops || []) was.set(x.id, x.overall);
+    for (const id of prev.greenIds || []) was.set(id, 'green');
+    for (const id of prev.amberIds || []) was.set(id, 'amber');
+    for (const id of prev.redIds || []) was.set(id, 'red');
+  }
+  const rest = shops.filter(s => !seen.has(s.id) && was.has(s.id)).map(s => ({ id: s.id, name: s.name, overall: was.get(s.id), carried: true }));
+  return out.concat(rest);
+}
 export async function main() {
   const shops = await d1('SELECT id, name, site, direct_fit FROM shop_routes WHERE site IS NOT NULL ORDER BY direct_fit DESC, name');
-  const out = []; let i = 0;
-  const worker = async () => { while (i < shops.length) { const s = shops[i++]; try { out.push(await scanShop(s)); } catch (e) { out.push({ id: s.id, name: s.name, overall: 'amber', error: String(e.message).slice(0, 120) }); } } };
-  await Promise.all(Array.from({ length: WORKERS }, worker));
-  out.sort((a, b) => a.name.localeCompare(b.name));
-  const summary = summaryOf(out);
-  const stmts = out.map(x => `INSERT OR REPLACE INTO lab_cache (k, ts, v) VALUES (${lit('permscan|' + x.id)}, ${lit(x.checked)}, ${lit(JSON.stringify(x))})`);
+  console.log(`Scanning ${shops.length} shops with ${WORKERS} workers`);
+  const { out, stopped, total } = await scanAll(shops);
+  out.sort((a, b) => String(a.name).localeCompare(String(b.name)));
+  let prev = null;
+  if (stopped) { try { prev = JSON.parse((await d1("SELECT v FROM lab_cache WHERE k = 'permscan|summary'"))[0]?.v || 'null'); } catch { prev = null; } }
+  const summary = summaryOf(stopped ? withPrevious(out, shops, prev) : out);
+  if (stopped) { summary.partial = true; summary.of = total; console.log(`Time budget reached: saving ${out.length} of ${total} shops; the rest keep their last answer`); }
+  const stmts = saveBatches(out.map(x => ({ k: 'permscan|' + x.id, ts: x.checked || summary.ts, v: JSON.stringify(x) })));
   stmts.push(`INSERT OR REPLACE INTO lab_cache (k, ts, v) VALUES ('permscan|summary', ${lit(summary.ts)}, ${lit(JSON.stringify(summary))})`);
-  stmts.push(`INSERT INTO lab_log (ts, experiment, who, text) VALUES (${lit(summary.ts)}, 'shop-permissions', 'Claude', ${lit(`Permission scan of ${out.length} shops: ${summary.green} allow automated reading, ${summary.red} forbid it, ${summary.amber} unclear (${summary.blockedSites} turn bots away, ${summary.robotsBlocks} block product pages in robots.txt, ${summary.termsForbid} forbid it in their terms).`)})`);
+  stmts.push(`INSERT INTO lab_log (ts, experiment, who, text) VALUES (${lit(summary.ts)}, 'shop-permissions', 'Claude', ${lit(`Permission scan of ${out.length}${stopped ? ' of ' + total : ''} shops: ${summary.green} allow automated reading, ${summary.red} forbid it, ${summary.amber} unclear (${summary.blockedSites} turn bots away, ${summary.robotsBlocks} block product pages in robots.txt, ${summary.termsForbid} forbid it in their terms).`)})`);
   for (const s of stmts) await d1(s);
   console.log(JSON.stringify({ ...summary, shops: undefined }, null, 1));
-  for (const x of out) console.log(`${x.overall.padEnd(5)} ${x.name} | robots ${x.robots} (${x.robotsStatus}) | home ${x.homeStatus}${x.block ? ' BLOCKED' : ''} | terms ${x.terms}${x.quote ? ': ' + x.quote.slice(0, 140) : ''}`);
+  for (const x of out) console.log(`${String(x.overall).padEnd(5)} ${x.name} | robots ${x.robots} (${x.robotsStatus}) | home ${x.homeStatus}${x.block ? ' BLOCKED' : ''} | terms ${x.terms}${x.quote ? ': ' + x.quote.slice(0, 140) : ''}`);
 }
 
 if (process.argv[1] && process.argv[1].endsWith('permscan.mjs')) main().catch(e => { console.error(e); process.exit(1); });

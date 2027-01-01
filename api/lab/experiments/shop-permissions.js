@@ -56,10 +56,31 @@ export function allowed(rules, path) {
   let best = null;
   for (const r of rules) {
     if (!r.path) continue;
-    const re = new RegExp('^' + r.path.split('*').map(s => s.replace(/[.+?^${}()|[\]\\]/g, '\\$&')).join('.*').replace(/\\\$$/, '$'));
-    if (re.test(path) && (!best || r.path.length > best.path.length || (r.path.length === best.path.length && r.allow))) best = r;
+    if (ruleMatches(r.path, path) && (!best || r.path.length > best.path.length || (r.path.length === best.path.length && r.allow))) best = r;
   }
   return !best || best.allow;
+}
+// Does one robots.txt rule match the start of a path? * is any run of characters, a final $ means "the path ends here".
+// Matched piece by piece with indexOf (leftmost fit for each piece is always safe), so the time grows only with the
+// rule's length. Why not a regex: the old version turned every * into .*, and a rule with a run of stars backtracks
+// exponentially — 12 stars took 3.4 s on "/products/example-item" (1 Jan test), 20 would take hours, and the regex
+// blocks Node completely, so every worker stops and no timeout can fire. The permission scan was killed at its
+// 90-minute limit with no output on 31 Dec 10:49, 31 Dec 13:16 and 1 Jan 01:34 (even with 8 workers, which should
+// finish in ~17 min), so HQ's permission answers stayed on 30 Dec data.
+export function ruleMatches(rule, path) {
+  let r = String(rule), end = false;
+  if (r.endsWith('$')) { end = true; r = r.slice(0, -1); }
+  const parts = r.split('*');
+  if (!path.startsWith(parts[0])) return false;
+  if (parts.length === 1) return end ? path === parts[0] : true;
+  let at = parts[0].length;
+  for (let i = 1; i < parts.length - 1; i++) {
+    if (!parts[i]) continue;
+    const k = path.indexOf(parts[i], at); if (k < 0) return false; at = k + parts[i].length;
+  }
+  const last = parts[parts.length - 1];
+  if (!end) return path.indexOf(last, at) >= 0;
+  return path.length - last.length >= at && path.endsWith(last);
 }
 // What the shop says to bots in its robots.txt comments (eBay, for example, writes its bot policy there). Short, for the source column.
 const notesIn = txt => String(txt || '').split(/\r?\n/).filter(l => /^\s*#/.test(l) && /scrap|automated|robot|crawl|agent|AI\b|LLM/i.test(l))
