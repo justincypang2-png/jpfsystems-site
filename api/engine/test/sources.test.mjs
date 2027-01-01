@@ -1,5 +1,5 @@
-// Source finder: the stage before the sources. Which shops NoLag could connect, the permitted route for each, how many shops one
-// network approval would unlock, and whether NoLag already has the code. Private behind the control key, like the supplier list.
+// Source finder: the stage before the sources. Which shops Vefra could connect, the permitted route for each, how many shops one
+// network approval would unlock, and whether Vefra already has the code. Private behind the control key, like the supplier list.
 import { DatabaseSync } from 'node:sqlite'; import { readFileSync } from 'node:fs';
 const { default: worker } = await import('../../worker.js?sources=' + Date.now());
 const ok = (c, m) => { if (!c) { console.error('FAIL', m); process.exitCode = 1; } else console.log('ok  ', m); };

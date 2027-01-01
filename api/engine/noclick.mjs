@@ -1,5 +1,5 @@
 // Searches nobody clicked: a weekly list for JP in HQ (Engine page). Published from the Sandbox experiment "no-click-list"
-// after JP approved it in HQ on 7 Dec 2026. Reads only NoLag's own anonymous search log (events table); calls nothing outside.
+// after JP approved it in HQ on 7 Dec 2026. Reads only Vefra's own anonymous search log (events table); calls nothing outside.
 const clean = (v, max) => String(v ?? '').replace(/[<>]/g, '').replace(/\s+/g, ' ').trim().slice(0, max);
 const norm = s => String(s || '').toLowerCase().replace(/\s+/g, ' ').trim();
 const MAX_ROWS = 10;

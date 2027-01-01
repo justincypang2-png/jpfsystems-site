@@ -1,4 +1,4 @@
-// Tests for the Sandbox's price-history badges on NoLag Direct results.
+// Tests for the Sandbox's price-history badges on Vefra Direct results.
 import { DatabaseSync } from 'node:sqlite'; import { readFileSync } from 'node:fs';
 import exp, { badgeFor, PROBES, probeOrder, probeShown, noBadgeLine, probeNames, aboutNotItem } from '../../lab/experiments/price-history-badges.js';
 import { EXPERIMENTS } from '../../lab/experiments/index.js';
@@ -13,7 +13,7 @@ const low = badgeFor({ price: 20, shopId: 'x' }, [{ ts: at(6), price: 25 }, { ts
 ok(low && low.kind === 'drop', 'a recent drop is said as a drop first');
 const low2 = badgeFor({ price: 20, shopId: 'x' }, [{ ts: at(9), price: 25 }, { ts: at(8), price: 20 }], at(9), now);
 ok(low2 && low2.kind === 'lowest' && /^Lowest price in \d+ days$/.test(low2.text), 'an older fall to today’s price, never undercut, is the lowest seen');
-// 27 Dec: £13 on day 15, £12 from day 11 must not say "since" the first day (it was dearer then); it says how long NoLag watched.
+// 27 Dec: £13 on day 15, £12 from day 11 must not say "since" the first day (it was dearer then); it says how long Vefra watched.
 const sw = badgeFor({ price: 12, shopId: 'x' }, [{ ts: at(15), price: 13 }, { ts: at(11), price: 12 }], at(15), now);
 ok(sw && sw.kind === 'lowest' && sw.text === 'Lowest price in 15 days' && !/since/.test(sw.text), 'the lowest badge counts the days watched instead of naming a day it was dearer');
 ok(badgeFor({ price: 20, shopId: 'x' }, [{ ts: at(9), price: 20 }], at(9), now) === null, 'a price that never moved earns no badge');
@@ -44,7 +44,7 @@ const r = await exp.run({ env: { DB: D1 }, q: 'umbrella' });
 const golf = r.items.find(i => i.name === 'Golf umbrella'), compact = r.items.find(i => i.name === 'Compact umbrella'), hat = r.items.find(i => /hat/.test(i.name));
 ok(r.ok && golf && golf.badge === 'Down £5.00 in the last 7 days (was £34.99)' && compact && compact.badge === null, 'a real run badges the umbrella whose price fell and leaves the unchanged one alone — ' + JSON.stringify(r.summary));
 ok(hat && hat.badge === null && r.summary.skippedSeveralOptions === 1, 'the umbrella hat in 3 colours fell from £12 to £9 but gets no badge, and is counted as skipped');
-ok(r.summary.checked === 3 && r.summary.withHistory === 3 && r.summary.badged === 1 && /1 of 3 NoLag Direct results earned a badge/.test(r.verdict), 'the summary counts results, histories and badges plainly');
+ok(r.summary.checked === 3 && r.summary.withHistory === 3 && r.summary.badged === 1 && /1 of 3 Vefra Direct results earned a badge/.test(r.verdict), 'the summary counts results, histories and badges plainly');
 const none = await exp.run({ env: { DB: D1 }, q: 'kettle' });
 ok(none.ok && none.items.length === 0 && /nothing to badge/.test(none.verdict), 'no results: says there was nothing to badge');
 ok(EXPERIMENTS['price-history-badges'] === exp, 'the lab lists the experiment');
@@ -61,11 +61,11 @@ ok(PROBES.length >= 6 && PROBES.every(x => typeof x === 'string' && x), 'there i
 // 17 Dec (17:35 R&D run): seven probes never showed a badge in about 7 tries each, so they were swapped for searches with fresh falls.
 ok(new Set(PROBES).size === PROBES.length, 'no probe is listed twice');
 ok(!['microphone', 'sunscreen', 'network switch', 'advent calendar', 'bike light', 'muslin', 'darts'].some(x => PROBES.includes(x)), 'the probes that never showed a badge are gone');
-// 17 Dec (20:35 R&D run): the 20:17 probe "merino throw" had no NoLag Direct results, so a probe that finds nothing falls back to the next.
+// 17 Dec (20:35 R&D run): the 20:17 probe "merino throw" had no Vefra Direct results, so a probe that finds nothing falls back to the next.
 const fb = await exp.run({ env: { DB: D1 }, q: 'kettle', probe: ['merino throw', 'umbrella', 'salt mill'] });
-ok(fb.summary.probe === 'umbrella' && fb.summary.probeChecked === 3 && fb.summary.probeSkipped === 'merino throw' && /"merino throw" had no NoLag Direct results right now, so the next probe was tried/.test(fb.verdict), 'a probe with no results falls back to the next one and says so — ' + fb.verdict);
+ok(fb.summary.probe === 'umbrella' && fb.summary.probeChecked === 3 && fb.summary.probeSkipped === 'merino throw' && /"merino throw" had no Vefra Direct results right now, so the next probe was tried/.test(fb.verdict), 'a probe with no results falls back to the next one and says so — ' + fb.verdict);
 const allEmpty = await exp.run({ env: { DB: D1 }, q: 'kettle', probe: ['merino throw', 'salt mill'] });
-ok(allEmpty.summary.probe === 'salt mill' && allEmpty.summary.probeChecked === 0 && allEmpty.summary.probeSkipped === 'merino throw' && /Probe "salt mill": no NoLag Direct results/.test(allEmpty.verdict), 'when every probe finds nothing, the last one is reported as empty — ' + allEmpty.verdict);
+ok(allEmpty.summary.probe === 'salt mill' && allEmpty.summary.probeChecked === 0 && allEmpty.summary.probeSkipped === 'merino throw' && /Probe "salt mill": no Vefra Direct results/.test(allEmpty.verdict), 'when every probe finds nothing, the last one is reported as empty — ' + allEmpty.verdict);
 const first = await exp.run({ env: { DB: D1 }, q: 'kettle', probe: ['umbrella', 'merino throw'] });
 ok(first.summary.probe === 'umbrella' && first.summary.probeSkipped === '' && !/next probe/.test(first.verdict), 'a probe with results is used straight away');
 ok(probeOrder(8).length === 3 && probeOrder(8)[0] === 'merino throw' && probeOrder(11)[1] === PROBES[0] && new Set(probeOrder(5)).size === 3, 'each hour tries its own probe first, then at most the next two');
@@ -82,9 +82,9 @@ const order = probeShown([{ badge: 'Lowest price since Mon', badgeSave: 0 }, { b
 ok(order.length === 3 && order[0].badgeSave === 9 && order[1].badgeSave === 2 && /Lowest/.test(order[2].badge), 'drops come biggest first, then “lowest since” badges');
 // 18 Dec (06:35 R&D run): "haven't moved" was said even when prices had gone up or fallen by pennies (3,398 and 2,211 such products).
 ok(/2 of them haven't moved/.test(noBadgeLine(4, 9, 2, 0)), 'plural when more than one is unmoved');
-ok(/^None of the 4 NoLag Direct results earned a badge: their prices haven't moved since NoLag started watching \(9 days at most\), so/.test(noBadgeLine(4, 9, 0, 0)), 'nothing moved: says so as before');
+ok(/^None of the 4 Vefra Direct results earned a badge: their prices haven't moved since Vefra started watching \(9 days at most\), so/.test(noBadgeLine(4, 9, 0, 0)), 'nothing moved: says so as before');
 const mv = noBadgeLine(4, 9, 3, 0);
-ok(/: 1 of them hasn't moved since NoLag started watching \(9 days at most\); 3 changed price but went up, or fell by less than £1 or 5%/.test(mv), 'some moved too little or went up: counted and said, not called unmoved — ' + mv);
+ok(/: 1 of them hasn't moved since Vefra started watching \(9 days at most\); 3 changed price but went up, or fell by less than £1 or 5%/.test(mv), 'some moved too little or went up: counted and said, not called unmoved — ' + mv);
 ok(!/haven't moved/.test(noBadgeLine(2, 9, 2, 0)) && /2 changed price but went up/.test(noBadgeLine(2, 9, 2, 0)), 'all moved too little: never says "haven\'t moved"');
 ok(!/haven't moved/.test(noBadgeLine(1, 9, 0, 1)) && /several sizes or colours/.test(noBadgeLine(1, 9, 0, 1)), 'only a several-sizes product moved: no "haven\'t moved" either');
 db.prepare("INSERT INTO shop_routes (id, name, site, delivery, cutoff, fee) VALUES ('kk', 'Kettle Kingdom', 'https://kk.test', 'next_day', '14:00', '£4.95')").run();
@@ -126,5 +126,5 @@ for (const [id, name, was, now2] of [['am:1', 'THE BEAUTY OF ISLAMIC DRESS', 6, 
 const bk = await exp.run({ env: { DB: D1 }, q: 'dress', probe: '' });
 const book = bk.items.find(i => /ISLAMIC/.test(i.name));
 ok(book && book.badge === null && bk.summary.badged === 0 && bk.summary.aboutNoBadge === 1 && bk.summary.movedNoBadge === 0, 'a real run: the book about dresses gets no badge and is not counted as an ordinary price change — ' + JSON.stringify(bk.summary));
-ok(/None of the 1 NoLag Direct results earned a badge/.test(bk.verdict) && /"THE BEAUTY OF ISLAMIC DRESS" also fell in price but gets no badge: it reads as a book or print about the thing searched/.test(bk.verdict), 'the verdict names the book plainly — ' + bk.verdict);
+ok(/None of the 1 Vefra Direct results earned a badge/.test(bk.verdict) && /"THE BEAUTY OF ISLAMIC DRESS" also fell in price but gets no badge: it reads as a book or print about the thing searched/.test(bk.verdict), 'the verdict names the book plainly — ' + bk.verdict);
 console.log(`${pass} passed, ${fail} failed`); if (fail) process.exit(1);

@@ -54,7 +54,7 @@ ok(variantOf('Boots Paracetamol 500mg Caplets x16', ['paracetamol']) === null, '
 ok(variantOf('Lemsip Cold & Flu Capsules', ['cold', 'flu']) === null, 'not a plain-medicine search: untouched');
 ok(variantOf('', HWB) === null && variantOf('Electric Heat Pad', []) === null, 'empty name or search: nothing');
 
-// The whole run with a stubbed live search and a small NoLag Direct database for the probe.
+// The whole run with a stubbed live search and a small Vefra Direct database for the probe.
 const db = new DatabaseSync(':memory:');
 for (const s of readFileSync(new URL('../../schema.sql', import.meta.url), 'utf8').split(';').map(x => x.trim()).filter(Boolean)) db.exec(s);
 const D1 = { prepare(sql) { const st = db.prepare(sql); let a = []; return { bind(...x) { a = x; return this; }, async all() { return { results: st.all(...a) }; }, async run() { return st.run(...a); } }; } };
@@ -74,8 +74,8 @@ ok(r.ok && asked.length === 1 && /q=hot%20water%20bottle$/.test(asked[0]), 'asks
 ok(r.summary.results === 3 && r.summary.alreadyMovedDown === 1 && r.summary.checked === 2 && r.summary.flagged === 1 && r.summary.topChanges, 'counts only what the engine did not already move down — ' + JSON.stringify(r.summary));
 ok(/Electric Heat Pad/.test(r.verdict) && /including the first one/.test(r.verdict) && /move below/.test(r.verdict), 'the verdict names the look-alike so JP can check it — ' + r.verdict);
 r = await exp.run({ env, q: 'kettle', live: async () => ({ products: [{ name: 'Russell Hobbs Electric Kettle', price: 30 }] }), probe: 'hot water bottle' });
-ok(r.ok && r.summary.flagged === 0 && r.summary.probeChecked === 2 && r.summary.probeFlagged === 1 && /Rechargeable Hot Water Bottle/.test(r.summary.probeNames), 'the probe checks NoLag Direct and names the look-alike — ' + JSON.stringify(r.summary));
-ok(/nothing would change/.test(r.verdict) && /Probe "hot water bottle" \(NoLag Direct\): 1 of 2/.test(r.verdict), 'the verdict says what the probe found — ' + r.verdict);
+ok(r.ok && r.summary.flagged === 0 && r.summary.probeChecked === 2 && r.summary.probeFlagged === 1 && /Rechargeable Hot Water Bottle/.test(r.summary.probeNames), 'the probe checks Vefra Direct and names the look-alike — ' + JSON.stringify(r.summary));
+ok(/nothing would change/.test(r.verdict) && /Probe "hot water bottle" \(Vefra Direct\): 1 of 2/.test(r.verdict), 'the verdict says what the probe found — ' + r.verdict);
 r = await exp.run({ env, q: 'gloves', live: async () => { throw new Error('down'); } });
 ok(!r.ok && /didn’t answer/.test(r.error), 'a live search failure is a failed run, not a made-up result');
 // The live target check: one extra live search for a search known to have look-alikes.
@@ -146,7 +146,7 @@ ok(!/first 8 results/.test(r.verdict), 'a list of 6 gets no first-8 count — ' 
 ok(/A shopper would see first instead: Anadin Paracetamol 500mg 12 Tablets x2 \(£8\.89\)\./.test(r.verdict) && /^Anadin Paracetamol/.test(r.summary.targetFirstAfter), 'the verdict names the new first result — ' + r.verdict);
 r = await exp.run({ env, q: 'kettle', live: async path => /paracetamol/.test(path) ? { products: seven } : { products: [{ name: 'Kettle', price: 20 }] }, probe: '', target: 'paracetamol' });
 ok(!/A shopper would see first instead/.test(r.verdict), 'when the first result was already real, no new-first line — ' + r.verdict);
-// 22 Dec (03:40): the 03:17 "trainers" trial's NoLag Direct results included a resistance band called a "Resistance Trainer".
+// 22 Dec (03:40): the 03:17 "trainers" trial's Vefra Direct results included a resistance band called a "Resistance Trainer".
 const TR = ['trainers'];
 ok(variantOf('Fitness Mad Safety Resistance Trainer Medium - Blue', TR) === 'other thing', 'a resistance trainer is not trainers');
 ok(variantOf('Mini Pedal Trainer for Arms and Legs', TR) === 'other thing' && variantOf('Kids Potty Trainer Seat', TR) === 'other thing' && variantOf('Turbo Trainer for Road Bike', TR) === 'other thing', 'pedal, potty and turbo trainers are other things');

@@ -23,7 +23,7 @@ globalThis.fetch = async (u, o = {}) => {
       : [1, 2, 3].map(i => ({ title: q + ' model ' + i, price: { value: String(20 + i) }, itemWebUrl: 'https://www.ebay.co.uk/itm/' + i, itemLocation: { country: 'GB' }, shippingOptions: [{ shippingCost: { value: '0.00' }, maxEstimatedDeliveryDate: days(1) }] })) }));
   }
   if (u.includes('/data/registry.json')) return new Response(JSON.stringify(REG));
-  if (u.includes('jpfsystems.co/?watchdog')) return S.siteDown ? new Response('down', { status: 503 }) : new Response('<html>NoLag ... https://nolag-api.example ...</html>');
+  if (u.includes('jpfsystems.co/?watchdog')) return S.siteDown ? new Response('down', { status: 503 }) : new Response('<html>Vefra ... https://nolag-api.example ...</html>');
   if (u.includes('/i18n/')) return new Response(JSON.stringify({ x: Object.fromEntries([...Array(520)].map((_, i) => ['k' + i, 'v' + i])), t: [] }));
   if (u.endsWith('/engine.html') || u.endsWith('/hq.html')) return new Response('<html></html>');
   return new Response('not found', { status: 404 });
@@ -39,7 +39,7 @@ db.prepare("INSERT INTO checks (ts, run, name, status) VALUES (?, 'old', 'databa
 await tick();
 let h = await health(), C = byName(h);
 console.log(h.checks.map(c => `${c.status.padEnd(4)} ${c.label}: ${c.detail}${c.fixed ? ' [fixed: ' + c.fixed + ']' : ''} (${c.ms} ms)`).join('\n'));
-ok(h.checks.length === 14 && h.checks.find(c => c.name === 'suppliers').detail === 'No suppliers yet' && /0 live shops/.test(h.checks.find(c => c.name === 'direct').detail), 'fourteen checks recorded per run, including the supplier research, NoLag Direct and next-day gaps');
+ok(h.checks.length === 14 && h.checks.find(c => c.name === 'suppliers').detail === 'No suppliers yet' && /0 live shops/.test(h.checks.find(c => c.name === 'direct').detail), 'fourteen checks recorded per run, including the supplier research, Vefra Direct and next-day gaps');
 ok(h.overall === 'ok', 'everything working: overall "ok"');
 ok(C.nextday.status === 'info' && /^(No searches checked|0 of \d+ searches \(0%\))/.test(C.nextday.detail), 'next-day gaps: information only, and the canary search (UK items by tomorrow) never counts as missing');
 ok(db.prepare('SELECT COUNT(*) AS n FROM gaps').get().n === 0, 'the watchdog’s own canary search is not written to the gaps log (it is not a shopper)');

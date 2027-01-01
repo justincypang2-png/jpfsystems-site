@@ -1,4 +1,4 @@
-// NoLag Lab: "When nothing matches, offer shop search links". Links only (nothing is read from the shops), the right kind of shop first,
+// Vefra Lab: "When nothing matches, offer shop search links". Links only (nothing is read from the shops), the right kind of shop first,
 // hidden or overseas shops never offered, at most 5 links, and it says whether the live search really found nothing.
 const { default: exp, kindsOf, pickShops, RETRY } = await import('../../lab/experiments/no-match-rescue.js?t=' + Date.now());
 const ok = (c, m) => { if (!c) { console.error('FAIL', m); process.exitCode = 1; } else console.log('ok  ', m); };
@@ -35,7 +35,7 @@ links = pickShops('paracetamol', ['health'], routes);
 ok(links[0].id === 'boots', 'Boots first for paracetamol');
 links = pickShops('qwerty zorb', [], routes);
 ok(links.length === 2 && links.every(l => ['amazon', 'ebay'].includes(l.id)), 'unknown kind: only the shops that sell almost everything');
-ok(links.find(l => l.id === 'amazon').url.includes('tag=jpfsystems-21'), 'the Amazon link keeps the NoLag tag');
+ok(links.find(l => l.id === 'amazon').url.includes('tag=jpfsystems-21'), 'the Amazon link keeps the Vefra tag');
 
 const DB = { prepare: () => ({ all: async () => ({ results: routes }) }) };
 let r = await exp.run({ env: { DB }, q: 'laptop GTX1050 graphics card', area: 'DH1', live: async () => ({ products: [] }) });

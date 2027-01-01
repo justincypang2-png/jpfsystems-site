@@ -3,21 +3,21 @@
 <head>
 <meta charset="utf-8">
 <meta name="viewport" content="width=device-width, initial-scale=1">
-<title>NoLag: UK same-day and next-day shopping search</title>
-<meta name="description" content="Type what you need and your UK postcode. NoLag shows which shops can deliver it fastest, with prices and arrival dates. You buy at the shop. Searching is free.">
+<title>Vefra: UK same-day and next-day shopping search</title>
+<meta name="description" content="Type what you need and your UK postcode. Vefra shows which shops can deliver it fastest, with prices and arrival dates. You buy at the shop. Searching is free.">
 <!-- Search and share metadata. Plain facts only: the same wording rules as the page itself. No share image yet:
-     NoLag has no picture of its own in this repo (logo.png is the parent company's), so none is claimed. -->
+     Vefra has no picture of its own in this repo (logo.png is the parent company's), so none is claimed. -->
 <link rel="canonical" href="https://www.jpfsystems.co/">
 <meta property="og:type" content="website">
-<meta property="og:site_name" content="NoLag">
+<meta property="og:site_name" content="Vefra">
 <meta property="og:locale" content="en_GB">
 <meta property="og:url" content="https://www.jpfsystems.co/">
-<meta property="og:title" content="NoLag: UK same-day and next-day shopping search">
-<meta property="og:description" content="Type what you need and your UK postcode. NoLag shows which shops can deliver it fastest, with prices and arrival dates. You buy at the shop. Searching is free.">
+<meta property="og:title" content="Vefra: UK same-day and next-day shopping search">
+<meta property="og:description" content="Type what you need and your UK postcode. Vefra shows which shops can deliver it fastest, with prices and arrival dates. You buy at the shop. Searching is free.">
 <meta name="twitter:card" content="summary">
-<meta name="twitter:title" content="NoLag: UK same-day and next-day shopping search">
-<meta name="twitter:description" content="Type what you need and your UK postcode. NoLag shows which shops can deliver it fastest, with prices and arrival dates. You buy at the shop. Searching is free.">
-<link rel="icon" href="data:image/svg+xml,%3Csvg xmlns='http://www.w3.org/2000/svg' viewBox='0 0 32 32'%3E%3Crect width='32' height='32' rx='8' fill='%231556D6'/%3E%3Cpath d='M17.5 5 8 18h8l-1.5 9L24 14h-8z' fill='%23fff'/%3E%3C/svg%3E">
+<meta name="twitter:title" content="Vefra: UK same-day and next-day shopping search">
+<meta name="twitter:description" content="Type what you need and your UK postcode. Vefra shows which shops can deliver it fastest, with prices and arrival dates. You buy at the shop. Searching is free.">
+<link rel="icon" href="data:image/svg+xml,%3Csvg xmlns='http://www.w3.org/2000/svg' viewBox='0 0 32 32'%3E%3Crect width='32' height='32' rx='7' fill='%237A1F2B'/%3E%3Cpath d='M6.6 8.6h4.5L16 19.4l4.9-10.8h4.5L18.2 24h-4.4z' fill='%23F5F3EE'/%3E%3C/svg%3E">
 <link rel="preload" href="fonts/ahn-latin-400.woff2" as="font" type="font/woff2" crossorigin>
 <link rel="preload" href="fonts/ahn-latin-700.woff2" as="font" type="font/woff2" crossorigin>
 <style>
@@ -32,20 +32,7 @@
   @font-face{font-family:'Atkinson Hyperlegible Next';font-style:normal;font-weight:800;font-display:swap;src:url(fonts/ahn-latin-800.woff2) format('woff2');unicode-range:U+0000-00FF,U+0131,U+0152-0153,U+02BB-02BC,U+02C6,U+02DA,U+02DC,U+0304,U+0308,U+0329,U+2000-206F,U+20AC,U+2122,U+2191,U+2193,U+2212,U+2215,U+FEFF,U+FFFD}
 </style>
 <script>(function(){try{var R=document.documentElement,L=new URLSearchParams(location.search).get('lang')||localStorage.getItem('nolag-lang');if(L&&/^(fr|es|de|it|pt|pl|zh|yue|ja|ar|hi)$/.test(L)){R.lang={zh:'zh-Hans',yue:'zh-HK'}[L]||L;R.dir=L==='ar'?'rtl':'ltr';R.classList.add('i18n-wait');setTimeout(function(){R.classList.remove('i18n-wait')},2500);}}catch(e){}})();(function(){try{var A=JSON.parse(localStorage.getItem('nolag-a11y')||'{}'),R=document.documentElement;if(A.fs)R.dataset.fs=A.fs;['contrast','spacing','links','still','cursor'].forEach(function(k){if(A[k])R.classList.add('a11y-'+k)});if(A.theme==='dark'||(A.theme==='auto'&&matchMedia('(prefers-color-scheme: dark)').matches))R.classList.add('a11y-dark');}catch(e){}})();</script>
-<script>/* Vefra preview flag — see the comment beside html.vefra in the styles above. */
-(function(){try{
-  var on=new URLSearchParams(location.search).get('brand')==='vefra';
-  try{ if(on)sessionStorage.setItem('vefra-preview','1'); else on=sessionStorage.getItem('vefra-preview')==='1'; }catch(e){}
-  if(!on)return; // the flag follows the tab (searches rewrite the URL), and dies with it
-  var R=document.documentElement;R.classList.add('vefra');
-  document.addEventListener('DOMContentLoaded',function(){
-    var a=document.querySelector('.logo');if(!a)return;
-    for(var i=0;i<a.childNodes.length;i++){var n=a.childNodes[i];
-      if(n.nodeType===3&&/\S/.test(n.nodeValue)){n.nodeValue='Vefra';break;}}
-    a.setAttribute('aria-label','Vefra home (preview)');
-  });
-}catch(e){}})();</script>
-<!-- Space Grotesk (headings) and Archivo (the flagged Vefra wordmark), served from this site like
+<!-- Space Grotesk (headings) and Archivo (the Vefra wordmark), served from this site like
      the Atkinson files below, so no visitor data goes to Google and no cross-origin wait slows the
      page (the 28 Dec restyle loaded them from Google Fonts as a stopgap; self-hosted again the same
      day, from the fontsource npm packages — both SIL OFL, fonts/OFL-SpaceGrotesk.txt and
@@ -63,26 +50,22 @@
 <style>
   /* Design notes
      - One typeface: Atkinson Hyperlegible Next (built for legibility).
-     - One action colour: blue #0B5CD5 (white text on it = 5.6:1; on white = 5.6:1).
+     - One action colour: burgundy #7A1F2B (white text on it = 10.2:1; on the ivory page = 9.2:1). Its variable is still called --blue.
      - Body 18px, muted text #4A5363 (8.0:1 on white), every target at least 48px tall.
      - Choices are native radio buttons styled as large cards: keyboard and screen-reader friendly. */
   :root{
-    /* The Meridian × Orbit look went public on 28 Dec 2026 (JP in chat: "lets make it go live" —
-       the look only; the Vefra NAME stays behind ?brand=vefra until his trademark, Companies House
-       and domain checks clear and the Awin/Kelkoo reviews settle). Old NoLag palette for reference:
-       ink #121826, blue #0B5CD5, paper #FFFFFF. Dark mode (a11y-dark) overrides all of these. */
+    /* The Meridian × Orbit look went public on 28 Dec 2026 (JP in chat: "lets make it go live"), and the
+       Vefra name followed on 1 Jan 2027 (JP in chat: "change everthing into vefra"). Old palette (as NoLag)
+       for reference: ink #121826, blue #0B5CD5, paper #FFFFFF. Dark mode (a11y-dark) overrides all of these. */
     --ink:#23262B; --muted:#4E5157; --line:#DCD7CA; --soft:#ECE8DE; --paper:#F5F3EE;
     --blue:#7A1F2B; --blue-dark:#5E1621; --blue-tint:#F0E2DF;
     --ok:#0E7A47; --ok-tint:#E5F4EC; --err:#B3261E; --err-tint:#FCEDEC;
     --focus:#FFB000; --on-fill:#fff; --on-fill-muted:#E8D9D6; --warn:#8A4B00;
+    --fill:var(--blue); --fill-dark:var(--blue-dark); --on-accent:var(--on-fill); /* solid buttons and the text on them: dark mode needs a deeper red here than for links */
     --font:'Atkinson Hyperlegible Next','Atkinson Hyperlegible',system-ui,-apple-system,'Segoe UI',sans-serif;
     --head:'Space Grotesk','Atkinson Hyperlegible Next',system-ui,sans-serif;
     --r:8px; --max:1080px;
   }
-  /* ?brand=vefra now carries only the NAME (the look went public on 28 Dec — see :root): the
-     tracked-caps Vefra wordmark replaces the NoLag one for this tab. It flips publicly only after
-     JP's trademark, Companies House and domain checks clear and the Awin/Kelkoo reviews settle. */
-  html.vefra .logo{font-family:'Archivo',var(--font);font-weight:500;font-size:26px;letter-spacing:7px;text-transform:uppercase}
   /* Fluid interactions (JP, 28 Dec: "the 60hz-to-144hz feeling"). Everything here is feedback,
      not decoration: press compression, a small card lift, fast spring-like easing. The
      prefers-reduced-motion gate and the a11y Stop-motion switch (a11y-still, further down)
@@ -100,7 +83,6 @@
   }
   .pgrid>li{content-visibility:auto;contain-intrinsic-size:auto 440px}
   /* A cursor ring was tried here on 28 Dec and scrapped the same night — JP: "quite weird". */
-  html.vefra .logo .mark{display:none}
   *{box-sizing:border-box}
   html{scroll-behavior:smooth}
   body{margin:0;background:var(--paper);color:var(--ink);font-family:var(--font);font-size:calc((18px) * var(--fs,1));line-height:1.6;-webkit-text-size-adjust:100%}
@@ -114,9 +96,8 @@
 
   header{border-bottom:1px solid var(--line)}
   header .wrap{display:flex;align-items:center;justify-content:space-between;min-height:72px;gap:16px}
-  .logo{display:flex;align-items:center;gap:10px;min-height:44px;font-weight:800;font-size:22px;color:var(--ink);text-decoration:none;letter-spacing:-.01em}
-  .mark{width:34px;height:34px;border-radius:10px;background:var(--blue);display:grid;place-items:center}
-  .mark svg{width:20px;height:20px}
+  /* The Vefra wordmark: tracked capitals, no symbol beside it (JP picked Meridian's logo on 28 Dec and asked for it bigger) */
+  .logo{display:flex;align-items:center;min-height:44px;font-family:'Archivo',var(--font);font-weight:500;font-size:26px;letter-spacing:7px;text-transform:uppercase;color:var(--ink);text-decoration:none}
   header nav{display:flex;gap:6px}
   header nav a{color:var(--ink);text-decoration:none;padding:10px 12px;border-radius:10px;font-size:calc((17px) * var(--fs,1))}
   header nav a:hover{background:var(--soft);color:var(--ink)}
@@ -160,8 +141,8 @@
   .sum{display:flex;justify-content:space-between;align-items:center;gap:12px;margin-top:24px;padding:14px 16px;background:var(--soft);border-radius:12px}
   .sum b{font-size:calc((24px) * var(--fs,1))}
   .sum small{display:block;color:var(--muted);font-size:calc((15px) * var(--fs,1))}
-  button.go{display:block;width:100%;margin-top:16px;min-height:58px;background:var(--blue);color:var(--on-fill);border:0;border-radius:14px;font:inherit;font-size:calc((20px) * var(--fs,1));font-weight:700;cursor:pointer}
-  button.go:hover{background:var(--blue-dark)}
+  button.go{display:block;width:100%;margin-top:16px;min-height:58px;background:var(--fill);color:var(--on-accent);border:0;border-radius:14px;font:inherit;font-size:calc((20px) * var(--fs,1));font-weight:700;cursor:pointer}
+  button.go:hover{background:var(--fill-dark)}
   button.go[disabled]{opacity:.7;cursor:wait}
   .fine{color:var(--muted);font-size:calc((16px) * var(--fs,1));margin:12px 0 0;text-align:center}
 
@@ -187,7 +168,7 @@
   h2.s,h1.s{font-weight:700;font-size:calc((clamp(28px,3.2vw,38px)) * var(--fs,1));line-height:1.15;letter-spacing:-.015em;margin:0 0 28px;max-width:24ch}
   .steps{list-style:none;margin:0;padding:0;display:grid;grid-template-columns:repeat(3,1fr);gap:28px;counter-reset:s}
   .steps li{counter-increment:s}
-  .steps li::before{content:counter(s);display:grid;place-items:center;width:40px;height:40px;border-radius:50%;background:var(--blue);color:var(--on-fill);font-weight:800;margin-bottom:14px}
+  .steps li::before{content:counter(s);display:grid;place-items:center;width:40px;height:40px;border-radius:50%;background:var(--fill);color:var(--on-accent);font-weight:800;margin-bottom:14px}
   .steps h2,.steps h3{font-size:calc((21px) * var(--fs,1));margin:0 0 6px}
   .steps p{margin:0;color:var(--muted)}
   .fees{display:grid;grid-template-columns:repeat(3,1fr);gap:16px}
@@ -213,21 +194,23 @@
   .cta{text-align:center;padding:56px 0}
   /* Accessibility settings (saved on this device) */
   html[data-fs="1"]{--fs:1.15} html[data-fs="2"]{--fs:1.3}
-  html.a11y-contrast{--ink:#000;--muted:#1F2633;--line:#3A4250;--soft:#FFFFFF;--blue:#0039A6;--blue-dark:#00267A}
+  html.a11y-contrast{--ink:#000;--muted:#26282C;--line:#45484E;--soft:#FFFFFF;--blue:#650F1E;--blue-dark:#450912}
   html.a11y-contrast .hero{border-bottom:2px solid #000}
-  html.a11y-contrast input::placeholder,html.a11y-contrast textarea::placeholder{color:#3A4250}
-  html.a11y-dark{color-scheme:dark;--ink:#E9EDF3;--muted:#B6BECA;--line:#3B4554;--soft:#18202C;--paper:#0F141C;--blue:#8AB4FF;--blue-dark:#B5CFFF;--blue-tint:#1C2B45;--ok:#5DD39A;--ok-tint:#123326;--err:#FF8A80;--err-tint:#3A1715;--on-fill:#0B1020;--on-fill-muted:#2A3342;--warn:#FFB86B}
-  html.a11y-dark.a11y-contrast{--ink:#FFFFFF;--muted:#E2E6EC;--line:#9AA3B2;--soft:#0F141C;--blue:#A9C8FF}
-  html.a11y-dark .mark svg,html.a11y-dark .amark svg{stroke:var(--on-fill)}
+  html.a11y-contrast input::placeholder,html.a11y-contrast textarea::placeholder{color:#45484E}
+  /* Vefra at night: charcoal paper, ivory ink and a lighter burgundy (1 Jan 2027; until then dark mode kept NoLag's blue).
+     Measured contrast: links on paper 5.7:1, links on soft 5.0:1, white on a button 6.2:1, muted text 9.1:1. */
+  html.a11y-dark{color-scheme:dark;--ink:#F1EEE6;--muted:#BDB9AE;--line:#43464C;--soft:#222428;--paper:#17181B;--blue:#D9737F;--blue-dark:#EBA3AB;--blue-tint:#3A2226;--ok:#63CF9A;--ok-tint:#15301F;--err:#FF9A85;--err-tint:#3A1C15;--on-fill:#17181B;--on-fill-muted:#3D3F44;--warn:#FFB86B;--fill:#A93B4B;--fill-dark:#BE5060;--on-accent:#FFFFFF}
+  html.a11y-dark.a11y-contrast{--ink:#FFFFFF;--muted:#E8E5DC;--line:#A5A198;--soft:#17181B;--blue:#F3B3BA;--fill:#F3B3BA;--fill-dark:#FFD0D5;--on-accent:#17181B}
+  html.a11y-dark .amark svg{stroke:var(--on-accent)}
   html.a11y-dark .t2{background:#123326;color:#8EE6B8} html.a11y-dark .t3{background:#3A2A12;color:#FFC98A} html.a11y-dark .t4{background:#2A1F44;color:#CDB6FF}
   html.a11y-dark .holinote{background:#33290F;border-color:#8A6D1E}
-  html.a11y-dark .pskel i{background:linear-gradient(90deg,#1A2230 25%,#232D3D 50%,#1A2230 75%);background-size:200% 100%}
-  html.a11y-dark input::placeholder,html.a11y-dark textarea::placeholder{color:#9AA3B2}
-  html.a11y-dark input[type=text],html.a11y-dark input[type=email],html.a11y-dark input[type=tel],html.a11y-dark input[type=url],html.a11y-dark input[type=time],html.a11y-dark textarea,html.a11y-dark .aform input{border-color:#6B7483}
+  html.a11y-dark .pskel i{background:linear-gradient(90deg,#222428 25%,#2D3035 50%,#222428 75%);background-size:200% 100%}
+  html.a11y-dark input::placeholder,html.a11y-dark textarea::placeholder{color:#A5A198}
+  html.a11y-dark input[type=text],html.a11y-dark input[type=email],html.a11y-dark input[type=tel],html.a11y-dark input[type=url],html.a11y-dark input[type=time],html.a11y-dark textarea,html.a11y-dark .aform input{border-color:#7D796F}
   html.a11y-dark .pimg{background:#FFFFFF}
-  html.a11y-dark header{background:rgba(15,20,28,.96)}
-  html.a11y-dark .demobar{background:#1A2230;color:#E9EDF3;border-bottom:1px solid #3B4554}
-  html.a11y-dark .promo{background:#17305E;color:#E9EDF3} html.a11y-dark .promo a,html.a11y-dark .promo a:hover{color:#FFFFFF}
+  html.a11y-dark header{background:rgba(23,24,27,.96)}
+  html.a11y-dark .demobar{background:#222428;color:#F1EEE6;border-bottom:1px solid #43464C}
+  html.a11y-dark .promo{background:#5E1621;color:#F5F3EE} html.a11y-dark .promo a,html.a11y-dark .promo a:hover{color:#FFFFFF}
   html.a11y-dark header.scrolled{box-shadow:0 6px 20px rgba(0,0,0,.5)}
   html.a11y-dark.a11y-links a{background:#3A3210;color:#FFE28A !important}
   html.a11y-dark dialog.a11y{box-shadow:-8px 0 30px rgba(0,0,0,.6)}
@@ -235,7 +218,7 @@
   html.a11y-spacing body *{letter-spacing:.04em !important;word-spacing:.12em !important}
   html.a11y-spacing p,html.a11y-spacing li{line-height:1.8 !important}
   html.a11y-links a{text-decoration:underline !important;text-decoration-thickness:2px !important;text-underline-offset:3px;background:#FFF1B8;color:#00267A !important}
-  html.a11y-links .btn,html.a11y-links a.btn{background:var(--blue);color:var(--on-fill) !important}
+  html.a11y-links .btn,html.a11y-links a.btn{background:var(--fill);color:var(--on-accent) !important}
   html.a11y-links .logo{background:none;color:var(--ink) !important;text-decoration:none !important}
   html.a11y-links .door{background:var(--paper)}
   html.a11y-links .door span{text-decoration:none !important}
@@ -337,8 +320,8 @@
   .flinks{list-style:none;margin:0;padding:0;display:flex;flex-wrap:wrap;gap:4px 18px}
   .flinks a{display:inline-flex;min-height:44px;align-items:center;color:var(--ink)}
   .cta p{color:var(--muted);margin:0 0 20px}
-  a.btn{display:inline-flex;align-items:center;justify-content:center;min-height:56px;padding:0 28px;background:var(--blue);color:var(--on-fill);border-radius:14px;font-weight:700;font-size:calc((19px) * var(--fs,1));text-decoration:none}
-  a.btn:hover{background:var(--blue-dark);color:var(--on-fill)}
+  a.btn{display:inline-flex;align-items:center;justify-content:center;min-height:56px;padding:0 28px;background:var(--fill);color:var(--on-accent);border-radius:14px;font-weight:700;font-size:calc((19px) * var(--fs,1));text-decoration:none}
+  a.btn:hover{background:var(--fill-dark);color:var(--on-accent)}
   footer{border-top:1px solid var(--line);padding:32px 0 44px;color:var(--muted);font-size:calc((16px) * var(--fs,1))}
   footer .wrap{display:flex;justify-content:space-between;gap:16px;flex-wrap:wrap}
 
@@ -353,7 +336,7 @@
   .dclose{background:none;border:0;min-width:44px;min-height:44px;font-size:calc((28px) * var(--fs,1));cursor:pointer;color:var(--ink);border-radius:10px}
   .dots{display:flex;gap:6px;margin:6px 0 14px}
   .dots i{height:5px;flex:1;border-radius:4px;background:var(--line)}
-  .dots i.on{background:var(--blue)}
+  .dots i.on{background:var(--fill)}
   .dpanel h3{font-size:calc((24px) * var(--fs,1));line-height:1.2;margin:4px 0 6px}
   .dpanel .why{color:var(--muted);margin:0 0 16px}
   .mail{border:1px solid var(--line);border-radius:12px;overflow:hidden;font-size:calc((16px) * var(--fs,1))}
@@ -370,13 +353,13 @@
   .bubble.them{background:var(--soft);border-radius:16px 16px 4px 16px;margin-left:auto;max-width:80%;margin-top:10px}
   .paycard{border:2px solid var(--line);border-radius:14px;padding:16px;display:flex;justify-content:space-between;align-items:center;margin-top:12px}
   .paycard b{font-size:calc((26px) * var(--fs,1))}
-  .paycard span{background:var(--blue);color:var(--on-fill);border-radius:10px;padding:10px 14px;font-weight:700}
+  .paycard span{background:var(--fill);color:var(--on-accent);border-radius:10px;padding:10px 14px;font-weight:700}
   .logrow{font-size:calc((15px) * var(--fs,1));width:100%;border-collapse:collapse}
   .logrow th{color:var(--muted);font-weight:600;text-align:left;padding:6px;border-bottom:1px solid var(--line)}
   .logrow td{padding:8px 6px;border-bottom:1px solid var(--line)}
   .dnav{display:flex;justify-content:space-between;margin-top:20px}
   .dnav button{font:inherit;font-weight:700;border-radius:12px;min-height:48px;padding:0 18px;cursor:pointer;border:2px solid var(--line);background:var(--paper);color:var(--ink)}
-  .dnav button.next{background:var(--blue);color:var(--on-fill);border-color:var(--blue)}
+  .dnav button.next{background:var(--fill);color:var(--on-accent);border-color:var(--fill)}
   .dnav button[disabled]{visibility:hidden}
   .ex{font-size:calc((15px) * var(--fs,1));color:var(--muted);margin-top:10px}
 
@@ -410,10 +393,11 @@
   header{position:sticky;top:0;z-index:40;background:rgba(255,255,255,.96);backdrop-filter:saturate(1.4) blur(6px);transition:box-shadow .2s}
   header.scrolled{box-shadow:0 6px 20px rgba(18,24,38,.08)}
   header nav{align-items:center}
-  .hsearch{min-height:44px;padding:0 18px;margin-left:6px;border:0;border-radius:10px;background:var(--blue);color:var(--on-fill);font:inherit;font-size:17px;font-weight:700;cursor:pointer}
-  .hsearch:hover{background:var(--blue-dark)}
-  header .hsearch,header .logo{letter-spacing:normal !important;word-spacing:normal !important}
-  @media(max-width:360px){ .hsearch{padding:0 12px} .logo{gap:8px} header .wrap{gap:8px} }
+  .hsearch{min-height:44px;padding:0 18px;margin-left:6px;border:0;border-radius:10px;background:var(--fill);color:var(--on-accent);font:inherit;font-size:17px;font-weight:700;cursor:pointer}
+  .hsearch:hover{background:var(--fill-dark)}
+  header .hsearch{letter-spacing:normal !important;word-spacing:normal !important}
+  @media(max-width:430px){ .logo{font-size:23px;letter-spacing:5px} }
+  @media(max-width:360px){ .hsearch{padding:0 12px} header .wrap{gap:8px} }
   html{scroll-padding-top:88px}
   /* shop badges */
   .shopline{display:flex;align-items:center;gap:10px}
@@ -444,7 +428,7 @@
   @media(max-width:880px){ header .wrap nav{display:flex} header .wrap nav a{display:none} }
   @media(max-width:520px){ .bgrid{grid-template-columns:minmax(0,1fr) minmax(0,1fr);gap:8px} .bcard{padding:12px} .bleft{font-size:calc((19px) * var(--fs,1))} }
   /* retail-style delivery bar across the top */
-  .promo{background:var(--blue);color:var(--on-fill);font-size:calc((15px) * var(--fs,1));line-height:1.4;padding:9px 0;text-align:center}
+  .promo{background:var(--fill);color:var(--on-accent);font-size:calc((15px) * var(--fs,1));line-height:1.4;padding:9px 0;text-align:center}
   .promo p{margin:0}
   .promo a{color:var(--on-fill);font-weight:700;margin-left:8px;white-space:nowrap}
   .promo a:hover{color:var(--on-fill);text-decoration-thickness:2px}
@@ -509,8 +493,8 @@
   .sfield label{font-size:calc((15px) * var(--fs,1));font-weight:700;padding-left:4px}
   .sfield input{border:0 !important;min-height:48px;font-size:calc((20px) * var(--fs,1));padding:6px 4px;outline-offset:2px}
   .sfield.grow{border-right:2px solid var(--line);padding-right:10px}
-  button.sgo{min-height:60px;padding:0 28px;background:var(--blue);color:var(--on-fill);border:0;border-radius:12px;font:inherit;font-size:calc((20px) * var(--fs,1));font-weight:700;cursor:pointer}
-  button.sgo:hover{background:var(--blue-dark)}
+  button.sgo{min-height:60px;padding:0 28px;background:var(--fill);color:var(--on-accent);border:0;border-radius:12px;font:inherit;font-size:calc((20px) * var(--fs,1));font-weight:700;cursor:pointer}
+  button.sgo:hover{background:var(--fill-dark)}
   #s-err{display:none;margin:10px 4px 0}
   #s-err.show{display:block}
   .promises.row{grid-template-columns:repeat(3,1fr);gap:18px;margin-top:22px}
@@ -535,14 +519,14 @@
   @media(max-width:640px){ .srow{grid-template-columns:auto 1fr} .srow a.shop{grid-column:1/-1;width:100%;justify-content:center} }
   .opt{display:grid;grid-template-columns:1fr auto;gap:14px 20px;align-items:center;border:2px solid var(--line);border-radius:16px;padding:18px 20px;background:var(--paper)}
   .opt.best{border-color:var(--blue);box-shadow:inset 0 0 0 1px var(--blue)}
-  .opt .badge{display:inline-block;background:var(--blue);color:var(--on-fill);font-size:calc((14px) * var(--fs,1));font-weight:700;border-radius:999px;padding:2px 10px;margin-bottom:6px}
+  .opt .badge{display:inline-block;background:var(--fill);color:var(--on-accent);font-size:calc((14px) * var(--fs,1));font-weight:700;border-radius:999px;padding:2px 10px;margin-bottom:6px}
   .opt h3{margin:0;font-size:calc((21px) * var(--fs,1))}
   .opt .via{color:var(--muted);font-size:calc((16px) * var(--fs,1));margin:2px 0 8px}
   .facts{display:flex;flex-wrap:wrap;gap:6px 22px;font-size:calc((17px) * var(--fs,1))}
   .facts b{font-weight:700}
   .facts .warn{color:var(--warn);font-weight:600}
-  .opt a.shop{display:inline-flex;align-items:center;justify-content:center;min-height:52px;padding:0 20px;border-radius:12px;font-weight:700;text-decoration:none;background:var(--blue);color:var(--on-fill);white-space:nowrap}
-  .opt a.shop:hover{background:var(--blue-dark)}
+  .opt a.shop{display:inline-flex;align-items:center;justify-content:center;min-height:52px;padding:0 20px;border-radius:12px;font-weight:700;text-decoration:none;background:var(--fill);color:var(--on-accent);white-space:nowrap}
+  .opt a.shop:hover{background:var(--fill-dark)}
   .opt:not(.best) a.shop{background:var(--paper);color:var(--blue);border:2px solid var(--blue)}
   .opt:not(.best) a.shop:hover{background:var(--blue-tint)}
   .opt.closed{background:var(--soft);border-style:dashed}
@@ -574,10 +558,10 @@
   section.assist{margin:0 0 24px;padding:0}
   .aform[hidden]{display:none}
   .alog{display:flex;flex-direction:column;gap:6px;margin:0 0 8px}
-  .alog .you{align-self:flex-end;background:var(--blue);color:var(--on-fill);border-radius:16px 16px 4px 16px;padding:8px 14px;font-size:calc((16px) * var(--fs,1));max-width:80%}
+  .alog .you{align-self:flex-end;background:var(--fill);color:var(--on-accent);border-radius:16px 16px 4px 16px;padding:8px 14px;font-size:calc((16px) * var(--fs,1));max-width:80%}
   .alog .was{align-self:flex-start;color:var(--muted);font-size:calc((15px) * var(--fs,1));margin:0 0 0 46px}
   .abubble{position:relative;display:flex;gap:12px;align-items:flex-start;background:var(--paper);border:2px solid var(--line);border-radius:4px 18px 18px 18px;padding:14px 44px 14px 14px;box-shadow:0 2px 10px rgba(16,24,40,.05)}
-  .amark{flex:none;width:34px;height:34px;border-radius:10px;background:var(--blue);display:flex;align-items:center;justify-content:center}
+  .amark{flex:none;width:34px;height:34px;border-radius:10px;background:var(--fill);display:flex;align-items:center;justify-content:center}
   .amark svg{width:20px;height:20px}
   .abody{flex:1;min-width:0}
   .aq{margin:4px 0 10px;font-size:calc((18px) * var(--fs,1));font-weight:700;line-height:1.35}
@@ -590,7 +574,7 @@
   .aform{display:flex;gap:8px}
   .aform input{flex:1;min-width:0;min-height:48px;border:2px solid #8A93A3;border-radius:12px;padding:0 14px;font:inherit;font-size:calc((17px) * var(--fs,1))}
   .aform input:focus{outline:3px solid var(--focus);outline-offset:1px;border-color:var(--ink)}
-  .aform button{min-height:48px;padding:0 18px;border:0;border-radius:12px;background:var(--blue);color:var(--on-fill);font:inherit;font-weight:700;cursor:pointer}
+  .aform button{min-height:48px;padding:0 18px;border:0;border-radius:12px;background:var(--fill);color:var(--on-accent);font:inherit;font-weight:700;cursor:pointer}
   .aclose{position:absolute;top:6px;right:6px;width:44px;height:44px;border:0;background:none;font-size:calc((26px) * var(--fs,1));line-height:1;color:var(--muted);cursor:pointer;border-radius:10px}
   .aclose:hover{background:var(--soft);color:var(--ink)}
   .afinal{margin:2px 0 0;font-size:calc((16px) * var(--fs,1))}
@@ -608,8 +592,8 @@
   .pick.one{grid-column:1/-1}
   .primechk{display:flex;align-items:center;gap:10px;margin-top:10px;font-size:calc((15px) * var(--fs,1));cursor:pointer;min-height:44px}
   .primechk input{width:22px;height:22px;accent-color:var(--blue)} .primechk span{color:var(--muted)}
-  .pbadge{position:absolute;top:10px;right:10px;background:var(--blue);color:var(--on-fill);font-size:calc((13px) * var(--fs,1));font-weight:700;border-radius:6px;padding:2px 8px}
-  .pbadge.fast{background:var(--ink)} .pbadge.cheap{background:var(--ok)}
+  .pbadge{position:absolute;top:10px;right:10px;background:var(--fill);color:var(--on-accent);font-size:calc((13px) * var(--fs,1));font-weight:700;border-radius:6px;padding:2px 8px}
+  .pbadge.fast{background:var(--ink);color:var(--on-fill)} .pbadge.cheap{background:var(--ok);color:var(--on-fill)}
   .pdeal{display:inline-block;margin:2px 0 0;font-size:calc((13px) * var(--fs,1));font-weight:700;color:var(--warn)}
   .pcard.flash{box-shadow:0 0 0 4px var(--blue)}
   @media(max-width:640px){ .picks{grid-template-columns:1fr} .pick{flex-direction:row;flex-wrap:wrap;align-items:baseline;column-gap:10px} .pick .k{width:100%} }
@@ -667,8 +651,8 @@
   .psave{margin:2px 0 0;font-size:calc((15px) * var(--fs,1));font-weight:700;color:var(--ok)}
   .pgroup summary .pabwhere{margin-left:6px}
   .pbuy{margin-top:auto;display:flex;align-items:center;justify-content:center;text-align:center;padding:6px 10px;line-height:1.25;min-height:48px;border-radius:12px;font-weight:700;text-decoration:none;background:var(--paper);color:var(--blue);border:2px solid var(--blue)}
-  .pcard.first .pbuy{background:var(--blue);color:var(--on-fill)}
-  .pbuy:hover{background:var(--blue-tint)} .pcard.first .pbuy:hover{background:var(--blue-dark)}
+  .pcard.first .pbuy{background:var(--fill);color:var(--on-accent)}
+  .pbuy:hover{background:var(--blue-tint)} .pcard.first .pbuy:hover{background:var(--fill-dark)}
   .pnote{color:var(--muted);font-size:calc((15px) * var(--fs,1));margin:0}
   .shopshead{font-size:calc((20px) * var(--fs,1));margin:0 0 12px}
   .moreshops{margin:22px 0 6px}.morenote{color:var(--muted);margin:-6px 0 10px;font-size:calc((15px) * var(--fs,1))}
@@ -679,8 +663,8 @@
      from the point of the site, so the ladder is a fallback: body.plenty (4+ real products,
      set in drawProducts) hides it. Thin or empty answers still get the full ladder. */
   body.plenty #shopshead,body.plenty #sorts,body.plenty #rlist,body.plenty #openall{display:none}
-  .openallbtn{font:inherit;font-weight:700;border:0;border-radius:12px;padding:0 18px;margin:0 0 10px;background:var(--blue);color:var(--on-fill);cursor:pointer;min-height:48px}
-  .openallbtn:hover{background:var(--blue-dark)}
+  .openallbtn{font:inherit;font-weight:700;border:0;border-radius:12px;padding:0 18px;margin:0 0 10px;background:var(--fill);color:var(--on-accent);cursor:pointer;min-height:48px}
+  .openallbtn:hover{background:var(--fill-dark)}
   .openallbtn:focus-visible{outline:3px solid var(--focus);outline-offset:2px}
   @media(max-width:520px){ .pgrid{grid-template-columns:1fr 1fr;gap:10px} .pbody{padding:10px 12px 12px} .pname{font-size:calc((15px) * var(--fs,1))} .pprice{font-size:calc((21px) * var(--fs,1))} .parr{font-size:calc((14px) * var(--fs,1))} .pbuy{min-height:44px;font-size:calc((15px) * var(--fs,1))} }
   /* Phones: actions in thumb reach at the bottom of the screen while reading results */
@@ -688,7 +672,7 @@
   @media(max-width:640px){
     .mbar:not([hidden]){display:flex;gap:10px;position:fixed;left:0;right:0;bottom:0;z-index:40;padding:10px 14px calc(10px + env(safe-area-inset-bottom));background:var(--paper);border-top:2px solid var(--line);box-shadow:0 -4px 14px rgba(16,24,40,.08)}
     .mbar button{flex:1;min-height:48px;border-radius:12px;font:inherit;font-weight:700;font-size:calc((17px) * var(--fs,1));border:2px solid var(--blue);background:var(--paper);color:var(--blue)}
-    .mbar #mb-search{background:var(--blue);color:var(--on-fill)}
+    .mbar #mb-search{background:var(--fill);color:var(--on-accent)}
     body.has-mbar{padding-bottom:84px}
   }
   .kindnote{color:var(--muted);font-size:calc((16px) * var(--fs,1));margin:4px 0 0}
@@ -773,15 +757,14 @@
   @media(max-width:520px){ html[data-fs="2"] .pgrid{grid-template-columns:minmax(0,1fr)} html[data-fs="2"] .pimg{aspect-ratio:auto;height:160px} }
   /* Contrast.
      - With "underline links" on, the Best pick button's text was link-coloured on its blue fill: 1.6:1 in dark, 2.3:1 in light (AA needs 4.5:1). It now keeps the button's own text colour, like .btn does.
-     - Dark: the blue letter badge (Argos, Boots) kept its light-mode pale fill and glared; it now matches the other three badge colours.
+     - Dark: the first letter badge (Argos, Boots) kept its light-mode pale fill and glared; it now matches the other three badge colours.
      - Dark: the time-left bar's empty track was 1.1:1 against the card, so the bar read as a floating stub; the track now uses the line colour. */
-  html.a11y-links .pcard.first .pbuy,html.a11y-links .opt.best a.shop{background:var(--blue);color:var(--on-fill) !important}
-  html.a11y-dark .t1{background:#1C2B45;color:#B5CFFF}
+  html.a11y-links .pcard.first .pbuy,html.a11y-links .opt.best a.shop{background:var(--fill);color:var(--on-accent) !important}
+  html.a11y-dark .t1{background:#3A2226;color:#F0B9C0}
   html.a11y-dark .bar{background:var(--line)}
   @media(prefers-reduced-motion:reduce){html{scroll-behavior:auto}}
   /* ---------- The Meridian × Orbit look, public since 28 Dec 2026 (palette lives in :root).
-     These sit last so they win the cascade over the component rules above. The Vefra NAME
-     stays behind the ?brand=vefra flag (see html.vefra near the top). ---------- */
+     These sit last so they win the cascade over the component rules above. ---------- */
   h1,h2,h3{font-family:var(--head);letter-spacing:-.02em}
   .search input{font-family:var(--head);font-weight:500}
   .search,.card{border-radius:10px}
@@ -801,10 +784,7 @@
 
 <aside class="promo" id="promo" aria-label="Same-day cut-offs"><div class="wrap"><p><span id="promotext">Same-day delivery across the UK.</span><a href="#board"><span class="pl">See all cut-off times</span><span class="ps">All cut-offs</span></a></p></div></aside>
 <header><div class="wrap">
-  <a class="logo" href="#top" aria-label="NoLag home">
-    <span class="mark" aria-hidden="true"><svg viewBox="0 0 24 24" fill="none" stroke="#fff" stroke-width="2.6" stroke-linecap="round" stroke-linejoin="round"><path d="M13 3 5 13h6l-1 8 8-10h-6z"/></svg></span>
-    NoLag
-  </a>
+  <a class="logo" href="#top" aria-label="Vefra home">Vefra</a>
   <nav aria-label="Main"><a href="#board" data-page="board">Open now</a><a href="#help" data-page="help">How it works</a><a href="#doit" data-page="doit">Do it for me</a><a href="#about" data-page="about">About</a><button type="button" class="hsearch" id="hsearch" hidden>Search</button><button type="button" class="langbtn" id="langbtn" aria-haspopup="dialog" aria-controls="langdlg"><svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><circle cx="12" cy="12" r="9.5"/><path d="M2.5 12h19M12 2.5c2.6 2.8 3.9 6 3.9 9.5S14.6 18.7 12 21.5M12 2.5C9.4 5.3 8.1 8.5 8.1 12s1.3 6.7 3.9 9.5"/></svg><span class="langcode">EN</span><span class="sr" id="langsr">Language: English</span></button><button type="button" class="a11ybtn" id="a11ybtn" aria-haspopup="dialog" aria-controls="a11y"><svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2.2" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><circle cx="12" cy="12" r="10"/><circle cx="12" cy="7.2" r="1.3" fill="currentColor" stroke="none"/><path d="M7.5 10h9M12 10v4.2M9.6 18l2.4-3.8 2.4 3.8"/></svg><span class="a11yt">Accessibility</span></button></nav>
 </div></header>
 
@@ -849,7 +829,7 @@
   <section class="assist" id="assist" hidden aria-label="Search assistant">
     <div class="alog" id="alog"></div>
     <div class="abubble">
-      <span class="amark" aria-hidden="true"><svg viewBox="0 0 24 24" fill="none" stroke="#fff" stroke-width="2.6" stroke-linecap="round" stroke-linejoin="round"><path d="M13 3 5 13h6l-1 8 8-10h-6z"/></svg></span>
+      <span class="amark" aria-hidden="true"><svg viewBox="0 0 24 24" fill="none" stroke="#fff" stroke-width="2.6" stroke-linecap="round" stroke-linejoin="round"><path d="M5 5l7 14 7-14"/></svg></span>
       <div class="abody">
         <p class="aq" id="aq" aria-live="polite"></p>
         <div class="aopts" id="aopts"></div>
@@ -873,10 +853,10 @@
       <p class="pcalnote" id="pcalnote">Includes delivery (“+” means delivery is extra). Tap a day to see what arrives by then.</p>
     </div>
     <div id="pgroups"></div>
-    <p class="pnote">Every search checks all the shops NoLag reads at once. Photos, prices and stock come from each shop: product lists are updated every night, eBay is live. Delivery dates on eBay are the seller's estimate. The shop's site shows the final price before you pay. We may earn a commission when you buy, which never changes the price or our pick.</p>
+    <p class="pnote">Every search checks all the shops Vefra reads at once. Photos, prices and stock come from each shop: product lists are updated every night, eBay is live. Delivery dates on eBay are the seller's estimate. The shop's site shows the final price before you pay. We may earn a commission when you buy, which never changes the price or our pick.</p>
   </section>
   <section class="moreshops rescue" id="rescue" aria-labelledby="rescuehead" hidden>
-    <h3 class="shopshead" id="rescuehead">Nothing matched in the shops NoLag reads. Try these shops</h3>
+    <h3 class="shopshead" id="rescuehead">Nothing matched in the shops Vefra reads. Try these shops</h3>
     <p class="morenote">Each link opens the shop’s own search for “<span class="notr" id="rescueq"></span>”, so check the price and delivery to your address there.</p>
     <ul class="morelist" id="rescuelist"></ul>
   </section>
@@ -889,7 +869,7 @@
   <ol class="rlist" id="rlist"></ol>
   <section class="moreshops" id="moreshops" aria-labelledby="morehead" hidden>
     <h3 class="shopshead" id="morehead">More shops that deliver soon</h3>
-    <p class="morenote">Found and checked by NoLag’s research. Each link opens the shop’s own search, so check delivery to your address there.</p>
+    <p class="morenote">Found and checked by Vefra’s research. Each link opens the shop’s own search, so check delivery to your address there.</p>
     <ul class="morelist" id="morelist"></ul>
   </section>
   <section class="moreshops openall" id="openall" aria-labelledby="openallhead" hidden>
@@ -911,7 +891,7 @@
   <p class="disclaimer">Delivery charges and cut-off times come from each shop's published delivery information and can vary by item and postcode. App delivery fees (Deliveroo, Uber Eats) depend on the shop and distance. The shop list is not a live stock check, so check on the shop's site before you buy. Same-day coverage is thinner in the Scottish Highlands and islands, Northern Ireland, the Isles of Scilly, the Isle of Man and the Channel Islands. Last checked: 25 November 2026.</p>
 </div></section>
 
-<section class="doors homeonly" aria-label="More from NoLag"><div class="wrap">
+<section class="doors homeonly" aria-label="More from Vefra"><div class="wrap">
   <ul class="doorlist">
     <li><a class="door" href="#board"><b>Open now</b><span>Which shops still deliver today, and how long you have left to order.</span></a></li>
     <li><a class="door" href="#doit"><b>Do it for me</b><span>We find it, order it and track it. £2 to £10, paid only once it arrives.</span></a></li>
@@ -1004,7 +984,7 @@
       </div>
 
       <div class="sum" aria-live="polite">
-        <div>Your NoLag fee<small>paid only after it arrives</small></div>
+        <div>Your Vefra fee<small>paid only after it arrives</small></div>
         <b id="fee">–</b>
       </div>
       <div class="hp" aria-hidden="true"><label>Leave this empty<input type="text" name="_honey" tabindex="-1" autocomplete="off"></label></div>
@@ -1083,7 +1063,7 @@
     <details><summary>How do I pay?</summary><p>We send you a quote first. If you're happy, you pay the item price by a secure link and we order it. Our fee is a second link, sent only after it has arrived.</p></details>
     <details><summary>What if it's late or wrong?</summary><p>You pay no fee. We'll also chase the shop or courier for you. The item itself is covered by the shop's normal returns.</p></details>
     <details><summary>Where do you deliver?</summary><p>Anywhere in the UK. Searching works for any UK postcode. Same-day options are best in towns and cities, and there are fewer in the Scottish Highlands and islands, Northern Ireland and other islands, so we'll tell you honestly if nothing can reach you today.</p></details>
-    <details><summary>Who are we?</summary><p>NoLag is a small team based in London, part of J.P. Freglien Systems. Our aim is to give people time back. <a href="#about">Read our story</a>.</p></details>
+    <details><summary>Who are we?</summary><p>Vefra is a small team based in London, part of J.P. Freglien Systems. Our aim is to give people time back. <a href="#about">Read our story</a>.</p></details>
   </div>
 </div></section>
 
@@ -1091,7 +1071,7 @@
   <div class="shopsintro">
     <p class="enonly-note">This page is only in English for now.</p>
     <div translate="no" lang="en">
-    <h1 class="s" tabindex="-1">List your shop on NoLag</h1>
+    <h1 class="s" tabindex="-1">List your shop on Vefra</h1>
     <p class="lead" style="font-size:calc((19px) * var(--fs,1))">Get found by people near you who need something today. For independent shops that can deliver today, or have it ready to collect.</p>
     <ul class="promises">
       <li><svg viewBox="0 0 24 24" fill="none" stroke="#0E7A47" stroke-width="2.6" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><path d="M5 12.5l4.5 4.5L19 7.5"/></svg><span><b>Free to list while we launch</b> We'll give you 30 days' notice by email before any fees start, and you can leave at any time.</span></li>
@@ -1099,7 +1079,7 @@
       <li><svg viewBox="0 0 24 24" fill="none" stroke="#0E7A47" stroke-width="2.6" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><path d="M5 12.5l4.5 4.5L19 7.5"/></svg><span><b>Checked before it goes live</b> We review every listing and only show it to postcodes you deliver to.</span></li>
     </ul>
     <p class="applycta"><a class="btn" href="#apply">Apply here</a> <span>Free, and takes about two minutes.</span></p>
-    <p class="lterms"><b>Sell online across the UK?</b> <a href="#sell">Sell on NoLag</a> shows your products to people who need them by tomorrow, wherever they are.</p>
+    <p class="lterms"><b>Sell online across the UK?</b> <a href="#sell">Sell on Vefra</a> shows your products to people who need them by tomorrow, wherever they are.</p>
     <h2 class="lsub">Show your products, not just your shop</h2>
     <p class="lterms">Once you're listed, you can also share your product list, so people searching for something you sell see your item and price right next to the big shops. It only shows in the postcodes you deliver to, and updates several times a day. Choose whichever is easiest:</p>
     <ul class="lterms">
@@ -1127,34 +1107,34 @@
 <section id="sell" class="pg pg-sell"><div class="wrap applywrap">
   <p class="enonly-note">This page is only in English for now.</p>
   <div translate="no" lang="en">
-  <h1 class="s" tabindex="-1">Sell on NoLag</h1>
+  <h1 class="s" tabindex="-1">Sell on Vefra</h1>
   <p class="lead" style="font-size:calc((19px) * var(--fs,1))">For UK online shops that deliver fast. People who need something by tomorrow see your products, prices and delivery date next to the big shops, and go straight to your site to buy.</p>
   <ul class="promises">
-    <li><svg viewBox="0 0 24 24" fill="none" stroke="#0E7A47" stroke-width="2.6" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><path d="M5 12.5l4.5 4.5L19 7.5"/></svg><span><b>Free while NoLag launches.</b> No fees, no contract. You can leave at any time.</span></li>
+    <li><svg viewBox="0 0 24 24" fill="none" stroke="#0E7A47" stroke-width="2.6" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><path d="M5 12.5l4.5 4.5L19 7.5"/></svg><span><b>Free while Vefra launches.</b> No fees, no contract. You can leave at any time.</span></li>
     <li><svg viewBox="0 0 24 24" fill="none" stroke="#0E7A47" stroke-width="2.6" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><path d="M5 12.5l4.5 4.5L19 7.5"/></svg><span><b>Your prices stay up to date.</b> We read your product file several times a day and every night. New items appear, sold-out ones drop off.</span></li>
     <li><svg viewBox="0 0 24 24" fill="none" stroke="#0E7A47" stroke-width="2.6" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><path d="M5 12.5l4.5 4.5L19 7.5"/></svg><span><b>You keep the sale and the customer.</b> Shoppers buy on your own website. We never take payments or change your prices.</span></li>
-    <li><svg viewBox="0 0 24 24" fill="none" stroke="#0E7A47" stroke-width="2.6" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><path d="M5 12.5l4.5 4.5L19 7.5"/></svg><span><b>See what NoLag sends you.</b> A private page shows your clicks each day and your most-clicked products, lets you download them, and lets you update your delivery times or pause your listing yourself.</span></li>
+    <li><svg viewBox="0 0 24 24" fill="none" stroke="#0E7A47" stroke-width="2.6" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><path d="M5 12.5l4.5 4.5L19 7.5"/></svg><span><b>See what Vefra sends you.</b> A private page shows your clicks each day and your most-clicked products, lets you download them, and lets you update your delivery times or pause your listing yourself.</span></li>
   </ul>
   <p class="applycta"><a class="btn" href="#sellform">Apply here</a> <span>Takes about three minutes. We check your product file straight away.</span></p>
   <h2 class="lsub">What we need from you</h2>
   <ul class="lterms">
     <li><b>Your product file.</b> The link to the file you already make for Google Shopping (in Google Merchant Center it often ends in .xml or .txt). Or just your web address if you sell on Shopify or WooCommerce. Or a Google Sheet with name, price, link and in stock: <a href="local-shop-template.csv" download>download the template</a>.</li>
-    <li><b>Your delivery promise.</b> How fast you deliver, your last order time, the days you deliver and the charge. NoLag uses it to show each shopper the day their order would arrive.</li>
+    <li><b>Your delivery promise.</b> How fast you deliver, your last order time, the days you deliver and the charge. Vefra uses it to show each shopper the day their order would arrive.</li>
   </ul>
   <h2 class="lsub">How your products are shown</h2>
-  <p class="lterms">Your products appear when someone searches for something you sell. Results are ordered by when the item would arrive, then by price including delivery, then by how well it matches the search. While NoLag launches, no shop can pay for a higher place. Each product links to your own product page, tagged with utm_source=nolag so you can see the visits in your own analytics.</p>
-  <h2 class="lsub" id="sellterms">Terms for selling on NoLag</h2>
+  <p class="lterms">Your products appear when someone searches for something you sell. Results are ordered by when the item would arrive, then by price including delivery, then by how well it matches the search. While Vefra launches, no shop can pay for a higher place. Each product links to your own product page, tagged with utm_source=nolag so you can see the visits in your own analytics.</p>
+  <h2 class="lsub" id="sellterms">Terms for selling on Vefra</h2>
   <ul class="lterms">
     <li>You must own the shop or be allowed to list it, and keep your product file accurate: prices in pounds, links to your own website, and items you can deliver as promised.</li>
     <li>No alcohol, tobacco, vapes, medicines, weapons or adult products. Items like these in your file are left out automatically.</li>
-    <li>It’s free while NoLag launches. If we ever introduce a charge (per click, a monthly listing, or a commission on sales), we’ll email you at least 30 days before, with the price, and nothing is charged unless you agree to it.</li>
-    <li>If we can’t read your file for 48 hours, your products are taken off NoLag until it works again, so shoppers never see old prices. We’ll tell you what went wrong.</li>
+    <li>It’s free while Vefra launches. If we ever introduce a charge (per click, a monthly listing, or a commission on sales), we’ll email you at least 30 days before, with the price, and nothing is charged unless you agree to it.</li>
+    <li>If we can’t read your file for 48 hours, your products are taken off Vefra until it works again, so shoppers never see old prices. We’ll tell you what went wrong.</li>
     <li>We may pause or remove a listing that breaks these terms or gets repeated complaints. We’ll email you the reason, and you can reply to ask us to look again.</li>
-    <li>We’ll email you at least 15 days before we change these terms, and 30 days before we end a listing, unless the law or a serious breach means we must act sooner. You can pause your listing or leave at any time from your private page, and your products come off NoLag straight away; or email us and we’ll do it within a working day.</li>
-    <li>We only use your details to run your listing and to contact you about it. We count the clicks NoLag sends you without storing shoppers’ IP addresses.</li>
+    <li>We’ll email you at least 15 days before we change these terms, and 30 days before we end a listing, unless the law or a serious breach means we must act sooner. You can pause your listing or leave at any time from your private page, and your products come off Vefra straight away; or email us and we’ll do it within a working day.</li>
+    <li>We only use your details to run your listing and to contact you about it. We count the clicks Vefra sends you without storing shoppers’ IP addresses.</li>
     <li>Questions or complaints: email <span class="contactline"></span>. We aim to reply within 2 working days.</li>
   </ul>
-  <h2 class="lsub" id="sellform" tabindex="-1">Apply to sell on NoLag</h2>
+  <h2 class="lsub" id="sellform" tabindex="-1">Apply to sell on Vefra</h2>
   <div class="card applycard" id="sellcard">
     <form id="df" novalidate>
       <p class="hint">Questions marked optional can be left blank.</p>
@@ -1214,7 +1194,7 @@
       <fieldset id="dff-agree" aria-describedby="d-agree-err"><legend class="sr">Confirm</legend>
         <div class="ticks">
           <label><input type="checkbox" id="d-owner"> I own this shop or I’m allowed to list it</label>
-          <label><input type="checkbox" id="d-terms"> I agree to the <a href="#sellterms">terms for selling on NoLag</a></label>
+          <label><input type="checkbox" id="d-terms"> I agree to the <a href="#sellterms">terms for selling on Vefra</a></label>
         </div>
         <p class="error-msg" id="d-agree-err">Tick both boxes to continue.</p></fieldset>
       <div class="hp" aria-hidden="true"><label>Leave this empty<input type="text" name="website2" tabindex="-1" autocomplete="off"></label></div>
@@ -1225,8 +1205,8 @@
       <h2>Thanks, we’ve got your application</h2>
       <div id="dcheck" aria-live="polite"></div>
       <p>We’ll look at it and email you within 2 working days. Once you’re live, your products appear in searches from the next update, usually the same day.</p>
-      <p><b>Keep this link.</b> It’s your private page: it shows where your application is and, once you’re live, the clicks NoLag sends you.</p>
-      <p class="dstats"><a id="dstatslink" href="#">Open your NoLag page</a> <button type="button" class="ghostbtn" id="dcopy">Copy the link</button></p>
+      <p><b>Keep this link.</b> It’s your private page: it shows where your application is and, once you’re live, the clicks Vefra sends you.</p>
+      <p class="dstats"><a id="dstatslink" href="#">Open your Vefra page</a> <button type="button" class="ghostbtn" id="dcopy">Copy the link</button></p>
     </div>
   </div>
   </div>
@@ -1235,21 +1215,21 @@
 <section id="privacy" class="pg pg-privacy"><div class="wrap applywrap">
   <p class="enonly-note">This page is only in English for now.</p>
   <div translate="no" lang="en">
-  <h1 class="s" tabindex="-1">Privacy, and how NoLag makes money</h1>
-  <p class="lead" style="font-size:calc((19px) * var(--fs,1))">In short: no cookies, no tracking, no selling your details. We only keep what we need to run NoLag.</p>
+  <h1 class="s" tabindex="-1">Privacy, and how Vefra makes money</h1>
+  <p class="lead" style="font-size:calc((19px) * var(--fs,1))">In short: no cookies, no tracking, no selling your details. We only keep what we need to run Vefra.</p>
   <h2 class="lsub">Who we are</h2>
-  <p class="lterms">NoLag is run by <span class="opname"></span><span class="opdetail"></span>, trading as part of J.P. Freglien Systems. For anything about your details, email <span class="contactline"></span>.</p>
+  <p class="lterms">Vefra is run by <span class="opname"></span><span class="opdetail"></span>, trading as part of J.P. Freglien Systems. For anything about your details, email <span class="contactline"></span>.</p>
   <h2 class="lsub">What we collect, and why</h2>
   <ul class="lterms">
     <li><b>Searches.</b> What you searched for, your postcode area (like SE15, never your full postcode), which shop you tapped and when. No names, no IP addresses, no cookies. We use this to make results better and to see which shops help people.</li>
     <li><b>Do it for me requests.</b> The item, the delivery postcode, when you need it, your first name and your mobile or email. We use these to find and order the item for you and to keep you updated.</li>
     <li><b>Shop listings.</b> The shop's details and a contact name, email and phone, to check and run the listing. If a shop shares its product list, we read it several times a day to show its products.</li>
-    <li><b>Shops that sell on NoLag.</b> The shop’s details, a contact name, email and phone, its delivery promise and the link to its product file, to check and run its listing. We read that file several times a day and every night.</li>
-    <li><b>Clicks to those shops.</b> When you tap a product from a shop that sells on NoLag, we count the click for that shop, with the item and your postcode area. To avoid counting the same click twice we use a code made from your connection that changes every day and is deleted after 2 days. We never store your IP address.</li>
-    <li><b>Use my location.</b> Only when you tap the button. Your browser sends your location to postcodes.io, a free UK postcode service, to find the nearest postcode. NoLag never receives or keeps your location.</li>
+    <li><b>Shops that sell on Vefra.</b> The shop’s details, a contact name, email and phone, its delivery promise and the link to its product file, to check and run its listing. We read that file several times a day and every night.</li>
+    <li><b>Clicks to those shops.</b> When you tap a product from a shop that sells on Vefra, we count the click for that shop, with the item and your postcode area. To avoid counting the same click twice we use a code made from your connection that changes every day and is deleted after 2 days. We never store your IP address.</li>
+    <li><b>Use my location.</b> Only when you tap the button. Your browser sends your location to postcodes.io, a free UK postcode service, to find the nearest postcode. Vefra never receives or keeps your location.</li>
     <li><b>On your device only.</b> Your language, accessibility settings, last postcode, recent searches and whether you have Amazon Prime are saved in your browser and never sent to us. Clearing this site's data removes them.</li>
   </ul>
-  <h2 class="lsub">Who helps us run NoLag</h2>
+  <h2 class="lsub">Who helps us run Vefra</h2>
   <ul class="lterms">
     <li>GitHub Pages hosts this website. Cloudflare runs the search and stores the anonymous search records. FormSubmit forwards requests and shop listings to our inbox.</li>
     <li>Product photos load straight from each shop's own servers (for example Amazon or eBay), which see your browser's address like any web page does.</li>
@@ -1263,11 +1243,11 @@
   <h2 class="lsub">Your rights</h2>
   <p class="lterms">You can ask for a copy of your details, ask us to correct or delete them, or object to how we use them. Email us and we'll reply within a month. If you're not happy with our answer, you can complain to the Information Commissioner's Office at ico.org.uk.</p>
   <h2 class="lsub">Cookies</h2>
-  <p class="lterms">NoLag doesn't use cookies, adverts or tracking tools, so there's no cookie banner. Our font is served from this site, not from Google.</p>
-  <h2 class="lsub">How NoLag makes money</h2>
+  <p class="lterms">Vefra doesn't use cookies, adverts or tracking tools, so there's no cookie banner. Our font is served from this site, not from Google.</p>
+  <h2 class="lsub">How Vefra makes money</h2>
   <ul class="lterms">
     <li><b>Searching is free.</b> When you buy through some of our links, the shop may pay us a small commission. It never changes your price. We work with Amazon Associates, eBay Partner Network, Awin and CJ.</li>
-    <li class="amzline" hidden>As an Amazon Associate, NoLag earns from qualifying purchases.</li>
+    <li class="amzline" hidden>As an Amazon Associate, Vefra earns from qualifying purchases.</li>
     <li><b>Do it for me</b> costs £2, £5 or £10, depending on the item's price, and you only pay once it has arrived on time.</li>
     <li><b>Local shops</b> list for free while we launch. We'll give them 30 days' notice before any fees start.</li>
   </ul>
@@ -1334,7 +1314,7 @@
         <input type="text" id="l-hours" placeholder="For example: Mon to Sat, 9am to 6pm" aria-describedby="l-hours-err"><p class="error-msg" id="l-hours-err">Enter your opening days and hours.</p></div>
       <div class="field" id="lf-fee"><label for="l-fee">Delivery charge <span class="opt-tag">(optional)</span></label>
         <input type="text" id="l-fee" placeholder="For example: £4.95, free over £40"></div>
-      <fieldset id="lf-list" aria-describedby="l-list-help"><legend>Show your products on NoLag <span class="opt-tag">(optional)</span></legend>
+      <fieldset id="lf-list" aria-describedby="l-list-help"><legend>Show your products on Vefra <span class="opt-tag">(optional)</span></legend>
         <span class="help" id="l-list-help">People can then find your products by name, with your price, next to the big shops. Only in the areas you deliver to, and you can stop at any time.</span>
         <div class="ticks">
           <label><input type="radio" name="llist" value="none" checked> Not now, just list my shop</label>
@@ -1365,15 +1345,16 @@
 </div></section>
 
 <section id="about" class="pg pg-about"><div class="wrap aboutwrap">
-  <h1 class="s" tabindex="-1">About NoLag</h1>
+  <h1 class="s" tabindex="-1">About Vefra</h1>
   <p class="motto">Your 25th hour.</p>
-  <p>Everyone gets the same 24 hours, and too many of them go on checking app after app, waiting in for deliveries or crossing town for one thing. NoLag exists to give that time back.</p>
-  <p>We're building a new way to shop online. You say what you need, and NoLag connects you with every shop that can get it to you, big chains and local shops alike, in one search. Searching is free. If you're short on time, a real person on our team finds it, orders it and tracks it for you.</p>
+  <p>Everyone gets the same 24 hours, and too many of them go on checking app after app, waiting in for deliveries or crossing town for one thing. Vefra exists to give that time back.</p>
+  <p>We're building a new way to shop online. You say what you need, and Vefra connects you with every shop that can get it to you, big chains and local shops alike, in one search. Searching is free. If you're short on time, a real person on our team finds it, orders it and tracks it for you.</p>
   <p>Less searching, less waiting, more of your day for the things that matter.</p>
   <h2>Who we are</h2>
-  <p>We're a small team based in London. NoLag is part of <a href="/jpf/">J.P. Freglien Systems</a>, the parent company that builds and runs it.</p>
+  <p>We're a small team based in London. Vefra is part of <a href="/jpf/">J.P. Freglien Systems</a>, the parent company that builds and runs it.</p>
+  <p>Vefra was called NoLag until January 2027.</p>
   <h2>For local shops</h2>
-  <p>Run an independent shop that can deliver today? <a href="#shops">List it on NoLag for free</a>.</p>
+  <p>Run an independent shop that can deliver today? <a href="#shops">List it on Vefra for free</a>.</p>
   <h2>Get in touch</h2>
   <p>Email <a href="mailto:enquiries@jpfsystems.co">enquiries@jpfsystems.co</a>. We read every message.</p>
 </div></section>
@@ -1386,9 +1367,9 @@
 </main>
 
 <footer><div class="wrap">
-  <div><b style="color:var(--ink)">NoLag</b>. Your 25th hour. Part of <a href="/jpf/">J.P. Freglien Systems</a>, London. <span class="contactline"></span></div>
-  <p class="amzfoot" translate="no" lang="en" hidden>As an Amazon Associate, NoLag earns from qualifying purchases.</p>
-  <ul class="flinks"><li><a href="#board">Open now</a></li><li><a href="#doit">Do it for me</a></li><li><a href="#help">How it works</a></li><li><a href="#faq">Questions</a></li><li><a href="#about">About</a></li><li><a href="#shops">List your shop</a></li><li><a href="#sell">Sell on NoLag</a></li><li id="privlink" hidden><a href="#privacy">Privacy</a></li><li><button type="button" id="a11yfoot" aria-haspopup="dialog" aria-controls="a11y">Accessibility</button></li><li><button type="button" id="langfoot" aria-haspopup="dialog" aria-controls="langdlg">Language</button></li></ul>
+  <div><b style="color:var(--ink)">Vefra</b>. Your 25th hour. Part of <a href="/jpf/">J.P. Freglien Systems</a>, London. <span class="contactline"></span> <span translate="no" lang="en">Formerly NoLag.</span></div>
+  <p class="amzfoot" translate="no" lang="en" hidden>As an Amazon Associate, Vefra earns from qualifying purchases.</p>
+  <ul class="flinks"><li><a href="#board">Open now</a></li><li><a href="#doit">Do it for me</a></li><li><a href="#help">How it works</a></li><li><a href="#faq">Questions</a></li><li><a href="#about">About</a></li><li><a href="#shops">List your shop</a></li><li><a href="#sell">Sell on Vefra</a></li><li id="privlink" hidden><a href="#privacy">Privacy</a></li><li><button type="button" id="a11yfoot" aria-haspopup="dialog" aria-controls="a11y">Accessibility</button></li><li><button type="button" id="langfoot" aria-haspopup="dialog" aria-controls="langdlg">Language</button></li></ul>
 </div></footer>
 
 <dialog class="a11y" id="langdlg" aria-labelledby="lang-t"><div class="a11yin">
@@ -1433,9 +1414,9 @@
     API_URL: 'https://nolag-api.justincypang2.workers.dev',
     // Before launch: show labelled sample products when the engine has no real ones yet. Set to false before posting publicly.
     SAMPLE_PRODUCTS: false, // off since eBay went live (4 Dec 2026): no made-up products on the live site
-    // Your Amazon Associates tag (e.g. 'nolag-21'). Added to every Amazon link so sales earn commission. Leave '' until you have one.
+    // Your Amazon Associates tag (e.g. 'vefra-21'). Added to every Amazon link so sales earn commission. Leave '' until you have one.
     AMAZON_TAG: 'jpfsystems-21',
-    // Who runs NoLag, for the privacy page (your full name, or the company name once registered). The Privacy link appears once this is set.
+    // Who runs Vefra, for the privacy page (your full name, or the company name once registered). The Privacy link appears once this is set.
     OPERATOR: '',
     // Optional extra, e.g. ', a sole trader' or ', a company registered in England and Wales (number 12345678), registered office: ...'
     OPERATOR_DETAIL: '',
@@ -1443,23 +1424,24 @@
     CONTACT_LINE: 'enquiries@jpfsystems.co',
     BOROUGHS: 'Southwark and Lambeth',
     // The shopper-visible brand name, gathered here so a future rename is this one line (sprint item 6, 26 Dec 2026).
-    // The rename itself is JP's decision, on hold while networks review: this stays 'NoLag' until he changes it.
-    BRAND: 'NoLag'
+    // Renamed from NoLag on 1 Jan 2027 (JP in chat). To go back, or on to another name, change this one line:
+    // the page rewrites its own text as it loads (applyBrand below).
+    BRAND: 'Vefra'
   };
   const $ = id => document.getElementById(id);
-  // While BRAND is 'NoLag' everything below is a no-op, so nothing shoppers see changes today.
+  // While BRAND is 'Vefra' everything below is a no-op, so nothing is rewritten.
   // On a rename: static text is rewritten once at load (applyBrand), dynamic text uses ${BRAND},
   // and translated text is rewritten as tr() returns it. Translations are keyed on the English
   // strings, so after a rename some may fall back to English until the translation files are redone.
   const BRAND = CONFIG.BRAND;
-  const brandText = s => (BRAND==='NoLag' || typeof s!=='string') ? s : s.replace(/NoLag/g, BRAND);
+  const brandText = s => (BRAND==='Vefra' || typeof s!=='string') ? s : s.replace(/Vefra/g, BRAND);
   function applyBrand(){
-    if(BRAND==='NoLag') return;
+    if(BRAND==='Vefra') return;
     document.title = brandText(document.title);
     document.querySelectorAll('meta[name="description"],meta[property^="og:"],meta[name^="twitter:"]').forEach(m=>{ if(m.content) m.content=brandText(m.content); });
     const w = document.createTreeWalker(document.body, NodeFilter.SHOW_TEXT);
-    for(let n; (n=w.nextNode()); ) if(n.nodeValue.includes('NoLag')) n.nodeValue = brandText(n.nodeValue);
-    document.querySelectorAll('[aria-label],[title],[placeholder],[alt]').forEach(e=>['aria-label','title','placeholder','alt'].forEach(a=>{ const v=e.getAttribute(a); if(v && v.includes('NoLag')) e.setAttribute(a, brandText(v)); }));
+    for(let n; (n=w.nextNode()); ) if(n.nodeValue.includes('Vefra')) n.nodeValue = brandText(n.nodeValue);
+    document.querySelectorAll('[aria-label],[title],[placeholder],[alt]').forEach(e=>['aria-label','title','placeholder','alt'].forEach(a=>{ const v=e.getAttribute(a); if(v && v.includes('Vefra')) e.setAttribute(a, brandText(v)); }));
   }
   applyBrand();
   document.querySelectorAll('.contactline').forEach(e=>{const a=document.createElement('a');a.href='mailto:'+CONFIG.CONTACT_LINE;a.textContent=CONFIG.CONTACT_LINE;e.replaceChildren(a);});
@@ -2219,7 +2201,7 @@
   }
   // ---------- nothing matched: "Try these shops" (from the Sandbox experiment no-match-rescue, approved by JP in HQ on 13 Dec 2026) ----------
   // The live engine sends up to 5 links to UK shops' own search pages, chosen for the kind of item, only when it found nothing.
-  // Links only: nothing is read from the shops. The Amazon link carries NoLag's tag.
+  // Links only: nothing is read from the shops. The Amazon link carries Vefra's tag.
   const RESCUE={};
   /*RESCUE-START*/
   function rescueItems(list){
@@ -2238,7 +2220,7 @@
     $('rescuelist').innerHTML=items.map((s,i)=>`<li><a class="moreshop rescueshop" href="${esc(s.url)}" target="_blank" rel="noopener" data-shop="${esc(s.id)}" data-pos="${i+1}">${esc(s.name)}</a>${s.facts.length?`<span class="mfacts">${factSpans(s.facts,'; ')}</span>`:''}</li>`).join('');
     box.hidden=false; if(typeof trTree==='function' && I18N.lang!=='en') trTree(box);
   }
-  // ---------- more shops: shops NoLag's background research found and checked (same-day or next-day), linking to their own search ----------
+  // ---------- more shops: shops Vefra's background research found and checked (same-day or next-day), linking to their own search ----------
   const MCACHE={};
   async function loadMoreShops(label,area,seq){
     const box=$('moreshops'); box.hidden=true; $('openall').hidden=true;
@@ -2410,7 +2392,7 @@
   }
   let hasPrime=false; try{ hasPrime=localStorage.getItem('nolag-prime')==='1'; }catch(e){}
   document.addEventListener('error',e=>{ const i=e.target; if(i && i.tagName==='IMG' && i.dataset.ph==='1'){ i.dataset.ph='0'; i.src=phImg('No photo'); } },true);
-  // ?test=1 on the page also shows NoLag's own hidden test shop (fictional items, clearly labelled), for checking the whole flow live
+  // ?test=1 on the page also shows Vefra's own hidden test shop (fictional items, clearly labelled), for checking the whole flow live
   const TESTSHOPS=new URLSearchParams(location.search).get('test')==='1';
   function totalOf(p){ // item + delivery when the shop says what delivery costs (+ import VAT and fees paid on delivery, for some items from abroad)
     if(p.prime) return {v:p.price, known:hasPrime}; // free with Prime; without it Amazon shows its charge at checkout
@@ -2458,7 +2440,7 @@
   // ---------- our pick: every source is searched at once, then the best, fastest and cheapest are picked ----------
   // Best weighs price against waiting: each extra day counts as about 10% of the fastest option's price (at least £3).
   function choosePicks(all){
-    // Only things that arrive within 3 days: NoLag is for when you need it soon.
+    // Only things that arrive within 3 days: Vefra is for when you need it soon.
     let c=all.filter(x=>x.day!=null && x.day<=3 && x.p.stock!=='out');
     if(c.some(x=>!x.p.accessory)) c=c.filter(x=>!x.p.accessory);
     if(!c.length) return null;
@@ -2862,7 +2844,7 @@
   });
 
     // ---------- "Use my location": only asks when tapped; the browser shows its own permission prompt ----------
-  // The position goes from the visitor's browser to postcodes.io (free, open data) to find the nearest postcode. NoLag never stores it.
+  // The position goes from the visitor's browser to postcodes.io (free, open data) to find the nearest postcode. Vefra never stores it.
   $('geobtn').addEventListener('click',()=>{
     const b=$('geobtn');
     if(!('geolocation' in navigator)) return toast('We couldn\'t get your location. Type your postcode instead.');
@@ -2967,7 +2949,7 @@
   });
 
 
-  // ---------- "Sell on NoLag" form (the shop sign-up programme; its tables and routes still use the old internal name "direct") ----------
+  // ---------- "Sell on Vefra" form (the shop sign-up programme; its tables and routes still use the old internal name "direct") ----------
   const df=$('df');
   const ddel=()=>(df.querySelector('[name=ddel]:checked')||{}).value||'';
   const drules={ 'dff-name':()=>$('d-name').value.trim().length>1, 'dff-site':()=>/^https:\/\/[^\s.]+\.\S+/.test($('d-site').value.trim()),
@@ -3018,7 +3000,7 @@
   // Dates and times are re-written the way each language writes them. Shop and product names stay in English.
   const LANGS=[['en','English','English'],['fr','Français','French'],['es','Español','Spanish'],['de','Deutsch','German'],['it','Italiano','Italian'],['pt','Português','Portuguese'],['pl','Polski','Polish'],['zh','中文（简体）','Chinese'],['yue','廣東話（繁體）','Cantonese'],['ja','日本語','Japanese'],['ar','العربية','Arabic'],['hi','हिन्दी','Hindi']];
   const LOCALE={en:'en-GB',fr:'fr-FR',es:'es-ES',de:'de-DE',it:'it-IT',pt:'pt-PT',pl:'pl-PL',zh:'zh-CN',yue:'zh-HK',ja:'ja-JP',ar:'ar-u-nu-latn',hi:'hi-IN'};
-  const I18N={lang:'en',x:null,t:[]}, I18N_CACHE={}, I18N_VER='15'; // 15: the "{n} sample products: …" count line (shown when every card is a sample) translated (29 Dec 2026); 14: the "Products for “{n}”" results title (shown when an unknown search turns out to have products) translated (29 Dec 2026); 13: the search box's checks ("That looks like a postcode…", "That postcode doesn't look right…"), the pop-up-blocked note and the copy fallbacks translated (29 Dec 2026); 12: the "{n} products found: {n} today, …" line above results translated (29 Dec 2026); 11: the shops' combined delivery notes ("Next-day delivery, order by 5pm, £3.95", "…if ordered by 14:00") translated (28 Dec 2026)
+  const I18N={lang:'en',x:null,t:[]}, I18N_CACHE={}, I18N_VER='16'; // 16: the new name (1 Jan 2027); 15: the "{n} sample products: …" count line (shown when every card is a sample) translated (29 Dec 2026); 14: the "Products for “{n}”" results title (shown when an unknown search turns out to have products) translated (29 Dec 2026); 13: the search box's checks ("That looks like a postcode…", "That postcode doesn't look right…"), the pop-up-blocked note and the copy fallbacks translated (29 Dec 2026); 12: the "{n} products found: {n} today, …" line above results translated (29 Dec 2026); 11: the shops' combined delivery notes ("Next-day delivery, order by 5pm, £3.95", "…if ordered by 14:00") translated (28 Dec 2026)
   const TXT=new WeakMap(), ATT=new WeakMap(), I18N_ATTRS=['placeholder','aria-label','title','alt'];
   const splitSent=s=>s.split(/(?<![A-Z]\.[A-Z]\.)(?<=[.!?])\s+(?=[A-Z“])/);
   const tplRe=en=>new RegExp('^'+en.replace(/[.*+?^${}()|[\]\\]/g,'\\$&').replace(/\\\{#\d\\\}/g,'([\\d.,]+)').replace(/\\\{\d\\\}/g,'(.+?)')+'$');

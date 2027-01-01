@@ -33,11 +33,11 @@ for (const s of INJECTED) {
 // rendered index.html and found all of them English-only in every one of the 11 languages. Same deal
 // as INJECTED: word-for-word in every language file, and still on the page.
 const PANELS = [
-  'Nothing matched in the shops NoLag reads. Try these shops',
+  'Nothing matched in the shops Vefra reads. Try these shops',
   'Each link opens the shop\u2019s own search for \u201C',
   '\u201D, so check the price and delivery to your address there.',
   'More shops that deliver soon',
-  'Found and checked by NoLag\u2019s research. Each link opens the shop\u2019s own search, so check delivery to your address there.',
+  'Found and checked by Vefra\u2019s research. Each link opens the shop\u2019s own search, so check delivery to your address there.',
   'Compare every shop yourself',
   'Open every shop',
   'Opens each shop\u2019s own search for this item, each in a new tab. Your browser may ask once to allow several tabs, so the links are here too.',
@@ -95,7 +95,7 @@ const SEARCH_MSGS = [
   'Now type what you need.',
   // the postcode-shape check was already translated as one whole-string entry; pinned here so it stays
   "That postcode doesn't look right. Try one like SE15 4AB, or leave it blank.",
-  'If only one opened, your browser blocked the rest: allow pop-ups for NoLag, or use the links below.',
+  'If only one opened, your browser blocked the rest: allow pop-ups for Vefra, or use the links below.',
   'Link copied.',
   'Copy didn\u2019t work: press and hold the link to copy it.',
 ];

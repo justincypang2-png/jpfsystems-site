@@ -1,5 +1,5 @@
 // Experiment: an "Open every shop" button.
-// One tap opens each shop's OWN search page for the item, so the shopper compares everywhere themselves. NoLag copies nothing:
+// One tap opens each shop's OWN search page for the item, so the shopper compares everywhere themselves. Vefra copies nothing:
 // no prices or stock are read from the shops, it only builds links. UK shops come first (with whether they can still deliver to
 // the postcode today, from the shop rules file); overseas shops come from the private supplier list, already translated.
 // Publishing plan: UK shops on the live site first; overseas links only once JP puts the supplier database live.

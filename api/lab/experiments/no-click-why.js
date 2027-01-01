@@ -4,16 +4,16 @@
 // Why: in the 7 days to 14 Dec only one search led to a click; "ps5 dualsense controller" was searched 3 times, showed at most
 // 2 results and got no click, and "hair dryer" and "calpol" showed 1 and 2 (events table, read in the 10:35 R&D run, 14 Dec).
 // The published no-click list says that nobody clicked, and guesses why only from how many results were shown.
-// How: reads NoLag's own anonymous search log (no shopper is identified), picks ONE no-click search per run (taking turns by the
+// How: reads Vefra's own anonymous search log (no shopper is identified), picks ONE no-click search per run (taking turns by the
 // hour, so every search on the list gets looked at over a day), and asks the live search once — the same single call the
 // no-match rescue already makes, so it stays well inside the Sandbox's allowance of outside calls. It costs nothing.
 // Improved in the 12:35 R&D run, 14 Dec: the first two hourly runs ("PS5 DualSense controller" at 11:17, "Calpol" at 12:17) both
 // said "none arrives today or tomorrow", but that hides two different problems with different fixes: a result that is SLOW
 // (speed 'later', e.g. an eBay seller's estimate of 3 days) needs faster shops, while a result with NO KNOWN DATE (speed
-// 'unknown', e.g. a feed shop whose delivery NoLag hasn't checked) needs its delivery details checked. So the reason now says
-// which, with counts, and which sources the real results came from (eBay, feeds, NoLag Direct...).
+// 'unknown', e.g. a feed shop whose delivery Vefra hasn't checked) needs its delivery details checked. So the reason now says
+// which, with counts, and which sources the real results came from (eBay, feeds, Vefra Direct...).
 // Improved in the 15:35 R&D run, 14 Dec: the 15:17 run checked "laptop GTX1050 graphics card" and the live search found
-// nothing, so the reason could only say "no shop NoLag reads sells it yet". That may be wrong: a long, exact search can find
+// nothing, so the reason could only say "no shop Vefra reads sells it yet". That may be wrong: a long, exact search can find
 // nothing while a shorter one finds plenty. So when the search finds nothing and has two or more words, the lab asks the live
 // search ONE more time with its last two words (or last word) — in English the thing itself usually comes last ("graphics
 // card") — and says whether that finds real results. At most two live calls an hour, still costing nothing.
@@ -21,8 +21,8 @@
 // twice, "Hair dryer") ended at "none arrives today or tomorrow", which says what is missing but not who could fill it. The
 // source finder's list (shop_routes) already holds next-day shops that say they sell these things: Cloud Nine (hair dryers),
 // Simply Games (DualSense controllers), and many pharmacies for paracetamol, which is what Calpol is (read 14 Dec, 17:35). So when
-// nothing is fast, or nothing is found, the reason now names up to three of those shops: a lead for Sell on NoLag or a feed,
-// not a promise that they stock the exact item. It reads NoLag's own table only, so it still costs nothing.
+// nothing is fast, or nothing is found, the reason now names up to three of those shops: a lead for Sell on Vefra or a feed,
+// not a promise that they stock the exact item. It reads Vefra's own table only, so it still costs nothing.
 // Publishing plan: HQ's "Searches nobody clicked" box gets the reason next to each search. Nothing changes on the public site.
 import { cleanText, isAccessory, wordsOf, r2 } from './lib.js';
 import { buildList } from './no-click-list.js';
@@ -51,13 +51,13 @@ export function pickNext(todo, recent, at = new Date()) {
 const money = n => '£' + Number(n).toFixed(2);
 
 // Where a result came from, in plain words (the live search marks it with src, or a shop name for eBay/Amazon links).
-// src values as api/worker.js sets them on 14 Dec: 'own' = NoLag's own engine (lines 210-213), 'direct' = Sell on NoLag shops,
+// src values as api/worker.js sets them on 14 Dec: 'own' = Vefra's own engine (lines 210-213), 'direct' = Sell on Vefra shops,
 // 'feeds', 'local' (line 204), 'abroad' (line 237); live eBay and Amazon items carry no src, only shop 'eBay' / 'Amazon'.
-const SRC = { own: 'NoLag Direct', direct: 'Sell on NoLag shops', feeds: 'shop feeds', local: 'local shops', abroad: 'from abroad' };
+const SRC = { own: 'Vefra Direct', direct: 'Sell on Vefra shops', feeds: 'shop feeds', local: 'local shops', abroad: 'from abroad' };
 // Improved in the 19:35 R&D run, 17 Dec: the live search drops src from what shoppers get (api/worker.js line 253 keeps it only
 // in trace mode), so every result not from eBay or Amazon was labelled "other": 42 of the 81 runs so far said "other", e.g. the
 // 19:17 run's "laptop GTX1050 graphics card" gave "other 8" from 1 shop, which tells JP nothing. So without src, a result
-// marked local or direct is named as such, and anything else by its own shop name (feed, CJ and NoLag Direct items carry it).
+// marked local or direct is named as such, and anything else by its own shop name (feed, CJ and Vefra Direct items carry it).
 function srcName(p) {
   const s = String(p.src || '').toLowerCase(), shop = String(p.shop || '').toLowerCase();
   if (SRC[s]) return SRC[s];
@@ -164,7 +164,7 @@ const leadText = leads => {
   const said = d && t ? `${d} next-day shop${d === 1 ? '' : 's'} whose description mentions it and ${t} more it looked at for this kind of search`
     : d ? `${d} next-day shop${d === 1 ? '' : 's'} whose description mentions it`
     : `${t} next-day shop${t === 1 ? '' : 's'} it looked at for this kind of search (their descriptions don't say they sell it)`;
-  return ` The source finder already lists ${said} (${leads.slice(0, 3).join(', ')}${leads.length > 3 ? '…' : ''}); if one joins Sell on NoLag or shares a feed, this search could get a next-day answer (whether they stock this exact item is unknown).`;
+  return ` The source finder already lists ${said} (${leads.slice(0, 3).join(', ')}${leads.length > 3 ? '…' : ''}); if one joins Sell on Vefra or shares a feed, this search could get a next-day answer (whether they stock this exact item is unknown).`;
 };
 
 // One plain likely reason, most serious first. shorter = { q, real, fast } when a shorter search was tried because the whole
@@ -181,16 +181,16 @@ export function reasonFor(s, _shopsOpenThen, shorter, leads) {
 }
 function baseReason(s, shorter) {
   if (!s.results) {
-    if (shorter && shorter.real) return `The live search still finds nothing for it, but the shorter “${shorter.q}” finds ${shorter.real} real result${shorter.real === 1 ? '' : 's'} (${shorter.fast} by tomorrow), so the search is too exact for the shops NoLag reads: matching fewer of the words would help.`;
-    if (shorter) return `The live search still finds nothing for it, nor for the shorter “${shorter.q}”, so no shop NoLag reads sells it yet.`;
-    return 'The live search still finds nothing for it, so no shop NoLag reads sells it yet.';
+    if (shorter && shorter.real) return `The live search still finds nothing for it, but the shorter “${shorter.q}” finds ${shorter.real} real result${shorter.real === 1 ? '' : 's'} (${shorter.fast} by tomorrow), so the search is too exact for the shops Vefra reads: matching fewer of the words would help.`;
+    if (shorter) return `The live search still finds nothing for it, nor for the shorter “${shorter.q}”, so no shop Vefra reads sells it yet.`;
+    return 'The live search still finds nothing for it, so no shop Vefra reads sells it yet.';
   }
   if (!s.real) return `All ${s.results} results are accessories or parts, not the thing itself.`;
   if (!s.fast) {
-    const head = `${s.real} real result${s.real === 1 ? '' : 's'}${s.from ? ` (${s.from})` : ''}, but none arrives today or tomorrow, which is what NoLag promises`;
+    const head = `${s.real} real result${s.real === 1 ? '' : 's'}${s.from ? ` (${s.from})` : ''}, but none arrives today or tomorrow, which is what Vefra promises`;
     const slow = s.slow || 0, noDate = s.noDate != null ? s.noDate : s.real - slow;
     // (The 14 Dec note comparing this with what "the shopper saw" was removed on 18 Dec: see reasonFor.)
-    if (!slow && noDate) return `${head}: for ${noDate === s.real ? 'all of them' : noDate} NoLag doesn't know the delivery date, so checking those shops' delivery would help more than adding shops.`;
+    if (!slow && noDate) return `${head}: for ${noDate === s.real ? 'all of them' : noDate} Vefra doesn't know the delivery date, so checking those shops' delivery would help more than adding shops.`;
     if (slow && !noDate) return `${head}: all ${slow} take longer, so it needs a shop that delivers it next day.`;
     if (slow && noDate) return `${head}: ${slow} take longer and for ${noDate} the delivery date is unknown.`;
     return head + '.';
@@ -227,7 +227,7 @@ export default {
       try { last = ((await env.DB.prepare("SELECT max(ts) AS ts FROM events WHERE type = 'search'").all()).results || [])[0]?.ts || null; } catch { last = null; }
       const when = last && !isNaN(Date.parse(last)) ? new Date(last).toLocaleDateString('en-GB', { day: 'numeric', month: 'short', timeZone: 'Europe/London' }) : null;
       return { ok: true, summary: { found: 0, onList: 0, searches: 0, lastSearch: last },
-        verdict: `No shopper searched NoLag in the last 7 days${when ? ` (the last search was on ${when})` : ''}, so there was nothing to check.` };
+        verdict: `No shopper searched Vefra in the last 7 days${when ? ` (the last search was on ${when})` : ''}, so there was nothing to check.` };
     }
     let recent = [];
     try { recent = (await env.DB.prepare("SELECT ts, summary FROM lab_runs WHERE experiment = 'no-click-why' AND ts >= ?").bind(new Date(at.getTime() - DAY_MS).toISOString()).all()).results || []; } catch { recent = []; }

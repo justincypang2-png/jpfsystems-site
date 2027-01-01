@@ -1,19 +1,19 @@
-// Experiment: price-history badges on NoLag Direct results ("Lowest price in 12 days", "Down £8.00 in the last 7 days (was £37.99)").
+// Experiment: price-history badges on Vefra Direct results ("Lowest price in 12 days", "Down £8.00 in the last 7 days (was £37.99)").
 // Why: JP asked on 14 Dec (00:03) to take ideas from price.com.hk and booking.com; price history is their signature feature, and
-// NoLag already holds it: the daily tracker has saved 151,409 price rows since 7 Dec 2026 (tracked_prices, read 14 Dec 00:50 UTC),
+// Vefra already holds it: the daily tracker has saved 151,409 price rows since 7 Dec 2026 (tracked_prices, read 14 Dec 00:50 UTC),
 // unused by shoppers so far.
 // How: runs the own engine's search (experiments/own-engine.js, unchanged), finds each result's tracked product by shop and link,
 // reads that product's saved prices, and gives a badge only when the history really shows it:
 //   - "Down £X in the last 7 days (was £Y)" when the price fell in the last 7 days (at least £1 and 5%, so pennies don't count);
-//   - "Lowest price in <N> days" when today's price is the lowest NoLag has seen AND it was higher before, after at least 3 days of
+//   - "Lowest price in <N> days" when today's price is the lowest Vefra has seen AND it was higher before, after at least 3 days of
 //     watching (a price that never moved, or moved by pennies, earns no badge: "lowest" would be true but meaningless).
 // Only for products sold in one version (one size, one colour). The tracker saves a product's cheapest option that can be bought
 // (api/engine/tracker.mjs, line 27), so for a jacket in five sizes the saved "price" jumps when the cheapest size sells out and
 // falls back when it returns: no price changed. A check on 14 Dec (05:45 UTC) found 4,928 tracked products whose latest price is
 // at least £1 and 5% under their highest, and 2,709 of them (55%) have several options, e.g. a biketart waterproof jacket going
 // £85.95 -> £94.50 on 10 Dec. Calling those "£X less" could be untrue, so they get no badge until per-option prices are saved.
-// No urgency, no "hurry", no guessing beyond what was saved. It reads only NoLag's own database, so it costs nothing.
-// Publishing plan (only if JP approves in HQ): the same badges show on NoLag Direct results in live search, in small plain text.
+// No urgency, no "hurry", no guessing beyond what was saved. It reads only Vefra's own database, so it costs nothing.
+// Publishing plan (only if JP approves in HQ): the same badges show on Vefra Direct results in live search, in small plain text.
 import own from './own-engine.js';
 import { r2 } from './lib.js';
 
@@ -41,7 +41,7 @@ export function badgeFor(item, hist, firstSeen, now = Date.now(), variants = 1) 
     // Wording changed 1 Jan 2027 (05:35 R&D run): it said "£X less than on <day the higher price was saved>", but that day can be
     // weeks old. The 03:17 "slippers" trial on 1 Jan badged Essie Nail Lacquer Ballet Slippers at Justmylook "£2.25 less than on
     // Tue 8 Dec": it cost £8.99 from 8 Dec and fell to £6.74 on 29 Dec, so a fall two days old read like a three-week-old
-    // comparison. NoLag can't name the last day the old price held (rows are saved only on change), so the badge says only what
+    // comparison. Vefra can't name the last day the old price held (rows are saved only on change), so the badge says only what
     // is certain by construction: the higher price was in force within the last 7 days and today's is lower by this much.
     if (save >= 1 && save / top.p >= 0.05) return { kind: 'drop', save, from: top.p, text: `Down £${save.toFixed(2)} in the last 7 days (was £${top.p.toFixed(2)})`, days };
   }
@@ -50,7 +50,7 @@ export function badgeFor(item, hist, firstSeen, now = Date.now(), variants = 1) 
   // Wording fixed 27 Dec (23:35 R&D run): it said "Lowest price since <first day watched>", but "lowest since a day" reads as
   // "it was this cheap on that day, and not since". The 23:17 "stopwatch" probe badged a Tis Pro 018 stopwatch at Central Sports
   // "Lowest price since Sat 12 Dec" when it cost £13 on 12 Dec and fell to £12 on 16 Dec: the reverse of what the words suggest.
-  // "Lowest price in N days" says only what NoLag saw: in all the days it has watched, the price was never lower.
+  // "Lowest price in N days" says only what Vefra saw: in all the days it has watched, the price was never lower.
   if (days >= MIN_WATCH_DAYS && high - cur >= 1 && (high - cur) / high >= 0.05 && prices.every(h => h.p >= cur))
     return { kind: 'lowest', text: `Lowest price in ${days} days`, days, fell: r2(high - cur), from: high };
   return null;
@@ -65,14 +65,14 @@ export function badgeFor(item, hist, firstSeen, now = Date.now(), variants = 1) 
 // picking a fallen product from the database each hour would read about 300,000 rows a time (measured), too much for D1's free plan.
 // Refreshed 17 Dec (17:35 R&D run): falls older than 7 days stop being drops, so most of the first list went quiet. Of its 12
 // probes, 7 never showed a badge in about 7 tries each (microphone, sunscreen, network switch, advent calendar, bike light, muslin,
-// darts; sunscreen twice had no NoLag Direct results at all), while salt mill, pie maker, steam mop and cashmere shawl did nearly
+// darts; sunscreen twice had no Vefra Direct results at all), while salt mill, pie maker, steam mop and cashmere shawl did nearly
 // every time. A one-off read that run (191,874 rows) of one-version products whose price fell at least £1 and 5% since 11 Dec found
 // fresh ones at beagleboutique (clutch bags, mittens), centralsports (foam roller, resistance band, stopwatch), The Wool Company
 // (merino throws) and noaandnani (cabin beds), so those replace the quiet seven.
 export const PROBES = ['baby bath', 'steam mop', 'salt mill', 'clutch bag', 'cashmere shawl', 'mittens', 'foam roller', 'resistance band', 'merino throw', 'pie maker', 'cabin bed', 'stopwatch'];
 
-// Fallback probes (17 Dec, 20:35 R&D run): the 20:17 trial's probe "merino throw" came back with no NoLag Direct results at all,
-// although 9 in-stock Wool Company merino throws are tracked: their last_seen is 14 Dec and NoLag Direct only shows products from
+// Fallback probes (17 Dec, 20:35 R&D run): the 20:17 trial's probe "merino throw" came back with no Vefra Direct results at all,
+// although 9 in-stock Wool Company merino throws are tracked: their last_seen is 14 Dec and Vefra Direct only shows products from
 // shops read in the last 3 days. So a probe that finds nothing wastes the hour; the hour's probe is tried first and, if it finds
 // nothing, at most the next two in the list (each try is one small read of about 1,000 rows, well inside D1's free plan).
 export function probeOrder(hour) { return [0, 1, 2].map(i => PROBES[(hour + i) % PROBES.length]); }
@@ -112,7 +112,7 @@ export function aboutNotItem(name, words) {
   return key.some(k => new RegExp(`(?<![\\p{L}\\p{N}])${k.replace(/[.*+?^${}()|[\]\\]/g, '\\$&')}(?:e?s)?$`, 'u').test(tail));
 }
 
-// One search: NoLag Direct's results with the badge each would get.
+// One search: Vefra Direct's results with the badge each would get.
 async function badgeSearch(env, q) {
   const words = String(q || '').toLowerCase().split(/[^\p{L}\p{N}]+/u).filter(w => w.length > 1);
   const res = await own.run({ env, q });
@@ -144,7 +144,7 @@ async function badgeSearch(env, q) {
   return { res, out, withHistory, maxDays, severalOptions, movedNoBadge, about };
 }
 
-// The "no badge" sentence (18 Dec, 06:35 R&D run). It used to say every un-badged result's price "hasn't moved since NoLag started
+// The "no badge" sentence (18 Dec, 06:35 R&D run). It used to say every un-badged result's price "hasn't moved since Vefra started
 // watching", but a read that run of the one-version tracked products whose saved price changed (11,000 of them) found 3,398 now
 // dearer than when first seen and 2,211 cheaper by less than £1 or 5%: their prices did move, just not in a way worth a badge.
 // So the sentence now says how many changed price that way, and claims "haven't moved" only when that is true.
@@ -152,10 +152,10 @@ export function noBadgeLine(checked, maxDays, movedNoBadge, severalOptions) {
   const days = maxDays ? ` (${maxDays} days at most)` : '';
   const still = checked - movedNoBadge - severalOptions;
   const parts = [];
-  if (still > 0) parts.push(`${movedNoBadge || severalOptions ? `${still} of them ${still === 1 ? 'has' : 'have'}` : 'their prices have'}n't moved since NoLag started watching${days}`);
+  if (still > 0) parts.push(`${movedNoBadge || severalOptions ? `${still} of them ${still === 1 ? 'has' : 'have'}` : 'their prices have'}n't moved since Vefra started watching${days}`);
   if (movedNoBadge) parts.push(`${movedNoBadge} changed price but went up, or fell by less than £1 or 5%, which is not worth a badge`);
   const body = parts.length ? parts.join('; ') : 'every price change seen was in a product with several sizes or colours'; // only reached when all moved that way
-  return `None of the ${checked} NoLag Direct results earned a badge: ${body}, so there is nothing honest to say yet.${severalOptions ? ` (${severalOptions} with several sizes or colours did change price, but that may only be the cheapest size selling out, so they get no badge.)` : ''}`;
+  return `None of the ${checked} Vefra Direct results earned a badge: ${body}, so there is nothing honest to say yet.${severalOptions ? ` (${severalOptions} with several sizes or colours did change price, but that may only be the cheapest size selling out, so they get no badge.)` : ''}`;
 }
 
 export default {
@@ -173,18 +173,18 @@ export default {
         if (c.out) { const b = probeShown(c.out); p = { q: pq, checked: c.out.length, badged: b.length, names: probeNames(b) }; }
       } catch { p = null; } // a probe failing must never fail the trial itself
       if (p && p.checked) break;
-      skipped.push(pq); // no NoLag Direct results right now (e.g. its shop wasn't read in the last 3 days): try the next one
+      skipped.push(pq); // no Vefra Direct results right now (e.g. its shop wasn't read in the last 3 days): try the next one
     }
     if (p && !p.checked) skipped.pop(); // the last one tried is reported as the probe itself
-    const skipLine = skipped.length ? ` (${skipped.map(s => `"${s}"`).join(' and ')} had no NoLag Direct results right now, so the next probe was tried.)` : '';
-    const probeLine = !p ? '' : !p.checked ? ` Probe "${p.q}": no NoLag Direct results.${skipLine}`
+    const skipLine = skipped.length ? ` (${skipped.map(s => `"${s}"`).join(' and ')} had no Vefra Direct results right now, so the next probe was tried.)` : '';
+    const probeLine = !p ? '' : !p.checked ? ` Probe "${p.q}": no Vefra Direct results.${skipLine}`
       : ` Probe "${p.q}": ${p.badged} of ${p.checked} results earned a badge${p.badged ? `${p.badged > 3 ? ', the 3 biggest falls' : ''}: ${p.names}` : ''}.${skipLine}`;
     const probeSummary = { probe: p ? p.q : null, probeChecked: p ? p.checked : 0, probeBadged: p ? p.badged : 0, probeBadges: p ? p.names : '', probeSkipped: skipped.join(', ') };
     const { res, out, withHistory, maxDays, severalOptions, movedNoBadge, about } = m;
     const aboutLine = !about.length ? '' : about.length === 1
       ? ` "${about[0]}" also fell in price but gets no badge: it reads as a book or print about the thing searched, not the thing itself.`
       : ` ${about.length} more fell in price but get no badge: they read as books or prints about the thing searched, not the thing itself (first: "${about[0]}").`;
-    if (!out.length) return { ok: true, items: [], summary: { checked: 0, withHistory: 0, drops: 0, lowest: 0, ...probeSummary }, verdict: `No NoLag Direct results for this search, so there was nothing to badge. ${res.verdict}${probeLine}` };
+    if (!out.length) return { ok: true, items: [], summary: { checked: 0, withHistory: 0, drops: 0, lowest: 0, ...probeSummary }, verdict: `No Vefra Direct results for this search, so there was nothing to badge. ${res.verdict}${probeLine}` };
     const drops = out.filter(o => o.badgeKind === 'drop'), lowest = out.filter(o => o.badgeKind === 'lowest');
     const best = drops.slice().sort((a, b) => parseFloat(b.badge.slice(1)) - parseFloat(a.badge.slice(1)))[0];
     const n = drops.length + lowest.length;
@@ -198,8 +198,8 @@ export default {
       ok: true, items: out,
       summary: { checked: out.length, withHistory, drops: drops.length, lowest: lowest.length, badged: n, watchedDays: maxDays, skippedSeveralOptions: severalOptions, movedNoBadge, aboutNoBadge: about.length, aboutNames: about.slice(0, 3).join('; '), ...probeSummary },
       verdict: (n
-        ? `${n} of ${out.length} NoLag Direct results earned a badge from their saved prices: ${drops.length} price drop${drops.length === 1 ? '' : 's'} this week and ${lowest.length} at the lowest price seen.${best ? ` Biggest: ${best.name} at ${best.shop}, ${best.badge}.` : lowLine}`
-        : out.length > about.length ? noBadgeLine(out.length - about.length, maxDays, movedNoBadge, severalOptions) : `None of the ${out.length} NoLag Direct results earned a badge.`) + aboutLine + probeLine,
+        ? `${n} of ${out.length} Vefra Direct results earned a badge from their saved prices: ${drops.length} price drop${drops.length === 1 ? '' : 's'} this week and ${lowest.length} at the lowest price seen.${best ? ` Biggest: ${best.name} at ${best.shop}, ${best.badge}.` : lowLine}`
+        : out.length > about.length ? noBadgeLine(out.length - about.length, maxDays, movedNoBadge, severalOptions) : `None of the ${out.length} Vefra Direct results earned a badge.`) + aboutLine + probeLine,
     };
   },
 };

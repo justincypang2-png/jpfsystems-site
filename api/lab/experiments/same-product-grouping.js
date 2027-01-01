@@ -4,7 +4,7 @@
 // A 26 Dec read of tracked_products found 1,776 in-stock rows with a barcode (1,643 distinct), and real cross-shop pairs:
 // the Canon PIXMA PRO-200S printer (GTIN 4549292240047) is £367.99 at onlinepaper and £459.95 at permajet — a £91.96
 // difference a shopper today would never see, because the two rows rank as two unrelated results.
-// How: it runs NoLag Direct's own search (experiments/own-engine.js, unchanged), looks up each result's saved barcode,
+// How: it runs Vefra Direct's own search (experiments/own-engine.js, unchanged), looks up each result's saved barcode,
 // and groups results that share one. It then reads the (few) other in-stock tracked rows with the same barcodes, so a
 // shop outside the top results still joins its group. Offers are priced the own engine's way: shop delivery charge and
 // arrival day from shop_routes (feeOf and arrival), and the VAT fix for shops whose pages leave VAT out.
@@ -18,7 +18,7 @@
 // Feed rows (products) join groups the same way: the importer stores each feed's barcode since 26 Dec (sprint item 3), so
 // rows sharing a result's barcode are read through the partial index idx_products_barcode and shown as offers too. Since
 // 27 Dec (06:50 sprint run) feed rows matching the search itself also SEED groups: every everyday trial through 06:17 that
-// day showed withBarcode 0 (groups could only start from a NoLag Direct result, and tracked pages rarely publish barcodes),
+// day showed withBarcode 0 (groups could only start from a Vefra Direct result, and tracked pages rarely publish barcodes),
 // while the feeds index held 24,886 barcode rows (27 Dec read of products) that could never start one. The same FTS index
 // the live /search uses (pfts) finds the query's feed rows; only GS1-valid barcodes seed, by barcode only, as everywhere. Their
 // delivery charge is the feed's own text, worked out per item by feeOf, and their arrival only a "probably" from the feed's
@@ -28,7 +28,7 @@
 // match, never a title. Only new, GB, GBP, fixed-price listings with a stated postage price count (ebayGroupOffer), at
 // most 2 barcodes asked for the hour's search and 1 per probe, 3 cheapest listings each: a trial costs at most ~5 of the
 // 5,000 daily eBay calls, and a failed call adds nothing rather than failing the trial.
-// Beyond those capped official eBay calls, it reads only NoLag's own database.
+// Beyond those capped official eBay calls, it reads only Vefra's own database.
 // Publishing plan (only if JP approves in HQ): live search folds same-barcode results into one card, cheapest-with-delivery
 // first, "also at <shop> for £X" underneath — never hiding any shop, never merging without a barcode.
 import own, { vatFix } from './own-engine.js';
@@ -242,7 +242,7 @@ export function dropOddPrice(offers) {
 // counter steps the window one probe forward every 3 hours whatever hours the trials land on, so every probe leads
 // within 18 hours.
 // "inkjet printer" replaced by "imageprograf" (13:35 R&D run, 26 Dec): at the 12:17 trial "inkjet printer" found no group
-// (its top 15 NoLag Direct results missed the paired Canons), while the biggest real gaps are two imagePROGRAF printers, the
+// (its top 15 Vefra Direct results missed the paired Canons), while the biggest real gaps are two imagePROGRAF printers, the
 // PRO-1100 (£1,083.95 at Online Paper, £879.98 at PermaJet) and the PRO-310 (£694.99 / £559.99), the only 4 in-stock rows
 // with that word. The other probes only ever showed £1.00 gaps (same price, different delivery), which undersold the idea.
 // "sandisk extreme pro" and "sandisk ultra" added 27 Dec (04:50 sprint run): the first full Awin import that stored barcodes
@@ -256,7 +256,7 @@ export const PROBES = ['sandisk extreme pro', 'imageprograf', 'sandisk ultra', '
 export const probeOrder = n => [0, 1, 2].map(i => PROBES[(n + i) % PROBES.length]);
 export const probeBlock = (t = Date.now()) => Math.floor(t / 108e5); // steps once every 3 hours, whatever the hour of day
 
-// The group's headline name comes from a shop NoLag reads (a tracked page or the shop's own feed), never from an eBay
+// The group's headline name comes from a shop Vefra reads (a tracked page or the shop's own feed), never from an eBay
 // listing while a shop offer exists: eBay titles are seller-written. The first full three-leg group (06:17 trial, 27 Dec,
 // probe "sandisk extreme pro") was headlined "Genuine SanDisk Ultra 32GB microSDHC…" by its cheapest offer, an eBay
 // listing filed under GTIN 619659155414 — the barcode Online Paper (tracked) and the IT-Supplies feed both sell as the
@@ -634,10 +634,10 @@ export default {
         // "1 of the search's products carry a valid barcode", which breaks its grammar exactly as the group count once did.
         ? `${g.withBarcode + (g.feedSeeds || 0)} of the search's products ${g.withBarcode + (g.feedSeeds || 0) === 1 ? 'carries' : 'carry'} a valid barcode (${g.withBarcode} tracked, ${g.feedSeeds || 0} from feeds), but no other shop sells those exact products right now, so nothing groups.${ebayAskLine}`
         // An empty search is said as empty (1 Jan 2027, 06:36 R&D run): the 10:17 "lego" trial on 31 Dec read "None of
-        // the results carries a valid barcode yet" while NoLag Direct had found 0 results and no feed row for it had a
+        // the results carries a valid barcode yet" while Vefra Direct had found 0 results and no feed row for it had a
         // barcode — a reader would think there were results and the barcodes were the gap, when there was nothing to group.
         : (m.res.items?.length || 0) === 0
-          ? `NoLag Direct found nothing for "${cleanText(q, 60)}" this time and no feed product for it carries a valid barcode, so there was nothing to group.`
+          ? `Vefra Direct found nothing for "${cleanText(q, 60)}" this time and no feed product for it carries a valid barcode, so there was nothing to group.`
           : `None of the results carries a valid barcode yet (most shops' pages don't publish one, and seller codes like "CLE5026" don't count), so nothing can be grouped honestly.`;
     return { ok: true, items,
       summary: { found: m.res.items?.length || 0, withBarcode: g.withBarcode, feedSeeds: g.feedSeeds || 0, groups: g.shown.length,

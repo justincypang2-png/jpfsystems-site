@@ -1,12 +1,12 @@
 // Experiment: Claude finds other shops.
 // Claude searches the web through Anthropic's own web search tool (a licensed search provider) for UK shops that sell the item,
-// beyond the ones NoLag already covers, and NoLag would only LINK to them. It never opens or reads shop pages itself, never visits
+// beyond the ones Vefra already covers, and Vefra would only LINK to them. It never opens or reads shop pages itself, never visits
 // Amazon or eBay (those come through their official APIs), and reports only what the search results say: no guessed prices,
 // no guessed delivery times, and no link whose website didn't appear in the search results.
 // Cost: $10 per 1,000 searches plus model tokens, paid from JP's Claude API account. Capped per day; answers kept for 24 hours.
 import { cleanText, httpsUrl } from './lib.js';
 
-const SYSTEM = `You find UK online shops that sell the item a shopper typed, for NoLag, a UK shopping search. Search the web, then reply with JSON only, no other text:
+const SYSTEM = `You find UK online shops that sell the item a shopper typed, for Vefra, a UK shopping search. Search the web, then reply with JSON only, no other text:
 {"shops":[{"shop":"Shop name","url":"https://... the shop's page for this item, or its search page for it","price":49.99,"delivery":"short delivery promise","note":"one short fact"}]}
 Rules: up to 8 different UK shops that deliver to UK addresses. Product or category pages only, not reviews, news, forums or price-comparison sites.
 Only use URLs that appeared in your search results. "price" is the price in pounds only if a search result shows it for this item, otherwise null.

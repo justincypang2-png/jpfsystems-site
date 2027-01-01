@@ -1,9 +1,9 @@
 // Experiment: when a search finds nothing, offer links to the same search on the UK shops most likely to sell it.
 // Why: in the week to 5 Dec, 3 of 12 searches matched nothing, and on 5 Dec "Laptop" and "laptop GTX1050 graphics card" came back with
-// 0 results, so the shopper had nowhere to go. NoLag copies nothing here: it only builds links to each shop's OWN search page.
+// 0 results, so the shopper had nowhere to go. Vefra copies nothing here: it only builds links to each shop's OWN search page.
 // It guesses what kind of thing was searched for (electronics, health and beauty, baby, toys, home) from simple words, then puts the
 // shops that sell that kind of thing first (from the source finder's shop list, shop_routes), then the everything shops.
-// Publishing plan: on the live site, under "Nothing matched", show up to 5 of these links (the Amazon link keeps the NoLag tag).
+// Publishing plan: on the live site, under "Nothing matched", show up to 5 of these links (the Amazon link keeps the Vefra tag).
 import { UK_SHOPS } from './open-every-shop.js';
 import { httpsUrl, wordsOf } from './lib.js';
 
@@ -150,7 +150,7 @@ const COMMON = new Set(['set', 'pack', 'gift', 'gifts', 'the', 'and', 'for', 'wi
   'kid', 'kids', 'child', 'children', 'childrens', 'toddler', 'men', 'mens', 'women', 'womens', 'ladies', 'boys', 'girls', 'adult', 'adults']);
 
 // Added 10 Dec: Shopify shops all answer the same search address, the shop's own site plus /search?q=... (Shopify's storefront
-// search page: https://shopify.dev/docs/storefronts/themes/navigation-search/search). A shop counts as Shopify only when NoLag's own
+// search page: https://shopify.dev/docs/storefronts/themes/navigation-search/search). A shop counts as Shopify only when Vefra's own
 // daily tracker read it successfully through its Shopify product list in the last 7 days, so it is known, not guessed. The 02:17
 // "baby wipes" trial on 10 Dec sent shoppers to 2 home pages; 16 checked shops (Baby Nest, Little Mouse, Lakeland, Borough Kitchen,
 // Cloud Nine...) now open straight on their own search page. Still links only: nothing is read from the shop.
@@ -216,7 +216,7 @@ export function pickShops(q, kinds, routes, shopify = new Set()) {
     .filter(s => !s.homeOnly || ++homes <= MAX_HOME_PAGES);
   // Added 12 Dec (17:35): in 17 of the 24 hourly trials from 17:17 on 11 Dec to 17:17 on 12 Dec (nintendo switch game, phone case,
   // headphones, kettle...), five shops of the right kind filled every link and Amazon was left out, although it sells almost
-  // everything, often delivers next day and is the only link that carries NoLag's tag. When the kind is known and Amazon would be
+  // everything, often delivers next day and is the only link that carries Vefra's tag. When the kind is known and Amazon would be
   // squeezed out, it now takes the place of the lowest-ranked shop that doesn't specialise in the searched item (a specialist such
   // as Umbrella Heaven for "umbrella" is never pushed out for it). Still links only.
   const amazon = ranked.find(s => s.id === 'amazon'), top = picked.filter(s => s.id !== 'amazon').slice(0, MAX_LINKS);
@@ -266,7 +266,7 @@ export default {
       return { ok: false, error: `The live search found nothing because every source failed (${failed.join(', ')}), so the lab couldn’t tell whether anything really matched.`, summary: { liveResults: 0, liveFailed: failed.length, retried, failReason: why } };
     let routes = [];
     try { routes = (await env.DB.prepare('SELECT id, name, market, sells, search_url, hidden, status, delivery, site, cutoff, fee, notes FROM shop_routes').all()).results || []; } catch { /* table not there */ }
-    // Shops NoLag's tracker read through their Shopify product list in the last 7 days (one small database read).
+    // Shops Vefra's tracker read through their Shopify product list in the last 7 days (one small database read).
     let shopify = new Set();
     try { shopify = new Set(((await env.DB.prepare("SELECT DISTINCT shop FROM tracker_runs WHERE status = 'ok' AND method = 'shopify' AND ts >= ?").bind(new Date(Date.now() - 7 * 864e5).toISOString()).all()).results || []).map(r => r.shop).filter(Boolean)); } catch { /* table not there */ }
     const kinds = kindsOf(q), links = pickShops(q, kinds, routes, shopify);

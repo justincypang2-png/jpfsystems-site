@@ -1,4 +1,4 @@
-// NoLag Direct: shops that sign up with NoLag themselves and share their own product file (the one they make for Google Shopping,
+// Vefra Direct: shops that sign up with Vefra themselves and share their own product file (the one they make for Google Shopping,
 // or their Shopify / WooCommerce shop, or a Google Sheet). Shared by the engine (api/worker.js: sign-up, quick check, search, clicks)
 // and the importer (api/engine/import.mjs: reads every live shop's file every 2 hours in the day and every night).
 // Pure JavaScript only (no Node or Cloudflare-specific code), so both can use it.
@@ -79,7 +79,7 @@ export function sheetLink(url) { // a normal Google Sheets link becomes its CSV 
 // What kind of file a link is: sheet (Google Sheet or CSV), google (Google Shopping XML or text file), or shop (Shopify or WooCommerce).
 export const fileType = url => /docs\.google\.com\/spreadsheets/.test(url) || /\.csv(\?|$)/i.test(url) ? 'sheet' : /\.(xml|txt|tsv)(\?|$)|\/feeds?\b|[?&](format|feed)=/i.test(url) ? 'google' : 'shop';
 
-// ---------- what NoLag will not list ----------
+// ---------- what Vefra will not list ----------
 export const SKIP = /\b(adult|sex|sexual|erotic|fetish|tobacco|cigar|cigarette|vape|vaping|e-?liquid|alcohol|wine|beer|lager|cider|spirits|whisky|whiskey|vodka|gin|rum|tequila|champagne|prosecco|knife|knives|weapon|firearm|ammunition|medicine|prescription|paracetamol|ibuprofen)\b/i;
 export const hostOf = u => { try { return new URL(u).hostname.toLowerCase().replace(/^www\./, ''); } catch { return ''; } };
 export const onSite = (u, host) => { const h = hostOf(u); return !!h && !!host && (h === host || h.endsWith('.' + host)); };
@@ -110,18 +110,18 @@ export function arrival(kind, cutoff, days, now, holidays = []) {
   return null;
 }
 
-// A link NoLag may read for a shop: https, a real web name (not a bare computer name, an IP address or a private network name).
+// A link Vefra may read for a shop: https, a real web name (not a bare computer name, an IP address or a private network name).
 export function publicLink(u) {
   let x; try { x = new URL(String(u || '').trim()); } catch { return false; }
   const h = x.hostname.toLowerCase();
   if (x.protocol !== 'https:' || x.username || x.password || (x.port && x.port !== '443')) return false;
   if (!h.includes('.') || h.startsWith('[') || /^\d+(\.\d+){3}$/.test(h)) return false;
-  return !/(^|\.)(localhost|local|internal|intranet|lan|home|corp|justincypang2\.workers\.dev)$/.test(h); // never NoLag's own engine (it would read itself)
+  return !/(^|\.)(localhost|local|internal|intranet|lan|home|corp|justincypang2\.workers\.dev)$/.test(h); // never Vefra's own engine (it would read itself)
 }
 
 // What delivery costs for an item, from the shop's own words: "Free delivery" = 0; "£3.99, free over £40" = £3.99 on a £19 item and
-// free on a £45 one; "£5.99 next-day" = £5.99. Wording NoLag can't read gives null, so totals say "plus delivery" rather than guess.
-// 14 Dec 2026 (fees.test.mjs): "free" beside a pound amount with no spend level NoLag can read ("£3.99 or free collection",
+// free on a £45 one; "£5.99 next-day" = £5.99. Wording Vefra can't read gives null, so totals say "plus delivery" rather than guess.
+// 14 Dec 2026 (fees.test.mjs): "free" beside a pound amount with no spend level Vefra can read ("£3.99 or free collection",
 // "Delivery £4.99 (free returns)", "Free delivery on orders £50+") was counted as free delivery, and "free over £1,000" was
 // read as free over £1. Now those say "not known", and amounts may have thousands commas. index.html has a copy: keep both the same.
 export function feeOf(fee, price) {
@@ -134,7 +134,7 @@ export function feeOf(fee, price) {
   return amounts.length ? amounts[0] : null;
 }
 
-// ---------- the product, as NoLag shows it ----------
+// ---------- the product, as Vefra shows it ----------
 // shop: a direct_shops row. Returns null when the item can't be shown (no price, not in pounds, sold out, not on the shop's own site...).
 // A barcode as GS1 writes them (EAN-8, UPC/EAN-13, GTIN-14): digits only, once spaces and hyphens go. Anything else a
 // shop types in that column (a seller code, "N/A") is not a barcode and is left out, so same-product grouping never
@@ -199,23 +199,23 @@ export function checkFeed(items, shop, opts = {}) {
   }
   const pct = (a, b) => (b ? Math.round((100 * a) / b) : 0);
   const problems = [];
-  if (!n) problems.push(opts.error ? 'NoLag couldn’t read the file: ' + opts.error : 'The file has no products in it.');
+  if (!n) problems.push(opts.error ? 'Vefra couldn’t read the file: ' + opts.error : 'The file has no products in it.');
   if (r.noPrice) problems.push(`${r.noPrice} item${r.noPrice === 1 ? ' has' : 's have'} no price.`);
   if (r.notGBP) problems.push(`${r.notGBP} item${r.notGBP === 1 ? ' is' : 's are'} not priced in pounds.`);
   if (r.offSite) problems.push(`${r.offSite} link${r.offSite === 1 ? ' goes' : 's go'} to a different website than the shop’s.`);
   if (r.notHttps) problems.push(`${r.notHttps} link${r.notHttps === 1 ? ' isn’t' : 's aren’t'} secure (https).`);
-  if (r.blocked) problems.push(`${r.blocked} item${r.blocked === 1 ? ' is' : 's are'} in a category NoLag doesn’t list (alcohol, tobacco, vapes, medicines, weapons, adult) and will be left out.`);
+  if (r.blocked) problems.push(`${r.blocked} item${r.blocked === 1 ? ' is' : 's are'} in a category Vefra doesn’t list (alcohol, tobacco, vapes, medicines, weapons, adult) and will be left out.`);
   if (r.dupes) problems.push(`${r.dupes} product id${r.dupes === 1 ? ' is' : 's are'} used twice.`);
   if (r.usable && pct(r.noImage, r.usable) > 10) problems.push(`${pct(r.noImage, r.usable)}% of items have no photo; items with photos get far more clicks.`);
   if (r.usable && pct(r.stockUnknown, r.usable) > 10) problems.push(`${pct(r.stockUnknown, r.usable)}% of items don’t say whether they’re in stock.`);
-  if (r.usable && pct(r.noBarcode, r.usable) > 50) problems.push('Most items have no barcode (GTIN), so NoLag can’t match them with the same product at other shops.');
+  if (r.usable && pct(r.noBarcode, r.usable) > 50) problems.push('Most items have no barcode (GTIN), so Vefra can’t match them with the same product at other shops.');
   const verdict = !r.usable ? 'bad' : pct(r.usable, n) >= 90 && pct(r.noImage, r.usable) <= 10 ? 'good' : 'fix';
   return { ...r, usablePct: pct(r.usable, n), verdict, problems, sample, partial: !!opts.partial, at: new Date().toISOString() };
 }
 
 // ---------- applications that are probably not a shop ----------
 // Why: the only application waiting on 21 Dec ("Tourist", applied 18 Dec) gave its home page as the "product file" (it answered 404),
-// ticked all 13 categories, and its notes were an offer to list NoLag's business in a travel catalogue ("reply yes ... I will add
+// ticked all 13 categories, and its notes were an offer to list Vefra's business in a travel catalogue ("reply yes ... I will add
 // you"), not a shop applying (idea 19, approved by JP). HQ labels such rows so JP can turn them down quickly. This only adds a label:
 // nothing is rejected automatically and the shop is never contacted.
 // s: { site, feedUrl, notes, sells: [] , check } (the HQ shop view). Returns { likely, signs: [plain sentences] }.
@@ -226,9 +226,9 @@ export function notAShopSigns(s) {
   try { const u = new URL(s.feedUrl); homePage = (u.pathname === '/' || u.pathname === '') && !u.search && (!site || onSite(s.feedUrl, site)); } catch {}
   if (homePage) signs.push('The “product file” link is just the website’s home page, not a file of products.');
   const noFile = c.items === 0;
-  if (noFile && !homePage) signs.push('NoLag couldn’t read any products from the file link.');
+  if (noFile && !homePage) signs.push('Vefra couldn’t read any products from the file link.');
   const pitch = PITCH.exec(String(s.notes || ''));
-  if (pitch) signs.push(`The notes read like an offer to NoLag (“${pitch[0].trim()}”) rather than a shop asking to be listed.`);
+  if (pitch) signs.push(`The notes read like an offer to Vefra (“${pitch[0].trim()}”) rather than a shop asking to be listed.`);
   const cats = (s.sells || []).length;
   if (cats >= 10) signs.push(`It ticked ${cats} categories, almost everything.`);
   return { likely: !!pitch && (homePage || noFile) || signs.length >= 3, signs };

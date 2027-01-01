@@ -19,10 +19,10 @@ export function speedReport(j) {
   // delivery dates, local shops, grouping — the part only a code change here can cut.
   const after = Math.max(0, (Number(t.ms) || 0) - (slowest ? Number(slowest.ms) || 0 : 0));
   // The runner-up says how much speeding up the slowest source alone could save: in the 15:17 "slippers" trial on
-  // 27 Dec eBay took 1.44 s but From abroad 1.10 s and NoLag Direct 0.87 s, so a faster eBay would cut only about a
+  // 27 Dec eBay took 1.44 s but From abroad 1.10 s and Vefra Direct 0.87 s, so a faster eBay would cut only about a
   // third of a second. Without this a reader of one trial would think fixing eBay halves the wait.
   const second = slowest ? on.filter(s => s !== slowest).sort((a, b) => (Number(b.ms) || 0) - (Number(a.ms) || 0))[0] || null : null;
-  // Inside NoLag Direct (added 27 Dec, 22:52 sprint run): the trace's own source carries the engine's own timings when it
+  // Inside Vefra Direct (added 27 Dec, 22:52 sprint run): the trace's own source carries the engine's own timings when it
   // ran (worker.js OWN_TRACE), because "own 1179ms" (the 22:17 "usb c cable" trial that day) said nothing about WHICH of
   // its reads was the wait. idx/stats/wait are when each parallel read came back; main and rank are durations after them.
   const d = (t.sources.find(s => s.id === 'own') || {}).detail;
@@ -45,7 +45,7 @@ export function speedReport(j) {
 }
 
 // Plain names for JP: the trace ids mean nothing outside the code.
-const NAMES = { feeds: 'the shop feeds', local: 'local shops', ebay: 'live eBay', amazon: 'Amazon', cj: 'CJ shops', abroad: 'From abroad', own: 'NoLag Direct' };
+const NAMES = { feeds: 'the shop feeds', local: 'local shops', ebay: 'live eBay', amazon: 'Amazon', cj: 'CJ shops', abroad: 'From abroad', own: 'Vefra Direct' };
 const sec = ms => `${(ms / 1000).toFixed(1)} s`;
 export function plainVerdict(q, s) {
   const name = id => NAMES[id] || id;
@@ -55,7 +55,7 @@ export function plainVerdict(q, s) {
   if (s.runnerUp && s.slowestMs - s.runnerUpMs < 50) v += `; ${name(s.runnerUp)} finished at the same moment (${sec(s.runnerUpMs)}), so both would need to be faster before the search feels quicker`;
   else if (s.runnerUp) v += `; next was ${name(s.runnerUp)} (${sec(s.runnerUpMs)}), so making ${name(s.slowest)} instant would save about ${sec(Math.max(0, s.slowestMs - s.runnerUpMs))}`;
   v += '.';
-  if (s.afterMs >= 100) v += ` A further ${sec(s.afterMs)} was NoLag's own work after the sources answered.`;
+  if (s.afterMs >= 100) v += ` A further ${sec(s.afterMs)} was Vefra's own work after the sources answered.`;
   return v;
 }
 
@@ -66,7 +66,7 @@ export default {
     const s = speedReport(j);
     if (!s) return { ok: false, error: 'The live search returned no trace, so there is nothing to time.' };
     const verdict = plainVerdict(q, s) + ` ${s.products} products shown. (Each source: ${s.perSource}.)`
-      + (s.ownDetail ? ` Inside NoLag Direct: ${s.ownDetail}.` : '')
+      + (s.ownDetail ? ` Inside Vefra Direct: ${s.ownDetail}.` : '')
       + (s.errors ? ` Sources with errors: ${s.errors}.` : '');
     return { ok: true, items: [], summary: { found: s.products, ...s }, verdict };
   },

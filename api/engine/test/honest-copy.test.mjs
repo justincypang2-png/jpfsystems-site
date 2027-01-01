@@ -15,17 +15,17 @@ let passed = 0, failed = 0;
 const t = (name, fn) => { try { fn(); passed++; } catch (e) { failed++; console.error('FAIL', name, '\n  ', e.message); } };
 
 // 27 Dec 2026, same pattern: the results-page note read "Every search checks all the shops at
-// once" and the shop-name error read "NoLag searches all the shops for you" — but the engine
-// checks the shops NoLag reads (feeds, Sell-on-NoLag, NoLag Direct, eBay), not all the shops;
-// the error even shows when someone types a shop NoLag does not read, like "argos". Both now
-// say "the shops NoLag reads" / "the shops it reads", the rescue heading's established phrase.
+// once" and the shop-name error read "Vefra searches all the shops for you" — but the engine
+// checks the shops Vefra reads (feeds, Sell-on-Vefra, Vefra Direct, eBay), not all the shops;
+// the error even shows when someone types a shop Vefra does not read, like "argos". Both now
+// say "the shops Vefra reads" / "the shops it reads", the rescue heading's established phrase.
 // The hero tagline stays as it is: brand voice, JP's call (26 Dec).
 //
 // 27 Dec 2026 (23:50 sprint run), same pattern again: the bottom "Need something today?" CTA read
-// "Search every same-day shop in the UK at once." — the engine searches the shops NoLag reads, not
+// "Search every same-day shop in the UK at once." — the engine searches the shops Vefra reads, not
 // every same-day shop in the UK. The line also had no translation, so the 11 non-English pages
 // showed the English overclaim. It now matches the step-1 honest line, translated in all 11 files,
-// and the orphaned old <title> key ("NoLag: search every same-day shop in the UK at once", unused
+// and the orphaned old <title> key ("Vefra: search every same-day shop in the UK at once", unused
 // since the title changed) is removed from the i18n files.
 //
 // 28 Dec 2026 (03:50 sprint run), same pattern again: the results-page note read "product lists are
@@ -48,8 +48,8 @@ const t = (name, fn) => { try { fn(); passed++; } catch (e) { failed++; console.
 const HONEST_LINES = [
   'We show which shops can deliver it to you and when it would arrive, fastest first.',
   'Photos, prices and stock come from each shop: product lists are updated every night, eBay is live.',
-  'Every search checks all the shops NoLag reads at once.',
-  'NoLag searches the shops it reads for you, so type the item you need, for example \u201ckettle\u201d or \u201cphone charger\u201d.',
+  'Every search checks all the shops Vefra reads at once.',
+  'Vefra searches the shops it reads for you, so type the item you need, for example \u201ckettle\u201d or \u201cphone charger\u201d.',
   'One search shows which shops can deliver it to you and when it would arrive.',
   'We find it, order it and track it for you. £2, £5 or £10, paid only once it arrives.',
   'We look for the fastest same-day option, order it for you and keep an eye on it until it arrives.',
@@ -66,7 +66,7 @@ const OVERCLAIMS = [
 
 const page = read('index.html');
 // The error line is written with ${BRAND} in the page's script, so test it with the template form.
-const inPage = s => page.includes(s) || page.includes(s.replace(/^NoLag/, '${BRAND}'));
+const inPage = s => page.includes(s) || page.includes(s.replace(/^Vefra/, '${BRAND}'));
 for (const line of HONEST_LINES) t(`index.html carries: "${line.slice(0, 40)}..."`, () => assert.ok(inPage(line)));
 for (const o of OVERCLAIMS) t(`index.html no longer says "${o}"`, () => assert.ok(!page.includes(o)));
 
@@ -100,7 +100,7 @@ for (const f of readdirSync(fileURLToPath(new URL('i18n/', root))).filter(f => f
   });
 }
 
-// 27 Dec 2026: the site promised product files are read "every 2 hours in the day" (the Sell-on-NoLag
+// 27 Dec 2026: the site promised product files are read "every 2 hours in the day" (the Sell-on-Vefra
 // pitch, the privacy list, shop-stats' "within 2 hours of going live", HQ's approve note), but GitHub
 // skips most of the feeds workflow's hourly cron slots: its run history that day showed 4-6 runs a day
 // with gaps up to 6 hours (e.g. 26 Dec 09:53 -> 14:27 -> 19:07 -> 23:05 -> 27 Dec 03:54 -> 10:14).

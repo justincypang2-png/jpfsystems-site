@@ -1,4 +1,4 @@
-// NoLag Lab: Box.co.uk, Appliances Direct and Chemist4U through their Webgains product feeds. Mocked feed only: nothing while the feed address is missing, quoted CSV read
+// Vefra Lab: Box.co.uk, Appliances Direct and Chemist4U through their Webgains product feeds. Mocked feed only: nothing while the feed address is missing, quoted CSV read
 // correctly even when split into pieces, only in-stock pounds prices with a safe https link, accessories left out, cheapest first.
 const { default: exp, csvReader, columns, money, shippingCost, searchFeed } = await import('../../lab/experiments/webgains-box-feed.js?t=' + Date.now());
 const { EXPERIMENTS } = await import('../../lab/experiments/index.js?t=' + Date.now());

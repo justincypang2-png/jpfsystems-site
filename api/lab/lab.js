@@ -1,6 +1,6 @@
-// NoLag Lab: the sandbox's logic (the Cloudflare Worker "nolag-lab" in worker.js uses it), separate from the live search engine "nolag-api".
+// Vefra Lab: the sandbox's logic (the Cloudflare Worker "nolag-lab" in worker.js uses it), separate from the live search engine "nolag-api".
 // Experiments are built and tried here. Nothing here is shown to shoppers, and a broken experiment can't break the live search.
-// An experiment reaches the live site only after JP presses "Approve to publish" in NoLag HQ (which needs his control key);
+// An experiment reaches the live site only after JP presses "Approve to publish" in Vefra HQ (which needs his control key);
 // the background R&D run then builds it into the live engine with tests.
 //   GET  /health                      : is the lab running, which keys it has (never the keys themselves)
 //   GET  /experiments                 : every experiment, its latest trial results and the activity log
@@ -242,7 +242,7 @@ export async function hourlyTry(env, at = new Date()) {
 // Added 27 Dec (17:35 R&D run): even with missed experiments going first, the 17:17 hourly search saved nothing at all — not
 // one of the 6 runs, not even a failed one, though the line saying which go first was logged at 17:17:52. That is three
 // cut-offs in five hours (13:17, 16:17, 17:17), against none in the 8 hours before, and they began after the daily tracker
-// grew NoLag Direct's open index layer to 8,500 products at 11:30, so every search now parses more index. Each of the 6
+// grew Vefra Direct's open index layer to 8,500 products at 11:30, so every search now parses more index. Each of the 6
 // experiments runs at least one full search (same-product-grouping up to four), all inside one cron run, so the run as a
 // whole most likely outgrew the free plan's per-run allowance, which ends it without any error the code can catch.
 // The hourly search now tries at most HOURLY_MAX experiments, the ones whose latest trial is oldest, so each run does about
@@ -357,7 +357,7 @@ export const app = {
       return reply({ ok: true, id });
     }
 
-    return new Response('NoLag Lab is running. Private sandbox; nothing here is shown to shoppers.', { headers: { ...cors, 'Content-Type': 'text/plain' } });
+    return new Response('Vefra Lab is running. Private sandbox; nothing here is shown to shoppers.', { headers: { ...cors, 'Content-Type': 'text/plain' } });
   },
 };
 

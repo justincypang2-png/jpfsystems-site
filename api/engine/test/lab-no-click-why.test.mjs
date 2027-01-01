@@ -19,7 +19,7 @@ ok(slowOnly.slow === 2 && slowOnly.noDate === 0 && slowOnly.from === 'eBay 2', '
 ok(/all 2 take longer/.test(reasonFor(slowOnly, 2)) && /\(eBay 2\)/.test(reasonFor(slowOnly, 2)), 'all slow: says it needs a next-day shop');
 const unknown = look('hair dryer', [P('Remington Hair Dryer', 25, 'unknown', { src: 'feeds' }), P('Babyliss Hair Dryer', 30, 'unknown', { src: 'own' })]);
 ok(unknown.noDate === 2 && /doesn't know the delivery date/.test(reasonFor(unknown, 1)) && /all of them/.test(reasonFor(unknown, 1)), 'no known dates: says checking delivery would help more');
-ok(unknown.from === 'shop feeds 1, NoLag Direct 1', 'own engine results are named NoLag Direct — ' + unknown.from);
+ok(unknown.from === 'shop feeds 1, Vefra Direct 1', 'own engine results are named Vefra Direct — ' + unknown.from);
 const mixed = look('hair dryer', [P('Remington Hair Dryer', 25, 'unknown', { src: 'feeds' }), P('Babyliss Hair Dryer', 30, 'later', { shop: 'eBay seller' })]);
 ok(/1 take longer and for 1 the delivery date is unknown/.test(reasonFor(mixed, 1)) && /eBay 1/.test(mixed.from), 'mixed: says both, eBay found by shop name');
 // 18 Dec: the logged number counts shops open today, not products, so no comparison with it is made any more.
@@ -74,7 +74,7 @@ const ev = (type, q, results) => db.prepare('INSERT INTO events (ts, type, typed
 const env = { DB: D1 };
 let r = await exp.run({ env, live: async () => ({ products: [] }) });
 ok(r.ok && r.summary.onList === 0 && /nothing to check/.test(r.verdict), 'empty log: nothing to check, and the live search is not called');
-ok(/^No shopper searched NoLag in the last 7 days, so/.test(r.verdict) && r.summary.searches === 0, 'empty log: says plainly nobody searched, not "led to a click" — ' + r.verdict);
+ok(/^No shopper searched Vefra in the last 7 days, so/.test(r.verdict) && r.summary.searches === 0, 'empty log: says plainly nobody searched, not "led to a click" — ' + r.verdict);
 // 22 Dec (04:35 R&D run): the last shopper search was on 14 Dec, so the verdict should name that day.
 db.prepare('INSERT INTO events (ts, type, typed, understood, results) VALUES (?, ?, ?, ?, ?)').run(ago(24 * 9), 'search', 'old', 'old', 3);
 r = await exp.run({ env, live: async () => ({ products: [] }) });

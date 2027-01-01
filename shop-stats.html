@@ -5,22 +5,25 @@
 <meta name="viewport" content="width=device-width, initial-scale=1">
 <meta name="robots" content="noindex, nofollow">
 <meta name="referrer" content="no-referrer">
-<title>Your shop on NoLag</title>
+<title>Your shop on Vefra</title>
 <link rel="icon" href="favicon.svg" type="image/svg+xml">
 <style>
-/* A shop's private page on Sell on NoLag: where its application is, the clicks NoLag sends it, and the health of its product file.
+/* A shop's private page on Sell on Vefra: where its application is, the clicks Vefra sends it, and the health of its product file.
    Opened from the private link each shop gets when it applies. Same type and colours as the site. */
 @font-face{font-family:'AHN';font-weight:400;font-display:swap;src:url(fonts/ahn-latin-400.woff2) format('woff2')}
 @font-face{font-family:'AHN';font-weight:700;font-display:swap;src:url(fonts/ahn-latin-700.woff2) format('woff2')}
 @font-face{font-family:'AHN';font-weight:800;font-display:swap;src:url(fonts/ahn-latin-800.woff2) format('woff2')}
-:root{color-scheme:light dark;--bg:light-dark(#fff,#0F141C);--soft:light-dark(#F2F5FA,#18202C);--ink:light-dark(#121826,#E9EDF3);--muted:light-dark(#4A5363,#B6BECA);
-  --line:light-dark(#D5DAE3,#3B4554);--blue:light-dark(#0B5CD5,#8AB4FF);--ok:light-dark(#0E7A47,#5DD39A);--ok-t:light-dark(#E5F4EC,#123326);
-  --warn:light-dark(#8A4B00,#FFB86B);--warn-t:light-dark(#FFF3E0,#33240F);--bad:light-dark(#B3261E,#FF8A80);--bad-t:light-dark(#FDECEA,#3A1A18)}
+@font-face{font-family:'SG';font-weight:700;font-display:swap;src:url(fonts/space-grotesk-latin-700-normal.woff2) format('woff2')}
+@font-face{font-family:'Archivo';font-weight:500;font-display:swap;src:url(fonts/archivo-latin-500-normal.woff2) format('woff2')}
+/* Vefra's colours (since 1 Jan 2027): ivory paper, charcoal ink, burgundy; charcoal paper and garnet buttons at night. --blue is the accent's old variable name. */
+:root{color-scheme:light dark;--bg:light-dark(#F5F3EE,#17181B);--soft:light-dark(#ECE8DE,#222428);--ink:light-dark(#23262B,#F1EEE6);--muted:light-dark(#4E5157,#BDB9AE);--fill:light-dark(#7A1F2B,#A93B4B);
+  --line:light-dark(#DCD7CA,#43464C);--blue:light-dark(#7A1F2B,#D9737F);--ok:light-dark(#0E7A47,#63CF9A);--ok-t:light-dark(#DFEFE5,#15301F);
+  --warn:light-dark(#8A4B00,#FFB86B);--warn-t:light-dark(#F8E8CC,#33240F);--bad:light-dark(#B3261E,#FF8A80);--bad-t:light-dark(#FDECEA,#3A1A18)}
 *{box-sizing:border-box;min-width:0}
 body{margin:0;background:var(--bg);color:var(--ink);font:17px/1.55 'AHN',system-ui,sans-serif}
 a{color:var(--blue)}:focus-visible{outline:3px solid #FFB000;outline-offset:2px}
 header{display:flex;align-items:center;gap:10px;padding:14px max(4vw,16px);border-bottom:1px solid var(--line)}
-header b{font-size:20px;font-weight:800}header span{color:var(--muted)}
+header b{font:500 22px/1 'Archivo','AHN',sans-serif;letter-spacing:6px;text-transform:uppercase}h1,h2,h3{font-family:'SG','AHN',system-ui,sans-serif;letter-spacing:-.01em}header span{color:var(--muted)}
 main{max-width:920px;margin:0 auto;padding:clamp(18px,4vw,40px) max(4vw,16px) 60px}
 h1{font-size:clamp(26px,4vw,38px);line-height:1.1;margin:0 0 8px;font-weight:800}
 h2{font-size:21px;margin:32px 0 10px}
@@ -42,11 +45,11 @@ ul.p{margin:8px 0 0;padding-left:1.2em}ul.p li{margin:0 0 4px}
 .samples .nophoto{display:grid;place-items:center;width:100%;aspect-ratio:1;background:var(--soft);border-radius:8px;color:var(--muted,#5b6472);font-size:13px;text-align:center}
 .muted{color:var(--muted)}.sr{position:absolute;width:1px;height:1px;overflow:hidden;clip:rect(0 0 0 0)}
 button,.btn{font:inherit;font-weight:700;font-size:16px;border-radius:10px;padding:10px 18px;min-height:46px;cursor:pointer;border:2px solid var(--blue);background:var(--bg);color:var(--blue);text-decoration:none;display:inline-flex;align-items:center}
-button.main{background:var(--blue);color:light-dark(#fff,#0F141C)}button.danger{border-color:var(--bad);color:var(--bad)}button:disabled{opacity:.6;cursor:wait}
+button.main{background:var(--fill);border-color:var(--fill);color:#fff}button.danger{border-color:var(--bad);color:var(--bad)}button:disabled{opacity:.6;cursor:wait}
 .row{display:flex;flex-wrap:wrap;gap:10px;align-items:center;margin:10px 0}
 form.ed{border:1px solid var(--line);border-radius:12px;padding:16px;margin:10px 0}
 .f{margin:0 0 16px}.f>label,.f legend{display:block;font-weight:700;margin:0 0 4px}.f .hint{color:var(--muted);font-size:15px;margin:0 0 6px}
-.f input[type=text],.f input[type=url],.f input[type=time],.f input[type=tel],select{width:100%;font:inherit;color:var(--ink);background:var(--bg);border:2px solid #8A93A3;border-radius:10px;padding:10px 12px;min-height:48px}
+.f input[type=text],.f input[type=url],.f input[type=time],.f input[type=tel],select{width:100%;font:inherit;color:var(--ink);background:var(--bg);border:2px solid light-dark(#87837A,#7D796F);border-radius:10px;padding:10px 12px;min-height:48px}
 .f input[type=time]{max-width:180px}select{width:auto}
 fieldset.f{border:0;padding:0}.opts{display:flex;flex-wrap:wrap;gap:8px}.opts label{display:flex;align-items:center;gap:8px;border:2px solid var(--line);border-radius:10px;padding:8px 12px;font-weight:400;min-height:44px;cursor:pointer}
 .opts input{width:20px;height:20px;margin:0;accent-color:var(--blue)}
@@ -57,20 +60,20 @@ fieldset.f{border:0;padding:0}.opts{display:flex;flex-wrap:wrap;gap:8px}.opts la
 </style>
 </head>
 <body>
-<header><b>NoLag</b><span>Your shop’s page</span></header>
+<header><b>Vefra</b><span>Your shop’s page</span></header>
 <main id="main">
-  <h1 id="title">Your shop on NoLag</h1>
+  <h1 id="title">Your shop on Vefra</h1>
   <div id="body"><p class="muted">Loading…</p></div>
 </main>
 <script>
 {
 const API=(/^(localhost|127\.0\.0\.1)$/.test(location.hostname) && new URLSearchParams(location.search).get('api')) || 'https://nolag-api.justincypang2.workers.dev';
 const $=id=>document.getElementById(id);
-const BRAND='NoLag'; // the shopper-visible brand name; a future rename is this one line (sprint item 6, 26 Dec 2026; the rename itself is JP's call, on hold while networks review)
-const brandText=s=>(BRAND==='NoLag'||typeof s!=='string')?s:s.replace(/NoLag/g,BRAND);
-(function applyBrand(){ if(BRAND==='NoLag') return; document.title=brandText(document.title);
+const BRAND='Vefra'; // the shopper-visible brand name; a future rename is this one line (sprint item 6, 26 Dec 2026; NoLag became Vefra on 1 Jan 2027, JP in chat)
+const brandText=s=>(BRAND==='Vefra'||typeof s!=='string')?s:s.replace(/Vefra/g,BRAND);
+(function applyBrand(){ if(BRAND==='Vefra') return; document.title=brandText(document.title);
   const w=document.createTreeWalker(document.body,NodeFilter.SHOW_TEXT);
-  for(let n;(n=w.nextNode());) if(n.nodeValue.includes('NoLag')) n.nodeValue=brandText(n.nodeValue); })();
+  for(let n;(n=w.nextNode());) if(n.nodeValue.includes('Vefra')) n.nodeValue=brandText(n.nodeValue); })();
 const esc=v=>String(v??'').replace(/[&<>"']/g,c=>({'&':'&amp;','<':'&lt;','>':'&gt;','"':'&quot;',"'":'&#39;'}[c]));
 const day=iso=>iso?new Date(iso).toLocaleDateString('en-GB',{day:'numeric',month:'short',year:'numeric'}):'';
 const when=iso=>iso?new Date(iso).toLocaleString('en-GB',{day:'numeric',month:'short',hour:'2-digit',minute:'2-digit'}):'never';
@@ -102,10 +105,10 @@ async function load(){
     <div class="fig"><b>${c.last30}</b><span>clicks, last 30 days</span></div>
     <div class="fig"><b>${s.products??'–'}</b><span>products showing</span></div>
   </div>
-  <h2>Clicks NoLag sent you, last 30 days</h2>
+  <h2>Clicks Vefra sent you, last 30 days</h2>
   <div class="bars" role="img" aria-label="Clicks per day over the last 30 days: ${c.last30} in total">${days.map(([d,n])=>`<i class="${n?'':'zero'}" style="height:${Math.max(2,Math.round(100*n/max))}%" title="${esc(day(d))}: ${n} click${n===1?'':'s'}"></i>`).join('')}</div>
   <div class="axis"><span>${esc(day(days[0][0]))}</span><span>Today</span></div>
-  <p class="muted">Each click is a shopper going from NoLag to your product page. Visits are tagged utm_source=nolag in your own analytics. We count each person once per item every half hour and ignore bots, AI tools and link previews.</p>
+  <p class="muted">Each click is a shopper going from Vefra to your product page. Visits are tagged utm_source=vefra in your own analytics. We count each person once per item every half hour and ignore bots, AI tools and link previews.</p>
   <div class="row"><label for="csvm" class="sr">Which clicks</label><select id="csvm"><option value="">All clicks</option>${(c.byMonth||[]).map(m=>`<option value="${esc(m.month)}">${esc(new Date(m.month+'-01T12:00:00Z').toLocaleDateString('en-GB',{month:'long',year:'numeric'}))}</option>`).join('')}</select>
     <a class="btn" id="csv" href="#" download>Download clicks (spreadsheet)</a></div>
   ${(c.byMonth||[]).length?`<h2>By month</h2><table><thead><tr><th>Month</th><th class="n">Clicks</th></tr></thead><tbody>${c.byMonth.map(m=>`<tr><td>${esc(new Date(m.month+'-01T12:00:00Z').toLocaleDateString('en-GB',{month:'long',year:'numeric'}))}</td><td class="n">${m.n}</td></tr>`).join('')}</tbody></table>`:''}
@@ -121,7 +124,7 @@ async function load(){
   </div>
   <h2>Your delivery promise</h2>
   <p>${esc(DEL[s.delivery]||'')}${s.cutoff?`, order by ${esc(s.cutoff)}`:''}, on ${esc((s.days||[]).map(d=>WD[d]).join(', '))}${s.fee?`. Charge: ${esc(s.fee)}`:''}.${s.deliveryText?` “${esc(s.deliveryText)}”`:''}</p>
-  <p class="muted">NoLag uses this to show each shopper the day their order would arrive, so keep it true: a promise you can’t keep costs you customers.</p>
+  <p class="muted">Vefra uses this to show each shopper the day their order would arrive, so keep it true: a promise you can’t keep costs you customers.</p>
   ${['left','rejected'].includes(s.status)?'':`<details id="edwrap"><summary class="btn" style="display:inline-flex;list-style:none">Update your details</summary>
   <form class="ed" id="ed" novalidate>
     <fieldset class="f" id="e-delivery"><legend>How fast do you deliver?</legend><div class="opts">${Object.entries(DEL).map(([k,l])=>`<label><input type="radio" name="edel" value="${k}"${s.delivery===k?' checked':''}>${esc(l)}</label>`).join('')}</div><p class="err" id="e-delivery-err"></p></fieldset>

@@ -1,13 +1,13 @@
-# Load every approved shop's products (photos, prices, stock, delivery) into the NoLag database.
-# Nightly: Awin shops, local shops and NoLag Direct shops. Every hour from about 7am to 9pm, and whenever local-shops.json changes:
-# local shops and NoLag Direct shops (online shops that signed up with NoLag and shared their product file).
+# Load every approved shop's products (photos, prices, stock, delivery) into the Vefra database.
+# Nightly: Awin shops, local shops and Vefra Direct shops. Every hour from about 7am to 9pm, and whenever local-shops.json changes:
+# local shops and Vefra Direct shops (online shops that signed up with Vefra and shared their product file).
 # Free on GitHub. Needs four repository secrets (Settings > Secrets and variables > Actions):
 #   AWIN_FEED_LIST_URL, CLOUDFLARE_API_TOKEN, CLOUDFLARE_ACCOUNT_ID, D1_DATABASE_ID
 name: Product feeds
 on:
   schedule:
     - cron: '17 3 * * *'        # every night at about 3am UK time: everything
-    - cron: '47 7-21 * * *'     # every hour in the day: local shops' and NoLag Direct shops' product files.
+    - cron: '47 7-21 * * *'     # every hour in the day: local shops' and Vefra Direct shops' product files.
                                 # (GitHub skips many scheduled runs when it is busy: on 5-6 Dec it ran only 2-3 of the 8 two-hourly
                                 # runs a day, so asking hourly keeps files fresher. Each run only writes what changed.)
   push:

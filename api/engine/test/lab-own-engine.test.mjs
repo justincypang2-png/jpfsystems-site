@@ -58,7 +58,7 @@ db.prepare("INSERT INTO tracker_runs (ts, shop, method, status, found) VALUES (?
 add('uh:8', 'uh', 'Travel umbrella, blue', 13);
 const fresh = await own.run({ env: { DB: D1 }, q: 'travel umbrella' });
 ok(fresh.summary.indexBuilt && fresh.items.map(i => i.name).sort().join() === 'Travel umbrella, blue,Travel umbrella, red', 'a new tracker run rebuilds the index, so new products are found');
-// A shop whose delivery time NoLag doesn't know: the verdict says so plainly instead of "arrives Delivery time not known".
+// A shop whose delivery time Vefra doesn't know: the verdict says so plainly instead of "arrives Delivery time not known".
 db.prepare("INSERT INTO shop_routes (id, name, site) VALUES ('nk', 'Cable Barn', 'https://nk.test')").run();
 add('nk:1', 'nk', 'HDMI cable 5m', 13.2);
 db.prepare("INSERT INTO tracker_runs (ts, shop, method, status, found) VALUES (?, 'nk', 'shopify', 'ok', 1)").run(new Date(Date.now() + 1500).toISOString());

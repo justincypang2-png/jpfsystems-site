@@ -1,4 +1,4 @@
-// NoLag product engine: importer (nightly for Awin shops, every 2 hours in the day for local shops).
+// Vefra product engine: importer (nightly for Awin shops, every 2 hours in the day for local shops).
 // 1. Reads your Awin feed list, which names every shop that has approved you. Nothing is typed in by hand.
 // 2. Downloads each shop's product feed: names, photos, prices, stock and delivery text.
 // 3. Works out how fast each product can arrive (today / tomorrow / later).
@@ -14,8 +14,8 @@
 // Optional: MAX_CHANGES (default 25000 a night, keeps inside D1's free daily write allowance)
 //           LOCAL_ONLY=1 reads only the local shops (the daytime runs)
 // For local testing: LOCAL_DB=/path/file.sqlite writes to a local SQLite file instead of Cloudflare.
-// 6. Reads the product file of every live NoLag Direct shop (table direct_shops: online shops that signed up with NoLag themselves),
-//    checks it to retail standard, and keeps its products fresh. A file that can't be read for 48 hours takes its products off NoLag.
+// 6. Reads the product file of every live Vefra Direct shop (table direct_shops: online shops that signed up with Vefra themselves),
+//    checks it to retail standard, and keeps its products fresh. A file that can't be read for 48 hours takes its products off Vefra.
 
 import { gunzipSync, createGunzip } from 'node:zlib';
 import { Readable } from 'node:stream';
@@ -123,7 +123,7 @@ export async function* rowsFromChunks(chunks) {
 
 // Streams one product feed as row objects. Gzip unpacks as it arrives; a zip (rare) is read whole.
 async function* feedRows(url) {
-  const res = await fetch(url, { headers: { 'User-Agent': 'NoLag feed importer' } });
+  const res = await fetch(url, { headers: { 'User-Agent': 'Vefra feed importer' } });
   if (!res.ok) throw new Error('HTTP ' + res.status);
   const reader = res.body.getReader();
   const first = await reader.read();
@@ -151,7 +151,7 @@ async function* feedRows(url) {
 async function download(url) {
   for (let attempt = 1; attempt <= 3; attempt++) {
     try {
-      const res = await fetch(url, { headers: { 'User-Agent': 'NoLag feed importer' } });
+      const res = await fetch(url, { headers: { 'User-Agent': 'Vefra feed importer' } });
       if (!res.ok) throw new Error('HTTP ' + res.status);
       let buf = Buffer.from(await res.arrayBuffer());
       if (buf[0] === 0x1f && buf[1] === 0x8b) buf = gunzipSync(buf);
@@ -295,7 +295,7 @@ export function productFrom(r, shopName, feedId) {
   const rawPrice = pick(r, 'search_price', 'price', 'store_price', 'display_price', 'sale_price'), price = money(rawPrice);
   if (!name || !url || price == null || price <= 0) return null;
   // 26 Dec 2026 (import-rows.test.mjs): "-5" was shown as £5, "1.299,00" as £1.30 and a row marked EUR or USD as pounds.
-  // A price NoLag can't be sure of is left out rather than shown wrong.
+  // A price Vefra can't be sure of is left out rather than shown wrong.
   if (/^\s*-/.test(rawPrice) || /\d\.\d{3},\d/.test(rawPrice)) return null;
   const currency = pick(r, 'currency').trim().toUpperCase();
   if (currency && currency !== 'GBP') return null;
@@ -393,7 +393,7 @@ export async function main() {
   })() : full ? await importAwin() : { changes: 0, removed: 0 };
   const l = await importLocal();
   const dr = await importDirect();
-  await recheckApplications().catch(e => log('NoLag Direct: could not re-check waiting applications (' + e.message + ')'));
+  await recheckApplications().catch(e => log('Vefra Direct: could not re-check waiting applications (' + e.message + ')'));
   return { changes: a.changes + l.changes + dr.changes, removed: a.removed + l.removed + dr.removed, stoppedEarly: a.stoppedEarly, local: l, direct: dr };
 }
 
@@ -501,7 +501,7 @@ async function importAwin() {
 const LOCAL_FILE = env.LOCAL_SHOPS_FILE || join(HERE, '..', '..', 'local-shops.json');
 const MAX_FILE = 300e6; // a product file bigger than this (unpacked) is refused rather than read into memory
 async function getText(url, ms = 20000) { // one quick try: a shop's list that fails is kept from last time and tried again in 2 hours
-  const res = await fetch(url, { headers: { 'User-Agent': 'NoLag product list reader (with the shop\'s permission)', Accept: '*/*' }, signal: AbortSignal.timeout(ms) });
+  const res = await fetch(url, { headers: { 'User-Agent': 'Vefra product list reader (with the shop\'s permission)', Accept: '*/*' }, signal: AbortSignal.timeout(ms) });
   if (!res.ok) throw new Error('HTTP ' + res.status);
   if (Number(res.headers.get('content-length') || 0) > MAX_FILE) throw new Error('file too big to read');
   let buf = Buffer.from(await res.arrayBuffer());
@@ -526,7 +526,7 @@ export function sheetLink(url) { // a normal Google Sheets link becomes its CSV 
 export const yesNo = v => { const t = String(v || '').trim().toLowerCase(); if (!t) return null; const n = Number(t);
   if (Number.isFinite(n)) return n <= 0 ? 'out' : n < 5 ? 'low' : 'in';
   // 26 Dec 2026: "Not available" read as "not said" and "allow" as low stock; pre-order and discontinued now count as out,
-  // the same as in a Sell on NoLag file (direct.mjs).
+  // the same as in a Sell on Vefra file (direct.mjs).
   if (/^(n|no|false|out|out of stock|sold out|out_of_stock|none|unavailable|not available|not in stock|discontinued)$/.test(t)) return 'out';
   if (/pre-?order|back-?order/.test(t)) return 'out';
   if (/\b(low|limited|few)\b/.test(t)) return 'low';
@@ -653,7 +653,7 @@ export async function importLocal() {
   return { changes, removed: gone.length };
 }
 
-// ---------- NoLag Direct: online shops that signed up with NoLag and shared their own product file ----------
+// ---------- Vefra Direct: online shops that signed up with Vefra and shared their own product file ----------
 export async function readDirect(shop) {
   const url = String(shop.feed_url || '').trim();
   if (!DIRECT.publicLink(url)) throw new Error('not a public, secure web link');
@@ -665,10 +665,10 @@ export async function readDirect(shop) {
   if (type === 'woocommerce') return wooItems(base);
   try { return await shopifyItems(base); } catch { return wooItems(base); }
 }
-const STALE_MS = 48 * 3600e3; // prices older than this are taken off NoLag
+const STALE_MS = 48 * 3600e3; // prices older than this are taken off Vefra
 export async function importDirect() {
   let shops;
-  try { shops = await d1("SELECT * FROM direct_shops WHERE status IN ('live', 'test')"); } catch (e) { log('NoLag Direct: table not ready (' + e.message + ')'); return { changes: 0, removed: 0, shops: 0 }; }
+  try { shops = await d1("SELECT * FROM direct_shops WHERE status IN ('live', 'test')"); } catch (e) { log('Vefra Direct: table not ready (' + e.message + ')'); return { changes: 0, removed: 0, shops: 0 }; }
   const existing = new Map((await d1("SELECT rid, id, h FROM products WHERE id LIKE 'direct:%'")).map(r => [r.id, r]));
   let nextRid = (await d1('SELECT COALESCE(MAX(rid), 0) AS m FROM products'))[0].m + 1;
   const seen = new Set(), readOk = new Set(), stmts = [], updates = []; let changes = 0;
@@ -694,10 +694,10 @@ export async function importDirect() {
       }
       readOk.add(s.id);
       updates.push(`UPDATE direct_shops SET feed_ok=${lit(now)}, feed_count=${count}, feed_error=NULL, feed_fails=0, check_json=${lit(JSON.stringify(check))}, checked=${lit(now)} WHERE id=${lit(s.id)}`);
-      log(`NoLag Direct, ${s.name}: ${count} products live from ${items.length} in its file (${check.verdict})`);
+      log(`Vefra Direct, ${s.name}: ${count} products live from ${items.length} in its file (${check.verdict})`);
     } catch (e) {
       updates.push(`UPDATE direct_shops SET feed_error=${lit(String(e.message).slice(0, 200))}, feed_fails=COALESCE(feed_fails, 0) + 1 WHERE id=${lit(s.id)}`);
-      log(`NoLag Direct, ${s.name}: couldn't read its product file (${e.message}); keeping what we had for up to 48 hours`);
+      log(`Vefra Direct, ${s.name}: couldn't read its product file (${e.message}); keeping what we had for up to 48 hours`);
     }
   }
   // Take off: items a shop no longer lists, every item of a shop that isn't live any more, and items whose prices are over 48 hours old.
@@ -707,7 +707,7 @@ export async function importDirect() {
   gone.forEach(r => stmts.push(`DELETE FROM products WHERE rid=${r.rid}`, `DELETE FROM pfts WHERE rowid=${r.rid}`));
   await run(stmts);
   await run(updates);
-  if (shops.length) log(`NoLag Direct: ${changes} products added or updated, ${gone.length} removed, ${shops.length} shops`);
+  if (shops.length) log(`Vefra Direct: ${changes} products added or updated, ${gone.length} removed, ${shops.length} shops`);
   return { changes, removed: gone.length, shops: shops.length, read: readOk.size };
 }
 
@@ -729,7 +729,7 @@ export async function recheckApplications(now = Date.now()) {
     const ts = new Date(now).toISOString();
     check.at = ts;
     updates.push(`UPDATE direct_shops SET check_json=${lit(JSON.stringify(check))}, checked=${lit(ts)} WHERE id=${lit(s.id)} AND status='applied'`);
-    log(`NoLag Direct, waiting application ${s.name}: file re-checked (${check.verdict})`);
+    log(`Vefra Direct, waiting application ${s.name}: file re-checked (${check.verdict})`);
   }
   if (updates.length) await run(updates);
   return { checked: updates.length };

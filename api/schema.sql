@@ -38,7 +38,7 @@ CREATE INDEX IF NOT EXISTS idx_checks_ts ON checks (ts);
 CREATE INDEX IF NOT EXISTS idx_checks_run ON checks (run);
 -- Problems: opened when a check fails after the automatic fixes, closed when it works again, or marked auto-fixed when a fix worked straight away.
 CREATE TABLE IF NOT EXISTS incidents (id INTEGER PRIMARY KEY AUTOINCREMENT, name TEXT, opened TEXT, closed TEXT, detail TEXT, fixes TEXT, status TEXT);
--- Ideas to improve NoLag. status: proposed (waiting for the founder), approved, declined, building, done. Nothing is built until approved.
+-- Ideas to improve Vefra. status: proposed (waiting for the founder), approved, declined, building, done. Nothing is built until approved.
 CREATE TABLE IF NOT EXISTS ideas (id INTEGER PRIMARY KEY AUTOINCREMENT, created TEXT, title TEXT, why TEXT, effort TEXT, source TEXT, status TEXT, decided TEXT, note TEXT);
 
 -- Overseas supplier database (private until JP puts it live). Filled and re-checked by the daily supplier research task.
@@ -53,7 +53,7 @@ CREATE INDEX IF NOT EXISTS idx_suppliers_market ON suppliers (market);
 CREATE TABLE IF NOT EXISTS supplier_changes (id INTEGER PRIMARY KEY AUTOINCREMENT, ts TEXT, supplier TEXT, field TEXT, old TEXT, new TEXT, source TEXT);
 CREATE INDEX IF NOT EXISTS idx_supplier_changes_ts ON supplier_changes (ts);
 
--- NoLag Lab (sandbox): experiments JP can try in HQ, their trial runs, an activity log and a small answer cache.
+-- Vefra Lab (sandbox): experiments JP can try in HQ, their trial runs, an activity log and a small answer cache.
 -- status: idea, building, testing, ready (waiting for JP), approved (JP approved in HQ), published, parked, rejected.
 CREATE TABLE IF NOT EXISTS experiments (id TEXT PRIMARY KEY, title TEXT, kind TEXT, what TEXT, why TEXT, status TEXT, by TEXT, created TEXT, updated TEXT, needs TEXT, publish_plan TEXT, findings TEXT, results TEXT, decision TEXT, decision_note TEXT, decided_at TEXT, decided_by TEXT);
 CREATE TABLE IF NOT EXISTS lab_runs (id INTEGER PRIMARY KEY AUTOINCREMENT, ts TEXT, experiment TEXT, q TEXT, ok INTEGER, ms INTEGER, found INTEGER, paid INTEGER, summary TEXT, source TEXT);
@@ -68,27 +68,27 @@ CREATE TABLE IF NOT EXISTS noclick_checks (k TEXT PRIMARY KEY, search TEXT, ts T
 -- deleted (Amazon's rule for what its API returns), so this is never a price history. Not shown to shoppers.
 CREATE TABLE IF NOT EXISTS amazon_searches (q TEXT PRIMARY KEY, ts TEXT, n INTEGER, items TEXT);
 
--- Source finder: shops NoLag could connect and the permitted route for each (filled by the source finder research task).
+-- Source finder: shops Vefra could connect and the permitted route for each (filled by the source finder research task).
 -- routes: JSON list of {via (ebay, amazon, awin, cj, kelkoo, rakuten, impact, webgains, partnerize, tradedoubler, sovrn, api, file, link), detail, url (source), status (found, applied, approved, connected)}
 -- delivery: same_day, next_day, standard or unknown. status: candidate (not checked) or checked.
 CREATE TABLE IF NOT EXISTS shop_routes (id TEXT PRIMARY KEY, name TEXT, site TEXT, market TEXT, sells TEXT, delivery TEXT, routes TEXT, needs TEXT, notes TEXT, sources TEXT, status TEXT, checked TEXT, added TEXT, updated TEXT, search_url TEXT, cutoff TEXT, fee TEXT, delivery_url TEXT, hidden INTEGER DEFAULT 0, direct_fit INTEGER DEFAULT 0, contact TEXT);
 -- search_url is the shop's own search page with {q}, cutoff and fee are its fast-delivery cut-off and charge, delivery_url is the page that says so,
 -- hidden means JP hid it from shoppers in HQ. Checked shops with same-day or next-day delivery are shown to shoppers under the results, through /shops.
 
--- NoLag Direct: online shops that sign up with NoLag themselves and share their own product file.
+-- Vefra Direct: online shops that sign up with Vefra themselves and share their own product file.
 -- status is applied, live, paused, rejected or test. delivery is same_day, next_day or standard. cutoff is HH:MM (UK time).
 -- days is the delivery days as numbers (0 Sunday to 6 Saturday). plan is free, cpc, subscription or commission (rate in pounds or percent).
 -- token opens the shop's own stats page. check_json is the latest retail-standard check of its file.
 CREATE TABLE IF NOT EXISTS direct_shops (id TEXT PRIMARY KEY, name TEXT, site TEXT, host TEXT, contact_name TEXT, email TEXT, phone TEXT, feed_url TEXT, feed_type TEXT, delivery TEXT, cutoff TEXT, days TEXT, fee TEXT, delivery_text TEXT, sells TEXT, notes TEXT, status TEXT, plan TEXT, rate REAL, token TEXT, reason TEXT, check_json TEXT, checked TEXT, feed_ok TEXT, feed_count INTEGER, feed_error TEXT, feed_fails INTEGER, applied TEXT, approved TEXT, updated TEXT, terms TEXT, paused_by TEXT, left_at TEXT);
--- One row per click NoLag sends to a NoLag Direct shop. dkey is a code that changes every day, used only to avoid counting the same click twice,
+-- One row per click Vefra sends to a Vefra Direct shop. dkey is a code that changes every day, used only to avoid counting the same click twice,
 -- and it is wiped after 2 days. No IP address is stored.
 CREATE TABLE IF NOT EXISTS direct_clicks (id INTEGER PRIMARY KEY AUTOINCREMENT, ts TEXT, shop TEXT, product TEXT, area TEXT, dkey TEXT);
 CREATE INDEX IF NOT EXISTS idx_direct_clicks_shop ON direct_clicks (shop, ts);
--- Every change a shop makes from its own page (or NoLag makes for it), shown to JP in HQ
+-- Every change a shop makes from its own page (or Vefra makes for it), shown to JP in HQ
 CREATE TABLE IF NOT EXISTS direct_changes (id INTEGER PRIMARY KEY AUTOINCREMENT, ts TEXT, shop TEXT, field TEXT, old TEXT, new TEXT, who TEXT);
 CREATE INDEX IF NOT EXISTS idx_direct_changes_shop ON direct_changes (shop, ts);
 
--- NoLag's own product tracker (Sandbox stage): products read daily from shops whose rules allow it, facts only (no photos),
+-- Vefra's own product tracker (Sandbox stage): products read daily from shops whose rules allow it, facts only (no photos),
 -- with a price history row whenever a price or stock changes, and one run row per shop
 CREATE TABLE IF NOT EXISTS tracked_products (id TEXT PRIMARY KEY, shop TEXT, name TEXT, brand TEXT, category TEXT, price REAL, was REAL, stock TEXT, url TEXT, sku TEXT, gtin TEXT, variants INTEGER, first_seen TEXT, last_seen TEXT, last_changed TEXT);
 CREATE INDEX IF NOT EXISTS idx_tracked_shop ON tracked_products (shop, last_seen);

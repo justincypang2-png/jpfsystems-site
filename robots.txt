@@ -1,4 +1,4 @@
-# NoLag (www.jpfsystems.co)
+# Vefra (www.jpfsystems.co)
 # Everything may be crawled. The private pages (hq.html, engine.html, shop-stats.html,
 # control.html, direct-test.html) are kept out of search results by a
 # <meta name="robots" content="noindex, nofollow"> tag in each page. They are deliberately

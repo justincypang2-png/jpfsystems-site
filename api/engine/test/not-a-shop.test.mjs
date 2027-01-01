@@ -1,5 +1,5 @@
-// Idea 19: HQ labels Sell on NoLag applications that look like a sales pitch rather than a shop. The first case is the real
-// "Tourist" application of 18 Dec (home page as the file link, 404, 13 categories, notes offering to list NoLag in a catalogue).
+// Idea 19: HQ labels Sell on Vefra applications that look like a sales pitch rather than a shop. The first case is the real
+// "Tourist" application of 18 Dec (home page as the file link, 404, 13 categories, notes offering to list Vefra in a catalogue).
 let pass = 0, fail = 0;
 const ok = (c, m) => { if (!c) { fail++; console.error('FAIL', m); process.exitCode = 1; } else { pass++; console.log('ok  ', m); } };
 process.on('exit', () => console.log(`\n${pass} passed, ${fail} failed`));
@@ -10,7 +10,7 @@ const all13 = 'electronics,home,diy,gifts,toys,beauty,health,baby,fashion,sports
 const tourist = notAShopSigns({ site: 'https://touristcove.com', feedUrl: 'https://touristcove.com', sells: all13, check: { items: 0, verdict: 'bad' },
   notes: 'Hi, We run Tourist, a catalogue for travelers, and we want to add your business to it. It is free and there is no commission. If you want, reply "yes" and I will add you.' });
 ok(tourist.likely, 'the 18 Dec "Tourist" application is labelled probably not a shop');
-ok(tourist.signs.length === 3 && /home page/.test(tourist.signs[0]) && /offer to NoLag/.test(tourist.signs[1]) && /13 categories/.test(tourist.signs[2]), 'with three plain reasons: home page link, pitch notes, every category');
+ok(tourist.signs.length === 3 && /home page/.test(tourist.signs[0]) && /offer to Vefra/.test(tourist.signs[1]) && /13 categories/.test(tourist.signs[2]), 'with three plain reasons: home page link, pitch notes, every category');
 
 const realShop = notAShopSigns({ site: 'https://www.gadgethub.test', feedUrl: 'https://www.gadgethub.test/feeds/google.xml', sells: ['electronics', 'home'],
   check: { items: 120, verdict: 'good' }, notes: 'We deliver next day across London, order by 8pm.' });

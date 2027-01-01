@@ -84,14 +84,14 @@ ok(!swWrong.length, '26 Dec: "Not available", "not in stock" and "N" are out; "A
 const lsWrong = [['Not available', 'out'], ['not in stock', 'out'], ['allow', null], ['pre-order', 'out'], ['discontinued', 'out'], ['Low stock', 'low'], ['few left', 'low'], ['yes', 'in'], ['made to order', null]]
   .filter(([v, want]) => yesNo(v) !== want).map(x => x[0]);
 ok(!lsWrong.length, '26 Dec: a local shop’s list reads the same words the same way (pre-order and discontinued are out)' + (lsWrong.length ? ' — wrong: ' + lsWrong.join(', ') : ''));
-// what NoLag doesn't list
+// what Vefra doesn't list
 ok(row({ product_name: 'Red wine glasses set' }) === null && row({ category_name: 'Vaping' }) === null && row({ product_name: 'Virgin wool scarf' }) !== null && row({ product_name: 'Essex map print' }) !== null, 'alcohol and vape rows are left out; "Virgin wool" and "Essex" are not caught by "gin" and "sex"');
 ok(row({ product_name: '' }) === null && productFrom({ product_name: 'Lamp', search_price: '5' }, 'S', '1') === null, 'no name or no link: left out');
 ok(row({ product_name: 'x'.repeat(500) }).name.length === 200 && row({ product_name: '  Desk   lamp\n brass ' }).name === 'Desk lamp brass', 'names are cut to 200 characters and runs of spaces become one');
 
 // ---------- the shop's checked delivery facts (shops.json) ----------
 p = row({ merchant_name: 'Currys UK' });
-ok(p.shop === 'Currys' && p.speed === 'tomorrow' && p.dfee === '£5.99 next-day' && p.arrive === 'next day', 'Currys with no delivery text in its feed: NoLag’s checked facts (next day, £5.99)');
+ok(p.shop === 'Currys' && p.speed === 'tomorrow' && p.dfee === '£5.99 next-day' && p.arrive === 'next day', 'Currys with no delivery text in its feed: Vefra’s checked facts (next day, £5.99)');
 p = row({ merchant_name: 'Argos', delivery_time: '3-5 days', delivery_cost: '3.95' });
 ok(p.speed === 'later' && p.arrive === '3-5 days' && p.dfee === '£3.95 delivery' && p.cutoff === 17, 'the row’s own delivery text and charge win over the shop’s usual facts (a 3-5 day Argos item is not "today")');
 p = row({ merchant_name: 'Argos', delivery_time: 'Same day dispatch' });

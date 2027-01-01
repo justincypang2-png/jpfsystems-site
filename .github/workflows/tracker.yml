@@ -1,4 +1,4 @@
-# NoLag's own product tracker (Sandbox stage): every day, reads products from the small UK shops whose published rules allow it
+# Vefra's own product tracker (Sandbox stage): every day, reads products from the small UK shops whose published rules allow it
 # (the permission scan's green shops), facts only (name, price, stock, link; no photos), and keeps a price history.
 # Results stay in the Sandbox (tables tracked_products, tracked_prices, tracker_runs) until JP approves the "own-engine"
 # experiment in HQ. Shops that ask to be left out go in data/tracker-optout.json.

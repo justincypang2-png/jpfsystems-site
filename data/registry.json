@@ -1,5 +1,5 @@
 {
-  "about": "NoLag shop registry: the one place for every delivery fact the site and the engine use. Each service says where its facts come from and when they were last checked. Times are UK time. Edit this file to change a cut-off; the site and the engine pick it up within minutes.",
+  "about": "Vefra shop registry: the one place for every delivery fact the site and the engine use. Each service says where its facts come from and when they were last checked. Times are UK time. Edit this file to change a cut-off; the site and the engine pick it up within minutes.",
   "updated": "2026-12-31",
   "bankHolidays": {
     "england-wales": [

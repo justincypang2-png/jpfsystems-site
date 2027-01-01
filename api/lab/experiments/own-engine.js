@@ -1,13 +1,13 @@
-// Experiment: NoLag's own engine. Search the products NoLag's daily tracker read itself (api/engine/tracker.mjs, tables
+// Experiment: Vefra's own engine. Search the products Vefra's daily tracker read itself (api/engine/tracker.mjs, tables
 // tracked_products and tracked_prices), from small UK shops whose published rules allow it, with no photos.
-// Why: JP wants NoLag to have its own product database that it updates itself every day, so search doesn't depend on networks
-// approving NoLag or on Claude. The permission scan (6 Dec) found 12 small next-day shops whose rules don't forbid reading.
+// Why: JP wants Vefra to have its own product database that it updates itself every day, so search doesn't depend on networks
+// approving Vefra or on Claude. The permission scan (6 Dec) found 12 small next-day shops whose rules don't forbid reading.
 // How: for the words searched, it finds tracked products that are in stock and were seen in the last 3 days, works out each
 // one's total with the shop's delivery charge and the day it would arrive from the shop's cut-off (Monday to Friday dispatch,
 // skipping bank holidays), leaves out accessories, and sorts by arrival and then total. It also says when a price fell, from the
-// price history. It reads only NoLag's own database: nothing outside NoLag is called and it costs nothing.
+// price history. It reads only Vefra's own database: nothing outside Vefra is called and it costs nothing.
 // Publishing plan (only if JP approves in HQ): these products join the live search results with the shop's name, price, delivery
-// and arrival day, and the shop's own link; no photo until the shop shares one through NoLag Direct.
+// and arrival day, and the shop's own link; no photo until the shop shares one through Vefra Direct.
 import { cleanText, isAccessory } from './lib.js';
 import { feeOf, arrival } from '../../engine/direct.mjs';
 
@@ -257,7 +257,7 @@ const OTHER_THING = /\b(hubs?|docks?|docking|duplicators?|cloners?|displayport|h
 const HOT_BOTTLE = /\bhot[\s-]*water[\s-]*bottles?\b/;
 const FITTED = /\b(?:in[\s-]*)?(ceiling|wall)[\s-]*(?:mount(?:ed)?\s+)?speakers?\b/g;
 // A studio monitor is a speaker, not a screen: the 21:17 "kids headphones" trial on 30 Dec (parts-not-products, probe
-// "monitor") found "Gemini Sound SMX-3BT 100W Bluetooth Studio Monitor Speakers" (£67.00) among NoLag Direct's real
+// "monitor") found "Gemini Sound SMX-3BT 100W Bluetooth Studio Monitor Speakers" (£67.00) among Vefra Direct's real
 // computer monitors. "Monitor" searched on its own means the display, and the audio trade's own name for these speakers
 // is "studio monitor" / "monitor speakers", so a name saying either is a different product there. It still shows when
 // the shopper types what it is: "studio monitor", "monitor speakers" or "audio monitor" all keep it real.
@@ -321,7 +321,7 @@ export const notPlainHdmi = (n, words) => words.includes('hdmi') && words.some(w
 // for fixing beeswax sheets into frames) first, under real makeup foundations from £6.74, so "wires?" joins the
 // trailing words; searching "foundation wire" or "wire" still finds it.
 // 31 Dec 05:17 "printer" probe (parts-not-products, lab_runs 3085): "CLEVERCLOGS Printer Head Kit" (£19.94, a set of
-// replacement printheads) ranked among NoLag Direct's real printers. A head named after the searched thing is its
+// replacement printheads) ranked among Vefra Direct's real printers. A head named after the searched thing is its
 // spare (printer head, mop head, razor head), so "heads?" joins the trailing words; searching "head", "shower head"
 // or "brush head" types the word and keeps real heads real.
 // 31 Dec 02:17 "christmas tree" probe (theme-not-item, 06:50 sprint read of lab_runs): "Golden Mirror Acrylic Christmas
@@ -560,11 +560,11 @@ export default {
     const out = {
       ok: shops > 0, items: items.slice(0, 15), tracked: shops,
       summary: { indexed, indexBuilt: built, candidates: candidates ? candidates.length : null, ms, found: items.length, nextDay: fast.length, shops: new Set(items.map(i => i.shopId)).size, trackedShops: shops, waitingShops: waiting, cheapest: best ? best.total : null, arrives: best ? best.arrives : null, vatAdded: items.filter(i => i.vatAdded).length },
-      verdict: !shops ? 'NoLag’s own tracker hasn’t read any shop yet.'
-        : items.length ? `${items.length} product${items.length === 1 ? '' : 's'} from ${new Set(items.map(i => i.shopId)).size} of the ${shops} shops NoLag tracks itself; ${fast.length
+      verdict: !shops ? 'Vefra’s own tracker hasn’t read any shop yet.'
+        : items.length ? `${items.length} product${items.length === 1 ? '' : 's'} from ${new Set(items.map(i => i.shopId)).size} of the ${shops} shops Vefra tracks itself; ${fast.length
           ? `the best arrives ${best.arrivesLabel} ${forPrice(best)}, from ${best.shop}.`
-          : `none of them says when it would arrive, because NoLag doesn’t know these shops’ delivery times yet (cheapest: ${best.feeFrom ? 'from ' : ''}${priceOf(best)} from ${best.shop}).`}${vatNote}`
-        : `None of the ${shops} shops NoLag tracks itself sells “${cleanText(q, 60)}” right now.`,
+          : `none of them says when it would arrive, because Vefra doesn’t know these shops’ delivery times yet (cheapest: ${best.feeFrom ? 'from ' : ''}${priceOf(best)} from ${best.shop}).`}${vatNote}`
+        : `None of the ${shops} shops Vefra tracks itself sells “${cleanText(q, 60)}” right now.`,
     };
     const queued = waiting ? ` ${waiting} more shop${waiting === 1 ? '' : 's'} that allow${waiting === 1 ? 's' : ''} reading ${waiting === 1 ? 'is' : 'are'} still waiting to be read (the tracker stops each day when its database allowance runs out).` : '';
     return { ...out, verdict: out.verdict + queued };

@@ -5,7 +5,7 @@ import { EXPERIMENTS } from '../../lab/experiments/index.js';
 let pass = 0, fail = 0; const ok = (c, m) => { if (c) { pass++; console.log('ok   ' + m); } else { fail++; console.log('FAIL ' + m); } };
 const L = ['laptop'];
 
-// Parts, with real NoLag Direct names read from tracked_products in the 11:35 R&D run on 14 Dec.
+// Parts, with real Vefra Direct names read from tracked_products in the 11:35 R&D run on 14 Dec.
 ok(partOf('DELL 51R71 laptop spare part Battery', L) === 'spare part', 'a "spare part" says so outright');
 ok(partOf('BTI Replacement Laptop Battery for LENOVO T14 Gen3 AMD (39Wh)', L) === 'battery', 'a laptop battery is a part');
 ok(partOf('Crucial 32GB DDR5 5600MT/s CL46 SODIMM Laptop Memory - CT32G56C46S5', L) === 'memory', 'laptop memory is a part');
@@ -43,7 +43,7 @@ ok(partOf('Hair Dryer Nozzle Attachment Universal for Dyson Hair Dryer', ['hair'
 ok(partOf('Laptop Battery for Dell Latitude Laptop', L) === 'battery', 'a repeat after "for" keeps it a part');
 ok(partOf('Electric Toothbrush Heads Fit For Oral B Electric Toothbrush', ['electric', 'toothbrush']) === 'heads', 'a repeat after "fit for" keeps it a part');
 ok(partOf('AA Batteries Included', ['aa']) === null, '"batteries included" is not a part');
-// Real NoLag Direct names checked in the 19:35 R&D run, 14 Dec: a camera battery that says "pack" is still a battery.
+// Real Vefra Direct names checked in the 19:35 R&D run, 14 Dec: a camera battery that says "pack" is still a battery.
 ok(partOf('Fujifilm NP-W126S Rechargeable Camera Battery Pack', ['camera']) === 'battery', 'a camera battery pack is not a camera');
 ok(partOf('PRAKTICA NP-45 Rechargeable Battery Pack for WP240 Z250 Z212 & Fuji Cameras', ['camera']) === 'battery', 'a battery pack "for" cameras is a part');
 ok(partOf('Anker 10000mAh Portable Battery Pack', ['portable', 'charger']) === null, 'a portable battery pack is the thing for "portable charger"');
@@ -51,7 +51,7 @@ ok(partOf('Panasonic Lumix DC-TZ99 Super Zoom Digital Camera, 4K Ultra HD, 20.3M
 ok(partOf('Reolink Go Series 2K Battery 4G LTE Outdoor Security Camera with Solar Panel', ['camera']) === null, 'a battery camera stays');
 ok(partOf('', L) === null && partOf('Laptop Battery', []) === null, 'empty name or search: nothing');
 
-// The whole run with a stubbed live search and a small NoLag Direct database for the probe.
+// The whole run with a stubbed live search and a small Vefra Direct database for the probe.
 const db = new DatabaseSync(':memory:');
 for (const s of readFileSync(new URL('../../schema.sql', import.meta.url), 'utf8').split(';').map(x => x.trim()).filter(Boolean)) db.exec(s);
 const D1 = { prepare(sql) { const st = db.prepare(sql); let a = []; return { bind(...x) { a = x; return this; }, async all() { return { results: st.all(...a) }; }, async run() { return st.run(...a); } }; } };
@@ -59,7 +59,7 @@ const at = d => new Date(Date.now() - d * 864e5).toISOString();
 db.prepare("INSERT INTO shop_routes (id, name, site, delivery, cutoff, fee) VALUES ('ls', 'Laptop Shop', 'https://ls.test', 'next_day', '14:00', '£3.95')").run();
 const add = (id, name, price) => db.prepare('INSERT INTO tracked_products (id, shop, name, price, stock, url, first_seen, last_seen) VALUES (?, ?, ?, ?, ?, ?, ?, ?)').run(id, 'ls', name, price, 'in', 'https://ls.test/p/' + id, at(3), at(0));
 // 29 Dec 2026: the probe row was "BTI Laptop Battery for Dell Latitude", but "battery for" became an accessory word that
-// day (the 18:17 "ps5 dualsense controller" check on 28 Dec found £14 batteries passing for the controller), so NoLag
+// day (the 18:17 "ps5 dualsense controller" check on 28 Dec found £14 batteries passing for the controller), so Vefra
 // Direct now leaves that name out before the probe sees it. Later that day "laptop battery" (the searched word, then
 // battery) became one too — the D1 sweep found "Renata Watch Battery" filling the "watch" results — so the 6-cell
 // stand-in moved on as well. Laptop memory is still a part by word order (rule a) and not an accessory ("sodimm" is,
@@ -77,14 +77,14 @@ ok(r.ok && asked.length === 1 && /q=laptop$/.test(asked[0]), 'asks the live sear
 ok(r.summary.results === 3 && r.summary.alreadyMovedDown === 1 && r.summary.checked === 2 && r.summary.flagged === 1 && !r.summary.topChanges, 'counts only what the engine did not already move down — ' + JSON.stringify(r.summary));
 ok(/Laptop Keyboard UK Layout/.test(r.verdict) && /move below/.test(r.verdict), 'the verdict names the part so JP can check it — ' + r.verdict);
 r = await exp.run({ env, q: 'kettle', live: async () => ({ products: [{ name: 'Russell Hobbs Kettle', price: 30 }] }), probe: 'laptop' });
-ok(r.ok && r.summary.flagged === 0 && r.summary.probe === 'laptop' && r.summary.probeChecked === 2 && r.summary.probeFlagged === 1 && /Crucial Laptop Memory/.test(r.summary.probeNames), 'the probe checks NoLag Direct and names the part — ' + JSON.stringify(r.summary));
-ok(/Probe "laptop" \(NoLag Direct\): 1 of 2/.test(r.verdict) && /nothing would change/.test(r.verdict), 'the verdict says what the probe found — ' + r.verdict);
+ok(r.ok && r.summary.flagged === 0 && r.summary.probe === 'laptop' && r.summary.probeChecked === 2 && r.summary.probeFlagged === 1 && /Crucial Laptop Memory/.test(r.summary.probeNames), 'the probe checks Vefra Direct and names the part — ' + JSON.stringify(r.summary));
+ok(/Probe "laptop" \(Vefra Direct\): 1 of 2/.test(r.verdict) && /nothing would change/.test(r.verdict), 'the verdict says what the probe found — ' + r.verdict);
 r = await exp.run({ env, q: 'laptop', live: async () => { throw new Error('down'); } });
 ok(!r.ok && /didn’t answer/.test(r.error), 'a live search failure is a failed run, not a made-up result');
 r = await exp.run({ env, q: 'laptop', live: async () => ({ products: [] }), probe: 'laptop' });
 ok(r.ok && r.summary.probe === null && /found nothing/.test(r.verdict), 'no probe when it is the same search; nothing found says so');
 ok(PROBES.length >= 6 && PROBES.every(x => typeof x === 'string' && x), 'there is a list of probe searches');
-// 13:35 R&D run, 14 Dec: when the hour's probe finds nothing in NoLag Direct, the next probe on the list is tried once.
+// 13:35 R&D run, 14 Dec: when the hour's probe finds nothing in Vefra Direct, the next probe on the list is tried once.
 {
   const h = PROBES.indexOf('laptop'), at = new Date(Date.UTC(2026, 11, 14, (h - 1 + PROBES.length) % PROBES.length, 17));
   r = await exp.run({ env, q: 'kettle', live: async () => ({ products: [] }), at });
@@ -140,8 +140,8 @@ ok(partOf('PS5 Controller Thumb Stick Caps 8 Pack', ['controller', 'thumb', 'sti
 ok(partOf('PS5 Controller Thumbstick Replacement', ['controller', 'thumbstick']) === null, 'a thumbstick typed joined is searched too');
 ok(partOf('PS5 Controller Thumb Stick Replacement', ['controller', 'thumbstick']) === null, 'typed joined, a spaced "thumb stick" in the name still counts as searched');
 ok(PROBES.includes('printer ink'),'the ink fix of 15 Dec is re-checked by a probe');
-ok(!PROBES.includes('cordless drill') && !PROBES.includes('smoke alarm'), 'probes with no NoLag Direct results were replaced');
-// 12:35 R&D run, 1 Jan: 147 NoLag Direct rows are BTI projector lamps, and a bulb-shaped security camera is a camera.
+ok(!PROBES.includes('cordless drill') && !PROBES.includes('smoke alarm'), 'probes with no Vefra Direct results were replaced');
+// 12:35 R&D run, 1 Jan: 147 Vefra Direct rows are BTI projector lamps, and a bulb-shaped security camera is a camera.
 ok(partOf('BTI Projector Lamp for Epson EB-580 EB-585W EB-585WI EB-595WI POWERLITE 580', ['projector']) === 'lamp', 'a projector lamp is a part when a projector was searched');
 ok(partOf('BTI 280W Projector Lamp for SONY VPL-FH60', ['projector']) === 'lamp', 'a projector lamp with a wattage first is still a part');
 ok(partOf('BTI lamp for Epson EMP-53 EMP-73 EMP-73C projectors replacing OEM Part numbers: V13H010L21', ['projector']) === 'lamp', 'a lamp "for" projectors is a part');
@@ -151,7 +151,7 @@ ok(partOf('Mercusys MC210 security camera Bulb Indoor 2304 x 1296 pixels Ceiling
 ok(partOf('Smart Speaker Bulb E27 Bluetooth', ['speaker']) === null, 'a speaker bulb is the speaker');
 ok(partOf('Replacement Camera Bulb for Polaroid flash', ['camera']) === 'bulb', 'a replacement camera bulb is still a part');
 ok(PROBES.includes('projector'), 'the projector-lamp rule is re-checked by a probe');
-// 13:35 R&D run, 1 Jan: projector lenses (real NoLag Direct names) are parts for "projector" only; repeated listings are named once.
+// 13:35 R&D run, 1 Jan: projector lenses (real Vefra Direct names) are parts for "projector" only; repeated listings are named once.
 ok(partOf('Valerion Max Lens V-TR 1.7-2.0 - Long Throw Projector Lens', ['projector']) === 'lens', 'a long-throw projector lens is a part');
 ok(partOf('iFootage 40° Projector Lens', ['projector']) === 'lens', 'a projector lens is a part');
 ok(partOf('Canon Camera Lens Cap 58mm', ['camera']) === null && partOf('Ray-Ban Glasses Lenses Polarised', ['glasses']) === null, 'a lens is not a part for other searches');

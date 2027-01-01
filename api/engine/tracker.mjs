@@ -1,5 +1,5 @@
-// NoLag's own daily product tracker (Sandbox stage). It reads products only from shops whose published rules allow it: the shops the
-// permission scan (permscan.mjs) marked green, that suit NoLag Direct, are not hidden by JP and are not on the opt-out list.
+// Vefra's own daily product tracker (Sandbox stage). It reads products only from shops whose published rules allow it: the shops the
+// permission scan (permscan.mjs) marked green, that suit Vefra Direct, are not hidden by JP and are not on the opt-out list.
 // For each shop, every run:
 //   1. re-reads robots.txt and checks every path it is about to use; stops if the site turns it away (401/403/429/503 or a bot check)
 //   2. Shopify shops: reads the shop's public product list (/products.json, 250 at a time)
@@ -59,7 +59,7 @@ const unent = s => s.replace(/&(#x?[0-9a-f]+|[a-z]+[0-9]{0,2});/gi, (m, c) => {
   }
   return ENT[c.toLowerCase()] ?? m;
 });
-// Some shops' own stored text is mojibake: UTF-8 once decoded as Windows-1252 or Latin-1 at the shop's end, before NoLag ever
+// Some shops' own stored text is mojibake: UTF-8 once decoded as Windows-1252 or Latin-1 at the shop's end, before Vefra ever
 // read it (Shopify served the JSON as clean UTF-8). Real tracked_products rows on 16 Dec (overnight check, 01:35): productiongear
 // "Tenba Transport Air Case AttachÃ© 2520", "REDÂ® DSMC2â¢", "36Â° Lens" and "NiSi Cinema 4Ã5.65â³"; biketart "61001 LLU/LLB
 // â€“ ABEC 5". A Latin-1 decode drops bytes 0x80–0x9F as control characters, which is why "â„¢" (™) arrives shortened to "â¢",
@@ -107,7 +107,7 @@ export function jsonLdProduct(html, pageUrl) {
     const gbp = offers.filter(o => !o.priceCurrency || /^GBP$/i.test(o.priceCurrency)).map(o => ({ ...o, p: num(o.price ?? o.priceSpecification?.price) })).filter(o => o.p);
     if (!gbp.length || !p.name) continue;
     // 26 Dec 2026: PreOrder no longer counts as in stock. A pre-order can't arrive today or tomorrow, and feeds and
-    // Sell on NoLag files already treat it as out.
+    // Sell on Vefra files already treat it as out.
     const inStock = gbp.filter(o => /InStock|LimitedAvailability/i.test(String(o.availability || 'InStock')));
     const pick = (inStock.length ? inStock : gbp).reduce((a, b) => (b.p < a.p ? b : a));
     const brand = typeof p.brand === 'string' ? p.brand : p.brand?.name;
@@ -184,7 +184,7 @@ function politeGetter() {
     catch (e) { return { status: 0, text: '', error: String(e.message || e).slice(0, 100) }; }
     const text = Buffer.from((await r.arrayBuffer()).slice(0, 8e6)).toString('utf8');
     const why = blockedBy(r.status, json ? '' : text);
-    if (why) throw new Refused(`the shop turned NoLag away (${why})`);
+    if (why) throw new Refused(`the shop turned Vefra away (${why})`);
     return { status: r.status, text, type: r.headers.get('content-type') || '', url: r.url || url };
   };
 }
@@ -270,7 +270,7 @@ export async function trackShop(shop, { now = new Date().toISOString() } = {}) {
         if (read >= 40 && !hits) { complete = false; break; } // 40 pages with nothing readable: this shop publishes no product details
       }
       // What the shop sent back, so a shop that gives nothing can be looked into
-      if (read && !hits) note = `read ${read} pages (answers: ${Object.entries(answers).map(([k, v]) => `${k}×${v}`).join(', ')}; ${withData} had structured data) but found no product details NoLag can read`;
+      if (read && !hits) note = `read ${read} pages (answers: ${Object.entries(answers).map(([k, v]) => `${k}×${v}`).join(', ')}; ${withData} had structured data) but found no product details Vefra can read`;
       if (!list.length) note = `no product pages found in its sitemap (${seenMaps.slice(0, 4).join('; ') || 'no sitemap found'})`;
       else if (!complete && !note) note = `read ${today.length} of its ${list.length} product pages today; the rest over the next days`;
     }
@@ -282,7 +282,7 @@ export async function trackShop(shop, { now = new Date().toISOString() } = {}) {
 }
 
 // ---------- saving: new items, changes (with price history) and items no longer listed ----------
-// Database writes are kept low (Cloudflare's free plan allows 100,000 row writes a day for all of NoLag): an unchanged product is
+// Database writes are kept low (Cloudflare's free plan allows 100,000 row writes a day for all of Vefra): an unchanged product is
 // never rewritten (Shopify shops are read in full, so a missing product is reliably gone), except sitemap shops' products,
 // whose last_seen is refreshed when read (at most 400 a day per shop), because those shops are read in daily slices.
 // Each run has an allowance (TRACKER_WRITE_BUDGET rows, default 6,000): changes come first, then new products; a big new shop
@@ -393,7 +393,7 @@ export async function main() {
   let i = 0;
   const worker = async () => {
     while (i < shops.length && !stop) {
-      // The allowance is spent (by our own count or by Cloudflare's, whichever is higher): stop, so the rest of NoLag keeps its writes
+      // The allowance is spent (by our own count or by Cloudflare's, whichever is higher): stop, so the rest of Vefra keeps its writes
       if (left() <= 0) { if (!spent) { spent = true; console.log(`This run's database allowance (${WRITE_BUDGET} rows) is used up; ${shops.length - i} shops follow on the next run.`); } return; }
       const shop = shops[i++]; read++; const t0 = Date.now();
       try {
@@ -422,7 +422,7 @@ export async function main() {
 // early now says how far it got, so the morning report never overstates.
 export function runSummary(read, listed, products, refused) {
   const shops = read >= listed ? `${listed} shops` : `${read} of the ${listed} shops`;
-  return `Daily tracker read ${shops} whose rules allow it: ${products} products tracked${refused ? `, ${refused} shop${refused === 1 ? ' turned NoLag away and was' : 's turned NoLag away and were'} left alone` : ''}`
+  return `Daily tracker read ${shops} whose rules allow it: ${products} products tracked${refused ? `, ${refused} shop${refused === 1 ? ' turned Vefra away and was' : 's turned Vefra away and were'} left alone` : ''}`
     + (read < listed ? `; the daily database allowance ended the run early, so the rest follow after midnight UTC.` : '.');
 }
 

@@ -1,4 +1,4 @@
-# Sandbox research: may NoLag read each known shop's product pages automatically? Reads only robots.txt, the home page and the
+# Sandbox research: may Vefra read each known shop's product pages automatically? Reads only robots.txt, the home page and the
 # shop's terms of use for every shop in the source finder's list, and saves the answer for HQ (lab_cache 'permscan|...').
 # It never opens product, search or price pages, and never tries to get round a site that turns bots away.
 # Run it by hand from the Actions tab, or it runs daily to catch changed terms and answer new candidates.

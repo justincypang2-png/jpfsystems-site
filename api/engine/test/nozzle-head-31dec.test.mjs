@@ -4,7 +4,7 @@
 //    10 Dec, but the merged-source ACC lists (worker.js, lab/experiments/lib.js) never got the word. Fix: nozzle joins
 //    both. A dryer sold "with Diffuser Nozzle" is forgiven by the with-window; searching "nozzle" types the word.
 // 2) The same run's "printer" probe flagged "CLEVERCLOGS Printer Head Kit" (£19.94, replacement printheads) among
-//    NoLag Direct's real printers. Fix: "heads?" joins own-engine partFor's trailing words — a head named after the
+//    Vefra Direct's real printers. Fix: "heads?" joins own-engine partFor's trailing words — a head named after the
 //    searched thing (printer head, mop head, razor head) is its spare; typing "head" keeps real heads real.
 // In-memory SQLite; no network.
 import { DatabaseSync } from 'node:sqlite';

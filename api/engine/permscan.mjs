@@ -1,11 +1,11 @@
-// Permission scan (Sandbox research, run by hand from GitHub Actions): for every shop in shop_routes, may NoLag read its product
+// Permission scan (Sandbox research, run by hand from GitHub Actions): for every shop in shop_routes, may Vefra read its product
 // pages automatically? It reads only the pages where a shop states its rules, never a product, search or price page:
 //   1. robots.txt: may a bot open product pages (/products/..., /product/..., /p/...)?
-//   2. the home page: does the site turn automated visitors away (403/429/503 or a bot-check page)? If it does, NoLag stops there:
+//   2. the home page: does the site turn automated visitors away (403/429/503 or a bot-check page)? If it does, Vefra stops there:
 //      it never tries to get round a block.
 //   3. the shop's terms of use (linked from its home page, or Shopify's standard /policies/terms-of-service): does any sentence
 //      forbid scraping, crawling, robots or automated collection, or limit the site to personal, non-commercial use?
-// green = robots allows product pages AND the site lets NoLag in AND the terms say nothing against it.
+// green = robots allows product pages AND the site lets Vefra in AND the terms say nothing against it.
 // red = any of the three says no.  amber = the terms couldn't be read, or only limit the site to personal use.
 // Results go to lab_cache ('permscan|<shop id>' and 'permscan|summary') and one lab_log line, for JP's decision in HQ.
 import { rulesFor, allowed, BOT } from '../lab/experiments/shop-permissions.js';
@@ -58,7 +58,7 @@ export function termsLinks(html, base) {
 }
 
 // Does this answer look like the site turning an automated visitor away? blockedBy says how, for an honest note:
-// on 28 Dec the tracker's note for travellingwithpets read "the shop turned NoLag away (answer 200)", which looks like a
+// on 28 Dec the tracker's note for travellingwithpets read "the shop turned Vefra away (answer 200)", which looks like a
 // contradiction in HQ — the shop had served a bot-check page with status 200, so the note now says so.
 export const blockedBy = (status, html) => [401, 403, 429, 503].includes(status) ? `answer ${status}`
   : /cf-chl|challenge-platform|just a moment\.\.\.|attention required|captcha|access denied|px-captcha|datadome|incapsula|request unsuccessful/i.test(String(html || '').slice(0, 30000))
@@ -134,7 +134,7 @@ export function summaryOf(out, ts = new Date().toISOString()) {
 }
 
 // How many shops are scanned at once. Each shop is handled start-to-finish by one worker (robots, home, terms, with
-// 800 ms pauses between its own pages), so a shop's site never sees parallel requests from NoLag whatever this number
+// 800 ms pauses between its own pages), so a shop's site never sees parallel requests from Vefra whatever this number
 // is; workers only spread across *different* shops. 3 workers took 44 min for 2,112 shops on 30 Dec, but the 13:16
 // scheduled scan on 31 Dec (2,179 shops, a slow day of near-timeout hosts) hit the workflow's 90-minute limit and was
 // cancelled with nothing saved — HQ showed 30 Dec data all of 31 Dec. 8 workers cover that worst measured pace

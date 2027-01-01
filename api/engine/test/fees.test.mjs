@@ -2,13 +2,13 @@
 // function (index.html). A wrong answer here is a wrong price: the total under a product, "Free delivery on this item",
 // and the UK total that overseas listings are compared with (ukTotal, api/worker.js) all come from it.
 // Before 14 Dec the only checks were six wordings in direct.test.mjs. The overnight run on 14 Dec 2026 tried 30 wordings a
-// shop could type into the 60-character "delivery charge" box on the Sell on NoLag form, and seven of them came back as
+// shop could type into the 60-character "delivery charge" box on the Sell on Vefra form, and seven of them came back as
 // "free" when delivery was not free; those are the cases marked "14 Dec" below.
 import { readFileSync } from 'node:fs';
 import { feeOf, money, cutoffHour } from '../direct.mjs';
 let pass = 0, fail = 0; const ok = (c, m) => { if (c) { pass++; console.log('ok   ' + m); } else { fail++; console.log('FAIL ' + m); process.exitCode = 1; } };
 
-// [the shop's words, item price, delivery charge NoLag should count (null = "plus delivery", not known), why]
+// [the shop's words, item price, delivery charge Vefra should count (null = "plus delivery", not known), why]
 const CASES = [
   // --- plain charges ---
   ['Free delivery', 5, 0, 'free is free'],
@@ -20,7 +20,7 @@ const CASES = [
   ['from £3.99 delivery', 10, 3.99, 'the own engine’s "from £3.99 delivery" label reads back as £3.99'],
   ['£5.95 to £7.95', 10, 5.95, 'a range counts its lowest charge (shops.json, Dec 2026); the page says "from"'],
   ['£2.50 - £6.00', 10, 2.5, 'a range written with a dash'],
-  // --- wording NoLag can't read: never guess ---
+  // --- wording Vefra can't read: never guess ---
   ['Delivery charge shown at checkout', 9, null, 'no amount: plus delivery'],
   ['Delivery charge set by the shop', 9, null, 'the local shops’ default wording'],
   ['3.99', 10, null, 'a bare number without a pound sign is not trusted as a charge'],

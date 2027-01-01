@@ -1,4 +1,4 @@
-// Tests for NoLag's own product tracker: reading Shopify lists and structured data, politeness (robots.txt, refusals),
+// Tests for Vefra's own product tracker: reading Shopify lists and structured data, politeness (robots.txt, refusals),
 // saving with price history, items no longer listed, and which shops it may read.
 import { DatabaseSync } from 'node:sqlite';
 import { readFileSync, rmSync } from 'node:fs';
@@ -97,7 +97,7 @@ ok(n.added === 0 && n.changed === 0 && n.writes === 1, 'a run where nothing chan
 
 web['https://shop.test/products.json'] = [429, 'slow down'];
 res = await T.trackShop(shop); n = await T.save(shop, res, '2026-12-09T01:00:00.000Z');
-ok(res.status === 'refused' && n.removed === 0 && db.prepare("SELECT COUNT(*) AS c FROM tracked_products WHERE shop = 'shoptest' AND stock = 'gone'").get().c === 51, 'a shop that says slow down: NoLag stops and changes nothing');
+ok(res.status === 'refused' && n.removed === 0 && db.prepare("SELECT COUNT(*) AS c FROM tracked_products WHERE shop = 'shoptest' AND stock = 'gone'").get().c === 51, 'a shop that says slow down: Vefra stops and changes nothing');
 ok(db.prepare("SELECT status FROM tracker_runs ORDER BY id DESC").get().status === 'refused', 'and the refusal is recorded');
 
 // robots.txt says no to the product list, and no to product pages: nothing is read
@@ -120,7 +120,7 @@ ok(res.method === 'sitemap' && res.items.length === 2 && res.items.some(x => x.n
 web['https://shop4.test/robots.txt'] = [200, ''];
 web['https://shop4.test/products.json'] = [403, '<title>Just a moment...</title>'];
 res = await T.trackShop({ id: 'shop4', name: 'Shop 4', site: 'https://shop4.test' });
-ok(res.status === 'refused' && res.items.length === 0, 'a bot check or 403: NoLag leaves the shop alone');
+ok(res.status === 'refused' && res.items.length === 0, 'a bot check or 403: Vefra leaves the shop alone');
 
 // a WordPress shop with no structured data, but Open Graph price tags (like Umbrella Heaven)
 const ogPage = '<meta property="og:title" content="Clear dome umbrella | Umbrella Shop" /><meta property="og:url" content="https://shop10.test/product/dome/" /><meta property="product:price:amount" content="24.99" /><meta property="product:price:currency" content="GBP" />';
@@ -134,7 +134,7 @@ web['https://shop10.test/product/dome/'] = [200, ogPage];
 res = await T.trackShop({ id: 'shop10', name: 'Shop 10', site: 'https://shop10.test' });
 ok(res.items.length === 1 && res.items[0].price === 24.99, 'a shop with only Open Graph tags is still read');
 
-// a WordPress shop whose robots.txt names no sitemap: NoLag tries the usual address
+// a WordPress shop whose robots.txt names no sitemap: Vefra tries the usual address
 web['https://shop5.test/robots.txt'] = [200, 'User-agent: *\nDisallow: /wp-admin/'];
 web['https://shop5.test/sitemap.xml'] = [200, '<sitemapindex><sitemap><loc>https://shop5.test/post-sitemap.xml</loc></sitemap><sitemap><loc>https://shop5.test/product-sitemap.xml</loc></sitemap></sitemapindex>'];
 web['https://shop5.test/product-sitemap.xml'] = [200, '<urlset><url><loc>https://shop5.test/product/mini/</loc></url></urlset>'];
@@ -235,7 +235,7 @@ ok(n.changed === 1 && kept.price === 12 && kept.gtin === '5055150290073', 'a pri
   ok(items[1].gtin === null && items[2].gtin === null && items[3].gtin === '5055150290073', 'barcode pages: "N/A" stays out, multi-variant rows and known barcodes are left alone');
   ok(!calls.some(u => /item-3\.js|item-4\.js/.test(u)), 'barcode pages: only products that need one are asked about');
   ok(await T.enrichGtins([mk(5)], 'https://e.test', fakeGet, () => false, 0) === 0, 'barcode pages: robots rules are checked for each page');
-  let threw = 0; const refusing = async () => { threw++; throw new Error('the shop turned NoLag away'); };
+  let threw = 0; const refusing = async () => { threw++; throw new Error('the shop turned Vefra away'); };
   const left = [mk(6), mk(7)];
   ok(await T.enrichGtins(left, 'https://e.test', refusing, () => true, 0) === 0 && threw === 1 && left[0].gtin === null, 'barcode pages: a refusal stops the extra reads at once, keeping the list already read');
   const many = Array.from({ length: T.MAX_ENRICH + 20 }, (_, i) => mk(100 + i)); // always bigger than the cap, so the cap is what's tested (29 Dec 2026: the cap rose 40 -> 120 and a fixed 60 stopped exercising it)
@@ -278,12 +278,12 @@ ok(T.spentToday([{ method: 'shopify', found: 34389, added: 7176, changed: 613 },
 
 // ---------- the run's lab_log line says how far it got (28 Dec: the 13:46 line claimed 352 shops read when the
 // allowance had stopped the run after 7 — tracker_runs 13:38:55.900Z holds exactly 7 rows) ----------
-ok(T.runSummary(352, 352, 9838, 2) === 'Daily tracker read 352 shops whose rules allow it: 9838 products tracked, 2 shops turned NoLag away and were left alone.',
+ok(T.runSummary(352, 352, 9838, 2) === 'Daily tracker read 352 shops whose rules allow it: 9838 products tracked, 2 shops turned Vefra away and were left alone.',
   'run summary: a full run reads as before');
 ok(T.runSummary(7, 352, 9838, 0) === 'Daily tracker read 7 of the 352 shops whose rules allow it: 9838 products tracked; the daily database allowance ended the run early, so the rest follow after midnight UTC.',
   'run summary: a run the allowance ended early says 7 of the 352, never 352');
-ok(T.runSummary(11, 352, 32711, 1).includes('11 of the 352') && T.runSummary(11, 352, 32711, 1).includes('1 shop turned NoLag away and was left alone'),
-  'run summary: an early-ended run still names the shop that turned NoLag away, in the singular');
+ok(T.runSummary(11, 352, 32711, 1).includes('11 of the 352') && T.runSummary(11, 352, 32711, 1).includes('1 shop turned Vefra away and was left alone'),
+  'run summary: an early-ended run still names the shop that turned Vefra away, in the singular');
 ok(!T.runSummary(352, 352, 9838, 0).includes('ended the run early'), 'run summary: a full run never claims it was cut short');
 
 console.log(`\n${pass} passed, ${fail} failed`); try { rmSync(DBFILE); } catch {} if (fail) process.exit(1);

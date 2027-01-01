@@ -4,7 +4,7 @@
 // with its source page). It never opens a product, search or price page: only robots.txt.
 //   green = robots.txt allows it AND the terms don't forbid it; red = either forbids it; amber = not known yet.
 // The research run extends SHOPS (about 50 UK shops with same-day or next-day delivery) and fills in terms with sources.
-// Changed in the 02:35 R&D run, 18 Dec: NoLag's rule 1 (CLAUDE.md) says code never reads the Amazon, eBay, Argos, John Lewis or
+// Changed in the 02:35 R&D run, 18 Dec: Vefra's rule 1 (CLAUDE.md) says code never reads the Amazon, eBay, Argos, John Lewis or
 // Boots websites, "not even in the Sandbox" — yet this experiment fetched their robots.txt every 12 hours (the 02:17 trial on
 // 18 Dec still listed all five as read). Those five are now marked neverRead: the lab no longer opens their sites at all and
 // uses the answer its last read recorded (lab_runs, 02:17 UTC 18 Dec) instead, labelled as recorded. Only Currys is read live.
@@ -13,16 +13,16 @@ import { cleanText } from './lib.js';
 export const BOT = 'NoLagBot';
 export const SHOPS = [
   { id: 'amazon', name: 'Amazon UK', site: 'https://www.amazon.co.uk', paths: ['/s?k=air+fryer', '/dp/B0EXAMPLE1'], recorded: { robots: 'allows', checked: '2026-12-18' }, neverRead: true,
-    route: 'Amazon Creators API (after 10 sales in 30 days); links with the NoLag tag today',
+    route: 'Amazon Creators API (after 10 sales in 30 days); links with the Vefra tag today',
     terms: { verdict: 'forbids', note: 'Conditions of Use exclude data mining, robots and collecting product listings or prices (Amazon.com version; UK page to confirm).', url: 'https://conductatlas.com/platform/amazon/amazon-conditions-of-use/license-and-access-restrictions/', checked: '2026-12-05' } },
   { id: 'ebay', name: 'eBay UK', site: 'https://www.ebay.co.uk', paths: ['/sch/i.html?_nkw=air+fryer', '/itm/123456789012'], recorded: { robots: 'blocks', checked: '2026-12-18' }, neverRead: true,
-    route: 'eBay Browse API (live on NoLag)',
+    route: 'eBay Browse API (live on Vefra)',
     terms: { verdict: 'forbids', note: 'User Agreement (Jan 2026) bans robots, scrapers and LLM-driven bots without eBay’s permission.', url: 'https://www.theregister.com/2026/01/22/ebay_updates_legalese_to_ban/', checked: '2026-12-05' } },
   { id: 'argos', name: 'Argos', site: 'https://www.argos.co.uk', paths: ['/search/air-fryer/', '/product/1234567/'], recorded: { robots: 'unreachable', checked: '2026-12-18' }, neverRead: true,
-    route: 'CJ affiliate network (waiting for Argos to accept NoLag)',
+    route: 'CJ affiliate network (waiting for Argos to accept Vefra)',
     terms: { verdict: 'forbids', note: 'Website for personal, non-commercial use; the Argos and Habitat terms (both run by Argos Limited) forbid scraping.', url: 'https://www.habitat.co.uk/terms-and-conditions', checked: '2026-12-05' } },
   { id: 'currys', name: 'Currys', site: 'https://www.currys.co.uk', paths: ['/search?q=air+fryer', '/products/example-10299058.html'],
-    // Researched in the 04:35 R&D run, 18 Dec: Currys has refused NoLag's robots.txt read on every trial since 17 Dec, and its
+    // Researched in the 04:35 R&D run, 18 Dec: Currys has refused Vefra's robots.txt read on every trial since 17 Dec, and its
     // Awin programme terms say "Currys will provide a daily datafeed with the most accurate pricing available everyday through
     // the AWin interface" (https://ui.awin.com/merchant-profile-terms/1599, a stored copy, date unknown). So the official route
     // is the Awin feed, not reading the site. The services page (https://www.currys.co.uk/services/service-information.html)
@@ -153,7 +153,7 @@ export default {
           // Improved 18 Dec (04:35 R&D run): the hourly trials only repeated "Currys didn't let the Sandbox read their robots.txt",
           // which leaves JP nowhere to go. Name the official route instead, so a refusal points at the feed, not at trying harder.
           shops.filter(s => !s.recorded && s.robots === 'unreachable' && /affiliate|feed|api/i.test(s.route)).map(s => `; the official way to get ${s.name}’s prices is its ${s.route.replace(/:.*$/, '')}`).join('') + '.' : '') +
-        (shops.some(s => s.recorded) ? ` ${shops.filter(s => s.recorded).map(s => s.name).join(', ')}: NoLag never reads these sites with code, so this uses what was recorded on ${shops.find(s => s.recorded).recordedOn}.` : '') +
+        (shops.some(s => s.recorded) ? ` ${shops.filter(s => s.recorded).map(s => s.name).join(', ')}: Vefra never reads these sites with code, so this uses what was recorded on ${shops.find(s => s.recorded).recordedOn}.` : '') +
         (scan ? ` The weekly scan of ${scan.checked} shops (${scan.date}) found ${scan.green.length} whose robots.txt allows it and whose terms don’t mention it, ${scan.red} that forbid it and ${scan.amber} not clear` +
           (scan.corrected.length ? `, after correcting ${scan.corrected.join(', ')} with what the checks above found` : '') + '. “Terms don’t mention it” is not the same as permission.'
           : ' The weekly scan of all known shops hasn’t run in the last 8 days.'),

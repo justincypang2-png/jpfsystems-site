@@ -1,4 +1,4 @@
-// NoLag Direct end to end: a shop applies with its product file -> instant check -> JP approves (control key) -> the importer reads the
+// Vefra Direct end to end: a shop applies with its product file -> instant check -> JP approves (control key) -> the importer reads the
 // whole file -> /search shows the products with arrival worked out from the shop's promise and links through /go -> clicks counted
 // once (bots ignored) -> the shop's own stats page (token) -> monthly statement (draft only). The outside world is mocked.
 import { DatabaseSync } from 'node:sqlite'; import { readFileSync, rmSync } from 'node:fs';
@@ -62,7 +62,7 @@ const good = { name: 'Gadget Hub', site: 'https://www.gadgethub.test', contact: 
 
 // ---------- 3. applying ----------
 let r = await apply(good, 'https://evil.test');
-ok(r.status === 403, 'applications only from the NoLag site');
+ok(r.status === 403, 'applications only from the Vefra site');
 r = await apply({ ...good, email: 'nope', feed: 'http://x', delivery: 'soon', days: [], sells: [], terms: false, cutoff: '' });
 ok(r.status === 400 && ['email', 'feed', 'delivery', 'days', 'sells', 'terms'].every(k => r.j.errors[k]), 'every wrong answer gets its own plain message');
 r = await apply({ ...good, website2: 'spam' });
@@ -79,7 +79,7 @@ ok(r.j.ok && db.prepare("SELECT feed_type FROM direct_shops WHERE id = 'lamp-sho
 
 // ---------- 4. JP's decisions (control key) ----------
 r = await call('/direct/admin');
-ok(r.status === 401, 'the NoLag Direct admin needs the control key');
+ok(r.status === 401, 'the Vefra Direct admin needs the control key');
 r = await call('/direct/admin?key=k3y');
 ok(r.j.waiting === 2 && r.j.shops.find(s => s.id === 'gadget-hub').email === 'sam@gadgethub.test', 'JP sees both applications with contact details and checks');
 const post = body => call('/direct/admin', { method: 'POST', body: JSON.stringify({ key: 'k3y', ...body }) });
@@ -121,7 +121,7 @@ w2 = await fresh();
 const go = async (u, ua = 'Mozilla/5.0 (iPhone)', ip = '9.9.9.9') => { const pend = []; const res = await w2.fetch(new Request(u, { headers: { 'User-Agent': ua, 'CF-Connecting-IP': ip } }), env, { waitUntil(p) { pend.push(p); } }); await Promise.all(pend); return res; };
 const gourl = 'https://nolag-api.test/go/gadget-hub?u=' + encodeURIComponent('https://www.gadgethub.test/p/sku1') + '&p=sku1&a=SE15';
 let res = await go(gourl);
-ok(res.status === 302 && res.headers.get('Location') === 'https://www.gadgethub.test/p/sku1?utm_source=nolag&utm_medium=referral&utm_campaign=nolag-direct', 'the shopper goes straight to the shop’s page, tagged as coming from NoLag');
+ok(res.status === 302 && res.headers.get('Location') === 'https://www.gadgethub.test/p/sku1?utm_source=vefra&utm_medium=referral&utm_campaign=vefra-direct', 'the shopper goes straight to the shop’s page, tagged as coming from Vefra');
 await go(gourl); await go(gourl, 'Googlebot/2.1'); await go(gourl, 'Mozilla/5.0', '8.8.8.8');
 await go(gourl, 'Claude-User (claude-code/1.0; +https://support.anthropic.com/)', '7.7.7.7'); await go(gourl, 'node-fetch/1.0', '6.6.6.6');
 ok(db.prepare("SELECT COUNT(*) AS n FROM direct_clicks WHERE shop = 'gadget-hub'").get().n === 2, 'clicks counted once per person per item (repeat and bot clicks ignored)');
@@ -159,7 +159,7 @@ const hidden = !(await (await w2.fetch(new Request('https://nolag-api.test/searc
 ok(r.j.ok && hidden && db.prepare("SELECT paused_by FROM direct_shops WHERE id = 'gadget-hub'").get().paused_by === 'shop', 'the shop pauses its listing: its products disappear from search');
 ok((await me({ action: 'resume' })).j.status === 'live', 'and puts it back itself');
 await post({ id: 'gadget-hub', action: 'pause' });
-ok((await me({ action: 'resume' })).status === 409, 'a listing NoLag paused can’t be put back by the shop');
+ok((await me({ action: 'resume' })).status === 409, 'a listing Vefra paused can’t be put back by the shop');
 await post({ id: 'gadget-hub', action: 'approve' });
 db.prepare("INSERT INTO direct_clicks (ts, shop, product, area) VALUES (?, 'gadget-hub', '=cmd|x', 'SE15')").run(new Date().toISOString());
 const csv = async q => { const res = await worker.fetch(new Request('https://nolag-api.test/direct/clicks.csv?' + q), env, { waitUntil() {} }); return { status: res.status, type: res.headers.get('Content-Type'), text: new TextDecoder('utf-8', { ignoreBOM: true }).decode(await res.arrayBuffer()) }; };
@@ -171,7 +171,7 @@ ok((await csv('shop=gadget-hub&t=wrong')).status === 404 && (await csv('shop=gad
 db.prepare("DELETE FROM direct_clicks WHERE product = '=cmd|x'").run();
 const lampToken = db.prepare("SELECT token FROM direct_shops WHERE id = 'lamp-shop'").get().token;
 r = await me({ action: 'leave' }, lampToken, 'lamp-shop');
-ok(r.j.ok && db.prepare("SELECT status, left_at FROM direct_shops WHERE id = 'lamp-shop'").get().status === 'left', 'a shop can leave NoLag (or withdraw its application) whenever it likes');
+ok(r.j.ok && db.prepare("SELECT status, left_at FROM direct_shops WHERE id = 'lamp-shop'").get().status === 'left', 'a shop can leave Vefra (or withdraw its application) whenever it likes');
 ok((await me({ action: 'update', fields: { fee: '£1' } }, lampToken, 'lamp-shop')).status === 409, 'a listing that has ended can’t be changed');
 r = await apply({ ...good, name: 'Lamp Shop', site: 'https://www.lampshop.test', feed: 'https://www.lampshop.test/', delivery: 'same_day', cutoff: '14:00', sells: ['home'] });
 ok(r.j.ok && r.j.id !== 'lamp-shop', 'a shop that left can apply again later');
@@ -193,19 +193,19 @@ feedStatus = 500; await importDirect();
 const bad = db.prepare("SELECT feed_fails, feed_error FROM direct_shops WHERE id = 'nolag-test'").get();
 ok(bad.feed_fails === 1 && /500/.test(bad.feed_error) && db.prepare("SELECT COUNT(*) AS n FROM products WHERE id LIKE 'direct:nolag-test:%'").get().n === 6, 'a file that fails once keeps its products (for up to 48 hours) and the failure is recorded');
 const h = await (await w2.fetch(new Request('https://nolag-api.test/health?run=1'), env, { waitUntil() {} })).json();
-ok(/Sell on NoLag/.test(JSON.stringify(h.checks.find(c => c.name === 'direct'))), 'the watchdog reports on the Sell on NoLag shops');
+ok(/Sell on Vefra/.test(JSON.stringify(h.checks.find(c => c.name === 'direct'))), 'the watchdog reports on the Sell on Vefra shops');
 db.prepare("UPDATE direct_shops SET feed_ok = ? WHERE id = 'nolag-test'").run(new Date(Date.now() - 12 * 3600e3).toISOString());
 db.prepare('DELETE FROM checks').run(); // the watchdog runs at most once every 5 minutes on request
 const h2 = await (await w2.fetch(new Request('https://nolag-api.test/health?run=1'), env, { waitUntil() {} })).json();
 const dc = h2.checks.find(c => c.name === 'direct');
 ok(dc.status === 'warn' && /test shop for 12 hours/.test(dc.detail), 'the watchdog warns when the product run stops reading the test shop');
 
-// ---------- NoLag Direct, the own engine, behind JP's Approve button ----------
+// ---------- Vefra Direct, the own engine, behind JP's Approve button ----------
 env.OWN_GATE_MS = '0';
 db.prepare("INSERT OR REPLACE INTO shop_routes (id, name, site, delivery, cutoff, fee, direct_fit) VALUES ('enginetest', 'Engine Test Shop', 'https://enginetest.example', 'next_day', '14:00', '£3.95', 1)").run();
 db.prepare("INSERT OR REPLACE INTO tracked_products (id, shop, name, price, stock, url, last_seen) VALUES ('enginetest:1', 'enginetest', 'Copper watering can', 24.5, 'in', 'https://enginetest.example/p/can', ?)").run(new Date().toISOString());
 db.prepare("INSERT INTO tracker_runs (ts, shop, method, status, found) VALUES (?, 'enginetest', 'shopify', 'ok', 1)").run(new Date().toISOString());
-db.prepare("INSERT OR REPLACE INTO experiments (id, title, status) VALUES ('own-engine', 'NoLag Direct', 'testing')").run();
+db.prepare("INSERT OR REPLACE INTO experiments (id, title, status) VALUES ('own-engine', 'Vefra Direct', 'testing')").run();
 let sr = await (await w2.fetch(new Request('https://nolag-api.test/search?q=watering+can&area=SE1'), env, { waitUntil() {} })).json();
 ok(!(sr.products || []).some(p => p.name === 'Copper watering can'), 'before JP approves: the engine’s products stay out of live search');
 db.prepare("UPDATE experiments SET status = 'approved' WHERE id = 'own-engine'").run();

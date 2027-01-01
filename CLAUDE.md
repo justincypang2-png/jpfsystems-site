@@ -1,6 +1,6 @@
-# NoLag — instructions for Claude Code sessions
+# Vefra — instructions for Claude Code sessions
 
-NoLag (www.jpfsystems.co) is a UK same-day/next-day shopping search run by JP (first-time founder).
+Vefra (www.jpfsystems.co) is a UK same-day/next-day shopping search run by JP (first-time founder).
 Shoppers search once, see which shops can deliver fastest with real prices and arrival dates, and buy
 at the shop. Revenue model: commission and subscriptions. The project log — the single source of truth
 for decisions — lives in JP's Claude Project ("NoLag — Project Log"), not in this repo.
@@ -10,13 +10,13 @@ for decisions — lives in JP's Claude Project ("NoLag — Project Log"), not in
 - **Static site** (GitHub Pages): `index.html` (search, 12 languages), `hq.html` (JP's private
   dashboard: health, What's running, Progress, Sandbox approvals), `engine.html`, `shop-stats.html`.
 - **nolag-api** (Cloudflare Worker, `api/worker.js`): live `/search` merging sources — the pfts feeds
-  index, Sell-on-NoLag shops, NoLag's own engine (gated, see below), live eBay, Amazon/CJ links —
+  index, Sell-on-Vefra shops, Vefra's own engine (gated, see below), live eBay, Amazon/CJ links —
   plus `/health`, `/modules`, `/stats`, `/report`. Deployed by `.github/workflows/deploy-api.yml`
   on push to main.
 - **nolag-lab** (Cloudflare Worker, `api/lab/`): the Sandbox. Experiments live in
   `api/lab/experiments/`; trials run hourly on the queries in `HOURLY_QUERIES` (`api/lab/lab.js`)
   and grade themselves (selfCheck). Deployed by `deploy-lab.yml`.
-- **Own engine** ("NoLag Direct"): `api/engine/tracker.mjs` reads products daily from shops whose
+- **Own engine** ("Vefra Direct"): `api/engine/tracker.mjs` reads products daily from shops whose
   robots.txt and terms allow it (permission scan greens only), writes `tracked_products` /
   `tracked_prices`. Search over them: `api/lab/experiments/own-engine.js`, reused by the live worker.
 - **Database**: Cloudflare D1 `nolag`. The free plan allows 100,000 row writes/day for everything —
@@ -41,9 +41,9 @@ for decisions — lives in JP's Claude Project ("NoLag — Project Log"), not in
    and it reaches live search only when JP presses Approve in HQ (recorded as "JP in HQ").
    Never set an experiment to approved/published in SQL. Clear **defect** fixes (wrong results,
    broken prices/dates, crashes) may ship directly with tests.
-4. **Never touch money**: Sell-on-NoLag terms, pricing, statements stay drafts; no charging,
+4. **Never touch money**: Sell-on-Vefra terms, pricing, statements stay drafts; no charging,
    no Stripe, no payments code without JP's explicit instruction.
-5. **Never sign NoLag up for anything** — no accounts, network applications, or emails sent.
+5. **Never sign Vefra up for anything** — no accounts, network applications, or emails sent.
 6. No fabricated reviews, logos, photos or facts. No copying shop photos or descriptions.
    Facts carry sources and dates.
 
@@ -51,7 +51,11 @@ for decisions — lives in JP's Claude Project ("NoLag — Project Log"), not in
 
 - Plain JavaScript, no dependencies, no build step. Comments explain *why* and cite evidence with
   dates ("the 01:17 'kettle' trial on 12 Dec listed..."). Keep that style.
-- Wording: "NoLag Direct" = NoLag's own engine. The shop sign-up programme is "Sell on NoLag".
+- Name: the brand is **Vefra** since 1 Jan 2027 (JP in chat); it was called NoLag before. Write Vefra everywhere people
+  can read it and never change it back (brand-config.test.mjs checks). Technical names keep the old word on purpose: the
+  workers `nolag-api` and `nolag-lab`, the database `nolag`, saved browser settings (`nolag-lang` and friends), the test shop
+  `nolag-test`, and the `NoLagBot` user agent, so a shop that blocked it by name stays blocked.
+- Wording: "Vefra Direct" = Vefra's own engine. The shop sign-up programme is "Sell on Vefra".
   All shopper-facing text is honest, plain English; "probably"/"from £X" when unsure, never invented
   urgency or scarcity.
 - D1 via the HTTP API: one statement per request; multi-row INSERT fine; a single statement over

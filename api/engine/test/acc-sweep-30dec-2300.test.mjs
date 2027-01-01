@@ -4,7 +4,7 @@
 // 1) clamp: "extension lead" listed "ProperAV Extension Lead Clamp for Mobile Desk Workstation PB152" (£13.76) among
 //    real leads — a clamp grips the thing, it never is the thing.
 // 2) speaker: "monitor" keeps answering studio speakers — the 21:17 parts-not-products probe flagged "Gemini Sound
-//    SMX-3BT 100W Bluetooth Studio Monitor Speakers" (£67.00, NoLag Direct) for the second night running, and the feeds
+//    SMX-3BT 100W Bluetooth Studio Monitor Speakers" (£67.00, Vefra Direct) for the second night running, and the feeds
 //    hold "Dynaudio LYD-5 Active Nearfield Monitor Speaker" (£364.97). An audio "monitor" is a speaker, not the screen
 //    a shopper typing "monitor" means. Searching "speaker", "speakers" or "bluetooth speaker" has the word, so real
 //    speakers stay real; same for "clamp". That sweep also showed "nintendo switch game" leading with "Nintendo For

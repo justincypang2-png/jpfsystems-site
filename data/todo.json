@@ -1,25 +1,25 @@
 {
-  "about": "Things only the founder can do, shown under 'Needs you' in NoLag HQ. Items with 'auto' tick themselves when the engine sees them done.",
+  "about": "Things only the founder can do, shown under 'Needs you' in Vefra HQ. Items with 'auto' tick themselves when the engine sees them done.",
   "updated": "2026-12-07",
   "items": [
     {
       "id": "epn",
       "title": "Join the eBay Partner Network and save EPN_CAMPAIGN_ID in GitHub",
-      "why": "eBay results are live; without it, eBay purchases through NoLag earn you nothing.",
+      "why": "eBay results are live; without it, eBay purchases through Vefra earn you nothing.",
       "auto": "epn",
       "done": false
     },
     {
       "id": "kelkoo",
       "title": "Apply to Kelkoo Group's publisher programme (kelkoogroup.com/en/for-publishers)",
-      "why": "One search across thousands of UK shops, with their permission, and they pay for the traffic. NoLag works out next-day delivery from each shop's rules. The connector is in Ideas, waiting for your approval.",
+      "why": "One search across thousands of UK shops, with their permission, and they pay for the traffic. Vefra works out next-day delivery from each shop's rules. The connector is in Ideas, waiting for your approval.",
       "auto": "kelkoo",
       "done": false
     },
     {
       "id": "report",
       "title": "Save a control key as REPORT_KEY in GitHub secrets",
-      "why": "Your control key: it approves ideas, saves supplier edits and keeps the supplier list private in NoLag HQ (www.jpfsystems.co/hq.html). Any long password you won't reuse.",
+      "why": "Your control key: it approves ideas, saves supplier edits and keeps the supplier list private in Vefra HQ (www.jpfsystems.co/hq.html). Any long password you won't reuse.",
       "auto": "report",
       "done": false
     },
@@ -37,7 +37,7 @@
     },
     {
       "id": "operator",
-      "title": "Tell Claude the name NoLag trades under",
+      "title": "Tell Claude the name Vefra trades under",
       "why": "Your own name, or the company name and number if registered. Puts the privacy page live.",
       "done": false
     },
@@ -49,7 +49,7 @@
     },
     {
       "id": "strangers",
-      "title": "Post NoLag in 2 or 3 local groups",
+      "title": "Post Vefra in 2 or 3 local groups",
       "why": "Starts the concierge test with real strangers: the question that decides everything else.",
       "done": false
     },
@@ -73,32 +73,32 @@
     },
     {
       "id": "direct-first-shops",
-      "title": "Get the first 3 shops onto NoLag Direct",
-      "why": "The sign-up page is live at jpfsystems.co/#sell. HQ > NoLag Direct > Invite shops lists fast-delivery shops the source finder found, with an email you can copy, check and send yourself. Each shop that joins adds its whole range with live prices, and you keep the customer relationship.",
+      "title": "Get the first 3 shops onto Vefra Direct",
+      "why": "The sign-up page is live at jpfsystems.co/#sell. HQ > Vefra Direct > Invite shops lists fast-delivery shops the source finder found, with an email you can copy, check and send yourself. Each shop that joins adds its whole range with live prices, and you keep the customer relationship.",
       "done": false
     },
     {
       "id": "direct-approve",
-      "title": "Approve or turn down NoLag Direct applications in HQ",
-      "why": "New applications wait for you in HQ > NoLag Direct, with the product-file check already done. If HQ says the email isn't at the shop's own website, ask them to reply from the shop's address before approving. The daily care check reminds you.",
+      "title": "Approve or turn down Vefra Direct applications in HQ",
+      "why": "New applications wait for you in HQ > Vefra Direct, with the product-file check already done. If HQ says the email isn't at the shop's own website, ask them to reply from the shop's address before approving. The daily care check reminds you.",
       "done": false
     },
     {
       "id": "direct-charging",
       "title": "Later: decide Direct pricing and set up Stripe before charging any shop",
-      "why": "Shops are free while NoLag launches, and the terms promise 30 days' notice before any charge. HQ already drafts monthly statements per shop (per click, monthly or commission), but nothing can be charged until you choose a price, tell shops, and connect Stripe.",
+      "why": "Shops are free while Vefra launches, and the terms promise 30 days' notice before any charge. HQ already drafts monthly statements per shop (per click, monthly or commission), but nothing can be charged until you choose a price, tell shops, and connect Stripe.",
       "done": false
     },
     {
       "id": "own-engine-trial",
-      "title": "Try NoLag's own engine in HQ → Sandbox",
-      "why": "About 42,300 products from 10 small shops whose rules allow reading, read by NoLag itself every morning (no photos). Try a few searches and approve it in HQ if the results are good enough to show shoppers.",
+      "title": "Try Vefra's own engine in HQ → Sandbox",
+      "why": "About 42,300 products from 10 small shops whose rules allow reading, read by Vefra itself every morning (no photos). Try a few searches and approve it in HQ if the results are good enough to show shoppers.",
       "done": false
     },
     {
       "id": "cloudflare-paid",
       "title": "Decide: Cloudflare Workers Paid ($5 a month) or stay on the free plan",
-      "why": "The free plan allows 100,000 database saves a day for all of NoLag; the first full product collection used it up on 7 Dec. Paid includes 50 million a month. The tracker now keeps within a daily allowance, so free still works, just slower to add big shops. You'd upgrade yourself in the Cloudflare dashboard.",
+      "why": "The free plan allows 100,000 database saves a day for all of Vefra; the first full product collection used it up on 7 Dec. Paid includes 50 million a month. The tracker now keeps within a daily allowance, so free still works, just slower to add big shops. You'd upgrade yourself in the Cloudflare dashboard.",
       "done": false
     },
     {

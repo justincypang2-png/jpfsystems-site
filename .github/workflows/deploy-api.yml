@@ -1,4 +1,4 @@
-# Puts the NoLag API (api/worker.js) live on Cloudflare whenever it changes, and stores the eBay, Amazon and CJ keys as Worker secrets.
+# Puts the Vefra API (api/worker.js) live on Cloudflare whenever it changes, and stores the eBay, Amazon and CJ keys as Worker secrets.
 # Needs repository secrets: CLOUDFLARE_API_TOKEN (permissions: Workers Scripts Edit, D1 Edit), CLOUDFLARE_ACCOUNT_ID.
 # Optional: EBAY_CLIENT_ID, EBAY_CLIENT_SECRET (live eBay listings), EPN_CAMPAIGN_ID (eBay Partner Network commission),
 # AMAZON_CREDENTIAL_ID, AMAZON_CREDENTIAL_SECRET, AMAZON_PARTNER_TAG (live Amazon Prime items, Creators API; needs 10 Amazon sales in 30 days),
@@ -8,7 +8,7 @@ name: Deploy API
 on:
   push:
     branches: [main]
-    paths: ['api/worker.js', 'api/engine/direct.mjs', 'api/engine/noclick.mjs', 'api/engine/rescue.mjs', 'api/engine/variant.mjs', 'api/lab/experiments/own-engine.js', 'api/lab/experiments/no-click-why.js', 'api/lab/experiments/no-click-list.js', 'api/lab/experiments/lib.js', 'api/wrangler.toml', '.github/workflows/deploy-api.yml']  # direct.mjs is part of the API worker (NoLag Direct)
+    paths: ['api/worker.js', 'api/engine/direct.mjs', 'api/engine/noclick.mjs', 'api/engine/rescue.mjs', 'api/engine/variant.mjs', 'api/lab/experiments/own-engine.js', 'api/lab/experiments/no-click-why.js', 'api/lab/experiments/no-click-list.js', 'api/lab/experiments/lib.js', 'api/wrangler.toml', '.github/workflows/deploy-api.yml']  # direct.mjs is part of the API worker (Vefra Direct)
   workflow_dispatch: {}
 jobs:
   deploy:

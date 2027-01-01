@@ -2,9 +2,9 @@ t0|1 option pour obtenir « {0} » aujourd'hui
 t1|{0} options pour obtenir « {1} » aujourd'hui
 t2|Plus personne ne peut livrer « {0} » aujourd'hui
 t3|Aucun résultat pour « {0} » pour l'instant
-t4|{0} : 1 option aujourd'hui | NoLag
-t5|{0} : {1} options aujourd'hui | NoLag
-t6|{0} | NoLag
+t4|{0} : 1 option aujourd'hui | Vefra
+t5|{0} : {1} options aujourd'hui | Vefra
+t6|{0} | Vefra
 t7|Rechercher « {0} » à la place
 t8|Rechercher « {0} »
 t9|Rechercher sur {0}
@@ -152,7 +152,7 @@ t56|Langue : {0}
 94|Indiquez votre prénom.
 95|Mobile ou e-mail
 96|Saisissez un numéro de mobile ou un e-mail pour que nous puissions répondre.
-97|Vos frais NoLag
+97|Vos frais Vefra
 98|payés seulement après la livraison
 99|Envoyer ma demande
 100|Rien à payer maintenant.
@@ -213,20 +213,20 @@ t56|Langue : {0}
 155|La recherche fonctionne pour tous les codes postaux britanniques.
 156|Les options le jour même sont meilleures dans les villes, et plus rares dans les Highlands et îles écossaises, en Irlande du Nord et dans d'autres îles ; nous vous dirons honnêtement si rien ne peut vous parvenir aujourd'hui.
 157|Qui sommes-nous ?
-158|NoLag est une petite équipe basée à Londres, filiale de J.P. Freglien Systems.
+158|Vefra est une petite équipe basée à Londres, filiale de J.P. Freglien Systems.
 159|Notre but : rendre du temps aux gens.
 160|Lire notre histoire
-161|À propos de NoLag
+161|À propos de Vefra
 162|Votre 25e heure.
 163|Nous avons tous les mêmes 24 heures, et trop d'entre elles passent à consulter une appli après l'autre, à attendre des livraisons ou à traverser la ville pour un seul article.
-164|NoLag existe pour vous rendre ce temps.
+164|Vefra existe pour vous rendre ce temps.
 165|Nous créons une nouvelle façon d'acheter en ligne.
-166|Vous dites ce qu'il vous faut, et NoLag vous met en relation avec toutes les boutiques qui peuvent vous le livrer, grandes enseignes comme commerces de quartier, en une seule recherche.
+166|Vous dites ce qu'il vous faut, et Vefra vous met en relation avec toutes les boutiques qui peuvent vous le livrer, grandes enseignes comme commerces de quartier, en une seule recherche.
 167|Si vous manquez de temps, une vraie personne de notre équipe le trouve, le commande et suit la livraison pour vous.
 168|Moins de recherche, moins d'attente, plus de temps pour ce qui compte.
 169|Qui nous sommes
 170|Nous sommes une petite équipe basée à Londres.
-171|NoLag fait partie de
+171|Vefra fait partie de
 172|, la société mère qui le développe et l'exploite.
 173|Nous contacter
 174|E-mail
@@ -255,7 +255,7 @@ t56|Langue : {0}
 197|Suivant
 198|Avis d'aperçu
 199|Heures limites du jour même
-200|Accueil NoLag
+200|Accueil Vefra
 201|Principal
 202|Un produit, ou son usage : « ps5 », « anniversaire », « coupure de courant »
 203|Effacer la recherche
@@ -267,7 +267,7 @@ t56|Langue : {0}
 209|Produits des boutiques
 210|Prix le plus bas par jour de livraison
 211|Trier les résultats
-212|Plus sur NoLag
+212|Plus sur Vefra
 213|Par exemple : un chargeur USB-C 65 W pour un Lenovo
 214|Par exemple : 19 h aujourd'hui
 215|Fermer les réglages d'accessibilité
@@ -275,7 +275,7 @@ t56|Langue : {0}
 217|Grand texte
 218|Très grand texte
 219|Fermer la visite guidée
-220|NoLag : cherchez dans toutes les boutiques du Royaume-Uni qui livrent le jour même
+220|Vefra : cherchez dans toutes les boutiques du Royaume-Uni qui livrent le jour même
 221|Téléphones
 222|Ordinateurs
 223|TV et audio
@@ -378,7 +378,7 @@ t56|Langue : {0}
 320|De nouveau en ligne.
 321|Envoi…
 322|Ce code postal semble incorrect. Essayez par exemple SE15 4AB, ou laissez le champ vide.
-323|NoLag cherche dans toutes les boutiques pour vous : saisissez l'article voulu, par exemple « bouilloire » ou « chargeur de téléphone ».
+323|Vefra cherche dans toutes les boutiques pour vous : saisissez l'article voulu, par exemple « bouilloire » ou « chargeur de téléphone ».
 324|Tout est affiché, y compris les options plus lentes.
 325|Le moins cher au total, quel que soit le jour
 326|Meilleur choix
@@ -520,7 +520,7 @@ t56|Langue : {0}
 462|Livraison :
 463|Pour les commerces de quartier
 464|Vous tenez un commerce indépendant qui peut livrer aujourd'hui ?
-465|Inscrivez-le gratuitement sur NoLag
+465|Inscrivez-le gratuitement sur Vefra
 466|Cette page n'existe qu'en anglais pour l'instant.
 t57|Vous tenez un commerce près de {0} ?
 467|Utiliser ma position
@@ -559,4 +559,5 @@ t62|Nous avons comparé {#0} options d'une boutique livrant sous 3 jours.
 t63|Appeler {0}
 t64|: {0}, {#1} £
 495|Confidentialité
-496|Confidentialité et comment nous gagnons de l’argent | NoLag
+496|Confidentialité et comment nous gagnons de l’argent | Vefra
+497|Vefra s'appelait NoLag jusqu'en janvier 2027.

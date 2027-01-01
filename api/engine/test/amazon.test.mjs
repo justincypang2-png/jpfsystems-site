@@ -36,7 +36,7 @@ console.log(r.map(p=>`${p.speed} | ${p.shop}${p.seller?' ('+p.seller+')':''} | $
 ok(sent.partnerTag==='nolag-21' && sent.deliveryFlags[0]==='Prime' && sent.marketplace==='www.amazon.co.uk' && sent.resources.includes('images.primary.large'), 'asks for Prime items, UK, with photos and offers');
 const amz=r.filter(p=>p.shop==='Amazon');
 ok(amz.length===3, 'keeps 3 Amazon chargers; drops used, months-away import and the garden hose (got '+amz.length+')');
-ok(amz.every(p=>p.img.startsWith('https://m.media-amazon.com/') && p.url.includes('tag=nolag-21')), 'photos come straight from Amazon; links carry the NoLag tag');
+ok(amz.every(p=>p.img.startsWith('https://m.media-amazon.com/') && p.url.includes('tag=nolag-21')), 'photos come straight from Amazon; links carry the Vefra tag');
 ok(amz[0].was===15.99 && amz[0].deal==='Black Friday Deal' && amz[1].was===null, 'shows a "was" price only when Amazon calls it a was-price; keeps deal badges');
 ok(amz.every(p=>p.speed==='tomorrow' && p.prime && /Prime/.test(p.fee) && /Prime delivery/.test(p.arrive)), 'Prime items go under tomorrow, with free Prime delivery');
 ok(amz.find(p=>p.seller==='GadgetHub UK').stock==='low', 'marketplace seller named; low stock shown');

@@ -14,7 +14,7 @@ const specialists = [
 ];
 let l = openAllLinks('air fryer', []);
 ok(names(l) === 'Argos, Amazon, Currys, John Lewis, eBay UK', 'air fryer opens the electronics shops, not Boots (' + names(l) + ')');
-ok(l.find(s => s.id === 'amazon').url.includes('tag=jpfsystems-21'), 'the Amazon link keeps the NoLag tag');
+ok(l.find(s => s.id === 'amazon').url.includes('tag=jpfsystems-21'), 'the Amazon link keeps the Vefra tag');
 ok(l.every(s => s.url.startsWith('https://') && s.url.includes('air')), 'every big-shop link is a search page with the searched words');
 l = openAllLinks('scented candle', []);
 ok(!l.some(s => s.id === 'currys') && l.some(s => s.id === 'johnlewis'), 'scented candle leaves out Currys (' + names(l) + ')');

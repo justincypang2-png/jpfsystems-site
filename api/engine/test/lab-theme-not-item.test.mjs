@@ -47,7 +47,7 @@ add('ws:1', 'Casio Digital Watch', 24.99); add('ws:2', 'Watch Collector Poster',
 db.prepare("INSERT INTO tracker_runs (ts, shop, method, status, found) VALUES (?, 'ws', 'shopify', 'ok', 2)").run(at(0));
 const r = await exp.run({ env: { DB: D1 }, q: 'watch' });
 ok(r.ok && r.summary.checked === 2 && r.summary.flagged === 1 && r.items.length === 1 && r.items[0].name === 'Casio Digital Watch', 'a real run leaves out the poster and keeps the watch — ' + JSON.stringify(r.summary));
-ok(/1 of 2 NoLag Direct results would be left out/.test(r.verdict) && /Watch Collector Poster/.test(r.verdict), 'the verdict names what would be left out so JP can check it');
+ok(/1 of 2 Vefra Direct results would be left out/.test(r.verdict) && /Watch Collector Poster/.test(r.verdict), 'the verdict names what would be left out so JP can check it');
 const none = await exp.run({ env: { DB: D1 }, q: 'kettle' });
 ok(none.ok && none.items.length === 0 && /nothing to check/.test(none.verdict), 'no results: says there was nothing to check');
 // The probe (05:35 R&D run, 14 Dec): one theme-prone search per trial, reported next to the main one.

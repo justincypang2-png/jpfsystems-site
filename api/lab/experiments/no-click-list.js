@@ -1,8 +1,8 @@
 // Experiment: a weekly list of searches nobody clicked, for JP in HQ.
 // Why: in the week to 6 Dec there were 18 searches but only 2 clicks to shops; "PS5 DualSense controller" (4 times) and "PS5 console"
 // (3 times) showed results but got no click, and nothing in HQ pointed that out.
-// How: reads only NoLag's own anonymous search log (the events table) for the last 7 days. A search counts as clicked when a click
-// in the same week was on that same search (clicks record what was searched, not who searched). Nothing outside NoLag is called,
+// How: reads only Vefra's own anonymous search log (the events table) for the last 7 days. A search counts as clicked when a click
+// in the same week was on that same search (clicks record what was searched, not who searched). Nothing outside Vefra is called,
 // it costs nothing, and the search typed in Try only changes the last line (was that search in the list?).
 // Publishing plan: a "Searches nobody clicked" box in HQ with this list. Nothing changes on the public site.
 import { cleanText } from './lib.js';

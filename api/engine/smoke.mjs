@@ -48,22 +48,22 @@ try {
   await p.goto(SITE + '/hq.html', { waitUntil: 'domcontentloaded' });
   await p.waitForFunction(() => !/Checking/.test(document.querySelector('#ov-head')?.textContent || 'Checking'), null, { timeout: 15000 }).catch(() => {});
   const overall = await p.locator('#ov-head').innerText().catch(() => '');
-  step('NoLag HQ answers', !!overall && !/Checking|didn’t answer/.test(overall) && !p.errors.length, overall.slice(0, 90));
-  // 4) NoLag Direct: the Sell on NoLag page and its form work (an empty form is stopped in the browser, so nothing is sent)
+  step('Vefra HQ answers', !!overall && !/Checking|didn’t answer/.test(overall) && !p.errors.length, overall.slice(0, 90));
+  // 4) Vefra Direct: the Sell on Vefra page and its form work (an empty form is stopped in the browser, so nothing is sent)
   p = await page();
   await p.goto(SITE + '/#sell', { waitUntil: 'domcontentloaded' });
   await p.waitForSelector('#df', { state: 'visible', timeout: 10000 }).catch(() => {});
   await p.locator('#df button.go').click().catch(() => {});
   await p.waitForTimeout(400);
   const marked = await p.locator('#df .invalid').count(), sellW = await p.evaluate(() => document.documentElement.scrollWidth);
-  step('Sell on NoLag page and form', marked >= 5 && sellW <= 390 && !p.errors.length, `${marked} questions marked when sent empty, width ${sellW}px${p.errors.length ? ', errors: ' + p.errors.join(' | ') : ''}`);
-  // 5) NoLag's hidden test shop still shows with ?test=1, linked through /go (this proves the product run and Direct search work)
+  step('Sell on Vefra page and form', marked >= 5 && sellW <= 390 && !p.errors.length, `${marked} questions marked when sent empty, width ${sellW}px${p.errors.length ? ', errors: ' + p.errors.join(' | ') : ''}`);
+  // 5) Vefra's hidden test shop still shows with ?test=1, linked through /go (this proves the product run and Direct search work)
   if (!process.env.MOCK_API) {
     p = await page();
     await p.goto(SITE + '/?q=air%20fryer&test=1', { waitUntil: 'domcontentloaded' });
     await p.waitForSelector('#pgroups .pcard', { timeout: 20000 }).catch(() => {});
-    const t = await p.evaluate(() => { const li = [...document.querySelectorAll('#pgroups .pcard')].find(x => /NoLag test item/.test(x.textContent)); return li ? { text: li.textContent.replace(/\s+/g, ' ').slice(0, 120), href: li.querySelector('a.pbuy')?.href || '' } : null; });
-    step('NoLag Direct test shop shows in search', !!t && /\/go\/nolag-test\?/.test(t.href) && /Arrives|Today|Tomorrow|\b(Mon|Tue|Wed|Thu|Fri|Sat|Sun)\b/.test(t.text), t ? t.text : 'not found (the product run may have stopped reading shop files)');
+    const t = await p.evaluate(() => { const li = [...document.querySelectorAll('#pgroups .pcard')].find(x => /Vefra test item/.test(x.textContent)); return li ? { text: li.textContent.replace(/\s+/g, ' ').slice(0, 120), href: li.querySelector('a.pbuy')?.href || '' } : null; });
+    step('Vefra Direct test shop shows in search', !!t && /\/go\/nolag-test\?/.test(t.href) && /Arrives|Today|Tomorrow|\b(Mon|Tue|Wed|Thu|Fri|Sat|Sun)\b/.test(t.text), t ? t.text : 'not found (the product run may have stopped reading shop files)');
   }
   // 6) A shop's private page answers (with a wrong link it must say so, not hang)
   p = await page();

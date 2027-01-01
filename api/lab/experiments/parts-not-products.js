@@ -2,7 +2,7 @@
 // Why: JP's first live test (13 Dec, 23:52, "laptop") showed eBay spare parts among real laptops. The carrier words were added
 // to the accessory list that night, but part words (keyboard, battery, screen, memory...) were left out on purpose, because real
 // laptops name them too: "Acer TravelMate ... 16GB RAM, 512GB SSD", "Dell Latitude 5520 ... 15.6 Inch Full HD 1080p Screen".
-// A check of real NoLag Direct names in the 11:35 R&D run on 14 Dec (tracked_products) found both kinds side by side for "laptop":
+// A check of real Vefra Direct names in the 11:35 R&D run on 14 Dec (tracked_products) found both kinds side by side for "laptop":
 // "DELL 51R71 laptop spare part Battery", "BTI Replacement Laptop Battery for LENOVO T14", "Crucial 32GB DDR5 SODIMM Laptop Memory",
 // "Targus 4Vu Magnetic Privacy Screen for 14” Laptops" and "TECKNET Laptop Cooling Pad", next to real laptops listing RAM and screens.
 // Rule tried here: word ORDER tells them apart, so a part word only counts when
@@ -12,7 +12,7 @@
 // "Laptop, 16GB RAM" or "Laptop ... 1080p Screen" have other words in between, so real laptops stay. A part word that was itself
 // searched never counts ("laptop battery" keeps batteries), and "battery pack" / "battery powered" are products, not parts.
 // How: one live search per trial (the same single call no-click-why makes), and it reports which results the live engine did NOT
-// already move down that this rule would. Each trial also checks one part-prone "probe" search against NoLag Direct only (no
+// already move down that this rule would. Each trial also checks one part-prone "probe" search against Vefra Direct only (no
 // outside calls), so the evidence includes searches where parts really turn up. Costs nothing.
 // Publishing plan (only if JP approves in HQ): the same rule joins the live accessory check (isAcc in api/worker.js), so these
 // results move below the real things, like cases and cables do now. Nothing is removed.
@@ -28,7 +28,7 @@ const B = '(?<![\\p{L}\\p{N}])', E = '(?![\\p{L}\\p{N}])';
 // "included"/"incl" added in the 16:35 R&D run, 14 Dec: the 16:17 "hair dryer" trial flagged "2200W Pro Hair Dryer Concentrator
 // Nozzle Included for Home Salon Hair Styling" (£10.99), a hair dryer that comes with a nozzle, not a nozzle.
 const NOT_A_PART_AFTER = /^\s*(powered|operated|backup|life|included|incl|inc)(?![\p{L}\p{N}])/u; // "battery powered", "batteries included"
-// "pack" moved out of that list in the 19:35 R&D run, 14 Dec. A check of real NoLag Direct names that run found camera batteries
+// "pack" moved out of that list in the 19:35 R&D run, 14 Dec. A check of real Vefra Direct names that run found camera batteries
 // the rule let through because they say "pack": "Fujifilm NP-W126S Rechargeable Camera Battery Pack" and "PRAKTICA NP-45
 // Rechargeable Battery Pack for WP240 Z250 Z212 & Fuji Cameras". A battery pack is only the thing itself when the searched word
 // before it is about portable power ("Power Bank Battery Pack", "Portable Battery Pack" for "portable charger"), so only then is
@@ -91,13 +91,13 @@ export function partOf(name, words) {
   // before PA, speaker, subwoofer, amp, radio or lantern says how the thing is powered, not that it is a battery.
   const batteryPowered = (word, end) => /^batter(y|ies)$/.test(word)
     && /^\s+(pa|subwoofers?|speakers?|amp|amps|amplifiers?|radios?|lanterns?)(?![\p{L}\p{N}])/u.test(n.slice(end));
-  // Added in the 12:35 R&D run, 1 Jan. A read of tracked_products that run found 147 in-stock NoLag Direct rows named
+  // Added in the 12:35 R&D run, 1 Jan. A read of tracked_products that run found 147 in-stock Vefra Direct rows named
   // "projector lamp" (every one a BTI replacement bulb: "BTI Projector Lamp for Epson EB-580 EB-585W ...", "BTI 280W Projector
   // Lamp for SONY VPL-FH60") against 126 other "projector" rows, and neither the live accessory rules nor this check caught the
   // ones without "replacement" in the name, so more than half of a "projector" search could be spare bulbs. "Lamp" is now a
   // part word, but only when a projector was searched: for "table" or "desk" a table or desk lamp is a finished product.
   // Lenses added in the 13:35 R&D run, 1 Jan: the same kind of read found "Valerion Max Lens V-TR 1.7-2.0 - Long Throw Projector
-  // Lens" and "iFootage 40° Projector Lens" among NoLag Direct's projectors, caught by nothing. Like lamps, a lens only counts when
+  // Lens" and "iFootage 40° Projector Lens" among Vefra Direct's projectors, caught by nothing. Like lamps, a lens only counts when
   // a projector was searched: for "glasses" or "camera" a lens can be part of what the shopper wants, and no other search was read.
   const lampNotPart = word => (/^lamps?$/.test(word) || /^lens(es)?$/.test(word)) && !key.some(k => same(k, 'projector'));
   // Same run: the same read flagged "Mercusys MC210 security camera Bulb Indoor 2304 x 1296 pixels Ceiling/Desk" for "camera"
@@ -162,16 +162,16 @@ export function partOf(name, words) {
   return null;
 }
 
-// Probes changed in the 13:35 R&D run, 14 Dec: the 13:17 trial's probe "cordless drill" had no NoLag Direct results, so that hour
+// Probes changed in the 13:35 R&D run, 14 Dec: the 13:17 trial's probe "cordless drill" had no Vefra Direct results, so that hour
 // taught nothing. A count of tracked_products names that run found none for "cordless drill", "smoke alarm" or "hoover", and only
 // 4 for "ps5", against 5,669 for "drill", 262 for "headphones" and 165 for "tablet", so those replace them. And if an hour's probe
-// still finds nothing, the next one on the list is tried once (another read of NoLag's own database, still no outside calls).
+// still finds nothing, the next one on the list is tried once (another read of Vefra's own database, still no outside calls).
 // "printer ink" added in the 03:35 R&D run, 15 Dec: the 02:17 trial wrongly flagged 13 of 20 ink cartridges for that search and
 // the 02:38 run fixed it, but no later trial searched for ink, so the fix is now re-checked twice a day (hours 6 and 19 UTC)
-// (NoLag Direct has ink: the 02:17 theme-not-item trial checked 15 of its results for "printer ink").
+// (Vefra Direct has ink: the 02:17 theme-not-item trial checked 15 of its results for "printer ink").
 export const PROBES = ['laptop', 'drill', 'electric toothbrush', 'vacuum cleaner', 'watch', 'printer', 'printer ink', 'iphone', 'monitor',
   'headphones', 'power bank', 'tablet', 'bluetooth speaker', 'projector'];
-// "projector" added in the 12:35 R&D run, 1 Jan, so the projector-lamp rule above is re-checked on real NoLag Direct names once a
+// "projector" added in the 12:35 R&D run, 1 Jan, so the projector-lamp rule above is re-checked on real Vefra Direct names once a
 // day (hour 13 UTC); with 14 probes "printer ink" now comes round at hours 6 and 20.
 
 const money = v => (v > 0 ? '£' + Number(v).toFixed(2) : '?');
@@ -197,7 +197,7 @@ export default {
     const notMoved = all.filter(p => !p.accessory);
     const flagged = notMoved.map(p => ({ name: String(p.name).slice(0, 120), shop: p.shop, price: Number(p.price) || 0, src: p.src, part: partOf(p.name, words) })).filter(p => p.part);
     const topChanges = !!(notMoved[0] && partOf(notMoved[0].name, words));
-    // The probe: one part-prone search against NoLag Direct only (NoLag's own database, no outside calls).
+    // The probe: one part-prone search against Vefra Direct only (Vefra's own database, no outside calls).
     const qq = String(q || '').toLowerCase().trim();
     const tryProbe = async pq => {
       if (!pq || pq === qq) return null;
@@ -216,8 +216,8 @@ export default {
       p = await tryProbe(PROBES[h]);
       if (!p || !p.checked) p = (await tryProbe(PROBES[(h + 1) % PROBES.length])) || p; // one fallback when the hour's probe found nothing
     }
-    const probeLine = !p ? '' : !p.checked ? ` Probe "${p.q}": no NoLag Direct results.`
-      : ` Probe "${p.q}" (NoLag Direct): ${p.flagged} of ${p.checked} read as spare parts${p.distinct < p.flagged ? ` (${p.distinct} different products; the rest are the same listing repeated)` : ''}${p.flagged ? `: ${p.names}` : ''}.`;
+    const probeLine = !p ? '' : !p.checked ? ` Probe "${p.q}": no Vefra Direct results.`
+      : ` Probe "${p.q}" (Vefra Direct): ${p.flagged} of ${p.checked} read as spare parts${p.distinct < p.flagged ? ` (${p.distinct} different products; the rest are the same listing repeated)` : ''}${p.flagged ? `: ${p.names}` : ''}.`;
     return {
       ok: true, flagged,
       summary: { found: flagged.length, results: all.length, alreadyMovedDown: all.length - notMoved.length, checked: notMoved.length,

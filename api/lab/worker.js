@@ -1,4 +1,4 @@
-// NoLag Lab: the sandbox, a Cloudflare Worker ("nolag-lab") separate from the live search engine ("nolag-api").
+// Vefra Lab: the sandbox, a Cloudflare Worker ("nolag-lab") separate from the live search engine ("nolag-api").
 // All the logic is in lab.js; this file only connects it to Cloudflare: web requests, the morning trial (one of its five sample
 // searches each hour from 06:17 to 10:17 UTC, so no run goes over the free plan's 50 outside calls), and, at 17 minutes past
 // each of the other 19 hours, one extra search per free experiment.

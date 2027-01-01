@@ -168,7 +168,7 @@ ok(is(r.ed, 'today', null), 'New Year’s Eve: an ordinary day, the every-day lo
 // A shop whose file has not been read for 48 hours is left out rather than shown with stale prices.
 mock.timers.setTime(Date.parse('2027-01-03T21:00:01Z'));
 const stale = await (await worker.fetch(new Request('https://api.test/search?q=desk%20lamp&area=SE15'), { DB: D1 }, { waitUntil() {} })).json();
-ok(!stale.products.some(p => p.direct), 'three days later with no fresh file: NoLag Direct shops’ products are no longer shown');
+ok(!stale.products.some(p => p.direct), 'three days later with no fresh file: Vefra Direct shops’ products are no longer shown');
 mock.timers.reset();
 
 // "No delivery tomorrow: it's a bank holiday" (/services, for next-day couriers that don't run on bank holidays).

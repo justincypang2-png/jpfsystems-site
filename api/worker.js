@@ -1,4 +1,4 @@
-// NoLag API — Cloudflare Worker
+// Vefra API — Cloudflare Worker
 // 1) POST /event        : the website records one anonymous event (search, click, sort, do-it-for-me)
 // 2) GET  /report?key=… : a summary for you (top searches, searches we didn't understand, clicks by shop…)
 // 3) GET  /export.csv?key=… : every event as a spreadsheet file
@@ -158,7 +158,7 @@ const app = {
       const abroadPromise = time('abroad', ebayAbroad(env, q, area)); // the same search with sellers in other countries
       const amazonPromise = time('amazon', amazonLive(env, q));
       const cjPromise = time('cj', cjLive(env, q));
-      const ownPromise = time('own', ownLive(env, q)); // NoLag Direct, the own engine (empty until JP approves it in HQ)
+      const ownPromise = time('own', ownLive(env, q)); // Vefra Direct, the own engine (empty until JP approves it in HQ)
       // A search word counts as present only where a word in the name starts with it: plain includes() let "hot" hide inside
       // "Photos", so the 22:18 "hot water bottle" live check on 17 Dec listed four Epson "Ink bottle … Photos 70ml" refills
       // ("Photos" + "bottle" = 2 of 3 words) in the first 8. q is already cut to [a-z0-9 ], so the words are regex-safe.
@@ -214,8 +214,8 @@ const app = {
           return [{ ...r, ...extra, speed: wait === 1 ? 'tomorrow' : 'later', cutoff: null, arriveDate: wait > 1 ? londonPlus(wait) : null, arrive: 'Next day the shop is open' }];
         });
       }
-      // NoLag Direct shops' products: only while the shop is live and its prices are under 48 hours old. Arrival is worked out from the
-      // shop's own promise (cut-off and delivery days), and the link goes through /go so NoLag can count the click for the shop.
+      // Vefra Direct shops' products: only while the shop is live and its prices are under 48 hours old. Arrival is worked out from the
+      // shop's own promise (cut-off and delivery days), and the link goes through /go so Vefra can count the click for the shop.
       const isDirect = r => String(r.id).startsWith('direct:');
       TR.direct = { ms: TR.feeds.ms, found: rows.filter(isDirect).length };
       if (rows.some(isDirect)) {
@@ -337,7 +337,7 @@ const app = {
       const LIGHTBULB = /\b(?:led|filament|halogen|incandescent|dimmable|e14|e27|b22|gu10)\b[^]*\bbulbs?\b|\bbulbs?\b[^]*\b(?:e14|e27|b22|gu10)\b/;
       const BULBISH = /^(?:bulbs?|lightbulbs?|lights?|lamps?|spotlights?)$/;
       // A greeting card themed on the thing searched: "Alhamdulillah New Arrival Pram Card" (£4.00) topped the 12:18 "pram"
-      // trial's NoLag Direct results on 27 Dec 2026. Bare "card" can't join ACC — the feeds are full of real cards
+      // trial's Vefra Direct results on 27 Dec 2026. Bare "card" can't join ACC — the feeds are full of real cards
       // ("Transcend SD Card SDXC", "Paxton Proximity 50 card pack", network and sound cards) — so, like LIGHTBULB, a card
       // only counts when the name also carries an occasion word, and searching for cards keeps them. Same rule as
       // lab/experiments/lib.js.
@@ -672,8 +672,8 @@ const app = {
       rows.map(r => ({ ...r, acc: isAcc(r.name.toLowerCase()) || brandOnly(r) || softwareLine(r) || catKind(r) ? 1 : 0 }))
         .sort((a, b) => a.acc - b.acc || a.score - b.score || a.price - b.price)
         .forEach(r => {
-          // The shop's name in small letters, as NoLag Direct and the live sources below write it. Until 14 Dec 2026 it was
-          // left as typed here, so a shop in both a feed and NoLag Direct ("Umbrella Heaven") showed the same product twice (merge.test.mjs).
+          // The shop's name in small letters, as Vefra Direct and the live sources below write it. Until 14 Dec 2026 it was
+          // left as typed here, so a shop in both a feed and Vefra Direct ("Umbrella Heaven") showed the same product twice (merge.test.mjs).
           const key = String(r.shop || '').toLowerCase() + '|' + r.name.toLowerCase();
           const g = groups[r.speed] || groups.unknown;
           if (seen.has(key) || g.length >= (r.local ? 12 : 8)) return; // local shops keep a place even when big shops fill the group
@@ -682,7 +682,7 @@ const app = {
             ...(r.local ? { local: true, collect: r.collect, shopId: r.shopId, phone: r.phone, arriveDate: r.arriveDate || undefined } : {}),
             ...(r.direct ? { direct: true, shopId: r.shopId, arriveDate: r.arriveDate || undefined } : {}) });
         });
-      // NoLag Direct (the own engine): after the shops that signed up, before the marketplaces, at most 8 per arrival group.
+      // Vefra Direct (the own engine): after the shops that signed up, before the marketplaces, at most 8 per arrival group.
       (await ownPromise).forEach(p => {
         const g = groups[p.speed] || groups.unknown;
         const key = p.shop.toLowerCase() + '|' + p.name.toLowerCase();
@@ -735,7 +735,7 @@ const app = {
       return reply(await supplierReport(env, (url.searchParams.get('q') || '').replace(/[<>]/g, '').replace(/\s+/g, ' ').trim().slice(0, 80), url.searchParams.get('all') === '1'));
     }
 
-    // ---------- NoLag Direct: online shops that sign up with NoLag themselves ----------
+    // ---------- Vefra Direct: online shops that sign up with Vefra themselves ----------
     if (url.pathname === '/direct/apply' && req.method === 'POST') return directApply(req, env, cors, origin);
     if (url.pathname === '/direct/stats' && req.method === 'GET') return directStats(env, url);
     if (url.pathname === '/direct/shop' && req.method === 'POST') return directShopPost(req, env);
@@ -745,7 +745,7 @@ const app = {
     const goMatch = url.pathname.match(/^\/go\/([a-z0-9-]{2,50})$/);
     if (goMatch && req.method === 'GET') return directGo(req, env, ctx, url, goMatch[1]);
 
-    // ---------- source finder: which shops NoLag could connect, and the permitted route for each (private, like /suppliers) ----------
+    // ---------- source finder: which shops Vefra could connect, and the permitted route for each (private, like /suppliers) ----------
     if (url.pathname === '/sources' && req.method === 'GET') {
       const reply = (b, status = 200) => new Response(JSON.stringify(b), { status, headers: { 'Content-Type': 'application/json', 'Access-Control-Allow-Origin': '*', 'Cache-Control': 'no-store' } });
       if (env.REPORT_KEY && url.searchParams.get('key') !== env.REPORT_KEY) return reply({ locked: true, error: 'Needs your control key (type it once in HQ, Settings, on this device).' }, 401);
@@ -832,7 +832,7 @@ const app = {
         const cols = ['ts', 'type', 'typed', 'understood', 'matched', 'area', 'shop', 'position', 'sort', 'results', 'session'];
         const cell = v => (v == null ? '' : /[",\n]/.test(String(v)) ? '"' + String(v).replace(/"/g, '""') + '"' : String(v));
         const csv = [cols.join(',')].concat(results.map(r => cols.map(c => cell(r[c])).join(','))).join('\n');
-        return new Response(csv, { headers: { 'Content-Type': 'text/csv; charset=utf-8', 'Content-Disposition': `attachment; filename="nolag-events-${days}d.csv"` } });
+        return new Response(csv, { headers: { 'Content-Type': 'text/csv; charset=utf-8', 'Content-Disposition': `attachment; filename="vefra-events-${days}d.csv"` } });
       }
 
       const q = (sql, ...args) => env.DB.prepare(sql).bind(since, ...args).all().then(r => r.results);
@@ -890,7 +890,7 @@ const app = {
       if (url.pathname === '/stats') return new Response(JSON.stringify({ rows }), { headers: { 'Content-Type': 'application/json', 'Access-Control-Allow-Origin': '*', 'Cache-Control': 'public, max-age=300' } });
       const cols = rows.length ? Object.keys(rows[0]) : ['day'];
       const csv = '\ufeff' + [cols.join(','), ...rows.map(r => cols.map(k => r[k] ?? '').join(','))].join('\r\n');
-      return new Response(csv, { headers: { 'Content-Type': 'text/csv; charset=utf-8', 'Content-Disposition': 'attachment; filename="nolag-progress.csv"', 'Access-Control-Allow-Origin': '*' } });
+      return new Response(csv, { headers: { 'Content-Type': 'text/csv; charset=utf-8', 'Content-Disposition': 'attachment; filename="vefra-progress.csv"', 'Access-Control-Allow-Origin': '*' } });
     }
 
     if (url.pathname === '/modules' && req.method === 'GET') {
@@ -899,7 +899,7 @@ const app = {
       const mods = [
         { id: 'watchdog', name: 'Watchdog (self-checks and fixes)', where: 'Cloudflare, every 30 min', everyMin: 40, t: await one('SELECT MAX(ts) AS t FROM checks') },
         { id: 'feeds', name: 'Product feeds (signed-up shops, hourly in the day)', where: 'GitHub', everyMin: 90, t: await one('SELECT MAX(updated) AS t FROM products') },
-        { id: 'tracker', name: 'NoLag Direct tracker (reads allowed shops nightly)', where: 'GitHub', everyMin: 1560, t: await one('SELECT MAX(ts) AS t FROM tracker_runs') },
+        { id: 'tracker', name: 'Vefra Direct tracker (reads allowed shops nightly)', where: 'GitHub', everyMin: 1560, t: await one('SELECT MAX(ts) AS t FROM tracker_runs') },
         { id: 'permscan', name: 'Permission scan (green, amber, red; daily)', where: 'GitHub', everyMin: 1560, t: await one("SELECT ts AS t FROM lab_cache WHERE k = 'permscan|summary'") },
         { id: 'sourcefinder', name: 'Source finder (new shops and facts, hourly)', where: 'Claude', everyMin: 90, t: await one('SELECT MAX(updated) AS t FROM shop_routes') },
         { id: 'trials', name: 'Sandbox trials (every experiment, hourly)', where: 'Cloudflare', everyMin: 90, t: await one('SELECT MAX(ts) AS t FROM lab_runs') },
@@ -969,7 +969,7 @@ const app = {
       return reply({ ok: false, error: 'unknown action' }, 400);
     }
 
-    return new Response('NoLag API is running.', { headers: { ...cors, 'Content-Type': 'text/plain' } });
+    return new Response('Vefra API is running.', { headers: { ...cors, 'Content-Type': 'text/plain' } });
   },
 };
 import { checkFeed, googleRows, fromRow, parseCSV, sheetLink, fileType, hostOf, onSite, arrival, cutoffHour, dayList, feeOf, publicLink, CLOSED_MD, notAShopSigns } from './engine/direct.mjs';
@@ -1013,8 +1013,8 @@ async function noClickHour(env, ctx) {
 const SITE = 'https://www.jpfsystems.co';
 const LANGS = ['ar', 'de', 'es', 'fr', 'hi', 'it', 'ja', 'pl', 'pt', 'yue', 'zh'];
 const CHECK_LABELS = { database: 'Database', registry: 'Shop rules file', ebay: 'eBay UK (live products)', abroad: 'eBay sellers abroad',
-  search: 'Search, end to end', ai: 'Search assistant (AI)', website: 'Website', languages: 'Translations', pages: 'Engine view and NoLag HQ',
-  feeds: 'Nightly shop feeds', direct: 'Sell on NoLag shops', activity: 'Visitors (last 24 hours)', suppliers: 'Overseas supplier research (private)', nextday: 'Searches with nothing from the UK by tomorrow', deep: 'Nightly deep test' };
+  search: 'Search, end to end', ai: 'Search assistant (AI)', website: 'Website', languages: 'Translations', pages: 'Engine view and Vefra HQ',
+  feeds: 'Nightly shop feeds', direct: 'Sell on Vefra shops', activity: 'Visitors (last 24 hours)', suppliers: 'Overseas supplier research (private)', nextday: 'Searches with nothing from the UK by tomorrow', deep: 'Nightly deep test' };
 async function timed(name, fn) {
   const t = Date.now();
   try { const r = await fn(); return { name, label: CHECK_LABELS[name] || name, ms: Date.now() - t, ...r }; }
@@ -1071,8 +1071,9 @@ async function runChecks(env, ctx, app) {
     timed('website', async () => {
       const r = await fetch(SITE + '/?watchdog=1', { cf: { cacheTtl: 0 } }), t = r.ok ? await r.text() : '';
       if (!r.ok) return { status: 'fail', detail: `Home page answered ${r.status}` };
-      const fine = t.includes('NoLag') && t.includes('nolag-api');
-      return fine ? { status: 'ok', detail: `Home page loads (${Math.round(t.length / 1024)} KB)` } : { status: 'fail', detail: 'Home page loads but looks wrong (NoLag or the engine address missing)' };
+      // Either name: the website and this engine go live minutes apart, and the site was called NoLag until 1 Jan 2027.
+      const fine = /Vefra|NoLag/.test(t) && t.includes('nolag-api');
+      return fine ? { status: 'ok', detail: `Home page loads (${Math.round(t.length / 1024)} KB)` } : { status: 'fail', detail: 'Home page loads but looks wrong (Vefra or the engine address missing)' };
     }),
     timed('languages', async () => {
       const lang = LANGS[slot % LANGS.length], r = await fetch(`${SITE}/i18n/${lang}.json`);
@@ -1082,7 +1083,7 @@ async function runChecks(env, ctx, app) {
     }),
     timed('pages', async () => {
       const [a, b] = await Promise.all([fetch(SITE + '/engine.html'), fetch(SITE + '/hq.html')]);
-      const bad = [[a, 'engine view'], [b, 'NoLag HQ']].filter(([r]) => !r.ok).map(([r, n]) => `${n} (${r.status})`);
+      const bad = [[a, 'engine view'], [b, 'Vefra HQ']].filter(([r]) => !r.ok).map(([r, n]) => `${n} (${r.status})`);
       return bad.length ? { status: 'warn', detail: 'Not loading: ' + bad.join(', ') } : { status: 'ok', detail: 'Both load' };
     }),
     timed('feeds', async () => {
@@ -1098,21 +1099,21 @@ async function runChecks(env, ctx, app) {
     }),
     timed('direct', async () => {
       let r; try { r = (await env.DB.prepare("SELECT SUM(status = 'applied') AS waiting, SUM(status = 'live') AS live, SUM(status = 'live' AND (feed_fails >= 2 OR feed_ok IS NULL OR feed_ok < ?)) AS failing, SUM(CASE WHEN status = 'live' THEN feed_count ELSE 0 END) AS products FROM direct_shops").bind(new Date(Date.now() - 26 * 3600e3).toISOString()).all()).results[0]; }
-      catch { return { status: 'info', detail: 'NoLag Direct tables not set up yet' }; }
+      catch { return { status: 'info', detail: 'Vefra Direct tables not set up yet' }; }
       try { await env.DB.prepare('UPDATE direct_clicks SET dkey = NULL WHERE dkey IS NOT NULL AND ts < ?').bind(new Date(Date.now() - 2 * 864e5).toISOString()).run(); } catch {}
       const n = k => Number(r[k]) || 0;
-      // NoLag's own hidden test shop is read on every product run: if it goes stale, the product run itself has stopped.
+      // Vefra's own hidden test shop is read on every product run: if it goes stale, the product run itself has stopped.
       let stale = 0; try { const t = (await env.DB.prepare("SELECT feed_ok FROM direct_shops WHERE status = 'test' ORDER BY feed_ok DESC LIMIT 1").all()).results[0]; if (t) stale = t.feed_ok ? (Date.now() - Date.parse(t.feed_ok)) / 36e5 : 99; } catch {}
       // Approved idea #14: GitHub skips most scheduled Product feeds runs (18 Dec: 5 runs instead of the 16 asked for, gaps of
       // up to 5 hours in the day), so when the test shop is overdue the watchdog starts the run itself (needs GH_DISPATCH_TOKEN).
       let kick = null;
       if (feedsRunOverdue(stale, londonNow().h)) { try { kick = await startFeedsRun(env); } catch (e) { kick = { error: String((e && e.message) || e).slice(0, 80) }; } }
       const kickNote = !kick ? '' : kick.started ? 'Started the Product feeds run on GitHub (its own schedule was skipped)' : kick.skipped ? '' : `Couldn’t start the Product feeds run: ${kick.error}`;
-      if (stale > 10) return { status: 'warn', detail: `The product run hasn’t read NoLag’s test shop for ${Math.round(stale)} hours: check the "Product feeds" workflow on GitHub` + (kickNote && !kick.started ? '. ' + kickNote : ''), fixed: kick && kick.started ? kickNote : undefined };
+      if (stale > 10) return { status: 'warn', detail: `The product run hasn’t read Vefra’s test shop for ${Math.round(stale)} hours: check the "Product feeds" workflow on GitHub` + (kickNote && !kick.started ? '. ' + kickNote : ''), fixed: kick && kick.started ? kickNote : undefined };
       const detail = `${n('live')} live shop${n('live') === 1 ? '' : 's'} with ${n('products')} products; ${n('waiting')} application${n('waiting') === 1 ? '' : 's'} waiting for you` + (kickNote ? `; ${kickNote} (shop files last read ${Math.round(stale)} h ago)` : '');
       return n('failing') ? { status: 'warn', detail: detail + `; ${n('failing')} shop file${n('failing') === 1 ? '' : 's'} not read for over a day` } : { status: 'info', detail };
     }),
-    // How often NoLag's core promise is missing: of the searches checked in the last 24 hours (every search with overseas
+    // How often Vefra's core promise is missing: of the searches checked in the last 24 hours (every search with overseas
     // listings, the watchdog's own included), how many had no UK option arriving today or tomorrow. Shows which shops to connect first.
     timed('nextday', async () => {
       let r, top = [];
@@ -1136,7 +1137,7 @@ async function runChecks(env, ctx, app) {
   ]);
   return checks;
 }
-// Is a Product feeds run overdue? It is asked for hourly 07:47-21:47 UK time and nightly at 03:17, and each run reads NoLag's
+// Is a Product feeds run overdue? It is asked for hourly 07:47-21:47 UK time and nightly at 03:17, and each run reads Vefra's
 // test shop. In the day, over 3 hours without a read means GitHub skipped runs; at any hour, over 10 hours means something is wrong.
 export function feedsRunOverdue(staleHours, londonHour) {
   if (!(staleHours > 0)) return false;
@@ -1281,13 +1282,13 @@ function serviceState(s, now, area, holidays) {
 
 // ---------- the sources the engine searches, and what each needs to switch on ----------
 const SOURCES = [
-  ['feeds', 'Shop product feeds (Awin)', 'database', 'Awin publisher approval and shops accepting NoLag, then the AWIN_FEED_LIST_URL secret in GitHub. Loads every night at about 3am.'],
+  ['feeds', 'Shop product feeds (Awin)', 'database', 'Awin publisher approval and shops accepting Vefra, then the AWIN_FEED_LIST_URL secret in GitHub. Loads every night at about 3am.'],
   ['local', 'Local shops’ product lists', 'database', 'A shop in local-shops.json with a product list (sheet, Shopify or WooCommerce). Reloads several times a day.'],
   ['ebay', 'eBay UK', 'live', 'eBay developer account approval, then EBAY_CLIENT_ID and EBAY_CLIENT_SECRET in GitHub secrets.'],
   ['amazon', 'Amazon Prime', 'live', '10 Amazon sales in 30 days through jpfsystems-21 links, then Creators API keys (AMAZON_CREDENTIAL_ID, AMAZON_CREDENTIAL_SECRET, AMAZON_PARTNER_TAG).'],
   ['cj', 'Argos and other CJ shops', 'live', 'A CJ account with Argos approval, then CJ_TOKEN, CJ_COMPANY_ID and CJ_WEBSITE_ID.'],
   ['abroad', 'eBay sellers abroad', 'live', 'The same eBay keys as eBay UK.'],
-  ['own', 'NoLag Direct (the own engine)', 'database', 'Products NoLag reads itself every day from shops whose rules allow it. In live search since JP approved the own-engine experiment in HQ (13 Dec 2026).'],
+  ['own', 'Vefra Direct (the own engine)', 'database', 'Products Vefra reads itself every day from shops whose rules allow it. In live search since JP approved the own-engine experiment in HQ (13 Dec 2026).'],
 ];
 function sourceOn(env, id) {
   if (id === 'ebay' || id === 'abroad') return !!(env.EBAY_CLIENT_ID && env.EBAY_CLIENT_SECRET);
@@ -1296,7 +1297,7 @@ function sourceOn(env, id) {
   return true; // the database is always searched; /status says whether it holds anything
 }
 
-// ---------- NoLag Direct, the own engine: live only after JP approves it in HQ (Sandbox, "Approve to publish") ----------
+// ---------- Vefra Direct, the own engine: live only after JP approves it in HQ (Sandbox, "Approve to publish") ----------
 // The gate is the own-engine experiment's status in the experiments table; it is re-read at most once a minute.
 // 'approved' (JP pressed Approve in HQ on 13 Dec 2026, 22:44 UTC) and 'published' (the R&D run's step after shipping)
 // both mean on; until 14 Dec only 'approved' counted, so marking it published would have switched it off again.
@@ -1522,7 +1523,7 @@ function pickAbroad(list, uk, acc) {
     .map(({ total, ...p }) => ({ ...p, onlyAbroad: ukMin == null ? true : undefined }));
   return { items, cheapest: c[0] };
 }
-// Hosts used by NoLag's own machines (watchdog canary, Sandbox trials) when they call search in-process: never logged as shopper gaps.
+// Hosts used by Vefra's own machines (watchdog canary, Sandbox trials) when they call search in-process: never logged as shopper gaps.
 const NOT_SHOPPERS = new Set(['watchdog.internal', 'nolag-api.lab']);
 // Anonymous price-gap log: the search words, the cheapest UK and overseas totals and where the cheapest came from. Nothing about the person.
 // It shows which products are worth bringing in, and is written after the answer has gone so it never slows the search.
@@ -1563,7 +1564,7 @@ export function daysUntilOpen(days, holidays = [], at = Date.now()) {
 }
 
 // ---------- live products from CJ shops, e.g. Argos (CJ Product Search API) ----------
-// Products from every CJ shop that has accepted NoLag, with CJ's tracked link (for commission).
+// Products from every CJ shop that has accepted Vefra, with CJ's tracked link (for commission).
 // Switched on by three Worker secrets: CJ_TOKEN (a CJ personal access token), CJ_COMPANY_ID (your CJ account ID)
 // and CJ_WEBSITE_ID (your website's ID in CJ, for the tracked links). Optional: CJ_ADVERTISER_IDS, comma-separated, to limit to some shops.
 // CJ product files don't say how fast a shop delivers, so we add the delivery facts we have checked for each shop.
@@ -1603,7 +1604,7 @@ async function cjLive(env, q) {
 
 // ---------- live products from Amazon (Creators API) ----------
 // Real Amazon photos, prices and Prime items, through Amazon's official API for Associates.
-// Switched on by three Worker secrets: AMAZON_CREDENTIAL_ID, AMAZON_CREDENTIAL_SECRET and AMAZON_PARTNER_TAG (your tag, e.g. nolag-21).
+// Switched on by three Worker secrets: AMAZON_CREDENTIAL_ID, AMAZON_CREDENTIAL_SECRET and AMAZON_PARTNER_TAG (your tag, e.g. vefra-21).
 // Amazon only gives API access once an Associates account has 10 qualifying sales in 30 days; until then this returns nothing
 // and the site's tagged "Search Amazon" links earn those first sales.
 // Amazon's rules: images are shown straight from Amazon's servers, never copied; links to them are kept at most 24 hours (we keep 15 minutes).
@@ -1649,7 +1650,7 @@ async function amazonFetch(env, q) {
     const was = basis && /WAS_PRICE|LOWEST_PRICE_STRIKETHROUGH/.test(basis.savingBasisType || '') ? Number(basis.money?.amount) : null;
     const type = l.availability?.type || '';
     const slow = /LEADTIME|AVAILABLE_DATE|PREORDER/.test(type);
-    if (/OUT_OF_STOCK|UNAVAILABLE/.test(type) || slow) return null; // NoLag is about getting it soon: skip back-orders and pre-orders
+    if (/OUT_OF_STOCK|UNAVAILABLE/.test(type) || slow) return null; // Vefra is about getting it soon: skip back-orders and pre-orders
     const seller = l.merchantInfo?.name && !/^amazon/i.test(l.merchantInfo.name) ? l.merchantInfo.name : '';
     return {
       shop: 'Amazon', seller, name: String(it.itemInfo?.title?.displayValue || '').slice(0, 200), brand: it.itemInfo?.byLineInfo?.brand?.displayValue || '',
@@ -1827,15 +1828,15 @@ async function saveSupplier(env, b) {
   return { ok: true, id, changed: addSrc ? [...changed, 'sources'] : changed };
 }
 
-// ---------- source finder (table shop_routes, filled by the "NoLag source finder" research task) ----------
-// The stage before the sources: for every shop worth having, which permitted route could bring its products into NoLag
-// (an affiliate network, an official API, the shop's own product file, or just a link to its own search), and whether NoLag
+// ---------- source finder (table shop_routes, filled by the "Vefra source finder" research task) ----------
+// The stage before the sources: for every shop worth having, which permitted route could bring its products into Vefra
+// (an affiliate network, an official API, the shop's own product file, or just a link to its own search), and whether Vefra
 // already has the code for that route. One network approval can unlock many shops, so routes are also counted per network.
 const ROUTES = {
   ebay: { name: 'eBay Browse API', kind: 'api', built: true, live: env => sourceOn(env, 'ebay') },
   amazon: { name: 'Amazon Creators API', kind: 'api', built: true, live: env => sourceOn(env, 'amazon'), needs: '10 Amazon sales in 30 days through your links, then the Creators API keys' },
-  awin: { name: 'Awin', kind: 'network', built: true, live: () => false, needs: 'Awin publisher approval, then the shop accepting NoLag; its feed then loads every night' },
-  cj: { name: 'CJ', kind: 'network', built: true, live: env => sourceOn(env, 'cj'), needs: 'The shop accepting NoLag on CJ, then the CJ keys' },
+  awin: { name: 'Awin', kind: 'network', built: true, live: () => false, needs: 'Awin publisher approval, then the shop accepting Vefra; its feed then loads every night' },
+  cj: { name: 'CJ', kind: 'network', built: true, live: env => sourceOn(env, 'cj'), needs: 'The shop accepting Vefra on CJ, then the CJ keys' },
   kelkoo: { name: 'Kelkoo Group', kind: 'network', built: false, needs: 'Kelkoo publisher approval; the connector is still to build' },
   rakuten: { name: 'Rakuten Advertising', kind: 'network', built: false, needs: 'Publisher approval; the connector is still to build' },
   impact: { name: 'impact.com', kind: 'network', built: false, needs: 'Publisher approval; the connector is still to build' },
@@ -1866,7 +1867,7 @@ async function sourceReport(env) {
       routes, stage, needs: r.needs || '', notes: r.notes || '', status: r.status || 'candidate', checked: r.checked || null, updated: r.updated || null, sources: httpsList(r.sources),
       searchUrl: searchTemplate(r.search_url), cutoff: r.cutoff || '', fee: r.fee || '', deliveryUrl: /^https:\/\/[^\s"'<>]+$/.test(r.delivery_url || '') ? r.delivery_url : '',
       hidden: !!r.hidden, shown: shownToShoppers(r),
-      // An independent shop that would suit NoLag Direct, with the public contact address or page from its own website (for JP's invites)
+      // An independent shop that would suit Vefra Direct, with the public contact address or page from its own website (for JP's invites)
       directFit: !!r.direct_fit, contact: /^[^\s@<>"']+@[^\s@<>"']+\.[a-z]{2,}$/i.test(r.contact || '') || /^https:\/\/[^\s"'<>]+$/.test(r.contact || '') ? r.contact : '' };
   }).sort((a, b) => ['live', 'ready', 'route', 'found'].indexOf(a.stage) - ['live', 'ready', 'route', 'found'].indexOf(b.stage) || a.name.localeCompare(b.name));
   // Per network or API: how many shops one approval would unlock, fastest delivery first.
@@ -1877,7 +1878,7 @@ async function sourceReport(env) {
   }));
   const networks = Object.values(by).sort((a, b) => Number(a.live) - Number(b.live) || b.nextDay - a.nextDay || b.shops.length - a.shops.length);
   const count = st => shops.filter(s => s.stage === st).length;
-  return { ready: true, note: 'Private: the shops NoLag could connect and how. Filled by the source finder research task.', total: shops.length,
+  return { ready: true, note: 'Private: the shops Vefra could connect and how. Filled by the source finder research task.', total: shops.length,
     pipeline: { found: shops.length, route: shops.length - count('found'), ready: count('ready') + count('live'), live: count('live') },
     lastUpdate: rows.map(r => r.updated).filter(Boolean).sort().pop() || null, networks, shops };
 }
@@ -1916,7 +1917,7 @@ async function moreShops(env, q) {
   return { q, categories: cats, shops };
 }
 
-// ---------- NoLag Direct ----------
+// ---------- Vefra Direct ----------
 // Online shops sign up on the site (#sell) with their own product file. The engine checks the file straight away (first 100 items),
 // JP approves in HQ, the importer then reads the whole file at each feeds run (a few times a day; GitHub skips most of the hourly
 // cron slots — 27 Dec 2026: 4-6 runs a day, gaps up to 6 hours) and every night, and /search shows the products
@@ -1941,7 +1942,7 @@ async function sampleFeed(feedUrl) {
   if (!publicLink(feedUrl)) throw new Error('the link isn’t a public web address');
   const type = fileType(feedUrl), limit = 300000;
   const read = async u => {
-    const r = await fetch(u, { headers: { 'User-Agent': 'NoLag product file check (the shop sent us this link)', Accept: '*/*' }, signal: AbortSignal.timeout(8000), redirect: 'follow' });
+    const r = await fetch(u, { headers: { 'User-Agent': 'Vefra product file check (the shop sent us this link)', Accept: '*/*' }, signal: AbortSignal.timeout(8000), redirect: 'follow' });
     if (!r.ok) throw new Error('the link answered ' + r.status);
     const reader = r.body.getReader(), parts = []; let size = 0;
     while (size < limit) { const { done, value } = await reader.read(); if (done) break; parts.push(value); size += value.length; }
@@ -1966,7 +1967,7 @@ async function sampleFeed(feedUrl) {
         stock: vs.some(x => 'available' in x) ? (av.length ? 'in' : 'out') : null, brand: p.vendor || '', cat: p.product_type || '', barcode: v.barcode || '' }; }) };
   } catch {
     const ps = JSON.parse((await read(base + '/wp-json/wc/store/v1/products?per_page=100')).text);
-    if (!Array.isArray(ps)) throw new Error('NoLag couldn’t find products at that link');
+    if (!Array.isArray(ps)) throw new Error('Vefra couldn’t find products at that link');
     return { type: 'woocommerce', partial: ps.length >= 100, items: ps.map(p => { const d = 10 ** (p.prices?.currency_minor_unit ?? 2), price = Number(p.prices?.price) / d, reg = Number(p.prices?.regular_price) / d;
       return { id: String(p.id), name: String(p.name || ''), price: Math.round(price * 100) / 100, was: reg > price ? reg : null, url: p.permalink, img: p.images?.[0]?.src || '',
         stock: p.is_in_stock === false ? 'out' : p.is_in_stock ? 'in' : null, brand: '', cat: p.categories?.[0]?.name || '', barcode: '', currency: p.prices?.currency_code || 'GBP' }; }) };
@@ -2017,14 +2018,14 @@ async function directApply(req, env, cors, origin) {
   await env.DB.prepare(`INSERT INTO direct_shops (id, name, site, host, contact_name, email, phone, feed_url, feed_type, delivery, cutoff, days, fee, delivery_text, sells, notes, status, plan, rate, token, check_json, checked, applied, updated, terms)
     VALUES (?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, 'applied', 'free', NULL, ?, ?, ?, ?, ?, ?)`)
     .bind(id, f.name, f.site, host, f.contact, f.email, f.phone || null, f.feed, q.type, f.delivery, f.cutoff || null, days.join(','), f.fee || null, f.deliveryText || null, sells.join(','), f.notes || null,
-      token, JSON.stringify(q.check), ts, ts, ts, 'NoLag Direct terms, 5 Dec 2026').run();
-  try { await env.DB.prepare('INSERT INTO lab_log (ts, experiment, who, text) VALUES (?, NULL, ?, ?)').bind(ts, 'NoLag Direct', `New application: ${f.name} (${host}), file check: ${q.check.verdict}, ${q.check.usable} of ${q.check.items} items usable`).run(); } catch {}
+      token, JSON.stringify(q.check), ts, ts, ts, 'Vefra Direct terms, 5 Dec 2026').run();
+  try { await env.DB.prepare('INSERT INTO lab_log (ts, experiment, who, text) VALUES (?, NULL, ?, ?)').bind(ts, 'Vefra Direct', `New application: ${f.name} (${host}), file check: ${q.check.verdict}, ${q.check.usable} of ${q.check.items} items usable`).run(); } catch {}
   const c = q.check;
   return reply({ ok: true, id, statsLink: `${SITE}/shop-stats.html?shop=${id}&t=${token}`,
     check: { verdict: c.verdict, items: c.items, usable: c.usable, partial: c.partial, problems: c.problems.slice(0, 4), sample: c.sample.slice(0, 3) } });
 }
 
-// Counts clicks NoLag sends to a shop, by day and month, and the most-clicked products, for the shop's own stats page (with its token).
+// Counts clicks Vefra sends to a shop, by day and month, and the most-clicked products, for the shop's own stats page (with its token).
 async function clickStats(env, id) {
   const since = new Date(Date.now() - 60 * 864e5).toISOString();
   const byDay = (await env.DB.prepare("SELECT substr(ts, 1, 10) AS day, COUNT(*) AS n FROM direct_clicks WHERE shop = ? AND ts >= ? GROUP BY day ORDER BY day").bind(id, since).all()).results || [];
@@ -2044,9 +2045,9 @@ async function directStats(env, url) {
   return djson({ ok: true, shop: shopView(s), clicks: await clickStats(env, id), help: 'Questions: email enquiries@jpfsystems.co' });
 }
 
-// A shop's own controls, from its private page (the token in its link is its key): pause or put back its listing, leave NoLag,
+// A shop's own controls, from its private page (the token in its link is its key): pause or put back its listing, leave Vefra,
 // update its delivery promise, contact details or product file link. A new file link is checked first and refused if it can't be
-// used, so a typo never takes a shop off NoLag. Every change is kept in direct_changes and shown to JP in HQ.
+// used, so a typo never takes a shop off Vefra. Every change is kept in direct_changes and shown to JP in HQ.
 const SHOP_HITS = new Map();
 async function directShopPost(req, env) {
   const text = await req.text();
@@ -2060,7 +2061,7 @@ async function directShopPost(req, env) {
   const ts = new Date().toISOString();
   const log = async changes => {
     for (const [field, old, nu] of changes) { try { await env.DB.prepare('INSERT INTO direct_changes (ts, shop, field, old, new, who) VALUES (?, ?, ?, ?, ?, ?)').bind(ts, s.id, field, old == null ? null : String(old), nu == null ? null : String(nu), 'shop').run(); } catch {} }
-    try { await env.DB.prepare('INSERT INTO lab_log (ts, experiment, who, text) VALUES (?, NULL, ?, ?)').bind(ts, 'NoLag Direct', `${s.name} changed ${changes.map(c => c[0]).join(', ')} on its own page`).run(); } catch {}
+    try { await env.DB.prepare('INSERT INTO lab_log (ts, experiment, who, text) VALUES (?, NULL, ?, ?)').bind(ts, 'Vefra Direct', `${s.name} changed ${changes.map(c => c[0]).join(', ')} on its own page`).run(); } catch {}
   };
   const a = String(b.action || '');
   if (a === 'pause') {
@@ -2070,7 +2071,7 @@ async function directShopPost(req, env) {
   }
   if (a === 'resume') {
     if (s.status !== 'paused') return djson({ ok: false, error: 'Your listing isn’t paused.' }, 409);
-    if (s.paused_by !== 'shop') return djson({ ok: false, error: 'NoLag paused your listing, so it can’t be put back from here. Email enquiries@jpfsystems.co and we’ll sort it out.' }, 409);
+    if (s.paused_by !== 'shop') return djson({ ok: false, error: 'Vefra paused your listing, so it can’t be put back from here. Email enquiries@jpfsystems.co and we’ll sort it out.' }, 409);
     await env.DB.prepare("UPDATE direct_shops SET status = 'live', paused_by = NULL, updated = ? WHERE id = ?").bind(ts, s.id).run(); DIRECT = null;
     await log([['listing', 'paused', 'live']]); return djson({ ok: true, status: 'live' });
   }
@@ -2099,7 +2100,7 @@ async function directShopPost(req, env) {
     if (!/^https:\/\/[^\s"'<>]+$/.test(feed) || !publicLink(feed)) errors.feed = 'Enter the link to your product file, starting https://';
     else if (feed !== s.feed_url) {
       const q = await quickCheck({ ...s, feed_url: feed }); check = q.check;
-      if (q.check.verdict === 'bad') { const why = String(q.check.problems[0] || 'it has no items NoLag can show').replace(/[.\s]*$/, '.'); errors.feed = 'We couldn’t use that file: ' + why + ' Your current file stays in use.'; }
+      if (q.check.verdict === 'bad') { const why = String(q.check.problems[0] || 'it has no items Vefra can show').replace(/[.\s]*$/, '.'); errors.feed = 'We couldn’t use that file: ' + why + ' Your current file stays in use.'; }
       else { put('feed_url', 'product file link', feed); sets.push('feed_type = ?', 'check_json = ?', 'checked = ?'); vals.push(q.type, JSON.stringify(q.check), ts); }
     }
   }
@@ -2124,12 +2125,12 @@ async function directClicksCsv(env, url) {
   const uk = iso => { const p = Object.fromEntries(fmt.formatToParts(new Date(iso)).map(x => [x.type, x.value])); return [`${p.year}-${p.month}-${p.day}`, `${p.hour}:${p.minute}`]; };
   const cell = v => { let x = String(v ?? ''); if (/^[=+\-@\t\r]/.test(x)) x = "'" + x; return /[",\n]/.test(x) ? '"' + x.replace(/"/g, '""') + '"' : x; };
   const lines = ['Date (UK),Time (UK),Product ID,Product,Postcode area'].concat(rows.map(r => [...uk(r.ts), r.product, r.name || 'An item no longer listed', r.area].map(cell).join(',')));
-  return new Response('\ufeff' + lines.join('\r\n') + '\r\n', { headers: { 'Content-Type': 'text/csv; charset=utf-8', 'Content-Disposition': `attachment; filename="nolag-clicks-${id}${month ? '-' + month : ''}.csv"`,
+  return new Response('\ufeff' + lines.join('\r\n') + '\r\n', { headers: { 'Content-Type': 'text/csv; charset=utf-8', 'Content-Disposition': `attachment; filename="vefra-clicks-${id}${month ? '-' + month : ''}.csv"`,
     'Access-Control-Allow-Origin': '*', 'Cache-Control': 'no-store' } });
 }
 
-// The link behind every NoLag Direct product: counts the click (once per person per item per half hour; bots not counted), then sends
-// the shopper straight to the shop's own page, tagged so the shop sees NoLag in its own analytics. Only links on the shop's own site.
+// The link behind every Vefra Direct product: counts the click (once per person per item per half hour; bots not counted), then sends
+// the shopper straight to the shop's own page, tagged so the shop sees Vefra in its own analytics. Only links on the shop's own site.
 // Visits that aren't a person choosing a product: search and AI crawlers, link previews, scripts, test browsers, uptime checks.
 // Shops may pay per click one day, so when in doubt a visit is not counted.
 const NOT_A_SHOPPER = /bot|crawl|spider|slurp|preview|facebookexternalhit|curl|wget|python|headless|monitor|claude|anthropic|openai|gpt|perplexity|bytespider|semrush|ahrefs|httpclient|axios|node-fetch|undici|go-http|java\/|okhttp|postman|lighthouse|pingdom|uptime/i;
@@ -2138,7 +2139,7 @@ async function directGo(req, env, ctx, url, id) {
   if (!s) return Response.redirect(SITE + '/', 302);
   if (!/^https:\/\//.test(u) || !onSite(u, s.host)) return Response.redirect(s.site || SITE + '/', 302);
   const dest = new URL(u);
-  if (!dest.searchParams.has('utm_source')) { dest.searchParams.set('utm_source', 'nolag'); dest.searchParams.set('utm_medium', 'referral'); dest.searchParams.set('utm_campaign', 'nolag-direct'); }
+  if (!dest.searchParams.has('utm_source')) { dest.searchParams.set('utm_source', 'vefra'); dest.searchParams.set('utm_medium', 'referral'); dest.searchParams.set('utm_campaign', 'vefra-direct'); }
   const ua = req.headers.get('User-Agent') || '';
   if ((s.status === 'live' || s.status === 'test') && ua && !NOT_A_SHOPPER.test(ua) && req.headers.get('Purpose') !== 'prefetch' && req.headers.get('Sec-Purpose') !== 'prefetch') {
     const job = (async () => {
@@ -2156,21 +2157,21 @@ async function directGo(req, env, ctx, url, id) {
   return new Response(null, { status: 302, headers: { Location: dest.toString(), 'Cache-Control': 'no-store', 'Referrer-Policy': 'no-referrer-when-downgrade' } });
 }
 
-// Monthly statement per shop: clicks in the month and what the agreed plan would come to. Drafts only: NoLag never charges anyone here.
+// Monthly statement per shop: clicks in the month and what the agreed plan would come to. Drafts only: Vefra never charges anyone here.
 async function statementFor(env, s, month) {
   const n = (await env.DB.prepare('SELECT COUNT(*) AS n FROM direct_clicks WHERE shop = ? AND substr(ts, 1, 7) = ?').bind(s.id, month).all()).results[0].n;
   const rate = Number(s.rate) || 0, plan = s.plan || 'free';
   const amount = plan === 'cpc' ? Math.round(n * rate * 100) / 100 : plan === 'subscription' ? rate : 0;
   const cl = n === 1 ? '1 click' : `${n} clicks`;
-  const line = plan === 'free' ? `${cl} from NoLag. Free while NoLag launches: nothing to pay.`
-    : plan === 'cpc' ? `${cl} from NoLag at £${rate.toFixed(2)} a click: £${amount.toFixed(2)}.`
-    : plan === 'subscription' ? `Monthly listing: £${rate.toFixed(2)}. ${cl} from NoLag this month.`
-    : `${cl} from NoLag. Commission of ${rate}% on sales, from your own sales report.`;
+  const line = plan === 'free' ? `${cl} from Vefra. Free while Vefra launches: nothing to pay.`
+    : plan === 'cpc' ? `${cl} from Vefra at £${rate.toFixed(2)} a click: £${amount.toFixed(2)}.`
+    : plan === 'subscription' ? `Monthly listing: £${rate.toFixed(2)}. ${cl} from Vefra this month.`
+    : `${cl} from Vefra. Commission of ${rate}% on sales, from your own sales report.`;
   return { shop: s.id, name: s.name, month, plan, rate, clicks: n, amount, draft: `Statement for ${s.name}, ${month}: ${line} (Draft: not sent, nothing charged.)` };
 }
 async function directAdminGet(env, url) {
   if (!env.REPORT_KEY || url.searchParams.get('key') !== env.REPORT_KEY) return djson({ locked: true, error: 'Needs your control key (type it once in HQ, Settings, on this device).' }, 401);
-  let rows; try { rows = (await env.DB.prepare('SELECT * FROM direct_shops ORDER BY applied DESC').all()).results || []; } catch { return djson({ ready: false, error: 'The NoLag Direct tables are not set up yet.' }); }
+  let rows; try { rows = (await env.DB.prepare('SELECT * FROM direct_shops ORDER BY applied DESC').all()).results || []; } catch { return djson({ ready: false, error: 'The Vefra Direct tables are not set up yet.' }); }
   const month = /^\d{4}-\d{2}$/.test(url.searchParams.get('month') || '') ? url.searchParams.get('month') : new Date().toISOString().slice(0, 7);
   const shops = await Promise.all(rows.map(async s => ({ ...shopView(s), contact: s.contact_name, email: s.email, phone: s.phone, feedUrl: s.feed_url, feedType: s.feed_type, notes: s.notes,
     notShop: s.status === 'applied' ? notAShopSigns({ ...shopView(s), notes: s.notes }) : null,
@@ -2190,7 +2191,7 @@ async function directAdminPost(req, env) {
   const s = (await env.DB.prepare('SELECT * FROM direct_shops WHERE id = ?').bind(String(b.id || '')).all()).results[0];
   if (!s) return djson({ ok: false, error: 'No such shop.' }, 404);
   const ts = new Date().toISOString(), set = async (sql, ...v) => env.DB.prepare(`UPDATE direct_shops SET ${sql}, updated = ? WHERE id = ?`).bind(...v, ts, s.id).run();
-  const note = async t => { try { await env.DB.prepare('INSERT INTO lab_log (ts, experiment, who, text) VALUES (?, NULL, ?, ?)').bind(ts, 'JP', 'NoLag Direct: ' + t).run(); } catch {} };
+  const note = async t => { try { await env.DB.prepare('INSERT INTO lab_log (ts, experiment, who, text) VALUES (?, NULL, ?, ?)').bind(ts, 'JP', 'Vefra Direct: ' + t).run(); } catch {} };
   const a = String(b.action || '');
   if (a === 'approve') { if (!['applied', 'paused', 'rejected'].includes(s.status)) return djson({ ok: false, error: 'Only an application or a paused shop can be approved.' }, 409);
     await set("status = 'live', approved = COALESCE(approved, ?), reason = NULL, paused_by = NULL", ts); DIRECT = null; await note(`approved ${s.name}. Its products load at the next product update (usually the same day).`); return djson({ ok: true, status: 'live' }); }

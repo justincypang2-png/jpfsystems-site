@@ -1,4 +1,4 @@
-// NoLag Lab (sandbox): experiments run here, never on the live engine; JP's decisions need the control key; Claude web search is
+// Vefra Lab (sandbox): experiments run here, never on the live engine; JP's decisions need the control key; Claude web search is
 // capped, cached, only links to shops that appeared in the search results, and never to Amazon or eBay. eBay and Claude are mocked.
 import { DatabaseSync } from 'node:sqlite'; import { readFileSync } from 'node:fs';
 const { app, trials, trialStep, hourlyTry, TRIAL_QUERIES, HOURLY_QUERIES } = await import('../../lab/lab.js?t=' + Date.now());
@@ -122,7 +122,7 @@ r = await call('/try/ebay-asia?q=air%20fryer&area=SE1');
 ok(r.j.summary.tooCheapToBeTheProduct === 1 && !r.j.methods.perCountry.sample.some(o => o.total < 20), 'an offer under a third of the typical UK price is left out as too cheap to be the product');
 EBAY.CN.splice(-2, 2);
 
-// 2) Open every shop: links only, UK shops that reach the postcode, Amazon links carry the NoLag tag, overseas from the supplier list
+// 2) Open every shop: links only, UK shops that reach the postcode, Amazon links carry the Vefra tag, overseas from the supplier list
 db.prepare(`INSERT INTO suppliers (id, name, market, kind, website, sells, uk_route, via, lang, search_url, sources, status, added, updated)
   VALUES ('rakuten', 'Rakuten Ichiba', 'JP', 'marketplace', 'https://www.rakuten.co.jp', 'everything', 'direct', '', 'ja', 'https://search.rakuten.co.jp/search/mall/{q}/', '[]', 'verified', ?, ?)`).run(new Date().toISOString(), new Date().toISOString());
 db.prepare(`INSERT INTO suppliers (id, name, market, kind, website, sells, uk_route, lang, search_url, sources, status, added, updated)
@@ -130,7 +130,7 @@ db.prepare(`INSERT INTO suppliers (id, name, market, kind, website, sells, uk_ro
 const before = ebayCalls.length;
 r = await call('/try/open-every-shop?q=air%20fryer&area=SE15');
 ok(r.j.ok && r.j.uk.length >= 5 && r.j.uk.every(s => s.url.startsWith('https://')), 'UK shops each get their own search link');
-ok(r.j.uk.find(s => s.id === 'amazon').url.includes('tag=jpfsystems-21'), 'Amazon link carries the NoLag Associates tag');
+ok(r.j.uk.find(s => s.id === 'amazon').url.includes('tag=jpfsystems-21'), 'Amazon link carries the Vefra Associates tag');
 ok(!r.j.uk.some(s => /ubereats|deliveroo/.test(s.url)), 'parked food-delivery apps are not included');
 ok(r.j.abroad.length === 1 && r.j.abroad[0].url.includes(encodeURIComponent('エアフライヤー')), 'overseas shops from the private list, searched in their language; shops that can’t reach the UK left out');
 ok(ebayCalls.length === before, 'no shop data is fetched: it only builds links');
@@ -442,7 +442,7 @@ r = await call('/try/nope?q=x'); ok(r.status === 404, 'unknown experiment: 404')
 r = await call('/try/ebay-asia?q='); ok(r.status === 400, 'empty search: asks for words');
 ok(db.prepare('SELECT COUNT(*) AS n FROM gaps').get().n === 0 && db.prepare('SELECT COUNT(*) AS n FROM events').get().n === 0, 'the lab writes nothing to the live engine’s tables');
 
-// 7) Searches nobody clicked: reads only NoLag's own anonymous search log for the last 7 days (no outside calls)
+// 7) Searches nobody clicked: reads only Vefra's own anonymous search log for the last 7 days (no outside calls)
 const ev = (ts, type, understood, results = null, area = null) => db.prepare('INSERT INTO events (ts, type, typed, understood, results, area) VALUES (?, ?, ?, ?, ?, ?)').run(ts, type, understood, understood, results, area);
 const fc = ebayCalls.length;
 r = await call('/try/no-click-list?q=x');
@@ -570,9 +570,9 @@ ok(ps5 && /Never showed more than 1 result and 1 of 2 times it found nothing/.te
   const noDetail = speedReport({ products: [], trace: { ...trace, sources: trace.sources.map(x => x.id === 'own' ? { ...x, detail: undefined } : x) } });
   ok(noDetail.ownDetail === '', 'a trace without the own engine’s detail (it raced out, or an old worker) says nothing rather than zeros');
   const r = await ss.run({ q: 'kettle', area: 'SE1', live: async path => (ok(/trace=1/.test(path) && /q=kettle/.test(path), 'the live call asks for the trace'), { products: new Array(15), trace }) });
-  ok(r.ok && r.summary.found === 15 && r.summary.slowest === 'ebay' && /took 1\.2 s\. The wait was live eBay \(0\.8 s\); next was From abroad \(0\.7 s\), so making live eBay instant would save about 0\.1 s/.test(r.verdict) && /further 0\.4 s was NoLag's own work/.test(r.verdict), 'the verdict says where the wait went in plain words, with what fixing the slowest would save');
+  ok(r.ok && r.summary.found === 15 && r.summary.slowest === 'ebay' && /took 1\.2 s\. The wait was live eBay \(0\.8 s\); next was From abroad \(0\.7 s\), so making live eBay instant would save about 0\.1 s/.test(r.verdict) && /further 0\.4 s was Vefra's own work/.test(r.verdict), 'the verdict says where the wait went in plain words, with what fixing the slowest would save');
   ok(s.runnerUp === 'abroad' && s.runnerUpMs === 700, 'the runner-up source is recorded so one trial shows what fixing the slowest could save');
-  ok(/Inside NoLag Direct: index back at 40ms/.test(r.verdict), 'the verdict shows where NoLag Direct’s own time went when the trace carries it');
+  ok(/Inside Vefra Direct: index back at 40ms/.test(r.verdict), 'the verdict shows where Vefra Direct’s own time went when the trace carries it');
   const { plainVerdict } = await import('../../lab/experiments/search-speed.js');
   const tie = plainVerdict('yoga mat', { totalMs: 1070, slowest: 'abroad', slowestMs: 1070, runnerUp: 'ebay', runnerUpMs: 1069, afterMs: 0 });
   ok(/live eBay finished at the same moment \(1\.1 s\), so both would need to be faster/.test(tie) && !/save about 0\.0 s/.test(tie), 'two sources finishing together are called a tie, not a "0.0 s" saving (00:17 yoga mat, 28 Dec)');

@@ -47,7 +47,7 @@ export const cleanText = (v, max) => String(v ?? '').replace(/[<>]/g, '').replac
 // Workstation PB152" (£13.76) among real leads — a clamp grips the thing, it never is the thing — so clamp joins the list
 // here and in the live copy. Searching "clamp" or "desk clamp" has the word, so real clamps stay.
 // Same sweep: "monitor" keeps answering studio speakers — the 21:17 probe flagged "Gemini Sound SMX-3BT 100W Bluetooth
-// Studio Monitor Speakers" (£67.00, NoLag Direct, second night running) and the feeds hold "Dynaudio LYD-5 Active
+// Studio Monitor Speakers" (£67.00, Vefra Direct, second night running) and the feeds hold "Dynaudio LYD-5 Active
 // Nearfield Monitor Speaker" (£364.97) — an audio "monitor" is a speaker, not the screen a shopper means, so speaker
 // joins the list. Searching "speaker", "speakers" or "bluetooth speaker" has the word, so real speakers stay real.
 // 31 Dec sprint (00:5x D1 sweep): "tv" led with "Savio RC-07 do TV Samsung remote control" (£34.07) — only the
@@ -95,7 +95,7 @@ const FEATURE_OK = /\bwireless charging\b/g;
 const LIGHTBULB = /\b(?:led|filament|halogen|incandescent|dimmable|e14|e27|b22|gu10)\b[^]*\bbulbs?\b|\bbulbs?\b[^]*\b(?:e14|e27|b22|gu10)\b/;
 const BULBISH = /^(?:bulbs?|lightbulbs?|lights?|lamps?|spotlights?)$/;
 // A greeting card themed on the thing searched: "Alhamdulillah New Arrival Pram Card" (£4.00) topped the 12:18 "pram" trial's
-// NoLag Direct results on 27 Dec 2026 (theme-not-item flagged it; topChanges was true). Bare "card" can't join ACC — the
+// Vefra Direct results on 27 Dec 2026 (theme-not-item flagged it; topChanges was true). Bare "card" can't join ACC — the
 // feeds are full of real cards ("Transcend SD Card SDXC", "Paxton Proximity 50 card pack") — so, like LIGHTBULB, a card only
 // counts when the name also carries an occasion word, and searching for cards keeps them. Same rule as the live copy.
 const GREETCARD = /\b(?:greetings?|birthday|anniversary|wedding|christening|congratulations|new arrival|new baby|thank you|get well|sympathy|valentines?)\b[^]*\bcards?\b|\bcards?\b[^]*\b(?:greetings?|birthday|anniversary|wedding|christening|congratulations|new arrival|new baby|thank you|get well|sympathy|valentines?)\b/;

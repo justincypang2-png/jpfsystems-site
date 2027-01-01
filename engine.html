@@ -4,19 +4,23 @@
 <meta charset="utf-8">
 <meta name="viewport" content="width=device-width, initial-scale=1">
 <meta name="robots" content="noindex, nofollow">
-<title>NoLag engine, live</title>
+<title>Vefra engine, live</title>
+<link rel="icon" href="favicon.svg" type="image/svg+xml">
 <style>
 /* VOICE: a calm control room, facts first, for the founder.
    IDEA: a wiring diagram of the engine: six sources feed four stages, and what flows through lights up.
    PICTURE: the live flow, sources on the left, the shopper's answer on the right.
-   COLOUR and TYPE: NoLag blue for what flows, green for switched on, grey for off; Atkinson Hyperlegible Next, the site's own face.
+   COLOUR and TYPE: Vefra burgundy for what flows, green for switched on, grey for off; Atkinson Hyperlegible Next, the site's own face.
    LAYOUT: finding and key figures, search, the flow, what's blocking, the products the engine returned. */
 @font-face{font-family:'AHN';font-weight:400;font-display:swap;src:url(fonts/ahn-latin-400.woff2) format('woff2')}
 @font-face{font-family:'AHN';font-weight:700;font-display:swap;src:url(fonts/ahn-latin-700.woff2) format('woff2')}
 @font-face{font-family:'AHN';font-weight:800;font-display:swap;src:url(fonts/ahn-latin-800.woff2) format('woff2')}
-:root{color-scheme:light dark;--bg:light-dark(#fff,#0F141C);--soft:light-dark(#F2F5FA,#18202C);--ink:light-dark(#121826,#E9EDF3);--muted:light-dark(#4A5363,#B6BECA);
-  --line:light-dark(#D5DAE3,#3B4554);--blue:light-dark(#0B5CD5,#8AB4FF);--blue-t:light-dark(#E7EFFC,#1C2B45);--ok:light-dark(#0E7A47,#5DD39A);--ok-t:light-dark(#E5F4EC,#123326);
-  --warn:light-dark(#8A4B00,#FFB86B);--warn-t:light-dark(#FFF3E0,#33240F);--off:light-dark(#8A93A3,#6B7585)}
+@font-face{font-family:'SG';font-weight:700;font-display:swap;src:url(fonts/space-grotesk-latin-700-normal.woff2) format('woff2')}
+@font-face{font-family:'Archivo';font-weight:500;font-display:swap;src:url(fonts/archivo-latin-500-normal.woff2) format('woff2')}
+/* Vefra's colours (since 1 Jan 2027): ivory paper, charcoal ink, burgundy; charcoal paper and garnet buttons at night. --blue is the accent's old variable name. */
+:root{color-scheme:light dark;--bg:light-dark(#F5F3EE,#17181B);--soft:light-dark(#ECE8DE,#222428);--ink:light-dark(#23262B,#F1EEE6);--muted:light-dark(#4E5157,#BDB9AE);--fill:light-dark(#7A1F2B,#A93B4B);
+  --line:light-dark(#DCD7CA,#43464C);--blue:light-dark(#7A1F2B,#D9737F);--blue-t:light-dark(#F0E2DF,#3A2226);--ok:light-dark(#0E7A47,#63CF9A);--ok-t:light-dark(#DFEFE5,#15301F);
+  --warn:light-dark(#8A4B00,#FFB86B);--warn-t:light-dark(#F8E8CC,#33240F);--off:light-dark(#87837A,#7D796F)}
 :root[data-theme=light]{color-scheme:light}:root[data-theme=dark]{color-scheme:dark}
 *{box-sizing:border-box;min-width:0}
 body{margin:0;background:var(--bg);color:var(--ink);font:16px/1.55 'AHN',system-ui,sans-serif;overflow-x:clip}
@@ -31,8 +35,9 @@ form{display:flex;flex-wrap:wrap;gap:10px;align-items:end;margin-top:8px}
 label{display:grid;gap:4px;font-weight:700;font-size:15px}
 input{font:inherit;font-size:16px;min-height:48px;padding:8px 12px;border:2px solid var(--line);border-radius:10px;background:var(--bg);color:var(--ink)}
 #q{width:min(420px,100%)}#pc{width:110px;text-transform:uppercase}
-button{font:inherit;font-weight:700;min-height:48px;padding:8px 18px;border-radius:10px;border:2px solid var(--blue);background:var(--blue);color:light-dark(#fff,#0B1020);cursor:pointer}
-button.ghost{background:transparent;color:var(--blue)}
+button{font:inherit;font-weight:700;min-height:48px;padding:8px 18px;border-radius:8px;border:2px solid var(--fill);background:var(--fill);color:#fff;cursor:pointer}
+button.ghost{background:transparent;color:var(--blue);border-color:var(--blue)}
+h1,h2,h3{font-family:'SG','AHN',system-ui,sans-serif;letter-spacing:-.01em}
 :focus-visible{outline:3px solid #FFB000;outline-offset:2px}
 .chips{display:flex;flex-wrap:wrap;gap:8px;margin-top:12px}.chips button{min-height:44px;padding:6px 14px;font-weight:400;background:var(--soft);color:var(--ink);border-color:var(--line)}
 .flow{position:relative;display:grid;grid-template-columns:minmax(0,1.25fr) repeat(3,minmax(0,1fr));gap:28px 44px;align-items:center;margin-top:8px}
@@ -78,9 +83,9 @@ td a{color:var(--blue)}
 </head>
 <body>
 <header class="band"><div class="wrap">
-  <p class="kick">NoLag engine, live</p>
+  <p class="kick">Vefra engine, live</p>
   <h1 id="finding">Checking the engine…</h1>
-  <p class="lede" id="lede">This page asks the live NoLag engine what it has, then lets you send a search through it and watch each part work.</p>
+  <p class="lede" id="lede">This page asks the live Vefra engine what it has, then lets you send a search through it and watch each part work.</p>
   <div class="figs" id="figs" aria-live="polite"></div>
 </div></header>
 
@@ -97,7 +102,7 @@ td a{color:var(--blue)}
 </div></section>
 
 <section class="band" aria-labelledby="h-flow"><div class="wrap">
-  <h2 id="h-flow">How a search moves through NoLag</h2>
+  <h2 id="h-flow">How a search moves through Vefra</h2>
   <p class="small">All six sources are asked at the same time. Each bar under a source shows how long it took.</p>
   <div class="flow" id="flow">
     <svg id="wires" aria-hidden="true"></svg>
@@ -138,11 +143,11 @@ td a{color:var(--blue)}
 {
 const API=(/^(localhost|127\.0\.0\.1)$/.test(location.hostname) && new URLSearchParams(location.search).get('api')) || 'https://nolag-api.justincypang2.workers.dev';
 const $=id=>document.getElementById(id);
-const BRAND='NoLag'; // the shopper-visible brand name; a future rename is this one line (sprint item 6, 26 Dec 2026; the rename itself is JP's call, on hold while networks review)
-const brandText=s=>(BRAND==='NoLag'||typeof s!=='string')?s:s.replace(/NoLag/g,BRAND);
-(function applyBrand(){ if(BRAND==='NoLag') return; document.title=brandText(document.title);
+const BRAND='Vefra'; // the shopper-visible brand name; a future rename is this one line (sprint item 6, 26 Dec 2026; the rename itself is JP's call, on hold while networks review)
+const brandText=s=>(BRAND==='Vefra'||typeof s!=='string')?s:s.replace(/Vefra/g,BRAND);
+(function applyBrand(){ if(BRAND==='Vefra') return; document.title=brandText(document.title);
   const w=document.createTreeWalker(document.body,NodeFilter.SHOW_TEXT);
-  for(let n;(n=w.nextNode());) if(n.nodeValue.includes('NoLag')) n.nodeValue=brandText(n.nodeValue); })();
+  for(let n;(n=w.nextNode());) if(n.nodeValue.includes('Vefra')) n.nodeValue=brandText(n.nodeValue); })();
 const esc=v=>String(v??'').replace(/[&<>"']/g,c=>({'&':'&amp;','<':'&lt;','>':'&gt;','"':'&quot;',"'":'&#39;'}[c]));
 const GBP=n=>'£'+Number(n).toFixed(2);
 const ago=iso=>{ if(!iso) return 'never'; const m=Math.round((Date.now()-Date.parse(iso))/6e4); return m<1?'just now':m<60?m+' min ago':m<1440?Math.round(m/60)+' h ago':Math.round(m/1440)+' days ago'; };

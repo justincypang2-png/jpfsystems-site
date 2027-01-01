@@ -1,4 +1,4 @@
-// A row of a Sell on NoLag shop's own file (Google Sheet, CSV, Google Shopping XML) becomes a product: fromRow, money,
+// A row of a Sell on Vefra shop's own file (Google Sheet, CSV, Google Shopping XML) becomes a product: fromRow, money,
 // yesNo, parseCSV, googleRows, sheetLink, fileType and directProduct in api/engine/direct.mjs. direct.test.mjs runs one
 // well-formed file end to end; this file is the awkward rows. A shop types these by hand, so the price column is where a
 // wrong price would start. Cases marked "26 Dec" were wrong on 26 Dec 2026 and are fixed in direct.mjs with this file.

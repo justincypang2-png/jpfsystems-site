@@ -1,4 +1,4 @@
-# NoLag API on Cloudflare Workers. Deployed automatically by .github/workflows/deploy-api.yml.
+# Vefra API on Cloudflare Workers. Deployed automatically by .github/workflows/deploy-api.yml.
 name = "nolag-api"
 main = "worker.js"
 compatibility_date = "2026-11-01"
@@ -29,7 +29,7 @@ OWN_IDX_CACHE_MS = "300000"
 [ai]
 binding = "AI"
 
-# Watchdog: checks every part of NoLag every 30 minutes (see watchdog() in worker.js).
+# Watchdog: checks every part of Vefra every 30 minutes (see watchdog() in worker.js).
 [triggers]
 # And at :17 past each hour: check one search nobody clicked (published from the Sandbox, 26 Dec; see noClickHour in worker.js).
 # And at :11, :26, :41 and :56 (1 Jan 2027): the hourly Amazon prices. One of the four does the work each hour, so the

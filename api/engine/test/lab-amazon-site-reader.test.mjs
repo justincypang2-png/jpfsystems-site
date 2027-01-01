@@ -13,7 +13,7 @@ const PAGE = '<html><body>' + block('B0KETTLE01', 'Russell Hobbs Kettle 1.7L &am
 const items = readSearchPage(PAGE, 'nolag-21');
 ok(items.length === 2 && items[0].asin === 'B0KETTLE01' && items[1].price === 1019.5, 'reads real results once each; skips adverts, repeats and ones with no price (' + items.length + ')');
 ok(items[0].name === 'Russell Hobbs Kettle 1.7L & Filter' && items[0].prime && !items[1].prime, 'name, price and the Prime mark are read');
-ok(items[0].url === 'https://www.amazon.co.uk/dp/B0KETTLE01?tag=nolag-21' && !JSON.stringify(items).includes('media-amazon'), 'links go to the product with NoLag’s tag; no photo is kept');
+ok(items[0].url === 'https://www.amazon.co.uk/dp/B0KETTLE01?tag=nolag-21' && !JSON.stringify(items).includes('media-amazon'), 'links go to the product with Vefra’s tag; no photo is kept');
 ok(turnedAway(503, '') === 'answer 503' && /robot check/.test(turnedAway(200, '<title>Robot Check</title>')) && /automated access/.test(turnedAway(200, 'To discuss automated access to Amazon data please contact api-services-support@amazon.com')) && turnedAway(200, PAGE) === null,
   'a 503, a robot check and Amazon’s automated-access notice all count as being turned away; a normal page does not');
 

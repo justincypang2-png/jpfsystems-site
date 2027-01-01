@@ -2,9 +2,9 @@ t0|Sposoby na „{0}” dziś: 1
 t1|Sposoby na „{1}” dziś: {0}
 t2|Nikt już dziś nie dostarczy „{0}”
 t3|Brak wyników dla „{0}”
-t4|{0}: opcje dziś: 1 | NoLag
-t5|{0}: opcje dziś: {1} | NoLag
-t6|{0} | NoLag
+t4|{0}: opcje dziś: 1 | Vefra
+t5|{0}: opcje dziś: {1} | Vefra
+t6|{0} | Vefra
 t7|Zamiast tego szukaj „{0}”
 t8|Szukaj „{0}”
 t9|Szukaj w {0}
@@ -152,7 +152,7 @@ t56|Język: {0}
 94|Podaj swoje imię.
 95|Telefon lub e-mail
 96|Podaj numer telefonu lub e-mail, abyśmy mogli odpowiedzieć.
-97|Twoja opłata NoLag
+97|Twoja opłata Vefra
 98|płatna dopiero po dostawie
 99|Wyślij zgłoszenie
 100|Teraz nic nie płacisz.
@@ -213,20 +213,20 @@ t56|Język: {0}
 155|Wyszukiwanie działa z każdym brytyjskim kodem pocztowym.
 156|Opcji na ten sam dzień jest najwięcej w miastach, a mniej w szkockich Highlands i na wyspach, w Irlandii Północnej i na innych wyspach; uczciwie powiemy, jeśli dziś nic do ciebie nie dotrze.
 157|Kim jesteśmy?
-158|NoLag to mały zespół z Londynu, część J.P. Freglien Systems.
+158|Vefra to mały zespół z Londynu, część J.P. Freglien Systems.
 159|Naszym celem jest oddawanie ludziom czasu.
 160|Przeczytaj naszą historię
-161|O NoLag
+161|O Vefra
 162|Twoja 25. godzina.
 163|Każdy ma te same 24 godziny, a zbyt wiele z nich mija na przeskakiwaniu między aplikacjami, czekaniu na dostawy albo jeżdżeniu przez miasto po jedną rzecz.
-164|NoLag istnieje, by oddać ci ten czas.
+164|Vefra istnieje, by oddać ci ten czas.
 165|Tworzymy nowy sposób robienia zakupów online.
-166|Mówisz, czego potrzebujesz, a NoLag łączy cię ze wszystkimi sklepami, które mogą to dostarczyć, dużymi sieciami i lokalnymi sklepami, w jednym wyszukiwaniu.
+166|Mówisz, czego potrzebujesz, a Vefra łączy cię ze wszystkimi sklepami, które mogą to dostarczyć, dużymi sieciami i lokalnymi sklepami, w jednym wyszukiwaniu.
 167|Jeśli brakuje ci czasu, prawdziwa osoba z naszego zespołu znajdzie, zamówi i dopilnuje dostawy za ciebie.
 168|Mniej szukania, mniej czekania, więcej czasu na to, co ważne.
 169|Kim jesteśmy
 170|Jesteśmy małym zespołem z Londynu.
-171|NoLag należy do
+171|Vefra należy do
 172|, spółki matki, która go tworzy i prowadzi.
 173|Kontakt
 174|E-mail
@@ -255,7 +255,7 @@ t56|Język: {0}
 197|Dalej
 198|Informacja o podglądzie
 199|Godziny zamknięcia na ten sam dzień
-200|Strona główna NoLag
+200|Strona główna Vefra
 201|Główne
 202|Produkt albo do czego służy: „ps5”, „urodziny”, „brak prądu”
 203|Wyczyść wyszukiwanie
@@ -267,7 +267,7 @@ t56|Język: {0}
 209|Produkty ze sklepów
 210|Najniższa cena według dnia dostawy
 211|Sortuj wyniki
-212|Więcej od NoLag
+212|Więcej od Vefra
 213|Na przykład: ładowarka USB-C 65 W do laptopa Lenovo
 214|Na przykład: dziś 19:00
 215|Zamknij ustawienia dostępności
@@ -275,7 +275,7 @@ t56|Język: {0}
 217|Duży tekst
 218|Bardzo duży tekst
 219|Zamknij przewodnik
-220|NoLag: przeszukaj naraz wszystkie sklepy w Wielkiej Brytanii z dostawą tego samego dnia
+220|Vefra: przeszukaj naraz wszystkie sklepy w Wielkiej Brytanii z dostawą tego samego dnia
 221|Telefony
 222|Komputery
 223|TV i audio
@@ -378,7 +378,7 @@ t56|Język: {0}
 320|Znowu online.
 321|Wysyłanie…
 322|Ten kod pocztowy wygląda na błędny. Spróbuj np. SE15 4AB albo zostaw puste.
-323|NoLag przeszukuje za ciebie wszystkie sklepy: wpisz potrzebny produkt, np. „czajnik” lub „ładowarka do telefonu”.
+323|Vefra przeszukuje za ciebie wszystkie sklepy: wpisz potrzebny produkt, np. „czajnik” lub „ładowarka do telefonu”.
 324|Pokazujemy wszystko, także wolniejsze opcje.
 325|Najtaniej łącznie, dowolny dzień
 326|Najlepszy wybór
@@ -520,7 +520,7 @@ t56|Język: {0}
 462|Dostawa:
 463|Dla lokalnych sklepów
 464|Prowadzisz niezależny sklep, który może dostarczyć dziś?
-465|Dodaj go za darmo do NoLag
+465|Dodaj go za darmo do Vefra
 466|Na razie ta strona jest tylko po angielsku.
 t57|Prowadzisz sklep w pobliżu {0}?
 467|Użyj mojej lokalizacji
@@ -559,4 +559,5 @@ t62|Porównaliśmy {#0} ofert z 1 sklepu z dostawą w ciągu 3 dni.
 t63|Zadzwoń: {0}
 t64|: {0}, {#1} £
 495|Prywatność
-496|Prywatność i jak zarabiamy | NoLag
+496|Prywatność i jak zarabiamy | Vefra
+497|Do stycznia 2027 Vefra nazywała się NoLag.

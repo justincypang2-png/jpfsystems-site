@@ -17,9 +17,9 @@ let l = await rescueLinks(db(routes), 'umbrella');
 { const u = l.find(s => s.id === 'umbrellaheaven');
   ok(u && u.delivery === 'Next-day delivery if ordered by 14:00, £4.95' && u.homeOnly && l.indexOf(u) < l.findIndex(s => s.id === 'amazon'), 'umbrella: the umbrella specialist is offered before Amazon, with its delivery facts, marked as a home page (' + names(l) + ')'); }
 ok(!l.some(s => s.id === 'candles' || s.id === 'bad' || s.id === 'abroadshop'), 'no broad candle shop, no unsafe link, no overseas shop');
-ok(l.length <= 5 && l.some(s => s.id === 'amazon' && s.url.includes('tag=jpfsystems-21')), 'at most 5 links and Amazon keeps the NoLag tag');
+ok(l.length <= 5 && l.some(s => s.id === 'amazon' && s.url.includes('tag=jpfsystems-21')), 'at most 5 links and Amazon keeps the Vefra tag');
 l = await rescueLinks(db(routes, ['umbrellaheaven']), 'umbrella');
-ok(l[0].id === 'umbrellaheaven' && l[0].url === 'https://www.umbrellaheaven.com/search?q=umbrella' && !l[0].homeOnly, 'a Shopify shop NoLag read this week opens on its own search page');
+ok(l[0].id === 'umbrellaheaven' && l[0].url === 'https://www.umbrellaheaven.com/search?q=umbrella' && !l[0].homeOnly, 'a Shopify shop Vefra read this week opens on its own search page');
 l = await rescueLinks(db(routes), 'matcha');
 ok(l.some(s => s.id === 'teamakers' && s.url === 'https://www.theteamakers.co.uk/search?q=matcha'), 'matcha offers the tea shop on its own search page (' + names(l) + ')');
 l = await rescueLinks(db([]), 'zxqv thing');

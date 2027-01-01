@@ -1,4 +1,4 @@
-# NoLag Lab (sandbox) on Cloudflare Workers. Separate from the live engine (api/wrangler.toml), so experiments can't break the live search.
+# Vefra Lab (sandbox) on Cloudflare Workers. Separate from the live engine (api/wrangler.toml), so experiments can't break the live search.
 # Deployed automatically by .github/workflows/deploy-lab.yml.
 name = "nolag-lab"
 main = "worker.js"

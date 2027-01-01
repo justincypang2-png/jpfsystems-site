@@ -1,6 +1,6 @@
 // Experiment: read Amazon.co.uk's own search page.
 // Asked for by JP on 1 Jan 2027, after he took hard rule 1 out of CLAUDE.md himself that day (commit 61d3673, 13:54 UTC)
-// and said Amazon had agreed to NoLag reading its site. Amazon's request limits and the way it wants the reader to
+// and said Amazon had agreed to Vefra reading its site. Amazon's request limits and the way it wants the reader to
 // identify itself had not arrived when this was written, so until they do the reader keeps to what any site publishes:
 //   1. It says who it is: the same NoLagBot name the tracker uses, never a browser's name.
 //   2. It re-reads Amazon's robots.txt (kept a day) and opens the search page only if those rules allow NoLagBot to.

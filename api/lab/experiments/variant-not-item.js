@@ -11,9 +11,9 @@
 //   (c) combination medicine: the search is one plain medicine (paracetamol, ibuprofen, aspirin, cetirizine, loratadine) and the
 //       name adds cold and flu, codeine, caffeine, a decongestant, "plus" or "day and night", which the shopper did not search.
 // How: one live search per trial (like parts-not-products) and it reports which results the live engine did NOT already move
-// down that these rules would. Each trial also checks one look-alike-prone "probe" search against NoLag Direct only (NoLag's own
+// down that these rules would. Each trial also checks one look-alike-prone "probe" search against Vefra Direct only (Vefra's own
 // database, no outside calls). Costs nothing.
-// 17 Dec (07:40): the first two trials ("air fryer", "phone charger") and their NoLag Direct probes ("ibuprofen" had no Direct
+// 17 Dec (07:40): the first two trials ("air fryer", "phone charger") and their Vefra Direct probes ("ibuprofen" had no Direct
 // results so it fell back to "mug") could never show the problem this was built for, which lives in the LIVE results for
 // "hot water bottle" and "paracetamol". So each trial now also runs one live search for one of those two TARGETS (they take
 // turns by hour) and reports what the rules would move there. One extra live search an hour, about 24 a day: well inside the
@@ -126,8 +126,8 @@ export default {
     }
     const targetLine = !t ? '' : !t.results ? ` Live check "${t.q}": no results.`
       : ` Live check "${t.q}": ${t.flagged} of ${t.checked} results not already moved down read as look-alikes${t.top ? ', including the first one' : ''}${t.flagged ? `: ${t.names}` : ''}.${t.flagged && t.results > 8 ? ` In the first 8 results: ${t.top8Before} look-alike${t.top8Before === 1 ? '' : 's'} now, ${t.top8After} after moving them down.` : ''}${t.moves ? ` Where they would move: ${t.moves}.` : ''}${t.top && t.firstAfter ? ` A shopper would see first instead: ${t.firstAfter}.` : ''}${t.handled ? ` The live engine already moves down ${t.handled} look-alike${t.handled === 1 ? '' : 's'} itself: ${t.handledNames}.` : ''}${t.first ? ` First results: ${t.first}.` : ''}`;
-    const probeLine = !p ? '' : !p.checked ? ` Probe "${p.q}": no NoLag Direct results.`
-      : ` Probe "${p.q}" (NoLag Direct): ${p.flagged} of ${p.checked} read as look-alikes${p.flagged ? `: ${p.names}` : ''}.`;
+    const probeLine = !p ? '' : !p.checked ? ` Probe "${p.q}": no Vefra Direct results.`
+      : ` Probe "${p.q}" (Vefra Direct): ${p.flagged} of ${p.checked} read as look-alikes${p.flagged ? `: ${p.names}` : ''}.`;
     return {
       ok: true, flagged,
       summary: { found: flagged.length, results: all.length, alreadyMovedDown: all.length - notMoved.length, checked: notMoved.length,

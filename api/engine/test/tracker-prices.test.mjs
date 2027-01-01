@@ -1,4 +1,4 @@
-// Prices the daily tracker reads for NoLag Direct, from the three places shops publish them: Shopify's product list
+// Prices the daily tracker reads for Vefra Direct, from the three places shops publish them: Shopify's product list
 // (shopifyItem), schema.org Product data in a page (jsonLdProduct) and Open Graph price tags (ogProduct), all in
 // api/engine/tracker.mjs. tracker.test.mjs checks that products are found and saved; this file is about the number itself,
 // because these prices go straight into tracked_products and from there to shoppers.

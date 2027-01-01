@@ -1,4 +1,4 @@
-# Puts the NoLag Lab (the private sandbox, api/lab/) live on Cloudflare as its own Worker, "nolag-lab", whenever it changes.
+# Puts the Vefra Lab (the private sandbox, api/lab/) live on Cloudflare as its own Worker, "nolag-lab", whenever it changes.
 # It is separate from the live search engine, so an experiment can never break the live search.
 # Uses the same repository secrets as Deploy API: CLOUDFLARE_API_TOKEN, CLOUDFLARE_ACCOUNT_ID, EBAY_CLIENT_ID, EBAY_CLIENT_SECRET, REPORT_KEY.
 # Optional: ANTHROPIC_API_KEY (a Claude API key from the Claude Console, for the "Claude finds other shops" experiment; it costs money per search,

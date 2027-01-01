@@ -1,12 +1,12 @@
 // Two ranking leaks from the lab's last 24 hours of trials, fixed 31 Dec 2026 (06:50 sprint run, read from lab_runs):
 // 1) The 02:17 trial on 31 Dec (theme-not-item, probe "christmas tree") found three things that hang ON a tree passing
-//    for the tree in NoLag Direct's results: "Golden Mirror Acrylic Christmas Tree Ornaments DIY Hanging Decorations -
+//    for the tree in Vefra Direct's results: "Golden Mirror Acrylic Christmas Tree Ornaments DIY Hanging Decorations -
 //    20PCS" (£9.00), "DIY Christmas Tree Craft Kit Handmade Ornaments Hanging Decorations - 3PCS" (£11.00) and
 //    "Christmas Tree Garland Banner Fireplace Wall Hanging Home Decoration" (£11.00). "ornaments?" and "garlands?"
 //    join partFor's trailing words (own-engine.js): a garland or ornament named after the searched thing is its
 //    decoration, not the thing. Searching "ornaments" or "garland" still finds them.
 // 2) The 21:17 trial on 30 Dec (parts-not-products, probe "monitor") found "Gemini Sound SMX-3BT 100W Bluetooth Studio
-//    Monitor Speakers" (£67.00) among NoLag Direct's real computer monitors. A "studio monitor" / "monitor speakers"
+//    Monitor Speakers" (£67.00) among Vefra Direct's real computer monitors. A "studio monitor" / "monitor speakers"
 //    is a speaker; new rule speakerNotMonitor (own-engine.js) moves it out of a plain "monitor" search while "studio
 //    monitor", "monitor speakers" and "audio monitor" searches keep it.
 // Accessories and other-things are moved below real results, never removed. Pure functions; no network, no database.

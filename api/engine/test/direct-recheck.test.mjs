@@ -20,7 +20,7 @@ globalThis.fetch = async u => { u = String(u); fetched.push(u);
 const { recheckApplications } = await import('../import.mjs');
 
 const NOW = Date.parse('2026-12-30T06:00:00Z');
-const oldCheck = JSON.stringify({ verdict: 'bad', problems: ['NoLag couldn’t read the file: the link answered 404'], at: '2026-12-18T14:43:27.571Z' });
+const oldCheck = JSON.stringify({ verdict: 'bad', problems: ['Vefra couldn’t read the file: the link answered 404'], at: '2026-12-18T14:43:27.571Z' });
 const ins = db.prepare("INSERT INTO direct_shops (id, name, host, feed_url, feed_type, status, check_json, checked) VALUES (?, ?, ?, ?, 'auto', ?, ?, ?)");
 ins.run('fixed', 'Fixed Shop', 'fixed.example.co.uk', 'https://fixed.example.co.uk/products.csv', 'applied', oldCheck, '2026-12-18T14:43:27.571Z');
 ins.run('broken', 'Broken Shop', 'broken.example.co.uk', 'https://broken.example.co.uk/products.csv', 'applied', oldCheck, '2026-12-18T14:43:27.571Z');

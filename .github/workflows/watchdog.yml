@@ -1,4 +1,4 @@
-# Nightly deep test of NoLag (and on demand from the Actions tab).
+# Nightly deep test of Vefra (and on demand from the Actions tab).
 # 1) Runs every engine test. 2) Opens the live site in a real browser (api/engine/smoke.mjs).
 # 3) If the live site fails: redeploys the engine and tests again (automatic fix).
 # 4) Writes the result to the control room (D1 table "checks", name "deep").
@@ -74,14 +74,14 @@ jobs:
           (cd api && npx --yes wrangler@4 d1 execute nolag --remote --json --command "SELECT MAX(ts) AS t FROM checks WHERE name != 'deep'" > ../newest.json 2>/dev/null) || true
           msg=$(node api/engine/dbalert.mjs "${{ steps.save.outcome }}" newest.json)
           if [ -n "$msg" ]; then
-            { echo "$msg"; echo; echo "The daily care check will look at this. NoLag HQ: https://www.jpfsystems.co/hq.html"; } > dbissue.md
-            gh issue create --repo "$GITHUB_REPOSITORY" --title "NoLag watchdog: database not saving ($(date -u +%d\ %b))" --body-file dbissue.md
+            { echo "$msg"; echo; echo "The daily care check will look at this. Vefra HQ: https://www.jpfsystems.co/hq.html"; } > dbissue.md
+            gh issue create --repo "$GITHUB_REPOSITORY" --title "Vefra watchdog: database not saving ($(date -u +%d\ %b))" --body-file dbissue.md
           fi
       - name: Still broken - open an issue (GitHub emails you)
         if: env.UNIT_FAILED != '0' || env.SMOKE == 'fail'
         run: |
           { echo "The nightly deep test found a problem that the automatic fix did not solve."; echo; echo "**Summary:** $DEEP_DETAIL"; echo;
             echo "Engine tests:"; echo '```'; cat unit.txt; echo '```'; echo "Live site:"; echo '```'; cat /tmp/smoke/smoke.json 2>/dev/null; echo '```';
-            echo; echo "The daily care check will look at this. NoLag HQ: https://www.jpfsystems.co/hq.html"; } > issue.md
-          gh issue create --repo "$GITHUB_REPOSITORY" --title "NoLag watchdog: nightly test failed ($(date -u +%d\ %b))" --body-file issue.md
+            echo; echo "The daily care check will look at this. Vefra HQ: https://www.jpfsystems.co/hq.html"; } > issue.md
+          gh issue create --repo "$GITHUB_REPOSITORY" --title "Vefra watchdog: nightly test failed ($(date -u +%d\ %b))" --body-file issue.md
           exit 1

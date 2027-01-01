@@ -1,7 +1,7 @@
 // Live "Try these shops" links for searches that find nothing (from the Sandbox experiment no-match-rescue, approved by JP in HQ on
 // 13 Dec 2026). When /search finds no products, it adds up to 5 links to UK shops' OWN search pages (or a checked next-day shop's
 // home page, clearly marked), chosen for the kind of thing searched for, with the delivery facts the source finder wrote down.
-// NoLag copies nothing from the shops: these are links only. This is a frozen copy of the lab version as tested on 13 Dec, so later
+// Vefra copies nothing from the shops: these are links only. This is a frozen copy of the lab version as tested on 13 Dec, so later
 // Sandbox changes don't reach the live site without JP approving them.
 const AMAZON_TAG = 'jpfsystems-21';
 export const httpsUrl = u => (/^https:\/\/[^\s"'<>]+$/.test(String(u || '')) ? String(u) : '');
@@ -159,7 +159,7 @@ const COMMON = new Set(['set', 'pack', 'gift', 'gifts', 'the', 'and', 'for', 'wi
   'kid', 'kids', 'child', 'children', 'childrens', 'toddler', 'men', 'mens', 'women', 'womens', 'ladies', 'boys', 'girls', 'adult', 'adults']);
 
 // Added 10 Dec: Shopify shops all answer the same search address, the shop's own site plus /search?q=... (Shopify's storefront
-// search page: https://shopify.dev/docs/storefronts/themes/navigation-search/search). A shop counts as Shopify only when NoLag's own
+// search page: https://shopify.dev/docs/storefronts/themes/navigation-search/search). A shop counts as Shopify only when Vefra's own
 // daily tracker read it successfully through its Shopify product list in the last 7 days, so it is known, not guessed. The 02:17
 // "baby wipes" trial on 10 Dec sent shoppers to 2 home pages; 16 checked shops (Baby Nest, Little Mouse, Lakeland, Borough Kitchen,
 // Cloud Nine...) now open straight on their own search page. Still links only: nothing is read from the shop.
@@ -225,7 +225,7 @@ export function pickShops(q, kinds, routes, shopify = new Set()) {
     .filter(s => !s.homeOnly || ++homes <= MAX_HOME_PAGES);
   // Added 12 Dec (17:35): in 17 of the 24 hourly trials from 17:17 on 11 Dec to 17:17 on 12 Dec (nintendo switch game, phone case,
   // headphones, kettle...), five shops of the right kind filled every link and Amazon was left out, although it sells almost
-  // everything, often delivers next day and is the only link that carries NoLag's tag. When the kind is known and Amazon would be
+  // everything, often delivers next day and is the only link that carries Vefra's tag. When the kind is known and Amazon would be
   // squeezed out, it now takes the place of the lowest-ranked shop that doesn't specialise in the searched item (a specialist such
   // as Umbrella Heaven for "umbrella" is never pushed out for it). Still links only.
   const amazon = ranked.find(s => s.id === 'amazon'), top = picked.filter(s => s.id !== 'amazon').slice(0, MAX_LINKS);
@@ -242,7 +242,7 @@ export function pickShops(q, kinds, routes, shopify = new Set()) {
     });
 }
 
-// The links for one search: reads the source finder's shop list and the shops NoLag's tracker read through Shopify in the last
+// The links for one search: reads the source finder's shop list and the shops Vefra's tracker read through Shopify in the last
 // 7 days (two small database reads). Never throws: with no tables it still offers the big shops.
 export async function rescueLinks(env, q) {
   q = String(q || '').trim().slice(0, 80); if (!q) return [];

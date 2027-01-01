@@ -76,7 +76,7 @@ export function variantOf(name, words) {
   // (d) a different thing sharing some of the words of a multi-word thing (after (a) and (b), which name the kind more exactly)
   const cp = COMPOUNDS.find(p => has(q, p));
   if (cp && !has(n, cp)) return 'other thing';
-  // (e) 22 Dec (03:40): a word with two meanings. The 03:17 "trainers" trial's NoLag Direct results included "Fitness Mad Safety
+  // (e) 22 Dec (03:40): a word with two meanings. The 03:17 "trainers" trial's Vefra Direct results included "Fitness Mad Safety
   // Resistance Trainer Medium - Blue" (an exercise band, £1.00 off at Central Sports), which the price-history check then badged as
   // a price drop: someone searching "trainers" wants shoes. So for a "trainers" search, a name that calls itself a resistance,
   // pedal, grip, potty or similar trainer, and never says shoe, footwear or sneaker, is reported as "other thing". Only when the
@@ -93,9 +93,9 @@ export function variantOf(name, words) {
   // gear, not a display. Searching "studio monitor", "monitor speakers" or anything with an audio word keeps them the
   // real thing. Moves down, never out.
   if (has(q, 'monitors?') && !searched(AUDIO) && has(n, 'monitors?[\\s-]+speakers?')) return 'studio speaker';
-  // (f) 24 Dec (00:40): made for an animal. The 00:17 trial searched "face moisturiser"; NoLag Direct also holds "Keratex Hoof
+  // (f) 24 Dec (00:40): made for an animal. The 00:17 trial searched "face moisturiser"; Vefra Direct also holds "Keratex Hoof
   // Moisturiser", "Lincoln Intensive Hoof Moisturiser" and 2 more hoof creams, which a plain "moisturiser" search would show
-  // beside face creams. Run over the 7,200 NoLag Direct names that mention an animal: 81 of 127 "shampoo" names are dog or horse
+  // beside face creams. Run over the 7,200 Vefra Direct names that mention an animal: 81 of 127 "shampoo" names are dog or horse
   // shampoos, 93 of 122 "coat" names dog coats or horse coat sprays, 33 of 46 "bed" names dog beds. So when the shopper named no
   // animal, a name that says hoof, canine or feline, says "for dogs/horses/pets...", or puts the animal right before the searched
   // word ("Dog Shampoo", "Horse Towel") is reported as "for animals". Left alone, because the same run showed them to be things for
