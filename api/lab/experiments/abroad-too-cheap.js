@@ -94,7 +94,11 @@ export const isSmallPiece = name => SMALL_PIECE.test(String(name || ''));
 // words say custom) and named, like add-ons, so a wrong wave-through can be checked. Kept narrow on purpose: plain "game" or
 // "games" is not enough, because "PS5 games console" is the console and a "retro game console" clone must still be judged;
 // "Digital Edition" is a real PS5 console, so only "Console Edition" (a game's PC-to-console port) counts.
-export const GAME_WORDS = /\b(console edition|multi[- ]?languages?|(korean|japanese|chinese|asian|english|hong kong|asia) (version|ver\.?)|video ?games?|game dis[ck]s?|game cartridges?)\b/i;
+// The 00:17 live check on 1 Jan still flagged "Football Manager 2024 Console - PS5" from Japan (£40.60, 6% of a £659.50 UK
+// console): a game's title with the year it came out straight before "Console", which none of the words above catch. A
+// year right before "Console" names a game's console version; a console's own model year follows a model word ("PS5 Slim
+// 2023 Console"), so those are kept out of this wording and still judged.
+export const GAME_WORDS = /\b(console edition|multi[- ]?languages?|(korean|japanese|chinese|asian|english|hong kong|asia) (version|ver\.?)|video ?games?|game dis[ck]s?|game cartridges?|(?<!\b(slim|pro|model|edition|new|digital|disc|ps5|ps4|playstation ?[45]|xbox|switch|series [xs]) )(19|20)\d\d console)\b/i;
 export const isGame = name => GAME_WORDS.test(String(name || ''));
 
 // Overseas results that name a brand and cost under RATIO of the cheapest UK result naming that same brand, plus overseas

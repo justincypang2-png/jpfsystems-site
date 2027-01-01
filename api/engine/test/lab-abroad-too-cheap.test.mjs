@@ -157,6 +157,9 @@ ok(describeAddOns([1, 2, 3, 4].map(i => ({ name: 'For PS5 cap ' + i, price: 1 })
   const g = tooCheap(KG);
   ok(g.length === 1 && g[0].name === 'Sony PS5 Console', 'the 22:17 Korean games are left alone, a £50 "PS5 Console" is still flagged — ' + JSON.stringify(g.map(x => x.name)));
   ok(isGame('Super Mario Odyssey Nintendo Switch Japanese Version') && isGame('PS5 video game Elden Ring') && isGame('Gran Turismo 7 PS5 game disc'), 'other game wordings are recognised');
+  ok(isGame('Football Manager 2024 Console - PS5') && isGame('FIFA 2023 Console Edition'), 'a year straight before Console names a game (00:17 check, 1 Jan)');
+  ok(!isGame('Sony PS5 Slim 2023 Console 1TB') && !isGame('PlayStation 5 2023 Console') && !isGame('Xbox Series X 2024 Console') && !isGame('PS5 Console 2024 model'), 'a console with its model year is still judged');
+  ok(tooCheap([{ name: 'Sony PS5 Console', price: 659.5 }, { name: 'Football Manager 2024 Console - PS5', price: 40.6, abroad: true, fromName: 'Japan' }]).length === 0, 'the Football Manager game is no longer flagged');
   ok(!isGame('Sony PlayStation 5 Digital Edition Console') && !isGame('PS5 games console 1TB') && !isGame('Retro game console 10000 games') && !isGame('Sony DualSense Controller'), 'consoles (Digital Edition, games console, clones) and controllers are not games');
   ok(tooCheap([{ name: 'Sony PS5 Console', price: 475 }, { name: 'Custom PS5 Console Edition skin', price: 30, abroad: true }]).length === 0, 'a skin is still an add-on');
   ok(!testable({ abroad: 3, addOns: 1, games: 2 }) && testable({ abroad: 3, addOns: 1, games: 1 }), 'games, like add-ons, do not make a check testable');
