@@ -151,5 +151,13 @@ ok(partOf('Mercusys MC210 security camera Bulb Indoor 2304 x 1296 pixels Ceiling
 ok(partOf('Smart Speaker Bulb E27 Bluetooth', ['speaker']) === null, 'a speaker bulb is the speaker');
 ok(partOf('Replacement Camera Bulb for Polaroid flash', ['camera']) === 'bulb', 'a replacement camera bulb is still a part');
 ok(PROBES.includes('projector'), 'the projector-lamp rule is re-checked by a probe');
+// 13:35 R&D run, 1 Jan: projector lenses (real NoLag Direct names) are parts for "projector" only; repeated listings are named once.
+ok(partOf('Valerion Max Lens V-TR 1.7-2.0 - Long Throw Projector Lens', ['projector']) === 'lens', 'a long-throw projector lens is a part');
+ok(partOf('iFootage 40° Projector Lens', ['projector']) === 'lens', 'a projector lens is a part');
+ok(partOf('Canon Camera Lens Cap 58mm', ['camera']) === null && partOf('Ray-Ban Glasses Lenses Polarised', ['glasses']) === null, 'a lens is not a part for other searches');
+ok(partOf('XGIMI HORIZON 30 Ultra Max 4K RGB Triple Laser DLP 6,000lm Projector', ['projector']) === null, 'a real projector still stays');
+const bti = { name: 'BTI Projector Lamp for EPSON ELPLP61 D6150 EB-430 EB-435W EB-910W', price: 79.99, src: 'own' };
+r = await exp.run({ env, q: 'projector', live: async () => ({ products: [bti, { ...bti }, { ...bti }, { name: 'Epson EB-W49 3LCD Projector', price: 499 }] }), probe: '' });
+ok(r.summary.flagged === 3 && r.summary.distinct === 1 && /×3/.test(r.summary.flaggedNames) && (r.summary.flaggedNames.match(/BTI/g) || []).length === 1, 'the same listing three times is named once with ×3 — ' + r.summary.flaggedNames);
 ok(EXPERIMENTS['parts-not-products'] === exp, 'the lab lists the experiment');
 console.log(`${pass} passed, ${fail} failed`); if (fail) process.exit(1);

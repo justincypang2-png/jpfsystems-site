@@ -23,7 +23,7 @@ import own from './own-engine.js';
 // Analogue Joystick Thumbstick Twin Pack For Xbox One / PS4 / PS5 Controller": spare sticks, not controllers, and no part word caught
 // either. A bare "joystick" is left out on purpose, because finished controllers say it ("Arcade Fight Stick Joystick for PS5",
 // "QTX 192 Channel DMX Controller with Joystick"); only a thumbstick or an analog(ue) stick counts.
-const PART = '(keyboards?|keycaps|batter(?:y|ies)|screens?|fans?|speakers?|memory|ram|ssd|hdd|adhesive|digiti[sz]ers?|lcd|palmrests?|cool(?:er|ers|ing)|heads?|brush(?:es)?|nozzles?|hoses?|belts?|cartridges?|bulbs?|lamps?|privacy|thumb ?sticks?|analog(?:ue)?s? (?:joy|thumb ?)?sticks?)';
+const PART = '(keyboards?|keycaps|batter(?:y|ies)|screens?|fans?|speakers?|memory|ram|ssd|hdd|adhesive|digiti[sz]ers?|lcd|palmrests?|cool(?:er|ers|ing)|heads?|brush(?:es)?|nozzles?|hoses?|belts?|cartridges?|bulbs?|lamps?|lens(?:es)?|privacy|thumb ?sticks?|analog(?:ue)?s? (?:joy|thumb ?)?sticks?)';
 const B = '(?<![\\p{L}\\p{N}])', E = '(?![\\p{L}\\p{N}])';
 // "included"/"incl" added in the 16:35 R&D run, 14 Dec: the 16:17 "hair dryer" trial flagged "2200W Pro Hair Dryer Concentrator
 // Nozzle Included for Home Salon Hair Styling" (£10.99), a hair dryer that comes with a nozzle, not a nozzle.
@@ -96,7 +96,10 @@ export function partOf(name, words) {
   // Lamp for SONY VPL-FH60") against 126 other "projector" rows, and neither the live accessory rules nor this check caught the
   // ones without "replacement" in the name, so more than half of a "projector" search could be spare bulbs. "Lamp" is now a
   // part word, but only when a projector was searched: for "table" or "desk" a table or desk lamp is a finished product.
-  const lampNotPart = word => /^lamps?$/.test(word) && !key.some(k => same(k, 'projector'));
+  // Lenses added in the 13:35 R&D run, 1 Jan: the same kind of read found "Valerion Max Lens V-TR 1.7-2.0 - Long Throw Projector
+  // Lens" and "iFootage 40° Projector Lens" among NoLag Direct's projectors, caught by nothing. Like lamps, a lens only counts when
+  // a projector was searched: for "glasses" or "camera" a lens can be part of what the shopper wants, and no other search was read.
+  const lampNotPart = word => (/^lamps?$/.test(word) || /^lens(es)?$/.test(word)) && !key.some(k => same(k, 'projector'));
   // Same run: the same read flagged "Mercusys MC210 security camera Bulb Indoor 2304 x 1296 pixels Ceiling/Desk" for "camera"
   // by rule (a) ("camera Bulb"). It is a security camera shaped like a light bulb that screws into a lamp socket, the camera
   // itself. So "bulb" straight after camera, CCTV or speaker is the thing's shape, unless the name carries a part sign
@@ -172,7 +175,16 @@ export const PROBES = ['laptop', 'drill', 'electric toothbrush', 'vacuum cleaner
 // day (hour 13 UTC); with 14 probes "printer ink" now comes round at hours 6 and 20.
 
 const money = v => (v > 0 ? '£' + Number(v).toFixed(2) : '?');
-const names = list => list.slice(0, 5).map(f => `${f.name} (${f.part}, ${money(f.price)})`).join('; ');
+// Repeats counted once from the 13:35 R&D run, 1 Jan: the 13:17 "projector" probe listed "BTI Projector Lamp for EPSON ELPLP61
+// D6150 ..." three times over, because Direct Computers itself sells it as three separate product pages (ids ...38381436,
+// ...19605372, ...94963836, all £79.99). Five names then showed only two different products. Now each name and price is listed
+// once with "×N", and the summary also gives how many different products were flagged (probeDistinct / distinct).
+const distinct = list => {
+  const m = new Map();
+  for (const f of list) { const k = f.name.toLowerCase() + '|' + money(f.price); const e = m.get(k); if (e) e.n++; else m.set(k, { ...f, n: 1 }); }
+  return [...m.values()];
+};
+const names = list => distinct(list).slice(0, 5).map(f => `${f.name} (${f.part}, ${money(f.price)})${f.n > 1 ? ' ×' + f.n : ''}`).join('; ');
 
 export default {
   id: 'parts-not-products',
@@ -194,7 +206,7 @@ export default {
         if (!r.ok) return null;
         const items = r.items || [], pw = wordsOf(pq);
         const pf = items.map(i => ({ name: String(i.name).slice(0, 120), price: Number(i.total) || 0, part: partOf(i.name, pw) })).filter(i => i.part);
-        return { q: pq, checked: items.length, flagged: pf.length, names: names(pf) };
+        return { q: pq, checked: items.length, flagged: pf.length, distinct: distinct(pf).length, names: names(pf) };
       } catch { return null; } // a probe failing must never fail the trial itself
     };
     let p;
@@ -205,12 +217,12 @@ export default {
       if (!p || !p.checked) p = (await tryProbe(PROBES[(h + 1) % PROBES.length])) || p; // one fallback when the hour's probe found nothing
     }
     const probeLine = !p ? '' : !p.checked ? ` Probe "${p.q}": no NoLag Direct results.`
-      : ` Probe "${p.q}" (NoLag Direct): ${p.flagged} of ${p.checked} read as spare parts${p.flagged ? `: ${p.names}` : ''}.`;
+      : ` Probe "${p.q}" (NoLag Direct): ${p.flagged} of ${p.checked} read as spare parts${p.distinct < p.flagged ? ` (${p.distinct} different products; the rest are the same listing repeated)` : ''}${p.flagged ? `: ${p.names}` : ''}.`;
     return {
       ok: true, flagged,
       summary: { found: flagged.length, results: all.length, alreadyMovedDown: all.length - notMoved.length, checked: notMoved.length,
-        flagged: flagged.length, topChanges, flaggedNames: names(flagged),
-        probe: p ? p.q : null, probeChecked: p ? p.checked : 0, probeFlagged: p ? p.flagged : 0, probeNames: p ? p.names : '' },
+        flagged: flagged.length, distinct: distinct(flagged).length, topChanges, flaggedNames: names(flagged),
+        probe: p ? p.q : null, probeChecked: p ? p.checked : 0, probeFlagged: p ? p.flagged : 0, probeDistinct: p ? p.distinct || 0 : 0, probeNames: p ? p.names : '' },
       verdict: (!all.length ? 'The live search found nothing for this search, so there was nothing to check.'
         : !flagged.length ? `Of ${all.length} live results (${all.length - notMoved.length} already moved down as accessories), none read as a spare part for the thing; nothing would change.`
         : `${flagged.length} of ${notMoved.length} live results the engine shows as the real thing read as spare parts or accessories${topChanges ? ', including the first one' : ''}: ${flagged.slice(0, 3).map(f => `"${f.name}" (${f.part})`).join(', ')}. They would move below the real things. Check these names: if any is the real thing, the rule is too strict.`) + probeLine,
