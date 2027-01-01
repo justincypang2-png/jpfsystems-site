@@ -195,6 +195,11 @@ const accWord = (name, words) => {
   const searched = w => w.split(' ').some(part => words.some(q => q === part || q + 's' === part || q === part + 's' || (CABLEISH.test(part) && CABLEISH.test(q))));
   const s = String(name || '').toLowerCase().replace(CASE_OK, '').replace(BELT_OK, '').replace(CLAMP_OK, '').replace(FEATURE_OK, '');
   const withs = [...s.matchAll(/\bwith\b/g)].map(m => m.index);
+  // "&" right after a searched word joins what the product COMES WITH, same shape as "with" (1 Jan 2027, 09:5x D1
+  // sweep): "TP-Link Robot Vacuum Cleaner & Auto-Empty Dock" (£256.39) demoted under "dock". Only an "&" whose
+  // previous word was searched counts, and a STATUS word is never forgiven. Same rule as the live copy.
+  const ands = [...s.matchAll(/&/g)].map(m => m.index)
+    .filter(i => { const w = (s.slice(0, i).match(/([a-z0-9]+)[^a-z0-9]*$/) || [])[1]; return !!w && searched(w); });
   const prevSearched = at => { let head = s.slice(0, at);
     for (;;) { const m2 = head.match(/([a-z0-9]+)[^a-z0-9]*$/); if (!m2) return false;
       if (searched(m2[1])) return true; if (!REFILLISH.test(m2[1])) return false; head = head.slice(0, m2.index); } };
@@ -203,7 +208,8 @@ const accWord = (name, words) => {
     if (/^(?:refills?|compatible)$/.test(m[0]) && prevSearched(m.index)) return false;
     const next = (s.slice(m.index + m[0].length).match(/^[^a-z0-9]+([a-z0-9]+)/) || [])[1];
     if (next && searched(next) && !STATUS_WORD.test(m[0]) && !m[0].includes(' ')) return false;
-    return !withs.some(i => i < m.index && m.index - i <= 28);
+    return !withs.some(i => i < m.index && m.index - i <= 28)
+      && !ands.some(i => i < m.index && m.index - i <= 28 && !STATUS_WORD.test(m[0]));
   });
 };
 // A name that says a searched word with two different model numbers fits both, so it is the thing's accessory, never

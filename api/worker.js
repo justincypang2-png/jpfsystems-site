@@ -533,6 +533,14 @@ const app = {
       const accWord = name => {
         const s = name.replace(CASE_OK, '').replace(BELT_OK, '').replace(CLAMP_OK, '').replace(FEATURE_OK, '');
         const withs = [...s.matchAll(/\bwith\b/g)].map(m => m.index);
+        // "&" right after a searched word joins what the product COMES WITH, same shape as "with" (1 Jan 2027, 09:5x
+        // D1 sweep): "TP-Link Robot Vacuum Cleaner & Auto-Empty Dock" (£256.39) was the feeds' only robot vacuum for
+        // "vacuum cleaner", demoted under "dock" — the dock is the vacuum's own base, sold in the same box. Only an
+        // "&" whose PREVIOUS word was searched counts ("Marks & Spencer … Kettle Leads" stays down for "kettle": the
+        // word before its "&" is the brand's), and a STATUS word is never forgiven ("… & Replacement Brush" stays a
+        // part, as in shape 1). Same rule as lab/experiments/lib.js.
+        const ands = [...s.matchAll(/&/g)].map(m => m.index)
+          .filter(i => { const w = (s.slice(0, i).match(/([a-z0-9]+)[^a-z0-9]*$/) || [])[1]; return !!w && accSearched(w); });
         return [...s.matchAll(ACC)].some(m => {
           if (accSearched(m[0])) return false;
           if (/^(?:refills?|compatible)$/.test(m[0]) && prevSearched(s, m.index)) return false;
@@ -540,7 +548,8 @@ const app = {
           // "Sony RMF-TX200E remote control TV Press buttons" is the TV's remote, not a "remote-control TV" (31 Dec).
           const next = (s.slice(m.index + m[0].length).match(/^[^a-z0-9]+([a-z0-9]+)/) || [])[1];
           if (next && accSearched(next) && !STATUS_WORD.test(m[0]) && !m[0].includes(' ')) return false;
-          return !withs.some(i => i < m.index && m.index - i <= 28);
+          return !withs.some(i => i < m.index && m.index - i <= 28)
+            && !ands.some(i => i < m.index && m.index - i <= 28 && !STATUS_WORD.test(m[0]));
         });
       };
       const isPart = name => accWord(name)
