@@ -1,6 +1,6 @@
 // HQ's charts and the pitch page (1 Jan 2027). The pitch page goes to shops and investors, so what it may say is pinned here:
 // live numbers from /pulse, the honest stage, and nothing private.
-import { readFileSync } from 'node:fs';
+import { readFileSync } from 'node:fs'; import { createHash } from 'node:crypto';
 let passed = 0, failed = 0;
 const ok = (c, m) => { if (c) passed++; else { failed++; console.error('FAIL', m); process.exitCode = 1; } };
 const read = f => readFileSync(new URL('../../../' + f, import.meta.url), 'utf8');
@@ -41,6 +41,11 @@ globalThis.window = {}; globalThis.addEventListener = () => {}; (0, eval)(charts
 for (let i = 1; i <= 400; i++) { const max = Math.round(1.05 ** i * 1.3), s = steps(max, 4); if (!(s[0] === 0 && s[s.length - 1] >= max && s.length >= 2 && s.length <= 6 && s.every((v, k) => !k || v > s[k - 1]) && s.every(v => v % 1 === 0))) { ok(false, `axis for ${max}: ${s}`); break; } if (i === 400) ok(true); }
 ok(steps(216220, 4).join() === '0,50000,100000,150000,200000,250000' && steps(1, 3).join() === '0,1' && steps(0, 3).join() === '0,1', 'axes start at zero with round, whole steps');
 ok(short(250000) === '250K' && short(2500) === '2,500' && short(1.5e6) === '1.5M' && num(216220) === '216,220', 'numbers read the same way everywhere');
+
+// GitHub Pages lets a browser keep a file for 10 minutes, so right after a change HQ could run with the old styles or charts (seen on JP's
+// screen on 1 Jan 2027). Each link carries its file's own fingerprint: change the file and the link must change too.
+for (const f of ['vefra.css', 'vefra-charts.js']) { const v = createHash('sha256').update(readFileSync(new URL('../../../' + f, import.meta.url))).digest('hex').slice(0, 8);
+  for (const [n, s] of [['hq.html', hq], ['pitch.html', pitch]]) ok(s.includes(`"${f}?v=${v}"`), `${n} must link ${f}?v=${v} (the file changed, so its link has to)`); }
 
 // The 24-hour board fits the box it is in, not the window: on 1 Jan 2027 a 1,000px window (the menu takes 216 of them) squeezed the
 // squares to slivers and ran the hours into each other, though 1,440px and phone sizes had both looked right.

@@ -10,7 +10,8 @@ for decisions — lives in JP's Claude Project ("NoLag — Project Log"), not in
 - **Static site** (GitHub Pages): `index.html` (search, 12 languages), `hq.html` (JP's private
   dashboard: overview charts, health, Sandbox approvals), `pitch.html` (the page JP shows or sends to
   shops and investors: live numbers, nothing private, no shop names), `engine.html`, `shop-stats.html`.
-  HQ and the pitch page share `vefra.css` (colours, type, chart styles) and `vefra-charts.js` (the charts).
+  HQ and the pitch page share `vefra.css` (colours, type, chart styles) and `vefra-charts.js` (the charts);
+  after changing either, update the `?v=` in both pages (pitch.test.mjs prints the right value).
 - **nolag-api** (Cloudflare Worker, `api/worker.js`): live `/search` merging sources — the pfts feeds
   index, Sell-on-Vefra shops, Vefra's own engine (gated, see below), live eBay, Amazon/CJ links —
   plus `/health`, `/modules`, `/stats`, `/report` and `/pulse` (every number the charts need). Deployed by `.github/workflows/deploy-api.yml`
