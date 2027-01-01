@@ -23,7 +23,7 @@ import own from './own-engine.js';
 // Analogue Joystick Thumbstick Twin Pack For Xbox One / PS4 / PS5 Controller": spare sticks, not controllers, and no part word caught
 // either. A bare "joystick" is left out on purpose, because finished controllers say it ("Arcade Fight Stick Joystick for PS5",
 // "QTX 192 Channel DMX Controller with Joystick"); only a thumbstick or an analog(ue) stick counts.
-const PART = '(keyboards?|keycaps|batter(?:y|ies)|screens?|fans?|speakers?|memory|ram|ssd|hdd|adhesive|digiti[sz]ers?|lcd|palmrests?|cool(?:er|ers|ing)|heads?|brush(?:es)?|nozzles?|hoses?|belts?|cartridges?|bulbs?|privacy|thumb ?sticks?|analog(?:ue)?s? (?:joy|thumb ?)?sticks?)';
+const PART = '(keyboards?|keycaps|batter(?:y|ies)|screens?|fans?|speakers?|memory|ram|ssd|hdd|adhesive|digiti[sz]ers?|lcd|palmrests?|cool(?:er|ers|ing)|heads?|brush(?:es)?|nozzles?|hoses?|belts?|cartridges?|bulbs?|lamps?|privacy|thumb ?sticks?|analog(?:ue)?s? (?:joy|thumb ?)?sticks?)';
 const B = '(?<![\\p{L}\\p{N}])', E = '(?![\\p{L}\\p{N}])';
 // "included"/"incl" added in the 16:35 R&D run, 14 Dec: the 16:17 "hair dryer" trial flagged "2200W Pro Hair Dryer Concentrator
 // Nozzle Included for Home Salon Hair Styling" (£10.99), a hair dryer that comes with a nozzle, not a nozzle.
@@ -91,7 +91,20 @@ export function partOf(name, words) {
   // before PA, speaker, subwoofer, amp, radio or lantern says how the thing is powered, not that it is a battery.
   const batteryPowered = (word, end) => /^batter(y|ies)$/.test(word)
     && /^\s+(pa|subwoofers?|speakers?|amp|amps|amplifiers?|radios?|lanterns?)(?![\p{L}\p{N}])/u.test(n.slice(end));
-  const ok = (word, end) => !searched(word) && !isTheThing(word) && !isPowerBank(word) && !lcdFeature(word, end) && !batteryPowered(word, end) && !NOT_A_PART_AFTER.test(n.slice(end));
+  // Added in the 12:35 R&D run, 1 Jan. A read of tracked_products that run found 147 in-stock NoLag Direct rows named
+  // "projector lamp" (every one a BTI replacement bulb: "BTI Projector Lamp for Epson EB-580 EB-585W ...", "BTI 280W Projector
+  // Lamp for SONY VPL-FH60") against 126 other "projector" rows, and neither the live accessory rules nor this check caught the
+  // ones without "replacement" in the name, so more than half of a "projector" search could be spare bulbs. "Lamp" is now a
+  // part word, but only when a projector was searched: for "table" or "desk" a table or desk lamp is a finished product.
+  const lampNotPart = word => /^lamps?$/.test(word) && !key.some(k => same(k, 'projector'));
+  // Same run: the same read flagged "Mercusys MC210 security camera Bulb Indoor 2304 x 1296 pixels Ceiling/Desk" for "camera"
+  // by rule (a) ("camera Bulb"). It is a security camera shaped like a light bulb that screws into a lamp socket, the camera
+  // itself. So "bulb" straight after camera, CCTV or speaker is the thing's shape, unless the name carries a part sign
+  // ("for", "replacement", "compatible", "fits", "flash").
+  const bulbShaped = (word, end) => /^bulbs?$/.test(word)
+    && /(?<![\p{L}\p{N}])(cameras?|cctv|speakers?)\s+$/u.test(n.slice(0, end - word.length))
+    && !/(?<![\p{L}\p{N}])(for|replacement|compatible|fits?|flash)(?![\p{L}\p{N}])/u.test(n);
+  const ok = (word, end) => !searched(word) && !isTheThing(word) && !isPowerBank(word) && !lcdFeature(word, end) && !batteryPowered(word, end) && !lampNotPart(word) && !bulbShaped(word, end) && !NOT_A_PART_AFTER.test(n.slice(end));
   // Added in the 22:35 R&D run, 17 Dec: the 22:17 "jeans" trial flagged "Mens PU Leather Belts With Buckle - 100% Genuine Full
   // Grain For Jeans Trousers" (£6.96 and £7.31, 3 listings) as "belts" by rule (b). Moving a belt below jeans is right (it isn't
   // jeans), but it is something you wear with them, not a spare part like a vacuum or printer belt, so the label says so.
@@ -154,7 +167,9 @@ export function partOf(name, words) {
 // the 02:38 run fixed it, but no later trial searched for ink, so the fix is now re-checked twice a day (hours 6 and 19 UTC)
 // (NoLag Direct has ink: the 02:17 theme-not-item trial checked 15 of its results for "printer ink").
 export const PROBES = ['laptop', 'drill', 'electric toothbrush', 'vacuum cleaner', 'watch', 'printer', 'printer ink', 'iphone', 'monitor',
-  'headphones', 'power bank', 'tablet', 'bluetooth speaker'];
+  'headphones', 'power bank', 'tablet', 'bluetooth speaker', 'projector'];
+// "projector" added in the 12:35 R&D run, 1 Jan, so the projector-lamp rule above is re-checked on real NoLag Direct names once a
+// day (hour 13 UTC); with 14 probes "printer ink" now comes round at hours 6 and 20.
 
 const money = v => (v > 0 ? '£' + Number(v).toFixed(2) : '?');
 const names = list => list.slice(0, 5).map(f => `${f.name} (${f.part}, ${money(f.price)})`).join('; ');

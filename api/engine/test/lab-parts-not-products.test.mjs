@@ -141,5 +141,15 @@ ok(partOf('PS5 Controller Thumbstick Replacement', ['controller', 'thumbstick'])
 ok(partOf('PS5 Controller Thumb Stick Replacement', ['controller', 'thumbstick']) === null, 'typed joined, a spaced "thumb stick" in the name still counts as searched');
 ok(PROBES.includes('printer ink'),'the ink fix of 15 Dec is re-checked by a probe');
 ok(!PROBES.includes('cordless drill') && !PROBES.includes('smoke alarm'), 'probes with no NoLag Direct results were replaced');
+// 12:35 R&D run, 1 Jan: 147 NoLag Direct rows are BTI projector lamps, and a bulb-shaped security camera is a camera.
+ok(partOf('BTI Projector Lamp for Epson EB-580 EB-585W EB-585WI EB-595WI POWERLITE 580', ['projector']) === 'lamp', 'a projector lamp is a part when a projector was searched');
+ok(partOf('BTI 280W Projector Lamp for SONY VPL-FH60', ['projector']) === 'lamp', 'a projector lamp with a wattage first is still a part');
+ok(partOf('BTI lamp for Epson EMP-53 EMP-73 EMP-73C projectors replacing OEM Part numbers: V13H010L21', ['projector']) === 'lamp', 'a lamp "for" projectors is a part');
+ok(partOf('Epson EB-W49 3LCD Projector', ['projector']) === null, 'a real projector stays');
+ok(partOf('Oak Bedside Table Lamp', ['table']) === null && partOf('Anglepoise Type 75 Desk Lamp', ['desk']) === null, 'a table or desk lamp is a finished product, not a part');
+ok(partOf('Mercusys MC210 security camera Bulb Indoor 2304 x 1296 pixels Ceiling/Desk', ['camera']) === null, 'a bulb-shaped security camera is the camera');
+ok(partOf('Smart Speaker Bulb E27 Bluetooth', ['speaker']) === null, 'a speaker bulb is the speaker');
+ok(partOf('Replacement Camera Bulb for Polaroid flash', ['camera']) === 'bulb', 'a replacement camera bulb is still a part');
+ok(PROBES.includes('projector'), 'the projector-lamp rule is re-checked by a probe');
 ok(EXPERIMENTS['parts-not-products'] === exp, 'the lab lists the experiment');
 console.log(`${pass} passed, ${fail} failed`); if (fail) process.exit(1);
