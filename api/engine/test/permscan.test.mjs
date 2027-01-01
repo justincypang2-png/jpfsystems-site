@@ -95,4 +95,56 @@ ok(textOf('<p>Hi&nbsp;there</p><script>var x=1</script>') === 'Hi there', 'page 
   ok(merged.length === 3 && merged.find(x => x.id === 'b').overall === 'green' && merged.find(x => x.id === 'a').overall === 'red', 'a cut-short summary keeps the last colour for shops it didn\u2019t reach (and today\u2019s for those it did)');
 }
 
+// 1 Jan 2027: three faults found while listing the shops for JP. (a) 320 shops saved without "https://" were never asked, and
+// counted as unclear. (b) About 40 green shops had been judged on a page that isn't their terms: a blog, a category, a product.
+// (c) When several pages were read, the last one won, not the strictest.
+{
+  const { originOf, namesTerms, readsLikeTerms, termsAnswer, wantsRecheck, sameAnswer, recheck } = await import('../permscan.mjs');
+  ok(originOf('asos.com') === 'https://asos.com' && originOf('https://www.apple.com/uk/') === 'https://www.apple.com' && originOf(' uk.tommy.com ') === 'https://uk.tommy.com',
+    'a shop saved as "asos.com" is asked at https://asos.com');
+  let threw = false; try { originOf(''); } catch { threw = true; } ok(threw, 'a shop with no address at all is still an error, not a guess');
+
+  const yes = [['/policies/terms-of-service', 'Terms of service'], ['/acatalog/T---Cs.html', 'T &amp; Cs'], ['/shop/t-c-39-s/info_3.html', ''], ['/info', 'Terms &amp; Conditions'], ['/content/8-termsconditions', ''],
+    ['/conditions', ''], ['/terms_and_conditions.aspx', ''], ['/tandc', ''], ['/help', 'Ts &amp; Cs'], ['/trading-terms', 'Trading Terms'], ['/x', 'Conditions of Trade'], ['/pages/legal', 'Legal'], ['/terms-of-business', '']];
+  const no = [['/collections/blanket-and-cushions-crochet-kits', 'Blanket and cushion kits'], ['/blogs/little-lifters-blog/7-fun-parent-and-child-workouts-you-can-do-together', 'Workouts'],
+    ['/health/skin-conditions/rashes', 'Rashes'], ['/collections/shop-by-foot-conditions-for-women', 'Foot conditions'], ['/condition/heart-conditions', 'Heart conditions'], ['/gift-aid-terms', 'Gift Aid terms'],
+    ['/pages/klarna', 'Klarna terms'], ['/family-card-terms-and-conditions/', 'Family Card'], ['/sim-terms-and-conditions/', 'SIM terms'], ['/uk/en/UGC-terms', 'UGC terms'], ['/products/reverse-osmosis-hot-and-cold-water-dispenser', 'Dispenser'],
+    ['/en/c/legal/blt6011b3365551842b/payment-methods', 'Payment methods'], ['/pages/delivery', 'Delivery terms']];
+  ok(yes.every(([p, l]) => namesTerms(p, l)), 'real terms pages are recognised: ' + (yes.filter(([p, l]) => !namesTerms(p, l)).join(' ') || 'all ' + yes.length));
+  ok(no.every(([p, l]) => !namesTerms(p, l)), 'pages that only look alike are not (green shops of 1 Jan 2027): ' + (no.filter(([p, l]) => namesTerms(p, l)).join(' ') || 'all ' + no.length));
+
+  const terms = 'These terms and conditions apply to every order placed with Example Shop Ltd. We reserve the right to change prices. Our liability is limited to the price paid. These terms are governed by the law of England. '.repeat(10);
+  const blog = 'Seven fun workouts you can do with your child at home. Roll out a mat, warm up gently and take turns. By subscribing you agree to our terms and conditions. '.repeat(15);
+  ok(readsLikeTerms(terms) && !readsLikeTerms(blog), 'a contract reads like terms; a blog with "you agree to our terms" in its footer does not');
+  ok(termsAnswer([{ url: 'blog', text: blog }]).verdict === 'unknown' && termsAnswer([{ url: 't', text: terms }]).verdict === 'silent', 'a page that isn’t terms gives no answer, so the shop is unclear, not green');
+  const personal = terms + 'The content of this site is for your personal, non-commercial use only.';
+  const a1 = termsAnswer([{ url: 'use', text: personal }, { url: 'sale', text: terms }]);
+  ok(a1.verdict === 'limits' && a1.url === 'use', 'the strictest page wins, whichever was read last, and it is the page recorded');
+  ok(termsAnswer([{ url: 'a', text: blog + ' You must not use any robot or scraper to access this site.' }]).verdict === 'forbids', 'a ban counts wherever it is written');
+  const L2 = termsLinks('<a href="/collections/blanket-and-cushions-crochet-kits">Blanket and cushion kits</a><a href="https://www.shop.test/info">Terms &amp; Conditions</a><a href="/skin-conditions">Skin conditions</a>', 'https://www.shop.test/');
+  ok(L2.length === 1 && L2[0] === 'https://www.shop.test/info', 'only the real terms link is followed from the home page');
+
+  ok(wantsRecheck(null) && wantsRecheck({ id: 'asos', overall: 'amber', error: 'Invalid URL' }) && wantsRecheck({ overall: 'green', checked: 'x' }) && !wantsRecheck({ overall: 'red', checked: 'x' }) && !wantsRecheck({ overall: 'amber', checked: 'x' }),
+    'a re-check asks the shops never reached and every green one, and leaves the rest alone');
+  ok(sameAnswer({ id: 'a', overall: 'green', checked: '1' }, { id: 'a', overall: 'green', checked: '2' }) && !sameAnswer({ id: 'a', overall: 'green' }, { id: 'a', overall: 'red' }), 'only a changed answer is saved, not a newer date');
+
+  // The whole re-check on a small database: one never asked, one wrongly green, one still green, one red, one that doesn't answer.
+  const { DatabaseSync } = await import('node:sqlite'); const { mkdtempSync } = await import('node:fs'); const { tmpdir } = await import('node:os'); const { join } = await import('node:path');
+  const file = join(mkdtempSync(join(tmpdir(), 'permscan-')), 'x.db'), db = new DatabaseSync(file);
+  db.exec('CREATE TABLE lab_cache (k TEXT PRIMARY KEY, ts TEXT, v TEXT); CREATE TABLE lab_log (ts TEXT, experiment TEXT, who TEXT, text TEXT)');
+  const row = (id, o) => db.prepare('INSERT INTO lab_cache VALUES (?, ?, ?)').run('permscan|' + id, 't0', JSON.stringify({ id, name: id, checked: 't0', homeStatus: 200, ...o }));
+  row('asos', { overall: 'amber', error: 'Invalid URL', checked: undefined, homeStatus: undefined }); row('wool', { overall: 'green', terms: 'silent' }); row('good', { overall: 'green', terms: 'silent' });
+  row('bad', { overall: 'red', terms: 'forbids' }); row('down', { overall: 'green', terms: 'silent' });
+  const asked = [], was = process.env.LOCAL_DB; process.env.LOCAL_DB = file;
+  const say = console.log; console.log = () => {};
+  const answers = { asos: { overall: 'red', terms: 'forbids' }, wool: { overall: 'amber', terms: 'unknown' }, good: { overall: 'green', terms: 'silent' }, down: { overall: 'amber', terms: 'unknown', homeStatus: 0 } };
+  await recheck(['asos', 'wool', 'good', 'bad', 'down'].map(id => ({ id, name: id })), { scan: async s => { asked.push(s.id); return { id: s.id, name: s.name, homeStatus: 200, ...answers[s.id], checked: 't1' }; }, workers: 1 });
+  console.log = say; if (was === undefined) delete process.env.LOCAL_DB; else process.env.LOCAL_DB = was;
+  const got = id => db.prepare('SELECT ts, v FROM lab_cache WHERE k = ?').get('permscan|' + id), sum = JSON.parse(got('summary').v);
+  ok(asked.sort().join() === 'asos,down,good,wool', 'the red shop is not asked again');
+  ok(got('asos').ts === 't1' && got('wool').ts === 't1' && got('good').ts === 't0' && got('down').ts === 't0', 'two changed answers are saved; the same answer and a shop that didn’t answer stay as they were');
+  ok(sum.checked === 5 && sum.green === 2 && sum.amber === 1 && sum.red === 2, `the summary still covers every shop (${sum.green} green, ${sum.amber} amber, ${sum.red} red)`);
+  ok(/Permission re-check of 4 shops, 2 answers changed: 2 allow automated reading \(was 3\)/.test(db.prepare('SELECT text FROM lab_log').get().text), 'the log line says what changed');
+}
+
 console.log(`\n${pass} passed, ${fail} failed`); if (fail) process.exit(1);

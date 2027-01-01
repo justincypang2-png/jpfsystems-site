@@ -4,7 +4,12 @@
 # Run it by hand from the Actions tab, or it runs daily to catch changed terms and answer new candidates.
 name: Permission scan
 on:
-  workflow_dispatch: {}
+  workflow_dispatch:
+    inputs:
+      only:
+        description: 'Empty for every shop; recheck for the shops never reached and every green one'
+        required: false
+        default: ''
   schedule:
     - cron: '23 5 * * *'   # daily: new candidate shops get their permission answer within a day
 concurrency:
@@ -30,3 +35,4 @@ jobs:
           CLOUDFLARE_API_TOKEN: ${{ secrets.CLOUDFLARE_API_TOKEN }}
           CLOUDFLARE_ACCOUNT_ID: ${{ secrets.CLOUDFLARE_ACCOUNT_ID }}
           D1_DATABASE_ID: ${{ secrets.D1_DATABASE_ID }}
+          SCAN_ONLY: ${{ github.event.inputs.only }}

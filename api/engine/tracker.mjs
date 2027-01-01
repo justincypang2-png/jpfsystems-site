@@ -13,7 +13,7 @@ import { readFileSync } from 'node:fs';
 import { join, dirname } from 'node:path';
 import { fileURLToPath } from 'node:url';
 import { rulesFor, allowed } from '../lab/experiments/shop-permissions.js';
-import { blockedBy } from './permscan.mjs';
+import { blockedBy, originOf } from './permscan.mjs';
 import { gtinOf } from './direct.mjs';
 
 const env = process.env;
@@ -214,7 +214,7 @@ export async function enrichGtins(items, base, get, may, day = Math.floor(Date.n
 
 // ---------- one shop ----------
 export async function trackShop(shop, { now = new Date().toISOString() } = {}) {
-  let base = new URL(shop.site).origin; const get = politeGetter(), items = new Map();
+  let base = originOf(shop.site); const get = politeGetter(), items = new Map();
   let method = '', note = '', complete = false;
   try {
     const rb = await get(base + '/robots.txt');

@@ -5,8 +5,10 @@
 //      it never tries to get round a block.
 //   3. the shop's terms of use (linked from its home page, or Shopify's standard /policies/terms-of-service): does any sentence
 //      forbid scraping, crawling, robots or automated collection, or limit the site to personal, non-commercial use?
+//      Up to three such pages are read and the strictest answer counts. A page only counts if it reads like terms.
 // green = robots allows product pages AND the site lets Vefra in AND the terms say nothing against it.
 // red = any of the three says no.  amber = the terms couldn't be read, or only limit the site to personal use.
+// "recheck" (typed in the workflow's box) asks again only the shops never reached and every green one, and saves only changes.
 // Results go to lab_cache ('permscan|<shop id>' and 'permscan|summary') and one lab_log line, for JP's decision in HQ.
 import { rulesFor, allowed, BOT } from '../lab/experiments/shop-permissions.js';
 
@@ -39,14 +41,57 @@ export function termsVerdict(text) {
   return { verdict: 'silent', quote: '' };
 }
 
+// A shop's home address. On 1 Jan 2027, 320 of the 2,210 shops in the list were saved without "https://" ("asos.com", "apple.com"):
+// new URL() threw on each, the scan saved "Invalid URL" and they were counted as unclear though nobody had ever asked them.
+export const originOf = site => { const s = String(site || '').trim(); return new URL(/^https?:\/\//i.test(s) ? s : 'https://' + s).origin; };
+
+// Names of a terms page, matched as whole words in the link's address and label. Until 1 Jan 2027 the words were looked for
+// anywhere, so "blankeT-AND-Cushions", "parenT-AND-Child", "skin-conditions" and "shop-by-foot-conditions" counted as terms.
+// About 40 shops were green that day after the scan had read a category, product or blog page, which never mentions bots
+// (Wool Couture, Little Lifters, Dermacia Pharmacy, The Fitville), or terms about something else (Barnardo's gift aid, Pure
+// Electric's Klarna page, British Garden Centres' family card).
+const words = s => { let t = String(s || ''); try { t = decodeURIComponent(t); } catch { /* a stray % */ } return ' ' + t.toLowerCase().replace(/&amp;/g, '&').replace(/[^a-z0-9&]+/g, ' ').trim() + ' '; };
+const TERMS_NAME = / (terms?|terms?(and|&)?conditions?|t ?s? ?(&|and|n)? ?c ?s?|conditions of (use|website|service|trade|trading|business)|website use|acceptable use|user agreement|legal) |^ conditions $/;
+const OTHER_TERMS = / (cookies?|privacy|delivery|returns?|shipping|sale|promotions?|promotional|competitions?|giveaways?|prizes?|gift|vouchers?|credit|finance|klarna|clearpay|trade|loyalty|rewards?|subscriptions?|warranty|guarantee|offers?|affiliates?|referrals?|club|card|members?|membership|sim|ugc|slavery|payments?|hire|rental|jobs?|careers?) /;
+const WEBSITE_TERMS = / (terms of (use|service|website)|website terms|website use|(terms|conditions) of (trade|trading|business)|conditions of use) /;
+export function namesTerms(path, label = '') {
+  const p = words(path), l = words(label);
+  if (!TERMS_NAME.test(p) && !TERMS_NAME.test(l)) return false;
+  return WEBSITE_TERMS.test(p) || WEBSITE_TERMS.test(l) || !(OTHER_TERMS.test(p) || OTHER_TERMS.test(l));
+}
+
+// Does a page read like terms (a contract)? Two of these signs or more. Without this, a page that says nothing about bots
+// because it isn't terms at all would count as "the terms say nothing against it".
+const SIGNS = [
+  /\b(these|the following) (web ?site |site |general |standard )?(terms|conditions)\b/i,
+  /\b(governing law|governed by|(laws?|courts?) of (england|scotland|northern ireland|wales|the united kingdom|the uk)|english (law|courts?)|jurisdiction)\b/i,
+  /\bliab(le|ility)\b/i,
+  /\bintellectual property\b/i,
+  /\bby (using|accessing|visiting|browsing) (this|our|the) (web ?site|site|store)\b|\bagree to be bound\b/i,
+  /\b(reserve the right|binding (contract|agreement)|contract (between|with|is formed|will be formed)|accept(ance of)? your order|consumer rights act|force majeure|indemnif)/i,
+];
+export const readsLikeTerms = text => SIGNS.filter(re => re.test(String(text || ''))).length >= 2;
+
+// The answer from all the terms pages read: the strictest one wins, and its page is the one recorded. Before 1 Jan 2027 the
+// last page read won, so "personal use only" on one page was lost when a later page said nothing.
+const STRICT = { unknown: 0, silent: 1, limits: 2, forbids: 3 };
+export function termsAnswer(pages) {
+  let best = { verdict: 'unknown', quote: '', url: '' };
+  for (const { url, text } of pages) {
+    const v = termsVerdict(text);
+    if (v.verdict === 'silent' && !readsLikeTerms(text)) continue;
+    if (STRICT[v.verdict] > STRICT[best.verdict]) best = { ...v, url };
+  }
+  return best;
+}
+
 // Links on the home page that lead to the site's terms of use (same site only), best first.
 export function termsLinks(html, base) {
   const out = [], seen = new Set(), host = new URL(base).hostname.replace(/^www\./, '');
   const re = /<a\b[^>]*href\s*=\s*["']([^"'#]+)["'][^>]*>([\s\S]*?)<\/a>/gi; let m;
   while ((m = re.exec(String(html || '')))) {
     const href = m[1], label = textOf(m[2]).toLowerCase();
-    if (!/terms|conditions|t-?and-?c|t&amp;c|t&c|website-?use|legal|policies\/terms/i.test(href + ' ' + label)) continue;
-    if (/cookie|privacy|delivery|returns|shipping|sale|promotion|competition|giveaway|prize|gift ?card|voucher|credit|finance|trade-?club|loyalty|reward|subscription|warranty|offer/i.test(href + ' ' + label) && !/terms of (use|service|website)|website terms|terms-of-(use|service)/i.test(href + ' ' + label)) continue;
+    if (!namesTerms(href.replace(/^https?:\/\/[^/]+/i, '').replace(/\?.*$/, ''), label)) continue;
     let u; try { u = new URL(href, base); } catch { continue; }
     if (!/^https?:$/.test(u.protocol) || u.hostname.replace(/^www\./, '') !== host) continue;
     u.hash = ''; const k = u.toString(); if (seen.has(k)) continue; seen.add(k);
@@ -92,22 +137,23 @@ async function get(url, ms = 15000) {
 const pause = ms => new Promise(r => setTimeout(r, ms));
 
 export async function scanShop(s) {
-  const base = new URL(s.site).origin;
+  const base = originOf(s.site);
   const rb = await get(base + '/robots.txt'); await pause(800);
   const rules = rb.status === 200 ? rulesFor(rb.text) : [];
   const robots = rb.status === 200 || rb.status === 404 ? (PRODUCT_PATHS.every(p => allowed(rules, p)) ? 'allows' : 'blocks') : 'unknown';
   const aiBlocked = rb.status === 200 && /user-agent:\s*(gptbot|claudebot|ccbot|anthropic-ai|google-extended)[\s\S]{0,200}?disallow:\s*\/\s*$/im.test(rb.text);
   const home = await get(base + '/'); await pause(800);
   const block = blocked(home.status, home.text);
-  let terms = { verdict: 'unknown', quote: '', url: '' };
+  const pages = [];
   if (!block && home.status === 200) {
     for (const u of termsLinks(home.text, home.url || base)) {
       const t = await get(u); await pause(800);
       if (t.status !== 200 || blocked(t.status, t.text)) continue;
-      const v = termsVerdict(textOf(t.text));
-      if (v.verdict !== 'unknown') { terms = { ...v, url: t.url || u }; if (v.verdict === 'forbids') break; }
+      pages.push({ url: t.url || u, text: textOf(t.text) });
+      if (termsAnswer(pages).verdict === 'forbids') break;
     }
   }
+  const terms = termsAnswer(pages);
   const res = { id: s.id, name: s.name, site: s.site, directFit: !!s.direct_fit, robots, robotsStatus: rb.status, aiBlocked,
     homeStatus: home.status, block, terms: terms.verdict, termsUrl: terms.url, quote: terms.quote, overall: overall({ robots, block, terms: terms.verdict }),
     checked: new Date().toISOString() };
@@ -184,8 +230,31 @@ export function withPrevious(out, shops, prev) {
   const rest = shops.filter(s => !seen.has(s.id) && was.has(s.id)).map(s => ({ id: s.id, name: s.name, overall: was.get(s.id), carried: true }));
   return out.concat(rest);
 }
+// A re-check between two daily scans, for when the scan's own rules change: it asks the shops it never reached and every green
+// one (the only answer that lets the tracker read a shop), and saves only the answers that changed. The free database plan
+// allows 100,000 saves a day for everything, and a full scan spends about 4,400 of them.
+export const wantsRecheck = v => !v || !!v.error || !v.checked || v.overall === 'green';
+export const sameAnswer = (a, b) => !!a && !!b && [...new Set([...Object.keys(a), ...Object.keys(b)])].every(k => k === 'checked' || k === 'quote' || (a[k] ?? null) === (b[k] ?? null));
+export async function recheck(all, opts = {}) {
+  const old = new Map((await d1("SELECT v FROM lab_cache WHERE k LIKE 'permscan|%' AND k != 'permscan|summary'")).map(r => { try { const v = JSON.parse(r.v); return [v.id, v]; } catch { return ['', null]; } }));
+  const shops = all.filter(s => wantsRecheck(old.get(s.id)));
+  console.log(`Re-checking ${shops.length} of ${all.length} shops: the ones never reached and every green one`);
+  const { out } = await scanAll(shops, opts);
+  // A shop that merely didn't answer this time keeps the answer it had; the daily scan asks again.
+  const changed = out.filter(x => !sameAnswer(old.get(x.id), x) && !(old.get(x.id)?.checked && (x.error || !x.homeStatus)));
+  const now = new Map(changed.map(x => [x.id, x])), listed = new Set(all.map(s => s.id));
+  const every = [...listed].map(id => now.get(id) || old.get(id)).filter(Boolean).sort((a, b) => String(a.name).localeCompare(String(b.name)));
+  const summary = summaryOf(every), was = c => [...old.values()].filter(x => x && x.overall === c).length;
+  for (const x of changed) console.log(`${String(old.get(x.id)?.error ? 'never' : old.get(x.id)?.overall || 'new').padEnd(5)} -> ${String(x.overall).padEnd(5)} ${x.id} | robots ${x.robots} | home ${x.homeStatus}${x.block ? ' BLOCKED' : ''} | terms ${x.terms} ${x.termsUrl || ''}`);
+  const stmts = saveBatches(changed.map(x => ({ k: 'permscan|' + x.id, ts: x.checked || summary.ts, v: JSON.stringify(x) })));
+  stmts.push(`INSERT OR REPLACE INTO lab_cache (k, ts, v) VALUES ('permscan|summary', ${lit(summary.ts)}, ${lit(JSON.stringify(summary))})`);
+  stmts.push(`INSERT INTO lab_log (ts, experiment, who, text) VALUES (${lit(summary.ts)}, 'shop-permissions', 'Claude', ${lit(`Permission re-check of ${out.length} shops, ${changed.length} answers changed: ${summary.green} allow automated reading (was ${was('green')}), ${summary.red} forbid it (was ${was('red')}), ${summary.amber} unclear (was ${was('amber')}).`)})`);
+  for (const s of stmts) await d1(s);
+  console.log(JSON.stringify({ ...summary, shops: undefined, amberIds: undefined, redIds: undefined }, null, 1));
+}
 export async function main() {
   const shops = await d1('SELECT id, name, site, direct_fit FROM shop_routes WHERE site IS NOT NULL ORDER BY direct_fit DESC, name');
+  if (env.SCAN_ONLY === 'recheck') return recheck(shops);
   console.log(`Scanning ${shops.length} shops with ${WORKERS} workers`);
   const { out, stopped, total } = await scanAll(shops);
   out.sort((a, b) => String(a.name).localeCompare(String(b.name)));
