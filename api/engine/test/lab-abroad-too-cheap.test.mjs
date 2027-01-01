@@ -209,5 +209,12 @@ ok(r.ok && r.summary.addOnNames === '' && r.summary.targetAddOnNames === '', 'em
   ok(x.ok && x.summary.addOns === 0 && x.summary.flagged === 1 && x.summary.tested === true, 'the trial no longer calls the chargers add-ons — ' + x.verdict);
 }
 
+// 11:17 hourly trial on 1 Jan ("desk lamp"): two real desk lamps were waved through as add-ons.
+ok(!isAddOn('Portable LED Folding Desk Lamp AAA Battery Powered Reading Bedside Study Light', 'desk lamp'), '"battery powered" describes the lamp, not a spare battery');
+ok(!isAddOn('USB Flexible Reading LED Light Clip-on Beside Bed Desk Table Lamp Book Lamp 5V', 'desk lamp'), 'a clip-on lamp is the lamp itself');
+ok(isAddOn('Battery For Sony PS5 DualSense Controller', 'ps5 controller') && isAddOn('Mini Steering Wheel PS5 Controller', 'ps5 controller') && isAddOn('Thumb Grips Cap Controller PS5', 'ps5 controller') && isAddOn('PS5 Controller Charging Dock', 'ps5 controller'), 'real add-ons stay add-ons ("for", a brand, another part word, or the part after the item)');
+ok(isAddOn('Case Cover iPhone 15', 'iphone') && isAddOn('Desk Lamp Stand Holder', 'desk lamp') && isAddOn('20x PS5 Controller Thumb Stick Analog Analogs Grips, PlayStation 5 Joysticks', 'ps5 controller'), 'cases, stands and thumb grips stay add-ons');
+ok(!isAddOn('Philips Clip-on Desk Lamp', 'desk lamp'), 'a maker named first is judged');
+
 console.log(`\n${pass} passed, ${fail} failed`);
 if (fail) process.exit(1);

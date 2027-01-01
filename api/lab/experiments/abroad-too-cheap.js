@@ -89,9 +89,28 @@ const beforeWith = name => String(name || '').split(/\bwith\b/i)[0];
 // part or fitting word counts only when the search does not name it (plurals matched: "cases" = "case").
 const stem = w => w.replace(/ies$/, 'y').replace(/(?<![su])s$/, '');
 const qWords = q => new Set((String(q || '').toLowerCase().match(/[a-z0-9]+/g) || []).map(stem));
-const firstOwnWord = (re, text, qs) => { const g = new RegExp(re.source, 'gi'); let m; while ((m = g.exec(text))) { const ws = m[0].toLowerCase().match(/[a-z0-9]+/g) || []; if (!ws.some(w => qs.has(stem(w)))) return m; } return null; };
-export const isAddOn = (name, q = '') => { const n = String(name || ''), qs = qWords(q);
-  return FITS_START.test(n) || !!firstOwnWord(PART_WORDS, n, qs) || !!firstOwnWord(FITTING_WORDS, beforeWith(n), qs); };
+// The 11:17 hourly trial on 1 Jan ("desk lamp") left 2 of its 6 overseas results alone as "add-ons made to fit it", and both
+// were desk lamps: "Portable LED Folding Desk Lamp AAA Battery Powered Reading Bedside Study Light" (China, £3.78) and "USB
+// Flexible Reading LED Light Clip-on Beside Bed Desk Table Lamp Book Lamp 5V" (China, £7.19). Waved through like that, a fake
+// branded lamp would never be judged. Two narrow fixes: (1) "battery powered/operated" says how the thing runs, not that it is
+// a spare battery; (2) a part or fitting word followed later by the searched item's own word (the last word typed, "lamp"),
+// with no "for", "fits", "compatible" or other part word in between and no brand from the part word on, describes that item
+// ("Clip-on ... Desk Table Lamp"); a maker named first ("Philips Clip-on Desk Lamp") is then judged as it should be. Still
+// add-ons: "Battery For Sony PS5 DualSense Controller" ("for" in between), "Mini Steering Wheel PS5 Controller" (a brand
+// after the part word), "Thumb Grips Cap Controller" (another part word in between) and "PS5 Controller Charging Dock" (the
+// part word comes after the item).
+const RUNS_ON = /\bbatter(y|ies)[ -]?(powered|operated)\b/gi;
+const headWord = q => { const ws = (String(q || '').toLowerCase().match(/[a-z0-9]+/g) || []).filter(w => !/^\d+$/.test(w)); return ws.length ? stem(ws[ws.length - 1]) : ''; };
+const describesItem = (text, m, head) => {
+  if (!head) return false;
+  const rest = text.slice(m.index + m[0].length), words = rest.toLowerCase().match(/[a-z0-9]+/g) || [];
+  const at = words.findIndex(w => stem(w) === head); if (at < 0) return false;
+  const between = words.slice(0, at).join(' ');
+  return !/\b(for|fits?|compatible)\b/.test(between) && !PART_WORDS.test(between) && !FITTING_WORDS.test(between) && !brandsIn(m[0] + ' ' + rest).length;
+};
+const ownAddOnWord = (re, text, qs, head) => { const g = new RegExp(re.source, 'gi'); let m; while ((m = g.exec(text))) { const ws = m[0].toLowerCase().match(/[a-z0-9]+/g) || []; if (!ws.some(w => qs.has(stem(w))) && !describesItem(text, m, head)) return m; } return null; };
+export const isAddOn = (name, q = '') => { const n = String(name || '').replace(RUNS_ON, ' '), qs = qWords(q), head = headWord(q);
+  return FITS_START.test(n) || !!ownAddOnWord(PART_WORDS, n, qs, head) || !!ownAddOnWord(FITTING_WORDS, beforeWith(n), qs, head); };
 // The brands a listing claims to be. When the searched-for item word is in the name (a charger in a "phone charger"
 // search), only brands written before it count: "Apple 20W USB-C Charger" claims Apple, but "Phone Charger Plug ... iPhone
 // Samsung" lists the phones it charges, as the 07:17 listings above do, and a generic charger is not posing as an Apple one.
