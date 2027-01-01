@@ -142,6 +142,23 @@ export function partOf(name, words) {
   if (/(?<![\p{L}\p{N}])(screwdrivers?|spudgers?|pry|tweezers|tool ?kits?)(?![\p{L}\p{N}])/u.test(n)
     && !key.some(k => /^(repair|repairs|screwdriver|screwdrivers|spudger|spudgers|pry|tweezers|tool|tools|kit|kits)$/.test(k))
     && key.some(k => new RegExp(`${B}${esc(k)}(?:e?s)?\\s+repairs?${E}`, 'u').test(n))) return 'repair tool';
+  // Added in the 17:50 Sprint run, 1 Jan 2027: that run's live "projector" check showed two heat-insulation polarizer
+  // lenses passing unflagged — "120X75mm Wimius K1 Projector Repair Heat Insulation Glass Polarizer Lens" (£16.27) and
+  // "86.7X49.8mm Projector Heat Insulation Polarized Glass Lens HD Polarizer" (£17.63), both eBay sellers abroad —
+  // because the lens sits nowhere near the searched word, so neither word-order rule fires. Two narrow signs catch them
+  // without touching finished products: a name that says "<searched thing> repair" names a part sold for the repair, so
+  // a part word ANYWHERE in it counts (unless repairs were searched, as in the repair-tool rule above); and a name that
+  // OPENS with millimetre dimensions ("120X75mm", "86.7X49.8mm") is a component sold by its measurements — no finished
+  // product leads with its size in mm — so a part word anywhere counts there too.
+  const repairNamed = !key.some(k => /^(repair|repairs)$/.test(k))
+    && key.some(k => new RegExp(`${B}${esc(k)}(?:e?s)?\\s+repairs?${E}`, 'u').test(n));
+  const mmSized = /^[\d.]+\s*x\s*[\d.]+\s*mm(?![\p{L}\p{N}])/u.test(n);
+  if (repairNamed || mmSized) {
+    for (const m of n.matchAll(new RegExp(`${B}${PART}${E}`, 'gu'))) {
+      const end = m.index + m[0].length;
+      if (ok(m[1], end)) return label(m[1]);
+    }
+  }
   // Added in the 03:35 R&D run, 28 Dec: the 03:17 "electric toothbrush" trial flagged "Oral-B Vitality Pro Electric Toothbrush - 2
   // Toothbrush Heads & 3 Modes (Black)" (£18.00) as "heads" by rule (a) ("2 Toothbrush Heads"). It is a toothbrush that comes with
   // two heads. So in rule (a), when a count stands straight before the match ("2 Toothbrush Heads", "x4 heads") and the name has

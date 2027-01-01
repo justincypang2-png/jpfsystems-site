@@ -102,6 +102,15 @@ ok(partOf('Precision Tool Kit for Watch Repair with Tweezers', ['watch']) === 'r
 ok(partOf('Precision Tool Kit for Watch Repair with Tweezers', ['watch', 'repair', 'kit']) === null, 'when a repair kit is searched, a repair kit is the thing');
 ok(partOf('Acer TravelMate X X2 14 laptop - Intel Core 5, 16GB RAM', L) === null, 'a real laptop has no repair-tool words and stays');
 ok(partOf('Apple Watch Series 9 GPS 41mm', ['watch']) === null, 'a real watch is untouched');
+// 17:50 Sprint run, 1 Jan 2027: the live "projector" check that hour showed two heat-insulation polarizer lenses
+// passing unflagged (£16.27 and £17.63, eBay sellers abroad) — the lens sits nowhere near "projector", so neither
+// word-order rule fired. A "<searched thing> repair" name holding a part word anywhere is that part, and a name
+// OPENING with millimetre dimensions is a component sold by its measurements, so a part word anywhere counts.
+ok(partOf('120X75mm Wimius K1 Projector Repair Heat Insulation Glass Polarizer Lens', ['projector']) === 'lens', 'a projector-repair polarizer lens is a lens, not a projector (real 1 Jan name)');
+ok(partOf('86.7X49.8mm Projector Heat Insulation Polarized Glass Lens HD Polarizer', ['projector']) === 'lens', 'a glass lens sold by its millimetre size is a lens, not a projector (real 1 Jan name)');
+ok(partOf('Valerion Max Lens V-TR 1.7-2.0 - Long Throw Projector Lens', ['projector', 'lens']) === null, 'when a lens is searched, a projector lens is the thing');
+ok(partOf('40x60cm Canvas Print Projector Art', ['projector']) === null, 'centimetre sizes are everyday product sizes and prove nothing');
+ok(partOf('22mm Watch Strap Leather Brown', ['watch']) === null, 'a single measurement is not an opening "width x height" size');
 // Power banks (07:17 "phone charger" trial, 15 Dec).
 const PC = ['phone', 'charger'];
 ok(partOf('Power Bank 10000mAh Fast Charger Pack USB External Battery For Mobile Phone', PC) === null, 'a power bank is not a spare battery for a phone');
