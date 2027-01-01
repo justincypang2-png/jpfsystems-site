@@ -116,6 +116,17 @@ const rescueEngine = read('api/engine/rescue.mjs');
 t('index.html still builds the per-fact shop notes', () => assert.ok(page.includes("'order by '+s.cutoff") && page.includes('(checked ${'), 'note wording changed: update NOTE_TPLS and the i18n files together'));
 t('rescue.mjs still composes the if-ordered-by note', () => assert.ok(rescueEngine.includes("' if ordered by '"), 'rescue wording changed: update NOTE_TPLS and the i18n files together'));
 
+// The price-history badges on Vefra Direct results (approved by JP in HQ, 1 Jan 2027 15:27 UTC, shipped by the 15:35 R&D
+// run): the worker sends the Sandbox's own English text ("Down £2.25 in the last 7 days (was £8.99)", "Lowest price in 19
+// days") and the page shows it in <p class="phist">, so both shapes need a digit-slot template in every language file, and
+// the wording in price-history-badges.js must still be what the templates expect.
+const HIST_TPLS = ['Down £{#0} in the last 7 days (was £{#1})', 'Lowest price in {#0} days'];
+const histSrc = read('api/lab/experiments/price-history-badges.js');
+t('the badge wording is still what the templates expect', () => {
+  assert.ok(histSrc.includes('`Down £${save.toFixed(2)} in the last 7 days (was £${top.p.toFixed(2)})`'), 'drop wording changed: update HIST_TPLS and the i18n files');
+  assert.ok(histSrc.includes('`Lowest price in ${days} days`'), 'lowest wording changed: update HIST_TPLS and the i18n files');
+});
+t('index.html shows the badge', () => assert.ok(page.includes('<p class="phist">${esc(p.hist)}</p>'), 'phist line gone'));
 const langs = readdirSync(fileURLToPath(new URL('i18n/', root))).filter(f => f.endsWith('.json'));
 t('all 11 language files are present', () => assert.equal(langs.length, 11, langs.join(', ')));
 for (const f of langs) {
@@ -136,6 +147,14 @@ for (const f of langs) {
       const row = d.t.find(p => p[0] === en);
       assert.ok(row, 'missing template');
       for (const m of en.match(/\{#?\d\}/g)) assert.ok(row[1].includes(m.replace('#', '')) || row[1].includes(m), `translated template lost its ${m} slot`);
+    });
+  }
+  for (const en of HIST_TPLS) {
+    t(`i18n/${f} translates the price badge "${en.slice(0, 30)}"`, () => {
+      const row = d.t.find(p => p[0] === en);
+      assert.ok(row, 'missing template');
+      for (const m of en.match(/\{#?\d\}/g)) assert.ok(row[1].includes(m.replace('#', '')), `translated template lost its ${m} slot`);
+      assert.notEqual(row[1], en, 'translation equals the English text');
     });
   }
   for (const s of SEARCH_MSGS) {

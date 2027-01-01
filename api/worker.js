@@ -978,6 +978,8 @@ import { rescueLinks } from './engine/rescue.mjs';
 import { amazonHour, AMAZON_CRON } from './engine/amazonhour.mjs';
 import { variantOf } from './engine/variant.mjs';
 import ownEngine from './lab/experiments/own-engine.js';
+// Price-history badges (approved by JP in HQ, 1 Jan 2027 15:27 UTC): the Sandbox's rules, reused unchanged, like the own engine.
+import { badgeFor as histBadgeFor, aboutNotItem as histAbout } from './lab/experiments/price-history-badges.js';
 
 // A failed save (for example Cloudflare's free daily write limit) must answer politely, with CORS headers:
 // without them the browser can only say "Failed to fetch" and HQ can't show the real reason.
@@ -1324,11 +1326,44 @@ async function ownLive(env, q) {
     const res = await Promise.race([ownEngine.run({ env, q }), new Promise(ok => setTimeout(() => ok(null), Number(env.OWN_RACE_MS ?? 2500)))]);
     if (!res || !res.ok || !Array.isArray(res.items)) return [];
     OWN_TRACE = res.summary && res.summary.ms ? res.summary.ms : null;
-    return res.items.map(it => ({ shop: it.shop, shopId: it.shopId, name: it.name, price: it.price, was: it.was || undefined,
+    const hist = await ownBadges(env, q, res.items);
+    return res.items.map((it, i) => ({ ...(hist[i] ? { hist: hist[i] } : {}), shop: it.shop, shopId: it.shopId, name: it.name, price: it.price, was: it.was || undefined,
       url: it.url, stock: 'in', speed: it.days === 0 ? 'today' : it.days === 1 ? 'tomorrow' : it.arrives ? 'later' : 'unknown',
       arriveDate: it.arrives || undefined,
       fee: it.feeKnown ? (it.fee ? (it.feeFrom ? 'from ' : '') + '£' + it.fee.toFixed(2) + ' delivery' : 'Free delivery') : '' }));
   } catch { return []; }
+}
+
+// Price-history badges on Vefra Direct results ("Down £2.25 in the last 7 days (was £8.99)", "Lowest price in 19 days"),
+// approved by JP in HQ on 1 Jan 2027 (15:27 UTC) after the Sandbox trials since 14 Dec. The rules are the Sandbox's own
+// (api/lab/experiments/price-history-badges.js badgeFor): only one-version products, only falls of at least £1 and 5%,
+// only what the saved prices show, and no badge on a book or print *about* the thing searched. Two small reads of Vefra's
+// own database (the products' ids, then their saved prices), no writes, at most 30 results, and a 600 ms limit: a slow
+// database day means no badges, never a slower search. Returns one badge text (or null) per item, in the items' order.
+export async function ownBadges(env, q, items) {
+  const none = items.map(() => null);
+  try {
+    const top = items.slice(0, 30);
+    if (!top.length) return none;
+    const words = String(q || '').toLowerCase().split(/[^\p{L}\p{N}]+/u).filter(w => w.length > 1);
+    const work = (async () => {
+      const shops = [...new Set(top.map(i => i.shopId))], urls = top.map(i => i.url);
+      const ids = (await env.DB.prepare('SELECT id, shop, url, first_seen, variants FROM tracked_products WHERE shop IN (SELECT value FROM json_each(?)) AND url IN (SELECT value FROM json_each(?))')
+        .bind(JSON.stringify(shops), JSON.stringify(urls)).all()).results || [];
+      if (!ids.length) return none;
+      const rows = (await env.DB.prepare('SELECT pid, ts, price FROM tracked_prices WHERE pid IN (SELECT value FROM json_each(?)) ORDER BY pid, ts')
+        .bind(JSON.stringify(ids.map(r => r.id))).all()).results || [];
+      const byKey = new Map(ids.map(r => [r.shop + '|' + r.url, r])), hist = new Map();
+      for (const r of rows) { if (!hist.has(r.pid)) hist.set(r.pid, []); hist.get(r.pid).push(r); }
+      return items.map((it, i) => {
+        const t = i < 30 && byKey.get(it.shopId + '|' + it.url);
+        if (!t || histAbout(it.name, words)) return null;
+        const b = histBadgeFor(it, hist.get(t.id) || [], t.first_seen, Date.now(), Number(t.variants) || 1);
+        return b ? b.text : null;
+      });
+    })();
+    return (await Promise.race([work, new Promise(ok => setTimeout(() => ok(null), Number(env.BADGE_MS ?? 600)))])) || none;
+  } catch { return none; }
 }
 
 // Idea 3 (approved by JP): tidy shouty eBay titles. Emojis and symbol runs go, "!!!" becomes nothing, delivery-marketing

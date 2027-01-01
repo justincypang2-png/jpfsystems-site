@@ -595,6 +595,8 @@
   .pbadge{position:absolute;top:10px;right:10px;background:var(--fill);color:var(--on-accent);font-size:calc((13px) * var(--fs,1));font-weight:700;border-radius:6px;padding:2px 8px}
   .pbadge.fast{background:var(--ink);color:var(--on-fill)} .pbadge.cheap{background:var(--ok);color:var(--on-fill)}
   .pdeal{display:inline-block;margin:2px 0 0;font-size:calc((13px) * var(--fs,1));font-weight:700;color:var(--warn)}
+  /* Price-history badge on Vefra Direct results (approved by JP in HQ, 1 Jan 2027): small plain text, no colour alarm, no urgency. */
+  .phist{margin:2px 0 0;font-size:calc((14px) * var(--fs,1));color:var(--muted)}
   .pcard.flash{box-shadow:0 0 0 4px var(--blue)}
   @media(max-width:640px){ .picks{grid-template-columns:1fr} .pick{flex-direction:row;flex-wrap:wrap;align-items:baseline;column-gap:10px} .pick .k{width:100%} }
   .pcalh{font-size:calc((20px) * var(--fs,1));margin:0 0 10px}
@@ -2514,6 +2516,7 @@
           <h4 class="pname">${esc(p.name)}</h4>
           <p class="pprice">${GBP(p.price)}${p.was?`<s><span class="sr">was </span>${GBP(p.was)}</s>`:''}</p>
           ${p.deal?`<p class="pdeal">${esc(p.deal)}</p>`:''}
+          ${p.hist?`<p class="phist">${esc(p.hist)}</p>`:''}
           ${stock}
           <p class="parr">${arrival(p,g)}</p>
           ${p.fee?`<p class="pfee">${esc(feeOf(p.fee,p.price)===0&&!/^\s*free/i.test(p.fee)?'Free delivery on this item':p.fee)}${p.prime&&!hasPrime?' (without Prime, Amazon shows the charge)':''}</p>`:''}
@@ -3000,7 +3003,7 @@
   // Dates and times are re-written the way each language writes them. Shop and product names stay in English.
   const LANGS=[['en','English','English'],['fr','Français','French'],['es','Español','Spanish'],['de','Deutsch','German'],['it','Italiano','Italian'],['pt','Português','Portuguese'],['pl','Polski','Polish'],['zh','中文（简体）','Chinese'],['yue','廣東話（繁體）','Cantonese'],['ja','日本語','Japanese'],['ar','العربية','Arabic'],['hi','हिन्दी','Hindi']];
   const LOCALE={en:'en-GB',fr:'fr-FR',es:'es-ES',de:'de-DE',it:'it-IT',pt:'pt-PT',pl:'pl-PL',zh:'zh-CN',yue:'zh-HK',ja:'ja-JP',ar:'ar-u-nu-latn',hi:'hi-IN'};
-  const I18N={lang:'en',x:null,t:[]}, I18N_CACHE={}, I18N_VER='16'; // 16: the new name (1 Jan 2027); 15: the "{n} sample products: …" count line (shown when every card is a sample) translated (29 Dec 2026); 14: the "Products for “{n}”" results title (shown when an unknown search turns out to have products) translated (29 Dec 2026); 13: the search box's checks ("That looks like a postcode…", "That postcode doesn't look right…"), the pop-up-blocked note and the copy fallbacks translated (29 Dec 2026); 12: the "{n} products found: {n} today, …" line above results translated (29 Dec 2026); 11: the shops' combined delivery notes ("Next-day delivery, order by 5pm, £3.95", "…if ordered by 14:00") translated (28 Dec 2026)
+  const I18N={lang:'en',x:null,t:[]}, I18N_CACHE={}, I18N_VER='17'; // 17: the price-history badges on own-engine results ("Down £{n} in the last 7 days (was £{n})", "Lowest price in {n} days") translated (1 Jan 2027); 16: the new name (1 Jan 2027); 15: the "{n} sample products: …" count line (shown when every card is a sample) translated (29 Dec 2026); 14: the "Products for “{n}”" results title (shown when an unknown search turns out to have products) translated (29 Dec 2026); 13: the search box's checks ("That looks like a postcode…", "That postcode doesn't look right…"), the pop-up-blocked note and the copy fallbacks translated (29 Dec 2026); 12: the "{n} products found: {n} today, …" line above results translated (29 Dec 2026); 11: the shops' combined delivery notes ("Next-day delivery, order by 5pm, £3.95", "…if ordered by 14:00") translated (28 Dec 2026)
   const TXT=new WeakMap(), ATT=new WeakMap(), I18N_ATTRS=['placeholder','aria-label','title','alt'];
   const splitSent=s=>s.split(/(?<![A-Z]\.[A-Z]\.)(?<=[.!?])\s+(?=[A-Z“])/);
   const tplRe=en=>new RegExp('^'+en.replace(/[.*+?^${}()|[\]\\]/g,'\\$&').replace(/\\\{#\d\\\}/g,'([\\d.,]+)').replace(/\\\{\d\\\}/g,'(.+?)')+'$');

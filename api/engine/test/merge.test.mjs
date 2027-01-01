@@ -5,7 +5,7 @@
 // database, so "at most 8 per group", "local shops keep a place" and the duplicate rule had never been run by a test.
 import { DatabaseSync } from 'node:sqlite'; import { readFileSync } from 'node:fs';
 import { mock } from 'node:test';
-const { default: worker } = await import('../../worker.js?merge=' + Date.now());
+const { default: worker, SEARCH_CACHE } = await import('../../worker.js?merge=' + Date.now());
 // A fixed ordinary Monday, not the real clock: this file's local shops are open every day and expected "today", which
 // stopped being true on the real 25 Dec 2026 once daysUntilOpen learnt the days shops shut (25 Dec overnight sweep).
 mock.timers.enable({ apis: ['Date'], now: Date.parse('2026-12-14T12:00:00Z') });
@@ -186,6 +186,18 @@ ok(own.fee === 'Free delivery' && own.stock === 'in' && own.price === 45, 'a Vef
 // The trace says where Vefra Direct's own time went (27 Dec: the 22:17 speed trial could only say "own 1179ms").
 const ownSrc = j.trace.sources.find(s => s.id === 'own');
 ok(ownSrc.detail && ['idx', 'stats', 'wait', 'main', 'rank'].every(k => Number.isFinite(ownSrc.detail[k])), 'the traced own source carries the engine’s intra-read timings (idx, stats, wait, main, rank)');
+// Price-history badges (approved by JP in HQ, 1 Jan 2027): a real saved fall shows as a small line; no history, no badge.
+ok(!P.some(p => p.hist), 'no saved price history yet: no badge on any result');
+db.prepare("UPDATE tracked_products SET first_seen = ?, variants = 1 WHERE id = 'uh:2'").run(new Date(Date.now() - 10 * 864e5).toISOString());
+db.prepare("INSERT INTO tracked_prices (pid, ts, price) VALUES ('uh:2', ?, 55), ('uh:2', ?, 45)").run(new Date(Date.now() - 10 * 864e5).toISOString(), new Date(Date.now() - 2 * 864e5).toISOString());
+SEARCH_CACHE.clear();
+j = await search('umbrella', KEYS); P = j.products;
+const badged = P.find(p => p.src === 'own' && p.name === 'Compact umbrella');
+ok(badged && badged.hist === 'Down £10.00 in the last 7 days (was £55.00)', 'Compact umbrella fell from £55 to £45 two days ago: it says so in plain words (got ' + (badged && badged.hist) + ')');
+ok(P.filter(p => p.hist).length === 1, 'only the product whose saved price really fell carries a badge');
+db.prepare("UPDATE tracked_products SET variants = 3 WHERE id = 'uh:2'").run(); SEARCH_CACHE.clear();
+P = (await search('umbrella', KEYS)).products;
+ok(!P.some(p => p.hist), 'the same fall on a product with several sizes or colours earns no badge (the cheapest size may just be back in stock)');
 const plain = await (await worker.fetch(new Request('https://api.test/search?q=umbrella&area=SE15'), { DB: D1, OWN_GATE_MS: 0, ...KEYS }, { waitUntil() {} })).json();
 ok(plain.products.length === P.length && plain.products.every(p => !('src' in p)) && !('rescue' in plain), 'the shopper’s (untraced) answer has the same products, without source tags or rescue links');
 console.log(`\n${pass} passed, ${fail} failed`);
