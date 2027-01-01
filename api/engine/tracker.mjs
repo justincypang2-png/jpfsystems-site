@@ -401,10 +401,10 @@ export async function main() {
         const n = await save(shop, res, now, Math.max(left(), 1));
         used += n.used; total += n.found; if (res.status === 'refused') refused++;
         const line = `${shop.name}: ${res.status} via ${res.method}, ${n.found} products (${n.added} new, ${n.changed} changed, ${n.removed} gone) in ${Math.round((Date.now() - t0) / 1000)} s${res.note ? ' — ' + res.note : ''}`;
-        lines.push(line); console.log(line);
+        lines.push(line); console.log(line.slice(shop.name.length + 2)); // no shop names: a public repository's Actions logs are public, and the shop list is JP's (names are in tracker_runs)
       } catch (e) {
         if (/limit/i.test(String(e.message))) { stop = true; console.error('The database has stopped accepting writes for today (Cloudflare’s daily limit). Stopping; the rest follows tomorrow.'); return; }
-        console.error(`${shop.name}: ${String(e.message).slice(0, 160)}`);
+        console.error(`One shop failed: ${String(e.message).slice(0, 160)}`);
       }
     }
   };

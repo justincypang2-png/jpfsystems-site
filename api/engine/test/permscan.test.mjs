@@ -124,8 +124,12 @@ ok(textOf('<p>Hi&nbsp;there</p><script>var x=1</script>') === 'Hi there', 'page 
   const L2 = termsLinks('<a href="/collections/blanket-and-cushions-crochet-kits">Blanket and cushion kits</a><a href="https://www.shop.test/info">Terms &amp; Conditions</a><a href="/skin-conditions">Skin conditions</a>', 'https://www.shop.test/');
   ok(L2.length === 1 && L2[0] === 'https://www.shop.test/info', 'only the real terms link is followed from the home page');
 
-  ok(wantsRecheck(null) && wantsRecheck({ id: 'asos', overall: 'amber', error: 'Invalid URL' }) && wantsRecheck({ overall: 'green', checked: 'x' }) && !wantsRecheck({ overall: 'red', checked: 'x' }) && !wantsRecheck({ overall: 'amber', checked: 'x' }),
-    'a re-check asks the shops never reached and every green one, and leaves the rest alone');
+  ok(wantsRecheck(null) && wantsRecheck({ id: 'asos', overall: 'amber', error: 'Invalid URL' }) && wantsRecheck({ overall: 'green', checked: 'x' }) && wantsRecheck({ overall: 'amber', checked: 'x' }) && !wantsRecheck({ overall: 'red', checked: 'x' }),
+    'a re-check asks every shop that isn’t red: a no stays a no');
+  const { PAGE_BYTES } = await import('../permscan.mjs'); const { readFileSync } = await import('node:fs');
+  const code = readFileSync(new URL('../permscan.mjs', import.meta.url), 'utf8');
+  ok(PAGE_BYTES >= 5e6 && /buf\.slice\(0, PAGE_BYTES\)/.test(code), 'a long page is read to its end: Shopify menus alone fill 600,000 bytes, and the terms come after them');
+  ok(!/console\.log\([^\n]*(x\.name|x\.id|s\.name|\$\{x\.termsUrl)/.test(code), 'no shop names in the public Actions log');
   ok(sameAnswer({ id: 'a', overall: 'green', checked: '1' }, { id: 'a', overall: 'green', checked: '2' }) && !sameAnswer({ id: 'a', overall: 'green' }, { id: 'a', overall: 'red' }), 'only a changed answer is saved, not a newer date');
 
   // The whole re-check on a small database: one never asked, one wrongly green, one still green, one red, one that doesn't answer.

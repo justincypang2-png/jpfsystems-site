@@ -8,7 +8,7 @@
 //      Up to three such pages are read and the strictest answer counts. A page only counts if it reads like terms.
 // green = robots allows product pages AND the site lets Vefra in AND the terms say nothing against it.
 // red = any of the three says no.  amber = the terms couldn't be read, or only limit the site to personal use.
-// "recheck" (typed in the workflow's box) asks again only the shops never reached and every green one, and saves only changes.
+// "recheck" (typed in the workflow's box) asks again every shop that isn't red, and saves only the answers that changed.
 // Results go to lab_cache ('permscan|<shop id>' and 'permscan|summary') and one lab_log line, for JP's decision in HQ.
 import { rulesFor, allowed, BOT } from '../lab/experiments/shop-permissions.js';
 
@@ -128,10 +128,14 @@ async function d1(sql) {
   if (!res.ok || !j.success) throw new Error('D1: ' + JSON.stringify(j.errors || res.status).slice(0, 300));
   return (j.result || []).at(-1)?.results || [];
 }
+// How much of a page is read. It was 600,000 bytes until 1 Jan 2027, and that hid whole terms pages: of 200 green shops
+// looked at that day, 138 had a page longer than that (Shopify puts its menus first), so the scan had read a menu, found nothing
+// about bots and marked the shop green. Links in a long home page's footer were cut too.
+export const PAGE_BYTES = 8e6;
 async function get(url, ms = 15000) {
   try {
     const r = await fetch(url, { headers: { 'User-Agent': UA, Accept: 'text/html,text/plain;q=0.9,*/*;q=0.5', 'Accept-Language': 'en-GB' }, redirect: 'follow', signal: AbortSignal.timeout(ms) });
-    const buf = await r.arrayBuffer(); return { status: r.status, url: r.url, text: Buffer.from(buf.slice(0, 600000)).toString('utf8') };
+    const buf = await r.arrayBuffer(); return { status: r.status, url: r.url, text: Buffer.from(buf.slice(0, PAGE_BYTES)).toString('utf8') };
   } catch (e) { return { status: 0, url, text: '', error: String(e.message || e).slice(0, 120) }; }
 }
 const pause = ms => new Promise(r => setTimeout(r, ms));
@@ -230,27 +234,28 @@ export function withPrevious(out, shops, prev) {
   const rest = shops.filter(s => !seen.has(s.id) && was.has(s.id)).map(s => ({ id: s.id, name: s.name, overall: was.get(s.id), carried: true }));
   return out.concat(rest);
 }
-// A re-check between two daily scans, for when the scan's own rules change: it asks the shops it never reached and every green
-// one (the only answer that lets the tracker read a shop), and saves only the answers that changed. The free database plan
-// allows 100,000 saves a day for everything, and a full scan spends about 4,400 of them.
-export const wantsRecheck = v => !v || !!v.error || !v.checked || v.overall === 'green';
+// A re-check between two daily scans, for when the scan's own rules change: it asks every shop that isn't red (a no stays a no
+// until the daily scan), and saves only the answers that changed. The free database plan allows 100,000 saves a day for
+// everything, and a full scan spends about 4,400 of them.
+export const wantsRecheck = v => !v || !!v.error || !v.checked || v.overall !== 'red';
 export const sameAnswer = (a, b) => !!a && !!b && [...new Set([...Object.keys(a), ...Object.keys(b)])].every(k => k === 'checked' || k === 'quote' || (a[k] ?? null) === (b[k] ?? null));
 export async function recheck(all, opts = {}) {
   const old = new Map((await d1("SELECT v FROM lab_cache WHERE k LIKE 'permscan|%' AND k != 'permscan|summary'")).map(r => { try { const v = JSON.parse(r.v); return [v.id, v]; } catch { return ['', null]; } }));
   const shops = all.filter(s => wantsRecheck(old.get(s.id)));
-  console.log(`Re-checking ${shops.length} of ${all.length} shops: the ones never reached and every green one`);
+  console.log(`Re-checking ${shops.length} of ${all.length} shops: every one that isn't red`);
   const { out } = await scanAll(shops, opts);
   // A shop that merely didn't answer this time keeps the answer it had; the daily scan asks again.
   const changed = out.filter(x => !sameAnswer(old.get(x.id), x) && !(old.get(x.id)?.checked && (x.error || !x.homeStatus)));
   const now = new Map(changed.map(x => [x.id, x])), listed = new Set(all.map(s => s.id));
   const every = [...listed].map(id => now.get(id) || old.get(id)).filter(Boolean).sort((a, b) => String(a.name).localeCompare(String(b.name)));
   const summary = summaryOf(every), was = c => [...old.values()].filter(x => x && x.overall === c).length;
-  for (const x of changed) console.log(`${String(old.get(x.id)?.error ? 'never' : old.get(x.id)?.overall || 'new').padEnd(5)} -> ${String(x.overall).padEnd(5)} ${x.id} | robots ${x.robots} | home ${x.homeStatus}${x.block ? ' BLOCKED' : ''} | terms ${x.terms} ${x.termsUrl || ''}`);
+  const moves = {}; for (const x of changed) { const o = old.get(x.id), k = `${!o ? 'new' : o.error ? 'never asked' : o.overall} -> ${x.overall}`; moves[k] = (moves[k] || 0) + 1; }
+  console.log(JSON.stringify(moves)); // counts only: this log is public (see main)
   const stmts = saveBatches(changed.map(x => ({ k: 'permscan|' + x.id, ts: x.checked || summary.ts, v: JSON.stringify(x) })));
   stmts.push(`INSERT OR REPLACE INTO lab_cache (k, ts, v) VALUES ('permscan|summary', ${lit(summary.ts)}, ${lit(JSON.stringify(summary))})`);
   stmts.push(`INSERT INTO lab_log (ts, experiment, who, text) VALUES (${lit(summary.ts)}, 'shop-permissions', 'Claude', ${lit(`Permission re-check of ${out.length} shops, ${changed.length} answers changed: ${summary.green} allow automated reading (was ${was('green')}), ${summary.red} forbid it (was ${was('red')}), ${summary.amber} unclear (was ${was('amber')}).`)})`);
   for (const s of stmts) await d1(s);
-  console.log(JSON.stringify({ ...summary, shops: undefined, amberIds: undefined, redIds: undefined }, null, 1));
+  console.log(JSON.stringify({ ...summary, shops: undefined, greenIds: undefined, amberIds: undefined, redIds: undefined }, null, 1));
 }
 export async function main() {
   const shops = await d1('SELECT id, name, site, direct_fit FROM shop_routes WHERE site IS NOT NULL ORDER BY direct_fit DESC, name');
@@ -266,8 +271,9 @@ export async function main() {
   stmts.push(`INSERT OR REPLACE INTO lab_cache (k, ts, v) VALUES ('permscan|summary', ${lit(summary.ts)}, ${lit(JSON.stringify(summary))})`);
   stmts.push(`INSERT INTO lab_log (ts, experiment, who, text) VALUES (${lit(summary.ts)}, 'shop-permissions', 'Claude', ${lit(`Permission scan of ${out.length}${stopped ? ' of ' + total : ''} shops: ${summary.green} allow automated reading, ${summary.red} forbid it, ${summary.amber} unclear (${summary.blockedSites} turn bots away, ${summary.robotsBlocks} block product pages in robots.txt, ${summary.termsForbid} forbid it in their terms).`)})`);
   for (const s of stmts) await d1(s);
-  console.log(JSON.stringify({ ...summary, shops: undefined }, null, 1));
-  for (const x of out) console.log(`${String(x.overall).padEnd(5)} ${x.name} | robots ${x.robots} (${x.robotsStatus}) | home ${x.homeStatus}${x.block ? ' BLOCKED' : ''} | terms ${x.terms}${x.quote ? ': ' + x.quote.slice(0, 140) : ''}`);
+  console.log(JSON.stringify({ ...summary, shops: undefined, greenIds: undefined, amberIds: undefined, redIds: undefined }, null, 1));
+  // No shop names here: the repository is public, so anyone can read its Actions logs, and the shop list is JP's. Until
+  // 1 Jan 2027 every shop was printed. The details are in the database (lab_cache, 'permscan|<shop id>').
 }
 
 if (process.argv[1] && process.argv[1].endsWith('permscan.mjs')) main().catch(e => { console.error(e); process.exit(1); });
