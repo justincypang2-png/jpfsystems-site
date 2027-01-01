@@ -282,8 +282,25 @@ export function uncutName(name, others) {
   if (!words.some(w => w.length > frag.length && w.startsWith(frag))) return name; // no evidence it continues
   return n.slice(0, n.length - last.length).trim() + '…';
 }
-export const headlineOf = g => { const base = g.offers.find(o => o.from !== 'ebay') || g.offers[0];
-  return uncutName(base.name, g.offers.filter(o => o !== base).map(o => o.name)); };
+// A brand said twice is said once (1 Jan 2027, 01:35 R&D run). The 01:17 "paint" trial on 1 Jan headlined its best group
+// "Black & Decker BLACK+DECKER HVLP200-GB 400W HANDHELD PAINT SPRAYER — 3 shops": the IT-Supplies feed puts its brand
+// column in front of a name that already starts with the brand, written another way. When the first one to three words
+// and the words straight after them are the same letters once case, spaces and symbols are dropped (at least 4 letters,
+// and something must follow), the first spelling goes and the name's own stays. Only the shown name changes.
+const letters = s => String(s).toLowerCase().replace(/[^a-z0-9]/g, '');
+export function oneBrand(name) {
+  const words = String(name || '').trim().split(/\s+/);
+  if (!/^[A-Za-z]/.test(words[0] || '')) return name;
+  for (let k = 1; k <= 3; k++) for (let m = 1; m <= 3; m++) {
+    if (words.length <= k + m) continue;
+    const a = letters(words.slice(0, k).join('')), b = letters(words.slice(k, k + m).join(''));
+    if (a.length >= 4 && a === b) return words.slice(k).join(' ');
+  }
+  return name;
+}
+const headBase = g => g.offers.find(o => o.from !== 'ebay') || g.offers[0];
+export const headlineOf = g => { const base = headBase(g);
+  return oneBrand(uncutName(base.name, g.offers.filter(o => o !== base).map(o => o.name))); };
 // Every distinct name the group's offers use, headline first. More than one means the sources disagree about what this
 // barcode is (that same 06:17 group: "EXTREME PRO" at the shops, "Ultra" on eBay — one of them filed it wrong), which a
 // human must see in the trial before grouping ever ships. Reported, never auto-resolved: the barcode still rules.
@@ -390,9 +407,10 @@ const sizesOf = n => new Set((nameKey(n).replace(/(\d+(?:\.\d+)?) (gb|tb|ml|cl|l
 const ebayContradicts = (title, shopNames) => {
   const models = new Set(shopNames.flatMap(n => [...modelWordsOf(n)])), sizes = new Set(shopNames.flatMap(n => [...sizesOf(n)]));
   return [...modelWordsOf(title)].some(w => !models.has(w)) || [...sizesOf(title)].some(t => !sizes.has(t)); };
-export const groupNames = g => { const h = headlineOf(g), out = [h];
+export const groupNames = g => { const h = headlineOf(g), out = [h], base = headBase(g);
   const shopNames = g.offers.filter(o => o.from !== 'ebay').map(o => o.name).filter(Boolean);
-  for (const o of g.offers) { const n = o.name; if (!n || out.some(k => sameName(k, n))) continue;
+  // the headline's own offer is already named by the headline, however it was tidied (cut word, doubled brand)
+  for (const o of g.offers) { const n = o.name; if (o === base || !n || out.some(k => sameName(k, n))) continue;
     if (o.from === 'ebay' && shopNames.length && !ebayContradicts(n, shopNames)) continue;
     out.push(n); }
   return out; };

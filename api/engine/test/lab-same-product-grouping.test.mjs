@@ -2,7 +2,7 @@
 // only, never by name. Evidence for the rules: the 26 Dec read of tracked_products (1,776 in-stock rows with a barcode;
 // the Canon PIXMA PRO-200S at £367.99/onlinepaper and £459.95/permajet; seller codes like "CLE5026" saved as barcodes).
 import { DatabaseSync } from 'node:sqlite'; import { readFileSync } from 'node:fs';
-import exp, { gtinKey, offerOf, feedOfferOf, ebayGroupOffer, rawForms, buildGroups, PROBES, probeOrder, probeBlock, headlineOf, uncutName, groupNames, sameName, ftsMatch, dropMisfiled, dropOddPrice, sisterNote, groupLine, SISTER_SHOPS, oneListingPerSeller } from '../../lab/experiments/same-product-grouping.js';
+import exp, { gtinKey, offerOf, feedOfferOf, ebayGroupOffer, rawForms, buildGroups, PROBES, probeOrder, probeBlock, headlineOf, uncutName, oneBrand, groupNames, sameName, ftsMatch, dropMisfiled, dropOddPrice, sisterNote, groupLine, SISTER_SHOPS, oneListingPerSeller } from '../../lab/experiments/same-product-grouping.js';
 import { EXPERIMENTS } from '../../lab/experiments/index.js';
 let pass = 0, fail = 0; const ok = (c, m) => { if (c) { pass++; console.log('ok   ' + m); } else { fail++; console.log('FAIL ' + m); } };
 
@@ -416,6 +416,20 @@ ok(PROBES.filter(p => p.startsWith('sandisk')).length === 2, 'two probes cover t
   const solo = buildGroups([], new Map(), [e('friends', 'e1', 46.01), e('friends', 'e3', 48.09)]);
   ok(solo.shown.length === 0 && solo.sellerRepeats === 1, 'one seller listing twice is not a comparison, so nothing is shown');
   ok(oneListingPerSeller([item('a', 'u1', 'X', 5), item('a', 'u2', 'X', 6)]).length === 2, 'shops are left to the shop rule, not folded here');
+}
+// (c2c) a brand said twice is said once (01:17 "paint" trial, 1 Jan 2027: "Black & Decker BLACK+DECKER HVLP200-GB ...")
+{
+  const bd = 'Black & Decker BLACK+DECKER HVLP200-GB 400W HANDHELD PAINT SPRAYER';
+  ok(oneBrand(bd) === 'BLACK+DECKER HVLP200-GB 400W HANDHELD PAINT SPRAYER', 'the brand column in front of the same brand goes — ' + oneBrand(bd));
+  ok(oneBrand('Bosch Bosch GSR 12V drill') === 'Bosch GSR 12V drill', 'a plain repeated brand goes');
+  ok(oneBrand('SanDisk EXTREME PRO MicroSDXC SD Card 100MB/s 32GB') === 'SanDisk EXTREME PRO MicroSDXC SD Card 100MB/s 32GB', 'a name without a repeat is left alone');
+  ok(oneBrand('Canon Canon') === 'Canon Canon' && oneBrand('Pro Pro stand') === 'Pro Pro stand', 'nothing following, or under 4 letters, is left alone');
+  ok(oneBrand('12 12 pack') === '12 12 pack', 'numbers at the start are never taken for a brand');
+  const g = { gtin: 'x', offers: [
+    { shopId: 'ebay:friends20041', name: 'BLACK+DECKER HVLP200 Paint Sprayer 400W', total: 46.01, from: 'ebay' },
+    { shopId: 'feed:IT-Supplies (UK)', name: bd, total: 56.99, from: 'feed' }] };
+  ok(headlineOf(g) === 'BLACK+DECKER HVLP200-GB 400W HANDHELD PAINT SPRAYER', 'the headline says the brand once');
+  ok(groupNames(g).length === 1, 'the tidied headline is not reported as a clash with its own offer — ' + JSON.stringify(groupNames(g)));
 }
 ok(EXPERIMENTS['same-product-grouping'] === exp, 'the lab lists the experiment');
 console.log(`${pass} passed, ${fail} failed`); if (fail) process.exit(1);
