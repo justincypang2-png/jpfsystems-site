@@ -7,7 +7,7 @@ on:
   workflow_dispatch:
     inputs:
       only:
-        description: 'Empty for every shop; recheck for the shops never reached and every green one'
+        description: 'Empty for every shop; recheck for every shop that is not red; green for the green ones only'
         required: false
         default: ''
   schedule:

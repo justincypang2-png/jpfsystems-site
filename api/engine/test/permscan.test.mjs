@@ -153,4 +153,23 @@ ok(textOf('<p>Hi&nbsp;there</p><script>var x=1</script>') === 'Hi there', 'page 
   ok(/Permission re-check of 4 shops, 2 answers changed: 2 allow automated reading \(was 3\)/.test(db.prepare('SELECT text FROM lab_log').get().text), 'the log line says what changed');
 }
 
+// 2 Jan 2027: the clauses most UK shops copy from a template say "no commercial use" in words the scan didn't look for.
+{
+  const { keepsContent } = await import('../permscan.mjs');
+  const keep = ['You must not use any part of the content on our site for commercial purposes without obtaining a licence to do so from us or our licensors.',
+    'You may not use any part of the materials on this website for commercial purposes without first obtaining a licence from us.',
+    'This website is for private use only and must not be used for any commercial purpose.',
+    'We only provide our site for domestic and private use.', 'You agree not to use our site for any commercial or business purposes.',
+    'You may download or print pages of this website for your own personal and non-commercial use.',
+    'No part of this site may be reproduced or stored in any other website or included in any public or private electronic retrieval system or service without our prior written permission.',
+    'You must not systematically extract or re-utilise parts of the contents of the site without our consent.',
+    'The content of this site is for your personal, non-commercial use only.'];
+  const free = ['We only supply the products for domestic and private use.', 'You agree not to use the product for any commercial, business or re-sale purposes, and we have no liability to you for any loss of profit.',
+    'If you use the goods for any commercial purpose we will have no liability to you.', 'Commercial customers should contact our trade team.', 'When you use our site we process your personal data for the purposes set out in our privacy policy.',
+    'We deliver to business addresses but not to hotels.', 'Our website uses cookies to improve your visit.', 'Warranties do not cover items used in a commercial setting.'];
+  ok(keep.every(keepsContent), 'the usual UK "no commercial use" clauses mean ask first: ' + (keep.filter(x => !keepsContent(x)).join(' | ') || 'all ' + keep.length));
+  ok(!free.some(keepsContent), 'limits on using the goods, and ordinary sentences, do not: ' + (free.filter(keepsContent).join(' | ') || 'all ' + free.length));
+  ok(termsVerdict(pad + keep[0]).verdict === 'limits' && termsVerdict(pad + free[1]).verdict === 'silent', 'the verdict follows');
+}
+
 console.log(`\n${pass} passed, ${fail} failed`); if (fail) process.exit(1);

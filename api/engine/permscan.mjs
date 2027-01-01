@@ -24,6 +24,23 @@ const BAN = /(scrap(e|er|ers|ing)|crawl(er|ers|ing)?|spider(s|ing)?|robots?\b|\b
 const NEG = /(\bnot\b|prohibit|forbid|must not|may not|shall not|agree not|without (our|the|any)? ?(prior )?(express )?(written )?(consent|permission|authori[sz]ation)|unauthori[sz]ed|is restricted|are restricted)/i;
 const PERSONAL = /(personal,? non-?commercial|non-?commercial (personal )?use only|for your personal use only|solely for (your )?(own )?personal)/i;
 
+// Does a sentence keep the website's content for private use? Until 2 Jan 2027 only three set phrases counted ("personal,
+// non-commercial", "non-commercial use only", "for your personal use only"), so the clauses most UK shops copy from a template
+// were missed: "You must not use any part of the content on our site for commercial purposes without a licence", "We only
+// provide our site for domestic and private use", "No part of this site may be stored in any other website". A price
+// comparison is a commercial use, so those shops are asked first. Sentences about using the goods you buy don't count.
+const SITE = /\b(web ?site|site|web ?pages?|pages|contents?|materials?|information|images?|photographs?|data|text)\b/i;
+const GOODS = /\b(use|using|used|buy|bought|purchase[ds]?|resell|supply|supplied|sell|sold) (of )?(the |any |our |these |such )?(products?|goods|items?)\b|\b(products?|goods|items?) (are|is|for|supplied|sold|purchased|you|only|must|may)\b/i;
+const COMMERCIAL = /\b(commercial|business)( or (business|commercial))? (purposes?|use|exploitation|gain|ventures?)\b/i;
+const LIMITED = /\b(not|no|never|without|only|solely|prohibited|forbidden|strictly)\b/i;
+const PRIVATE_USE = /\b(personal|private|individual|domestic)\b[^.;]{0,30}\bnon-?commercial\b|\bnon-?commercial\b[^.;]{0,30}\b(personal|private|domestic)\b|\b(provide|use|using|access|view|browse|download|print)\b[^.;]{0,40}\b(web ?site|site|contents?|materials?)\b[^.;]{0,40}\b(domestic|private|personal)\b(?! (data|information|details))[^.;]{0,25}\b(use|purposes?)\b/i;
+const STORED = /\b(stored?|storing|included?) (in|on) (any|another) (other )?(web ?site|site)\b|\bretrieval system\b|\bsystematic(ally)?\b[^.;]{0,80}\b(extract|download|retriev|stor|collect|cop|re-?us|re-?utili)/i;
+export function keepsContent(s) {
+  if (PERSONAL.test(s) || (STORED.test(s) && LIMITED.test(s))) return true;
+  if (!SITE.test(s) || GOODS.test(s)) return false;
+  return PRIVATE_USE.test(s) || (COMMERCIAL.test(s) && LIMITED.test(s));
+}
+
 // What the terms say about automated reading: forbids (with the sentence), limits (personal, non-commercial use only), silent or unknown.
 export function termsVerdict(text) {
   const t = String(text || '');
@@ -36,7 +53,7 @@ export function termsVerdict(text) {
     const pos = t.indexOf(s, at); at = pos < 0 ? at : pos + s.length;
     if (s.length < 700 && BAN.test(s) && (NEG.test(s) || NEG.test(t.slice(Math.max(0, pos - 1200), pos)))) return { verdict: 'forbids', quote: s.slice(0, 300) };
   }
-  const lim = sentences.find(s => s.length < 700 && PERSONAL.test(s));
+  const lim = sentences.find(s => s.length < 700 && keepsContent(s));
   if (lim) return { verdict: 'limits', quote: lim.slice(0, 300) };
   return { verdict: 'silent', quote: '' };
 }
@@ -243,10 +260,10 @@ export function withPrevious(out, shops, prev) {
 // everything, and a full scan spends about 4,400 of them.
 export const wantsRecheck = v => !v || !!v.error || !v.checked || v.overall !== 'red';
 export const sameAnswer = (a, b) => !!a && !!b && [...new Set([...Object.keys(a), ...Object.keys(b)])].every(k => k === 'checked' || k === 'quote' || (a[k] ?? null) === (b[k] ?? null));
-export async function recheck(all, opts = {}) {
+export async function recheck(all, opts = {}, want = wantsRecheck) {
   const old = new Map((await d1("SELECT v FROM lab_cache WHERE k LIKE 'permscan|%' AND k != 'permscan|summary'")).map(r => { try { const v = JSON.parse(r.v); return [v.id, v]; } catch { return ['', null]; } }));
-  const shops = all.filter(s => wantsRecheck(old.get(s.id)));
-  console.log(`Re-checking ${shops.length} of ${all.length} shops: every one that isn't red`);
+  const shops = all.filter(s => want(old.get(s.id)));
+  console.log(`Re-checking ${shops.length} of ${all.length} shops`);
   const { out } = await scanAll(shops, opts);
   // A shop that merely didn't answer this time keeps the answer it had; the daily scan asks again.
   const changed = out.filter(x => !sameAnswer(old.get(x.id), x) && !(old.get(x.id)?.checked && (x.error || !x.homeStatus)));
@@ -264,6 +281,7 @@ export async function recheck(all, opts = {}) {
 export async function main() {
   const shops = await d1('SELECT id, name, site, direct_fit FROM shop_routes WHERE site IS NOT NULL ORDER BY direct_fit DESC, name');
   if (env.SCAN_ONLY === 'recheck') return recheck(shops);
+  if (env.SCAN_ONLY === 'green') return recheck(shops, {}, v => v?.overall === 'green'); // when a rule got stricter, only a yes can change
   console.log(`Scanning ${shops.length} shops with ${WORKERS} workers`);
   const { out, stopped, total } = await scanAll(shops);
   out.sort((a, b) => String(a.name).localeCompare(String(b.name)));
