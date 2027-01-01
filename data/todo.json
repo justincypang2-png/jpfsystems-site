@@ -12,7 +12,7 @@
     {
       "id": "cloudflare-paid",
       "title": "Switch Cloudflare to its $5 a month plan before about 20 January",
-      "why": "The free database is full around then, and its daily cap already stops the engine after about 30 shops a day, out of 336 that allow it.",
+      "why": "The free database is full around then, and its daily cap already stops the engine after about 30 shops a day, out of 263 that allow it.",
       "done": false
     },
     {
