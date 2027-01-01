@@ -298,6 +298,13 @@ export function productFrom(r, shopName, feedId) {
   // 26 Dec 2026 (import-rows.test.mjs): "-5" was shown as £5, "1.299,00" as £1.30 and a row marked EUR or USD as pounds.
   // A price Vefra can't be sure of is left out rather than shown wrong.
   if (/^\s*-/.test(rawPrice) || /\d\.\d{3},\d/.test(rawPrice)) return null;
+  // 1 Jan 2027 (18:5x sprint D1 sweep): the Awin feed (120004) held 119 rows priced £1m or more, 102 of them sharing
+  // the exact "was" £1,473,162.51 across unrelated products — "JustCable.it Euro Plug" at £1,281,010.88, an Akasa SSD
+  // adapter at £1,300,226.04 — a placeholder the merchant writes where it has no price. The rest were enterprise
+  // licence SKUs ("Juniper SW CRPD 10K", £6.7m) nobody buys from a shopping search. Nothing a shopper orders for
+  // delivery costs a million pounds, so a row priced that high is wrong or useless either way and is left out;
+  // the next full import then takes the stored ones off like any item a shop no longer lists.
+  if (price >= 1e6) return null;
   const currency = pick(r, 'currency').trim().toUpperCase();
   if (currency && currency !== 'GBP') return null;
   const cat = pick(r, 'category_name', 'merchant_category', 'merchant_product_category_path', 'google_product_category', 'product_type').slice(0, 120);
@@ -315,7 +322,7 @@ export function productFrom(r, shopName, feedId) {
     brand: decode(pick(r, 'brand_name', 'brand')).slice(0, 60),
     cat,
     price,
-    was: was && was > price ? was : null,
+    was: was && was > price && was < 1e6 ? was : null, // a million-pound "was" is the same placeholder as the price cap above
     img: pick(r, 'merchant_image_url', 'large_image', 'aw_image_url', 'image_url', 'image_link'),
     url,
     stock,

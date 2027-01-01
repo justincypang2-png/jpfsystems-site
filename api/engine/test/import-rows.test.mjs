@@ -65,6 +65,11 @@ ok(row({ search_price: '12,50' }).price === 12.5 && row({ search_price: '1.299,0
 ok(row({ currency: 'GBP' }).price === 19.99 && row({ currency: 'gbp' }).price === 19.99 && row({ currency: '' }).price === 19.99, 'a row priced in pounds (or with no currency column) is kept');
 ok(row({ currency: 'EUR' }) === null && row({ currency: 'USD' }) === null, '26 Dec: a row priced in euros or dollars is left out; "19.99 EUR" was shown as £19.99');
 ok(row({ rrp_price: '25' }).was === 25 && row({ rrp_price: '15' }).was === null && row({ rrp_price: '19.99' }).was === null, 'a "was" price shows only when it is higher than the price');
+// 1 Jan 2027 (18:5x sprint D1 sweep): the Awin feed held 119 rows priced £1m or more, 102 sharing the exact "was"
+// £1,473,162.51 across unrelated products ("JustCable.it Euro Plug" £1,281,010.88) — a placeholder, not a price.
+ok(row({ search_price: '1281010.88' }) === null && row({ search_price: '1,000,000.00' }) === null, 'a million-pound price is a placeholder or an enterprise licence, never a shopping price: left out');
+ok(row({ search_price: '999999.99' }) !== null, 'the cap starts at £1m exactly; below it the row is kept');
+ok(row({ rrp_price: '1473162.51' }).was === null && row({ rrp_price: '1473162.51' }).price === 19.99, 'the same placeholder in the "was" column is dropped, the real price kept');
 // delivery charge
 ok(row({ delivery_cost: '0' }).dfee === 'Free delivery' && row({ delivery_cost: '0.00' }).dfee === 'Free delivery' && row({ delivery_cost: '3.5' }).dfee === '£3.50 delivery' && row({ delivery_cost: '£4.99' }).dfee === '£4.99 delivery', 'delivery charge from a number: 0 is "Free delivery", 3.5 is "£3.50 delivery"');
 ok(row({ shipping: 'GB::Standard:3.99 GBP' }).dfee === '£3.99 delivery', 'delivery charge from a Google-style shipping cell ("GB::Standard:3.99 GBP")');
