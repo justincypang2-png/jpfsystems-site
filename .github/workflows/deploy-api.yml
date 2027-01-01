@@ -8,7 +8,7 @@ name: Deploy API
 on:
   push:
     branches: [main]
-    paths: ['api/worker.js', 'api/engine/direct.mjs', 'api/engine/noclick.mjs', 'api/engine/rescue.mjs', 'api/engine/pulse.mjs', 'api/engine/variant.mjs', 'api/lab/experiments/own-engine.js', 'api/lab/experiments/no-click-why.js', 'api/lab/experiments/no-click-list.js', 'api/lab/experiments/lib.js', 'api/wrangler.toml', '.github/workflows/deploy-api.yml']  # direct.mjs is part of the API worker (Vefra Direct)
+    paths: ['api/worker.js', 'api/engine/direct.mjs', 'api/engine/noclick.mjs', 'api/engine/rescue.mjs', 'api/engine/pulse.mjs', 'api/engine/variant.mjs', 'api/engine/amazonhour.mjs', 'api/lab/experiments/own-engine.js', 'api/lab/experiments/no-click-why.js', 'api/lab/experiments/no-click-list.js', 'api/lab/experiments/lib.js', 'api/lab/experiments/price-history-badges.js', 'api/lab/experiments/parts-not-products.js', 'api/wrangler.toml', '.github/workflows/deploy-api.yml']  # every file the worker imports: a change to any of them must redeploy it (1 Jan 2027: a parts-not-products fix didn't, because the list stopped at the files imported before the 1 Jan approvals)
   workflow_dispatch: {}
 jobs:
   deploy:
