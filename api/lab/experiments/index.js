@@ -16,5 +16,6 @@ import variantNotItem from './variant-not-item.js';
 import sameProductGrouping from './same-product-grouping.js';
 import searchSpeed from './search-speed.js';
 import abroadTooCheap from './abroad-too-cheap.js';
+import amazonSiteReader from './amazon-site-reader.js';
 
-export const EXPERIMENTS = Object.fromEntries([ebayAsia, openEveryShop, claudeWebSearch, shopPermissions, noMatchRescue, webgainsBoxFeed, noClickList, ownEngine, priceHistoryBadges, themeNotItem, noClickWhy, partsNotProducts, variantNotItem, sameProductGrouping, searchSpeed, abroadTooCheap].map(e => [e.id, e]));
+export const EXPERIMENTS = Object.fromEntries([ebayAsia, openEveryShop, claudeWebSearch, shopPermissions, noMatchRescue, webgainsBoxFeed, noClickList, ownEngine, priceHistoryBadges, themeNotItem, noClickWhy, partsNotProducts, variantNotItem, sameProductGrouping, searchSpeed, abroadTooCheap, amazonSiteReader].map(e => [e.id, e]));
