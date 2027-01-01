@@ -1,6 +1,6 @@
 {
   "about": "Things only the founder can do, shown under 'Needs you' in Vefra HQ. Items with 'auto' tick themselves when the engine sees them done.",
-  "updated": "2026-12-07",
+  "updated": "2027-01-01",
   "items": [
     {
       "id": "epn",
@@ -10,29 +10,9 @@
       "done": false
     },
     {
-      "id": "kelkoo",
-      "title": "Apply to Kelkoo Group's publisher programme (kelkoogroup.com/en/for-publishers)",
-      "why": "One search across thousands of UK shops, with their permission, and they pay for the traffic. Vefra works out next-day delivery from each shop's rules. The connector is in Ideas, waiting for your approval.",
-      "auto": "kelkoo",
-      "done": false
-    },
-    {
-      "id": "report",
-      "title": "Save a control key as REPORT_KEY in GitHub secrets",
-      "why": "Your control key: it approves ideas, saves supplier edits and keeps the supplier list private in Vefra HQ (www.jpfsystems.co/hq.html). Any long password you won't reuse.",
-      "auto": "report",
-      "done": false
-    },
-    {
-      "id": "anthropic-key",
-      "title": "Optional: create a Claude API key in the Claude Console and save it in GitHub as ANTHROPIC_API_KEY",
-      "why": "Switches on the Sandbox experiment “Claude finds other shops”. It costs about 1 to 2p a search, paid from your Claude API account (set a spending limit there); the Sandbox stops at 30 searches a day. It also needs your control key (REPORT_KEY).",
-      "done": false
-    },
-    {
-      "id": "amazon-pay",
-      "title": "Add bank and tax details in Amazon Associates Central",
-      "why": "Otherwise Amazon holds your earnings.",
+      "id": "cloudflare-paid",
+      "title": "Switch Cloudflare to its $5 a month plan before about 20 January",
+      "why": "Two free-plan limits are in the way: the database is full around then, and the daily cap on saves stops the engine after about 30 shops a day, out of 385 on its list that say yes.",
       "done": false
     },
     {
@@ -42,21 +22,34 @@
       "done": false
     },
     {
+      "id": "kelkoo",
+      "title": "Chase Kelkoo Group about your publisher application",
+      "why": "You have applied and they haven’t answered yet. One approval would add thousands of UK shops, with their permission, and they pay for the traffic.",
+      "auto": "kelkoo",
+      "done": false
+    },
+    {
       "id": "formsubmit",
       "title": "Send a test Do it for me request and click the link in the email",
       "why": "Real requests don't reach your inbox until the form is confirmed.",
       "done": false
     },
     {
-      "id": "strangers",
-      "title": "Post Vefra in 2 or 3 local groups",
-      "why": "Starts the concierge test with real strangers: the question that decides everything else.",
+      "id": "amazon-pay",
+      "title": "Add bank and tax details in Amazon Associates Central",
+      "why": "Otherwise Amazon holds your earnings.",
       "done": false
     },
     {
-      "id": "awin",
-      "title": "Check your Awin ID verification",
-      "why": "Unlocks shop product feeds.",
+      "id": "direct-first-shops",
+      "title": "Get the first 3 shops onto Sell on Vefra",
+      "why": "The sign-up page is live at jpfsystems.co/#sell. Sell on Vefra, Invite shops, lists fast-delivery shops the source finder found, with an email you can copy, check and send yourself. Each shop that joins adds its whole range with live prices, and you keep the customer relationship.",
+      "done": false
+    },
+    {
+      "id": "strangers",
+      "title": "Post Vefra in 2 or 3 local groups",
+      "why": "Starts the concierge test with real strangers: the question that decides everything else.",
       "done": false
     },
     {
@@ -72,40 +65,47 @@
       "done": false
     },
     {
-      "id": "direct-first-shops",
-      "title": "Get the first 3 shops onto Vefra Direct",
-      "why": "The sign-up page is live at jpfsystems.co/#sell. HQ > Vefra Direct > Invite shops lists fast-delivery shops the source finder found, with an email you can copy, check and send yourself. Each shop that joins adds its whole range with live prices, and you keep the customer relationship.",
-      "done": false
-    },
-    {
-      "id": "direct-approve",
-      "title": "Approve or turn down Vefra Direct applications in HQ",
-      "why": "New applications wait for you in HQ > Vefra Direct, with the product-file check already done. If HQ says the email isn't at the shop's own website, ask them to reply from the shop's address before approving. The daily care check reminds you.",
+      "id": "anthropic-key",
+      "title": "Optional: create a Claude API key in the Claude Console and save it in GitHub as ANTHROPIC_API_KEY",
+      "why": "Switches on the Sandbox experiment “Claude finds other shops”. It costs about 1 to 2p a search, paid from your Claude API account (set a spending limit there); the Sandbox stops at 30 searches a day. It also needs your control key (REPORT_KEY).",
       "done": false
     },
     {
       "id": "direct-charging",
-      "title": "Later: decide Direct pricing and set up Stripe before charging any shop",
+      "title": "Later: decide what shops pay, and set up Stripe, before charging anyone",
       "why": "Shops are free while Vefra launches, and the terms promise 30 days' notice before any charge. HQ already drafts monthly statements per shop (per click, monthly or commission), but nothing can be charged until you choose a price, tell shops, and connect Stripe.",
       "done": false
     },
     {
-      "id": "own-engine-trial",
-      "title": "Try Vefra's own engine in HQ → Sandbox",
-      "why": "About 42,300 products from 10 small shops whose rules allow reading, read by Vefra itself every morning (no photos). Try a few searches and approve it in HQ if the results are good enough to show shoppers.",
+      "id": "report",
+      "title": "Save a control key as REPORT_KEY in GitHub secrets",
+      "why": "Your control key: it approves ideas, saves supplier edits and keeps the supplier list private in Vefra HQ (www.jpfsystems.co/hq.html). Any long password you won't reuse.",
+      "auto": "report",
       "done": false
     },
     {
-      "id": "cloudflare-paid",
-      "title": "Decide: Cloudflare Workers Paid ($5 a month) or stay on the free plan",
-      "why": "The free plan allows 100,000 database saves a day for all of Vefra; the first full product collection used it up on 7 Dec. Paid includes 50 million a month. The tracker now keeps within a daily allowance, so free still works, just slower to add big shops. You'd upgrade yourself in the Cloudflare dashboard.",
-      "done": false
+      "id": "awin",
+      "title": "Check your Awin ID verification",
+      "why": "Done: Awin is verified, and two shops have approved Vefra (IT-Supplies and Coes).",
+      "done": true
+    },
+    {
+      "id": "own-engine-trial",
+      "title": "Try Vefra's own engine in HQ → Sandbox",
+      "why": "Done: you approved it, and it has been part of live search since December.",
+      "done": true
     },
     {
       "id": "own-engine-index",
       "title": "Before the own engine goes live: a fast word index for its products",
-      "why": "Each own-engine search currently reads every tracked product (about 42,000). Fine in the Sandbox; before shoppers use it, it needs the same kind of word index the main search has, so searches stay fast and cheap.",
-      "done": false
+      "why": "Done: built in December, so a search no longer reads every product.",
+      "done": true
+    },
+    {
+      "id": "direct-approve",
+      "title": "Approve or turn down Vefra Direct applications in HQ",
+      "why": "HQ now shows each new application by itself, under Over to you.",
+      "done": true
     }
   ]
 }

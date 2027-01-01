@@ -1,120 +1,164 @@
 <!DOCTYPE html>
-<html lang="en-GB">
+<html lang="en-GB" class="auto">
 <head>
 <meta charset="utf-8">
 <meta name="viewport" content="width=device-width, initial-scale=1">
 <meta name="robots" content="noindex, nofollow">
 <title>Vefra HQ</title>
+<link rel="icon" href="favicon.svg" type="image/svg+xml">
+<link rel="stylesheet" href="vefra.css">
 <style>
-/* Vefra HQ: the founder's one place. Same type, colours and states as the engine view and the site, so nothing needs relearning.
-   Left rail of sections (top strip on phones); each section is one job: look, decide or edit. */
-@font-face{font-family:'AHN';font-weight:400;font-display:swap;src:url(fonts/ahn-latin-400.woff2) format('woff2')}
-@font-face{font-family:'AHN';font-weight:700;font-display:swap;src:url(fonts/ahn-latin-700.woff2) format('woff2')}
-@font-face{font-family:'AHN';font-weight:800;font-display:swap;src:url(fonts/ahn-latin-800.woff2) format('woff2')}
-:root{color-scheme:light dark;--bg:light-dark(#fff,#0F141C);--soft:light-dark(#F2F5FA,#18202C);--ink:light-dark(#121826,#E9EDF3);--muted:light-dark(#4A5363,#B6BECA);
-  --line:light-dark(#D5DAE3,#3B4554);--blue:light-dark(#0B5CD5,#8AB4FF);--blue-t:light-dark(#E7EFFC,#1C2B45);--ok:light-dark(#0E7A47,#5DD39A);--ok-t:light-dark(#E5F4EC,#123326);
-  --warn:light-dark(#8A4B00,#FFB86B);--warn-t:light-dark(#FFF3E0,#33240F);--bad:light-dark(#B3261E,#FF8A80);--bad-t:light-dark(#FDECEA,#3A1A18)}
-*{box-sizing:border-box;min-width:0}
-body{margin:0;background:var(--bg);color:var(--ink);font:16px/1.55 'AHN',system-ui,sans-serif;overflow-x:clip}
-a{color:var(--blue)}
-:focus-visible{outline:3px solid #FFB000;outline-offset:2px}
-.top{position:sticky;top:0;z-index:5;display:flex;flex-wrap:wrap;gap:8px 14px;align-items:center;padding:10px max(3vw,14px);background:var(--bg);border-bottom:1px solid var(--line)}
-.brand{font-weight:800;font-size:20px;margin-right:4px}.when{color:var(--muted);font-size:14px;flex:1}
-.shell{display:grid;grid-template-columns:220px minmax(0,1fr);min-height:calc(100vh - 60px)}
-nav{border-right:1px solid var(--line);padding:14px 10px;display:flex;flex-direction:column;gap:2px;background:var(--soft)}
-nav a{display:flex;justify-content:space-between;align-items:center;gap:8px;min-height:44px;padding:8px 12px;border-radius:10px;text-decoration:none;color:var(--ink);font-weight:700}
-nav a[aria-current=page]{background:var(--blue);color:light-dark(#fff,#0B1020)}
-nav a .n{font-size:13px;border-radius:6px;padding:0 7px;background:var(--warn-t);color:var(--warn)}
-main{padding:clamp(18px,3vw,36px) max(3vw,16px);max-width:1280px;width:100%}
+/* Vefra HQ: the founder's one place (rebuilt 1 Jan 2027, JP: "better, with more graphs and visualisations, easier to pitch people, and higher quality…
+   but of course not overcomplicated"). The first page answers four questions in order: is it working, is it growing, what needs me, is anyone using it.
+   One bold thing: the dark 24-hour board. Everything around it is quiet paper. Colours, type and charts come from vefra.css and vefra-charts.js,
+   shared with the pitch page. Every other section kept its job and its address (#health, #sandbox…), grouped in the menu by what JP would do there. */
+.top{position:sticky;top:0;z-index:6;display:flex;flex-wrap:wrap;gap:10px 16px;align-items:center;padding:12px max(3vw,16px)}
+.top .hq{font:700 16px/1 var(--head);color:var(--stone);margin-left:-6px}.when{color:var(--stone);font-size:14px;flex:1}
+.top button{background:transparent;border-color:#5A5D64;color:var(--ivory)}.top button:hover{border-color:var(--ivory)}
+.shell{display:grid;grid-template-columns:216px minmax(0,1fr);min-height:calc(100vh - 64px)}
+nav{border-right:1px solid var(--line);padding:6px 10px 30px}
+nav .in{position:sticky;top:72px;display:flex;flex-direction:column;gap:1px}
+nav b{font:700 13px/1 var(--text);color:var(--muted);padding:18px 12px 7px}
+nav a{display:flex;justify-content:space-between;align-items:center;gap:8px;min-height:40px;padding:7px 12px;border-radius:8px;text-decoration:none;color:var(--ink)}
+nav a:hover{background:var(--soft)}nav a[aria-current=page]{background:var(--accent-t);color:var(--accent);font-weight:700}
+nav a .n{font:700 13px/1.5 var(--text);border-radius:999px;min-width:22px;text-align:center;padding:0 7px;background:var(--fill);color:#fff}
+main{padding:clamp(16px,2.4vw,30px) max(3vw,16px) 72px;max-width:1260px;width:100%}
 .view{display:none}.view.on{display:block}
-h1{font-size:clamp(26px,3.4vw,38px);line-height:1.1;margin:0 0 8px;font-weight:800;text-wrap:balance;max-width:28ch}
-h1.ok{color:var(--ok)}h1.warn{color:var(--warn)}h1.fail{color:var(--bad)}
-h2{font-size:21px;margin:26px 0 8px}.sub{color:var(--muted);margin:0 0 12px;max-width:72ch}
+h1{font-size:clamp(27px,3.2vw,38px);margin:0 0 10px;max-width:26ch}
+h2{font-size:22px;margin:36px 0 10px}h3{font-size:17px;line-height:1.25}.sub{color:var(--muted);margin:0 0 12px;max-width:74ch}
+/* the first page */
+.hero{border-radius:12px;padding:clamp(20px,2.6vw,34px)}
+.hero h1{display:flex;align-items:baseline;gap:14px;font-size:clamp(28px,3.7vw,46px);max-width:none;margin:0 0 8px}
+.hero h1::before{content:'';flex:none;width:14px;height:14px;border-radius:50%;background:var(--stone);transform:translateY(-.12em)}
+.hero h1.ok::before{background:#5ED39B}.hero h1.warn::before{background:#FFB547}.hero h1.fail::before{background:#FF7F6B}
+.hero .sub{margin:0 0 6px;max-width:80ch}.hero a{color:var(--ivory)}
+.hero h2{font-size:18px;margin:26px 0 14px}
+.ov{display:grid;grid-template-columns:minmax(0,1.95fr) minmax(0,1fr);gap:0 38px;align-items:start;margin-top:4px}.ov .col{display:grid;gap:16px}
+.two{display:grid;grid-template-columns:repeat(auto-fit,minmax(min(100%,270px),1fr));gap:16px}
+.tiles{display:grid;grid-template-columns:repeat(4,minmax(0,1fr));gap:10px;margin:0 0 10px}
+button.tile{display:block;text-align:left;padding:12px 14px 8px;border:1px solid var(--line);border-radius:10px;background:var(--card);color:var(--ink);font:400 14px/1.35 var(--text);min-height:0}
+.tile b{display:block;font:700 27px/1.15 var(--head);letter-spacing:-.02em;margin:1px 0 2px}.tile span{display:block;color:var(--muted)}.tile svg{margin-top:5px;max-width:100%}
+.tile:hover{border-color:var(--mid)}.tile[aria-pressed=true]{border-color:var(--accent);box-shadow:inset 0 0 0 1px var(--accent)}
+.panel{background:var(--card);border:1px solid var(--line);border-radius:10px;padding:16px 18px 12px}.panel .plot .dot{stroke:var(--card)}
+.panel h3{margin:0 0 2px}.panel .cap{margin:0 0 10px}
+.todo{list-style:none;margin:0;padding:0}.todo>li{padding:12px 0;border-top:1px solid var(--line)}.todo>li:first-child{border-top:0;padding-top:4px}
+.todo h3{font-size:16px;display:flex;gap:8px;align-items:baseline;flex-wrap:wrap}.todo p{margin:3px 0 0;color:var(--muted);font-size:15px}.todo .msg{min-height:0;margin:0}
+.more{margin:8px 0 0}
+/* the other sections */
 .figs{display:grid;grid-template-columns:repeat(auto-fit,minmax(150px,1fr));gap:12px;margin:18px 0 6px}
-.fig{background:var(--soft);border-radius:12px;padding:12px 16px;text-decoration:none;color:inherit;display:block}.fig b{display:block;font-size:28px;line-height:1.1;font-variant-numeric:tabular-nums}.fig span{color:var(--muted);font-size:14px}
-a.fig:hover{outline:2px solid var(--line)}
+.fig{background:var(--card);border:1px solid var(--line);border-radius:10px;padding:12px 16px;text-decoration:none;color:inherit;display:block}.fig b{display:block;font:700 28px/1.15 var(--head);letter-spacing:-.02em}.fig span{color:var(--muted);font-size:14px}
 .cols{display:grid;grid-template-columns:repeat(auto-fit,minmax(min(100%,400px),1fr));gap:4px 28px}
-button,.btn{font:inherit;font-weight:700;min-height:44px;padding:8px 16px;border-radius:10px;border:2px solid var(--blue);background:var(--blue);color:light-dark(#fff,#0B1020);cursor:pointer;text-decoration:none;display:inline-flex;align-items:center;gap:6px}
-button.ghost,.btn.ghost{background:transparent;color:var(--blue)}button.small{min-height:36px;padding:4px 12px;font-size:14px}button:disabled{opacity:.55;cursor:wait}
-.pill,.rt,.st{font-size:13px;font-weight:700;border-radius:6px;padding:2px 9px;white-space:nowrap;display:inline-block}
-.pill.ok,.st.resolved,.st.auto-fixed,.st.done,.rt.direct,.st.open-now{background:var(--ok-t);color:var(--ok)}.pill.warn,.st.proposed,.rt.unknown,.st.maybe,.st.not_open_yet{background:var(--warn-t);color:var(--warn)}
-.pill.fail,.st.open{background:var(--bad-t);color:var(--bad)}.pill.info,.st.approved,.st.building,.rt.proxy,.rt.forwarder{background:var(--blue-t);color:var(--blue)}
-.st.ready{background:var(--warn-t);color:var(--warn)}.st.testing,.st.idea{background:var(--blue-t);color:var(--blue)}.st.published{background:var(--ok-t);color:var(--ok)}.st.parked,.st.rejected,
+button,.btn{font:inherit;font-weight:700;min-height:44px;padding:8px 16px;border-radius:8px;border:2px solid var(--fill);background:var(--fill);color:#fff;cursor:pointer;text-decoration:none;display:inline-flex;align-items:center;gap:6px;transition:background-color .13s,border-color .13s}
+button:hover,.btn:hover{background:var(--fill-2);border-color:var(--fill-2)}
+button.ghost,.btn.ghost{background:transparent;color:var(--accent);border-color:var(--accent)}button.ghost:hover,.btn.ghost:hover{background:var(--accent-t)}button.small,.btn.small{min-height:36px;padding:4px 12px;font-size:14px}button:disabled{opacity:.55;cursor:wait}
+.pill,.rt,.st{font:700 13px/1.5 var(--text);border-radius:6px;padding:2px 9px;white-space:nowrap;display:inline-block}
+.pill.ok,.st.ok,.st.resolved,.st.auto-fixed,.st.done,.rt.direct,.st.open-now{background:var(--ok-t);color:var(--ok)}.pill.warn,.st.warn,.st.proposed,.rt.unknown,.st.maybe,.st.not_open_yet{background:var(--warn-t);color:var(--warn)}
+.pill.fail,.st.bad,.st.open{background:var(--bad-t);color:var(--bad)}.pill.info,.st.approved,.st.building,.rt.proxy,.rt.forwarder{background:var(--accent-t);color:var(--accent)}
+.st.ready{background:var(--warn-t);color:var(--warn)}.st.testing,.st.idea{background:var(--accent-t);color:var(--accent)}.st.published{background:var(--ok-t);color:var(--ok)}.st.parked,.st.rejected,
 .st.declined,.rt.none,.st.closed,.st.after_cutoff,.st.not_here,.st.candidate{background:var(--soft);color:var(--muted)}.st.verified{background:var(--ok-t);color:var(--ok)}
 .list{display:grid;gap:8px;margin:0;padding:0;list-style:none}
-.item{border:1px solid var(--line);border-radius:12px;padding:10px 14px;background:var(--bg)}
-.item h3{margin:0 0 2px;font-size:16px;display:flex;gap:8px;align-items:baseline;flex-wrap:wrap}.item p{margin:2px 0 0;color:var(--muted);font-size:15px}
-.acts{display:flex;gap:8px;margin-top:8px;flex-wrap:wrap}
-.cap{font-size:13px;color:var(--muted)}.empty{color:var(--muted);font-size:15px}
-.note{background:var(--warn-t);color:var(--warn);border-radius:10px;padding:10px 14px;font-weight:700;font-size:15px;margin:10px 0}
-.msg{font-weight:700;min-height:1.4em;margin:6px 0 0}.msg.bad{color:var(--bad)}.msg.good{color:var(--ok)}
-.part{display:grid;grid-template-columns:6em minmax(0,1fr) minmax(0,320px);gap:6px 16px;align-items:center;border:1px solid var(--line);border-radius:12px;padding:10px 14px}
+.item{border:1px solid var(--line);border-radius:10px;padding:12px 16px;background:var(--card)}
+.item h3{margin:0 0 2px;font-size:16px;display:flex;gap:8px;align-items:baseline;flex-wrap:wrap}.item p{margin:3px 0 0;color:var(--muted);font-size:15px}
+.acts{display:flex;gap:8px;margin-top:10px;flex-wrap:wrap}
+.cap{font-size:14px;color:var(--muted)}.empty{color:var(--muted);font-size:15px}
+.note{background:var(--warn-t);color:var(--warn);border-radius:8px;padding:10px 14px;font-weight:700;font-size:15px;margin:10px 0}.note a{color:inherit}
+.msg{font-weight:700;min-height:1.4em;margin:6px 0 0}.item .msg:empty{min-height:0;margin:0}.msg.bad{color:var(--bad)}.msg.good{color:var(--ok)}
+.part{display:grid;grid-template-columns:6em minmax(0,1fr) minmax(0,320px);gap:6px 16px;align-items:center;border:1px solid var(--line);border-radius:10px;padding:10px 16px;background:var(--card)}
 .part h3{margin:0;font-size:16px}.part p{margin:2px 0 0;font-size:14px;color:var(--muted)}.part .fx{color:var(--ok);font-weight:700}
 .strip{display:grid;grid-template-columns:repeat(48,minmax(0,1fr));gap:2px;height:20px}.strip i{border-radius:2px;background:var(--soft)}
-.strip i.ok{background:var(--ok)}.strip i.warn{background:#E8A33D}.strip i.fail{background:var(--bad)}.strip i.info{background:var(--blue);opacity:.45}
-table{width:100%;border-collapse:collapse;font-size:15px}th,td{text-align:left;padding:8px 10px;border-bottom:1px solid var(--line);vertical-align:top}
+.strip i.ok{background:var(--ok)}.strip i.warn{background:#E8A33D}.strip i.fail{background:var(--bad)}.strip i.info{background:var(--low)}
+table{width:100%;border-collapse:collapse;font-size:15px}th,td{text-align:left;padding:9px 10px;border-bottom:1px solid var(--line);vertical-align:top}
 th{font-size:14px;color:var(--muted)}td.n,th.n{text-align:right;white-space:nowrap;font-variant-numeric:tabular-nums}
 .loc{color:var(--muted);font-size:14px}.est{color:var(--warn);font-weight:700}
 .bar{display:flex;flex-wrap:wrap;gap:10px;align-items:end;margin:6px 0 12px}
 label{display:grid;gap:4px;font-weight:700;font-size:14px}
-input,select,textarea{font:inherit;font-size:16px;min-height:44px;padding:8px 12px;border:2px solid var(--line);border-radius:10px;background:var(--bg);color:var(--ink);width:100%}
+input,select,textarea{font:inherit;font-size:16px;min-height:44px;padding:8px 12px;border:1.5px solid var(--mid);border-radius:8px;background:var(--card);color:var(--ink);width:100%}
 textarea{min-height:72px;resize:vertical}
 .bar label{width:auto}.bar input{width:min(260px,100%)}
 form.grid{display:grid;grid-template-columns:repeat(auto-fit,minmax(min(100%,240px),1fr));gap:12px;margin-top:10px}
 form.grid .wide{grid-column:1/-1}
-fieldset{border:2px solid var(--line);border-radius:10px;padding:8px 12px;margin:0}legend{font-weight:700;font-size:14px;padding:0 4px}
+fieldset{border:1.5px solid var(--line);border-radius:8px;padding:8px 12px;margin:0}legend{font-weight:700;font-size:14px;padding:0 4px}
 fieldset label{display:inline-flex;align-items:center;gap:6px;font-weight:400;margin:4px 12px 4px 0}fieldset input{width:auto;min-height:0}
-.editor{border:2px solid var(--blue);border-radius:14px;padding:14px 16px;margin:14px 0;background:var(--blue-t)}
+.editor{border:2px solid var(--accent);border-radius:10px;padding:14px 16px;margin:14px 0;background:var(--accent-t)}
 .editor h3{margin:0;font-size:18px}
-iframe{width:100%;height:calc(100vh - 170px);min-height:600px;border:1px solid var(--line);border-radius:12px;background:var(--bg)}
+iframe{width:100%;height:calc(100vh - 170px);min-height:600px;border:1px solid var(--line);border-radius:10px;background:var(--bg);margin-top:14px}
 .tools td:first-child{font-weight:700}
-.exp{padding:14px 16px}.exp .what{color:var(--ink)}.exp details{margin-top:6px}.exp summary{cursor:pointer;font-weight:700;color:var(--blue);min-height:32px}
+.exp{padding:14px 16px}.exp .what{color:var(--ink)}.exp details{margin-top:6px}.exp summary{cursor:pointer;font-weight:700;color:var(--accent);min-height:32px}
 .tryf{display:flex;flex-wrap:wrap;gap:8px;align-items:end;margin-top:10px}.tryf label{width:auto}.tryf input{width:min(220px,100%)}.tryf input.pc{width:7.5em}
 .out{margin-top:10px;border-top:1px solid var(--line);padding-top:10px}.out table{margin-top:6px}.out ul{margin:6px 0 0;padding-left:1.2em}.out li{margin:3px 0}
 .trial{display:flex;flex-wrap:wrap;gap:6px;margin-top:6px}.trial span{font-size:13px;background:var(--soft);border-radius:6px;padding:2px 8px}
 .log li{font-size:15px}.log b{font-weight:700}
-@media(max-width:860px){.top{position:static}.when{flex-basis:100%;order:3}.shell{grid-template-columns:minmax(0,1fr);align-content:start}nav{flex-direction:row;overflow-x:auto;border-right:0;border-bottom:1px solid var(--line);padding:8px;position:sticky;top:0;z-index:4;scrollbar-width:thin}
-  nav a{white-space:nowrap;flex:0 0 auto}.part{grid-template-columns:minmax(0,1fr)}.part .pill{justify-self:start}}
-@media(max-width:600px){table{font-size:14px}.stack thead{display:none}.stack tr{display:grid;padding-block:10px;border-bottom:1px solid var(--line)}.stack td{display:flow-root;border:0;padding:3px 0;padding-inline-start:7.5em;text-align:start}.stack td::before{content:attr(data-l);float:inline-start;width:7em;margin-inline-start:-7.5em;color:var(--muted)}.stack td:empty{display:none}td.n{text-align:start}}
-@media(prefers-reduced-motion:reduce){*{transition:none!important}}
+/* a list of amounts: name, bar, number; the dark part of the bar is the part that matters, the pale part is the rest */
+.hb{display:grid;grid-template-columns:minmax(120px,230px) minmax(0,1fr) auto;gap:8px 16px;align-items:center;margin:14px 0 6px}
+.hb .tr{display:flex;gap:2px;height:14px}.hb .tr i{display:block;border-radius:0 4px 4px 0;background:var(--accent);min-width:2px}.hb .tr i.rest{background:var(--low)}.hb .tr i+i{border-radius:0 4px 4px 0}
+.hb b{font:700 16px/1.2 var(--head);text-align:right}.hb .cap{line-height:1.3}
+@media(max-width:1080px){.ov{display:flex;flex-direction:column;align-items:stretch;gap:18px}.ov .col{display:contents}.o1{order:1}.o2{order:2}.o3{order:3}.o4{order:4}}
+@media(max-width:760px){.tiles{grid-template-columns:repeat(2,minmax(0,1fr))}}
+@media(max-width:860px){.top{position:static}.when{flex-basis:100%;order:3}.shell{grid-template-columns:minmax(0,1fr);align-content:start}nav{border-right:0;border-bottom:1px solid var(--line);padding:0;position:sticky;top:0;z-index:5;background:var(--bg)}
+  nav .in{position:static;flex-direction:row;overflow-x:auto;padding:6px 10px;scrollbar-width:none}nav b{display:none}nav a{white-space:nowrap;flex:0 0 auto}.part{grid-template-columns:minmax(0,1fr)}.part .pill{justify-self:start}}
+@media(max-width:600px){table{font-size:14px}.stack thead{display:none}.stack tr{display:grid;padding-block:10px;border-bottom:1px solid var(--line)}.stack td{display:flow-root;border:0;padding:3px 0;padding-inline-start:7.5em;text-align:start}.stack td::before{content:attr(data-l);float:inline-start;width:7em;margin-inline-start:-7.5em;color:var(--muted)}.stack td:empty{display:none}td.n{text-align:start}
+  .hero{margin:0 -4px;padding:20px 16px}.tile b{font-size:23px}.hb{grid-template-columns:minmax(0,1fr) auto}.hb .tr{grid-column:1/-1;grid-row:auto}.panel{padding:14px 14px 8px}}
 </style>
 </head>
 <body>
-<header class="top">
-  <span class="brand">Vefra HQ</span>
+<header class="top night">
+  <a class="wordmark" href="#overview" aria-label="Vefra HQ, overview">Vefra</a><span class="hq" aria-hidden="true">HQ</span>
   <span class="pill" id="pill">Checking…</span>
   <span class="when" id="when"></span>
   <button type="button" id="runnow" class="small">Run checks now</button>
+  <a class="btn small" href="pitch.html" target="_blank" rel="noopener">Open the pitch page</a>
 </header>
 <div class="shell">
-<nav id="nav" aria-label="HQ sections">
+<nav id="nav" aria-label="HQ sections"><div class="in">
+  <b>Today</b>
   <a href="#overview">Overview</a>
   <a href="#health">Health <span class="n" id="n-health" hidden></span></a>
-  <a href="#engine">Engine</a>
-  <a href="#sources">Source finder</a>
-  <a href="#direct">Sell on Vefra <span class="n" id="n-direct" hidden></span></a>
-  <a href="#suppliers">Suppliers</a>
+  <a href="#engine">Search engine</a>
+  <b>Over to you</b>
+  <a href="#needs">Needs you <span class="n" id="n-needs" hidden></span></a>
   <a href="#ideas">Ideas <span class="n" id="n-ideas" hidden></span></a>
   <a href="#sandbox">Sandbox <span class="n" id="n-sandbox" hidden></span></a>
-  <a href="#needs">Needs you <span class="n" id="n-needs" hidden></span></a>
+  <b>Shops</b>
+  <a href="#direct">Sell on Vefra <span class="n" id="n-direct" hidden></span></a>
+  <a href="#sources">Source finder</a>
+  <a href="#suppliers">Suppliers</a>
   <a href="#rules">Shop rules</a>
+  <b>Set up</b>
   <a href="#tools">Tools</a>
   <a href="#settings">Settings</a>
-</nav>
+</div></nav>
 <main>
 
 <section class="view" id="v-overview" aria-labelledby="ov-head">
-  <h1 id="ov-head">Checking…</h1>
-  <p class="sub" id="ov-sub">Everything about Vefra in one place: how it’s running, what needs you, and what the background research found.</p>
-  <div id="keynote"></div>
-  <div class="figs" id="ov-figs"></div>
-  <div class="cols">
-    <div><h2>Needs you</h2><ul class="list" id="ov-needs"></ul><p><a href="#needs">See the full list</a></p></div>
-    <div><h2>Waiting for your decision</h2><ul class="list" id="ov-ideas"></ul><p><a href="#ideas">See all ideas</a></p></div>
+  <div class="hero night">
+    <h1 id="ov-head">Checking…</h1>
+    <p class="sub" id="ov-sub">Asking every part how it’s doing.</p>
+    <div id="ov-inc"></div>
+    <h2 id="h-hours">What Vefra did in the last 24 hours</h2>
+    <div id="c-hours"><p class="empty">Loading…</p></div>
+    <p class="key">One square is one hour, in your time. The brighter it is, the busier that job was.</p>
   </div>
-  <div class="cols">
-    <div><h2>Latest from the supplier research</h2><ul class="list" id="ov-chg"></ul><p><a href="#suppliers">Open suppliers</a></p></div>
-    <div><h2>Problems and fixes</h2><ul class="list" id="ov-inc"></ul><p><a href="#health">Open health</a></p></div>
+  <div class="ov">
+    <div class="col">
+      <div class="o2">
+        <h2 id="h-grow">Growth</h2>
+        <div class="tiles" id="tiles" role="group" aria-labelledby="h-grow"></div>
+        <div class="panel"><h3 id="g-title"></h3><p class="cap" id="g-cap"></p><div id="c-grow"><p class="empty">Loading…</p></div></div>
+      </div>
+      <div class="two o4">
+        <div class="panel"><h3 id="s-title">Search speed</h3><p class="cap">A real search, timed every half hour for the last 24 hours. The red ones took over 4 seconds.</p><div id="c-speed"></div></div>
+        <div class="panel"><h3 id="v-title">Visitors</h3><p class="cap">Real visitors’ searches each day, counted without names or cookies. Vefra hasn’t launched yet.</p><div id="c-visits"></div></div>
+      </div>
+    </div>
+    <div class="col">
+      <div class="o1">
+        <h2>Over to you</h2>
+        <div id="keynote"></div>
+        <ul class="todo" id="ov-needs"></ul>
+        <p class="more" id="ov-more"></p>
+      </div>
+      <div class="panel o3"><h3 id="p-title">Shops’ rules</h3><p class="cap">Each UK shop’s published rules are re-read every day. Vefra’s own engine reads only the shops that say yes.</p><div id="c-rules"></div></div>
+    </div>
   </div>
 </section>
 
@@ -125,8 +169,8 @@ iframe{width:100%;height:calc(100vh - 170px);min-height:600px;border:1px solid v
   <h2>What’s running</h2>
   <p class="sub">Every background machine, where it runs, and when it last left a mark. On a day when the free plan refuses saves, machines run but can’t leave marks, so they read late until midnight.</p>
   <div class="list" id="machines"><p class="empty">Loading…</p></div>
-  <h2>Progress</h2>
-  <p class="sub">One row per day, written automatically after midnight. <a id="statscsv" href="#">Download as a spreadsheet (CSV)</a> — opens in Excel or Numbers.</p>
+  <h2>Day by day</h2>
+  <p class="sub">The numbers behind the growth charts: one row per day, written just after midnight. <a id="statscsv" href="#">Download as a spreadsheet (CSV)</a> — opens in Excel or Numbers.</p>
   <div class="list" id="progress"><p class="empty">Loading…</p></div>
   <h2>Problems and fixes</h2>
   <p class="sub">What broke, what the watchdog did about it, and whether it’s working again.</p>
@@ -134,7 +178,7 @@ iframe{width:100%;height:calc(100vh - 170px);min-height:600px;border:1px solid v
 </section>
 
 <section class="view" id="v-engine" aria-labelledby="h-engine">
-  <h1 id="h-engine">Engine</h1>
+  <h1 id="h-engine">Search engine</h1>
   <p class="sub">Send a search through the live engine and watch each part work, including the private overseas suppliers. <a href="engine.html" target="_blank" rel="noopener">Open on its own page</a>.</p>
   <h2>Searches nobody clicked</h2>
   <p class="sub">Last 7 days, from Vefra’s own anonymous search log. Each search has a likely reason, so you know what to fix first.</p>
@@ -146,9 +190,9 @@ iframe{width:100%;height:calc(100vh - 170px);min-height:600px;border:1px solid v
   <h1 id="h-src">Source finder</h1>
   <p class="sub">The step before the sources: shops Vefra could connect, and the permitted way to bring each one’s products in (an affiliate network, an official API, the shop’s own product file, or a link to its search). The source finder researches every hour: it adds shops, re-checks old facts, and the checked ones with fast delivery appear under shoppers’ results. One network approval can unlock many shops at once.</p>
   <div id="src-note"></div>
-  <div class="figs" id="src-pipe"></div>
+  <div class="hb" id="src-pipe" role="list" aria-label="From a shop found to a shop live on Vefra"></div>
   <h2>Unlock the most shops</h2>
-  <p class="cap">Each line is one approval or key. Shops with next-day or faster delivery count first.</p>
+  <p class="cap">Each line is one approval or key. The dark part of a bar is shops with next-day or faster delivery; the pale part is the rest.</p>
   <ul class="list" id="src-nets"></ul>
   <h2>Every shop found</h2>
   <div id="src-list"></div>
@@ -172,6 +216,8 @@ iframe{width:100%;height:calc(100vh - 170px);min-height:600px;border:1px solid v
   <h1 id="h-sup">Overseas suppliers</h1>
   <p class="note">Private: shoppers don’t see this until you say go live.</p>
   <p class="sub" id="sup-sub">Loading…</p>
+  <div class="hb" id="sup-bars" role="list" aria-label="Suppliers checked, by market"></div>
+  <p class="cap">The dark part of a bar is suppliers whose facts are checked; the pale part is still to check.</p>
   <div id="sup-cov"></div>
   <h2>All suppliers</h2>
   <div class="bar">
@@ -234,6 +280,7 @@ iframe{width:100%;height:calc(100vh - 170px);min-height:600px;border:1px solid v
   <p class="sub">Everything outside HQ, in one list.</p>
   <table class="tools stack"><thead><tr><th>Tool</th><th>What you do there</th></tr></thead><tbody>
     <tr><td data-l="Tool"><a href="./" target="_blank" rel="noopener">Live site</a></td><td data-l="Use">What shoppers see.</td></tr>
+    <tr><td data-l="Tool"><a href="pitch.html" target="_blank" rel="noopener">Pitch page</a></td><td data-l="Use">The page to show or send to shops and investors. Live numbers, nothing private, and “Save as PDF” for email.</td></tr>
     <tr><td data-l="Tool"><a href="https://github.com/justincypang2-png/jpfsystems-site" target="_blank" rel="noopener">GitHub: code and files</a></td><td data-l="Use">The website, the engine and the data files. A change goes live in about a minute.</td></tr>
     <tr><td data-l="Tool"><a href="https://github.com/justincypang2-png/jpfsystems-site/actions" target="_blank" rel="noopener">GitHub: deploys and nightly test</a></td><td data-l="Use">See each deploy and the nightly test; run any of them by hand.</td></tr>
     <tr><td data-l="Tool"><a href="https://github.com/justincypang2-png/jpfsystems-site/issues" target="_blank" rel="noopener">GitHub: problem alerts</a></td><td data-l="Use">Opened by the nightly test when the automatic fixes didn’t work; GitHub emails you.</td></tr>
@@ -241,7 +288,7 @@ iframe{width:100%;height:calc(100vh - 170px);min-height:600px;border:1px solid v
     <tr><td data-l="Tool"><a href="https://dash.cloudflare.com/" target="_blank" rel="noopener">Cloudflare</a></td><td data-l="Use">The engine (Worker “nolag-api”), the sandbox (Worker “nolag-lab”) and the database (“nolag”): logs, and every table row.</td></tr>
     <tr><td data-l="Tool"><a href="https://platform.claude.com/" target="_blank" rel="noopener">Claude Console</a></td><td data-l="Use">Where you create the Claude API key for the “Claude finds other shops” experiment, see what it costs and set a spending limit.</td></tr>
     <tr><td data-l="Tool">Claude scheduled tasks</td><td data-l="Use">Research and development every hour (fills the Sandbox), source finder every hour, daily care check at 5:47am and supplier research at 2:37am. Pause or change them in your Claude scheduled tasks.</td></tr>
-    <tr><td data-l="Tool">Claude project “Project Vefra”</td><td data-l="Use">The Project Log and the Marketing &amp; SEO page. Start a chat there to change anything here.</td></tr>
+    <tr><td data-l="Tool">Your Claude project</td><td data-l="Use">The Project Log and the Marketing &amp; SEO page. Start a chat there to change anything here.</td></tr>
   </tbody></table>
 </section>
 
@@ -251,7 +298,7 @@ iframe{width:100%;height:calc(100vh - 170px);min-height:600px;border:1px solid v
   <p id="keystate" class="note"></p>
   <form id="keyform" class="grid">
     <label>Control key<input id="ckey" type="password" autocomplete="current-password"></label>
-    <div style="align-self:end"><button type="submit">Save on this device</button> <button type="button" class="ghost" id="keyclear">Remove from this device</button></div>
+    <div class="acts wide"><button type="submit">Save on this device</button><button type="button" class="ghost" id="keyclear">Remove from this device</button></div>
     <p class="msg wide" id="keymsg" aria-live="polite"></p>
   </form>
 </section>
@@ -259,12 +306,15 @@ iframe{width:100%;height:calc(100vh - 170px);min-height:600px;border:1px solid v
 </main>
 </div>
 
+<script src="vefra-charts.js"></script>
 <script>
 {
+const VC=window.VefraCharts;
 const API=(/^(localhost|127\.0\.0\.1)$/.test(location.hostname) && new URLSearchParams(location.search).get('api')) || 'https://nolag-api.justincypang2.workers.dev';
 const LAB=(/^(localhost|127\.0\.0\.1)$/.test(location.hostname) && new URLSearchParams(location.search).get('lab')) || 'https://nolag-lab.justincypang2.workers.dev';
 const $=id=>document.getElementById(id);
-const esc=v=>String(v??'').replace(/[&<>"']/g,c=>({'&':'&amp;','<':'&lt;','>':'&gt;','"':'&quot;',"'":'&#39;'}[c]));
+// Older notes say NoLag: what was written before the rename reads with today's name. The name our reader gives shops (NoLagBot) stays.
+const esc=v=>String(v??'').replace(/NoLag(?!Bot)/g,'Vefra').replace(/[&<>"']/g,c=>({'&':'&amp;','<':'&lt;','>':'&gt;','"':'&quot;',"'":'&#39;'}[c]));
 const ago=iso=>{ if(!iso) return 'never'; const m=Math.round((Date.now()-Date.parse(iso))/6e4); return m<1?'just now':m<60?m+' min ago':m<1440?Math.round(m/60)+' h ago':Math.round(m/1440)+' days ago'; };
 const when=iso=>iso?new Date(iso).toLocaleString('en-GB',{day:'numeric',month:'short',hour:'2-digit',minute:'2-digit'}):'';
 const day=iso=>iso?new Date(iso).toLocaleDateString('en-GB',{day:'numeric',month:'short'}):'never';
@@ -276,7 +326,7 @@ const val=(f,v)=>f==='uk_route'?(ROUTE[v]||v):f==='status'?(STATUS[v]||v):v;
 const MKT={CN:'China',JP:'Japan',TW:'Taiwan',HK:'Hong Kong',KR:'South Korea'};
 const SELLS=['everything','food','beauty','health','electronics','fashion','toys','home','books','baby'];
 const getKey=()=>{ try{ return localStorage.getItem('nolag-control-key')||''; }catch(e){ return ''; } };
-let H=null,S=null,TODO=null,SUP=null,EDITING=null,LABD=null,DIR=null;
+let H=null,S=null,TODO=null,SUP=null,EDITING=null,LABD=null,DIR=null,PULSE=null,DRAWN='',GROW='products';
 
 // ---------- sections ----------
 const VIEWS=['overview','health','engine','sources','direct','suppliers','ideas','sandbox','needs','rules','tools','settings'];
@@ -298,8 +348,8 @@ async function load(run){
   const k=getKey(), j=u=>fetch(u,{cache:'no-store'}).then(r=>r.json());
   const [h,s,t]=await Promise.all([j(API+'/health'+(run?'?run=1':'')).catch(()=>null), j(API+'/status').catch(()=>null), j('data/todo.json?'+Date.now()).catch(()=>null)]);
   H=h; S=s; TODO=t;
-  if(!H){ $('pill').className='pill fail'; $('pill').textContent='Engine not answering'; $('ov-head').textContent='The engine didn’t answer'; $('ov-head').className='fail'; $('when').textContent='Couldn’t reach '+API+'. If a deploy just ran, try again in a minute.'; return; }
-  drawTop(); drawOverview(); drawHealth(); drawMachines(); drawProgress(); drawIdeas(); drawNeeds(); drawSettings();
+  if(!H){ $('pill').className='pill fail'; $('pill').textContent='Engine not answering'; $('ov-head').textContent='The engine didn’t answer'; $('ov-head').className='fail'; $('ov-sub').textContent='If an update just went out, try again in a minute.'; $('when').textContent='Couldn’t reach the engine'; return; }
+  drawTop(); drawOverview(); drawHealth(); drawMachines(); drawProgress(); drawIdeas(); drawNeeds(); drawSettings(); loadPulse();
 }
 // Searches nobody clicked (published from the Sandbox, 7 Dec)
 async function loadNoClick(){
@@ -319,7 +369,7 @@ async function loadNoClick(){
 async function loadSuppliers(){
   const k=getKey();
   try{ SUP=await fetch(`${API}/suppliers?all=1${k?'&key='+encodeURIComponent(k):''}`,{cache:'no-store'}).then(r=>r.json()); }catch(e){ SUP={error:'Couldn’t reach the supplier database ('+e.message+').'}; }
-  drawSuppliers(); drawOverview();
+  drawSuppliers();
 }
 
 // ---------- top and overview ----------
@@ -358,21 +408,67 @@ function chgItem(c){ return `<li class="item"><h3>${esc(c.name||c.supplier)}</h3
 function drawOverview(){
   if(!H) return;
   const [t,c]=headline(); $('ov-head').textContent=t; $('ov-head').className=c;
-  const sup=SUP&&!SUP.error&&!SUP.locked?SUP:null, ver=sup?sup.markets.reduce((a,m)=>a+m.verified,0):null;
-  const live=S?S.sources.filter(x=>x.on).length+' of '+S.sources.length:'?';
-  $('ov-figs').innerHTML=[[S?S.week.searches:'?','searches, 7 days','#engine'],[S?S.week.clicks:'?','clicks to shops, 7 days','#engine'],[live,'product sources on','#engine'],
-    [H.uptime24h!=null?H.uptime24h+'%':'–','working, last 24 hours','#health'],[sup?`${ver} of ${sup.total}`:'–','overseas suppliers checked','#suppliers'],[(H.ideas||[]).filter(i=>i.status==='proposed').length,'ideas waiting for you','#ideas']]
-    .map(([b,s,h])=>`<a class="fig" href="${h}"><b>${esc(b)}</b><span>${esc(s)}</span></a>`).join('');
-  const N=needsList(); $('ov-needs').innerHTML=N.slice(0,4).map(t=>`<li class="item"><h3>${esc(t.title)}</h3><p>${esc(t.why)}</p></li>`).join('')||'<li class="empty">Nothing waiting on you.</li>';
-  const P=(H.ideas||[]).filter(i=>i.status==='proposed'), XR=LABD&&LABD.experiments?LABD.experiments.filter(x=>x.status==='ready'):[];
-  const DW=DIR&&DIR.shops?DIR.shops.filter(x=>x.status==='applied'):[];
-  $('ov-ideas').innerHTML=[...DW.slice(0,3).map(x=>`<li class="item"><h3><span class="st ready">Sell on Vefra</span><a href="#direct">${esc(x.name)} wants to sell on Vefra</a></h3><p>${esc(x.check&&x.check.verdict==='good'?'Product file looks good.':'Product file needs a look.')}</p></li>`),
-    ...XR.slice(0,3).map(x=>`<li class="item"><h3><span class="st ready">Sandbox</span><a href="#sandbox">${esc(x.title)}</a></h3>${x.findings?`<p>${esc(x.findings)}</p>`:''}</li>`),
-    ...P.slice(0,3).map(i=>ideaItem(i,true))].join('')||'<li class="empty">Nothing waiting.</li>';
-  $('ov-chg').innerHTML=sup&&sup.changes.length?sup.changes.slice(0,5).map(chgItem).join(''):`<li class="empty">${SUP&&SUP.locked?'Locked: save your control key in Settings.':'No changes yet.'}</li>`;
-  $('ov-inc').innerHTML=(H.incidents||[]).slice(0,3).map(incItem).join('')||'<li class="empty">Nothing has gone wrong yet.</li>';
-  $('keynote').innerHTML=!H.controlKeySet?'<p class="note">Your control key isn’t saved in GitHub yet, so Approve and supplier edits are switched off. <a href="#settings">How to fix this</a>.</p>':!getKey()?'<p class="note">Type your control key once on this device to approve ideas and edit suppliers. <a href="#settings">Settings</a>.</p>':'';
+  const open=(H.incidents||[]).filter(i=>i.status==='open');
+  $('ov-inc').innerHTML=open.length?`<p>${open.map(i=>esc((H.checks.find(x=>x.name===i.name)||{}).label||i.name)+': '+esc(i.detail)).join('<br>')} <a href="#health">See what was tried</a></p>`:'';
+  drawSub();
+  // Decisions first (they have buttons), then the founder's own jobs
+  const P=(H.ideas||[]).filter(i=>i.status==='proposed'), XR=LABD&&LABD.experiments?LABD.experiments.filter(x=>x.status==='ready'):[], DW=DIR&&DIR.shops?DIR.shops.filter(x=>x.status==='applied'):[], N=needsList();
+  const say=x=>{ const w=String(x||''), cut=w.search(/[.!?](\s|$)/); return cut>0&&cut<170?w.slice(0,cut+1):w.length>170?w.slice(0,w.lastIndexOf(' ',165))+'…':w; }; // one sentence is enough here; the full text is a click away
+  const L=[...DW.map(x=>`<li><h3><span class="st ready">New shop</span><a href="#direct">${esc(x.name)} wants to sell on Vefra</a></h3><p>${esc(x.notShop&&x.notShop.likely?'Probably not a shop: have a look before you answer.':x.check&&x.check.verdict==='good'?'Its product file looks good.':'Its product file needs a look.')}</p></li>`),
+    ...XR.map(x=>`<li><h3><span class="st ready">Ready to approve</span><a href="#sandbox">${esc(x.title)}</a></h3><p>${esc(say(x.findings||x.what))}</p></li>`),
+    ...P.map(i=>`<li><h3><span class="st proposed">Idea</span>${esc(i.title)}</h3><p>${esc(say(i.why))}</p><div class="acts"><button type="button" class="small" data-id="${Number(i.id)}" data-d="approved">Approve</button><button type="button" class="small ghost" data-id="${Number(i.id)}" data-d="declined">Not now</button></div><p class="msg" data-m="${Number(i.id)}" aria-live="polite"></p></li>`),
+    ...N.map(x=>`<li><h3>${esc(x.title)}</h3><p>${esc(say(x.why))}</p></li>`)];
+  $('ov-needs').innerHTML=L.slice(0,5).join('')||'<li class="empty">Nothing is waiting for you.</li>';
+  $('ov-more').innerHTML=L.length>5?`<a href="#needs">See everything that needs you (${N.length})</a>${P.length>0?`, or <a href="#ideas">all ideas</a>`:''}`:'';
+  $('keynote').innerHTML=!H.controlKeySet?'<p class="note">Your control key isn’t saved in GitHub yet, so Approve and supplier edits are switched off. <a href="#settings">How to fix this</a>.</p>':!getKey()?'<p class="note">Type your control key once on this device to approve things. <a href="#settings">Settings</a>.</p>':'';
 }
+// The line under the headline: what was checked, what the nightly test said, how fast search is. Only what the numbers say.
+function drawSub(){
+  const p=PULSE, out=[]; if(!p||!p.health) return;
+  const broken=((H&&H.checks)||[]).some(c=>c.status==='fail'); // these counts can be half an hour old: never say "none failed" under a headline that says something is broken
+  if(p.health.checks&&!broken) out.push(p.health.uptime===100?`${VC.num(p.health.checks)} checks in the last 24 hours, and none failed.`:`${p.health.uptime}% of ${VC.num(p.health.checks)} checks passed in the last 24 hours.`);
+  if(p.tests&&p.tests.checks) out.push(p.tests.ok?`The latest full test passed all ${VC.num(p.tests.checks)} checks (${when(p.tests.ts)}).`:`The latest full test found a problem (${when(p.tests.ts)}).`);
+  if(p.speed.typical) out.push(`A typical search takes ${(p.speed.typical/1000).toFixed(1)} seconds.`);
+  $('ov-sub').textContent=out.join(' ');
+}
+
+// ---------- charts (all from /pulse, which the engine saves for 30 minutes) ----------
+const GROWTH={products:['Products tracked','products read by Vefra’s own engine','Products that Vefra’s own engine reads, in stock or not. Partner shops’ files hold more on top.'],
+  shops:['Shops researched','UK shops in the book','UK online shops looked at for what they sell, how fast they deliver and what they allow.'],
+  allowed:['Shops that say yes','shops whose rules allow reading','Shops whose published rules let Vefra’s engine read their products.'],
+  prices:['Prices recorded','prices recorded','Every price seen, kept with its date. This is what makes “cheaper than last month” possible.']};
+async function loadPulse(){
+  try{ const p=await fetch(API+'/pulse',{cache:'no-store'}).then(r=>r.json()); if(p&&p.hours) PULSE=p; }catch(e){}
+  if(!PULSE){ ['c-hours','c-grow'].forEach(id=>{ $(id).innerHTML='<p class="empty">The numbers didn’t load. They’ll be tried again in 5 minutes.</p>'; }); return; }
+  drawSub(); drawCharts();
+}
+function drawCharts(){
+  const p=PULSE; if(!VC||DRAWN===p.ts) return; const first=!DRAWN; DRAWN=p.ts; // nothing new, nothing redrawn
+  VC.board($('c-hours'),p.hours);
+  drawGrowth(first);
+  const R=p.now, all=R.allowed+R.partly+R.refused;
+  if(all){ $('p-title').textContent=`${VC.num(R.allowed)} of ${VC.num(all)} shops say yes`; VC.split($('c-rules'),[{name:'Yes',n:R.allowed},{name:'Not clear yet',n:R.partly},{name:'No',n:R.refused}],'shops'); }
+  const Q=p.speed.runs, clock=t=>new Date(t).toLocaleTimeString('en-GB',{hour:'2-digit',minute:'2-digit'});
+  if(Q.length){ const slow=Q.filter(r=>r.ms>4000).length; $('s-title').textContent=`${(p.speed.typical/1000).toFixed(1)} seconds for a typical search${slow?`, ${slow} slow one${slow===1?'':'s'}`:''}`;
+    VC.columns($('c-speed'),{rows:Q.map(r=>({label:clock(r.ts),v:r.ms/1000,hot:r.ms>4000,say:[`“${r.q}” at ${clock(r.ts)}`]})),fmt:v=>v.toFixed(1)+' s',axis:v=>v+' s',ends:[clock(Q[0].ts),clock(Q[Q.length-1].ts)],heads:['Time','Seconds'],aria:`Seconds per search in the last 24 hours, typically ${(p.speed.typical/1000).toFixed(1)}`}); }
+  const V=p.visits;
+  if(V.length){ const by=Object.fromEntries(V.map(v=>[v.day,v])), rows=[], DAY=864e5; for(let t=Date.parse(V[0].day+'T12:00:00Z');t<=Date.parse(p.ts)+DAY/2;t+=DAY){ const d=new Date(t).toISOString().slice(0,10), v=by[d]||{searches:0,clicks:0}; rows.push({label:VC.dm(t),v:v.searches,say:[VC.dm(t),v.clicks?`${v.clicks} click${v.clicks===1?'':'s'} to a shop`:'no clicks to a shop'],cells:[VC.dm(t),v.searches,v.clicks]}); }
+    const sum=k=>V.reduce((a,v)=>a+v[k],0); $('v-title').textContent=`${VC.num(sum('searches'))} searches and ${VC.num(sum('clicks'))} clicks to shops so far`;
+    VC.columns($('c-visits'),{rows,main:true,fmt:v=>v+(v===1?' search':' searches'),axis:VC.num,ends:[rows[0].label,'today'],heads:['Day','Searches','Clicks'],aria:'Searches by visitors each day'}); }
+}
+function drawGrowth(first){
+  const D=PULSE.days; if(!D.length){ $('c-grow').innerHTML='<p class="empty">The first numbers are written just after midnight.</p>'; return; }
+  const from=D[0], to=D[D.length-1];
+  $('tiles').replaceChildren(...Object.entries(GROWTH).map(([k,[name]])=>{ const b=document.createElement('button'); b.type='button'; b.className='tile'; b.dataset.grow=k; b.setAttribute('aria-pressed',String(k===GROW));
+    b.innerHTML=`<span>${esc(name)}</span><b>${VC.num(to[k])}</b><span>+${VC.num(to[k]-from[k])} since ${esc(VC.dm(Date.parse(from.day)))}</span><div></div>`; VC.spark(b.lastElementChild,D.slice(-14).map(d=>d[k])); return b; }));
+  const [,unit,cap]=GROWTH[GROW], times=from[GROW]?to[GROW]/from[GROW]:0;
+  $('g-title').textContent=`${VC.num(to[GROW])} ${unit}${times>=1.5?`, ${times.toFixed(1)} times as many as on ${VC.dm(Date.parse(from.day))}`:''}`; $('g-cap').textContent=cap;
+  VC.area($('c-grow'),{rows:D.map(d=>({day:d.day,v:d[GROW]})),unit:GROWTH[GROW][0],animate:first!==false,height:300});
+}
+$('tiles').addEventListener('click',e=>{ const b=e.target.closest('[data-grow]'); if(!b||!PULSE) return; GROW=b.dataset.grow; drawGrowth(true); $('tiles').querySelector(`[data-grow="${GROW}"]`).focus(); });
+// A list of amounts with bars: rows [{ name, n, part, cap }]; part is the dark share of the bar, the rest is pale
+function hbars(el,rows){ const max=Math.max(1,...rows.map(r=>r.n)); el.innerHTML=rows.map(r=>{ const part=r.part==null?r.n:r.part, rest=r.n-part;
+  return `<span role="listitem"><b style="font:inherit;font-weight:700;text-align:left">${esc(r.name)}</b>${r.cap?`<br><span class="cap">${esc(r.cap)}</span>`:''}</span><span class="tr" aria-hidden="true">${part?`<i style="width:${(100*part/max).toFixed(2)}%"></i>`:''}${rest?`<i class="rest" style="width:${(100*rest/max).toFixed(2)}%"></i>`:''}</span><b>${VC.num(r.n)}</b>`; }).join(''); }
 
 // ---------- health ----------
 async function drawProgress(){
@@ -551,8 +647,8 @@ async function loadSources(){
   if(D.locked){ $('src-note').innerHTML='<p class="note">Locked: type your control key in <a href="#settings">Settings</a> on this device.</p>'; $('src-pipe').innerHTML=$('src-nets').innerHTML=$('src-list').innerHTML=''; return; }
   if(D.error||!D.ready){ $('src-note').innerHTML=`<p class="note">${esc(D.error||'Not ready yet.')}</p>`; return; }
   $('src-note').innerHTML=D.lastUpdate?`<p class="cap">Last research update ${esc(ago(D.lastUpdate))}.</p>`:'<p class="cap">The research task hasn’t added shops yet.</p>';
-  const P=D.pipeline; $('src-pipe').innerHTML=[[P.found,'shops found'],[P.route,'with a permitted route'],[P.ready,'code already built'],[P.live,'live on Vefra']].map(([b,t])=>`<div class="fig"><b>${esc(b)}</b><span>${esc(t)}</span></div>`).join('');
-  $('src-nets').innerHTML=(D.networks||[]).filter(n=>!n.live).slice(0,8).map(n=>`<li class="item"><h3><span class="st ${n.built?'building':'proposed'}">${n.built?'Code built':'Code to build'}</span>${esc(n.name)}: ${n.shops.length} shop${n.shops.length===1?'':'s'}${n.nextDay?`, ${n.nextDay} with next-day or faster`:''}</h3><p>${esc(n.needs)}</p><p class="cap">${esc(n.shops.slice(0,12).join(', '))}${n.shops.length>12?' and more':''}</p></li>`).join('')||'<li class="empty">Nothing to unlock yet.</li>';
+  const P=D.pipeline; hbars($('src-pipe'),[{name:'Shops found',n:P.found},{name:'With a permitted route',n:P.route},{name:'Code already built',n:P.ready},{name:'Live on Vefra',n:P.live}]);
+  $('src-nets').innerHTML=(D.networks||[]).filter(n=>!n.live).slice(0,8).map((n,i,all)=>`<li class="item"><div class="hb" style="display:block;margin:0 0 8px"><span class="tr" aria-hidden="true">${n.nextDay?`<i style="width:${(100*n.nextDay/Math.max(...all.map(x=>x.shops.length))).toFixed(2)}%"></i>`:''}${n.shops.length-n.nextDay?`<i class="rest" style="width:${(100*(n.shops.length-n.nextDay)/Math.max(...all.map(x=>x.shops.length))).toFixed(2)}%"></i>`:''}</span></div><h3><span class="st ${n.built?'building':'proposed'}">${n.built?'Code built':'Code to build'}</span>${esc(n.name)}: ${n.shops.length} shop${n.shops.length===1?'':'s'}${n.nextDay?`, ${n.nextDay} with next-day or faster`:''}</h3><p>${esc(n.needs)}</p><p class="cap">${esc(n.shops.slice(0,12).join(', '))}${n.shops.length>12?' and more':''}</p></li>`).join('')||'<li class="empty">Nothing to unlock yet.</li>';
   $('src-list').innerHTML=(D.shops||[]).length?`<table class="stack"><thead><tr><th>Shop</th><th>Stage</th><th>How it could connect</th><th>What it needs</th><th>Shoppers</th></tr></thead><tbody>${D.shops.map(s=>`<tr>
     <td data-l="Shop"><b>${s.site?`<a href="${esc(s.site)}" target="_blank" rel="noopener noreferrer">${esc(s.name)}</a>`:esc(s.name)}</b><br><span class="cap">${esc(DELIV[s.delivery]||s.delivery)}${s.sells.length?', '+esc(s.sells.join(', ')):''}</span></td>
     <td data-l="Stage"><span class="pill ${STAGE[s.stage][0]}">${STAGE[s.stage][1]}</span></td>
@@ -663,10 +759,11 @@ function drawNeeds(){ $('needs').innerHTML=needsList().map(t=>`<li class="item">
 
 // ---------- suppliers ----------
 function drawSuppliers(){
-  if(SUP&&SUP.locked){ $('sup-sub').innerHTML='Locked: type your control key in <a href="#settings">Settings</a> on this device.'; $('sup-cov').innerHTML=''; $('sup-list').innerHTML=''; $('sup-chg').innerHTML=''; return; }
+  if(SUP&&SUP.locked){ $('sup-sub').innerHTML='Locked: type your control key in <a href="#settings">Settings</a> on this device.'; $('sup-bars').innerHTML=$('sup-cov').innerHTML=''; $('sup-list').innerHTML=''; $('sup-chg').innerHTML=''; return; }
   if(!SUP||SUP.error){ $('sup-sub').textContent=SUP?SUP.error:'Loading…'; return; }
   if(SUP.locked){ $('sup-sub').innerHTML='Locked: type your control key in <a href="#settings">Settings</a> on this device.'; $('sup-cov').innerHTML=''; $('sup-list').innerHTML=''; return; }
   $('sup-sub').textContent=`${SUP.total} suppliers so far. Last research update: ${SUP.lastUpdate?ago(SUP.lastUpdate):'not started yet'}. The research runs every night at 2:37am; every fact keeps the page it came from.`;
+  hbars($('sup-bars'),SUP.markets.map(m=>({name:m.name,n:m.suppliers,part:m.verified,cap:`${m.verified} checked, ${m.directToUK} ship to the UK`})));
   $('sup-cov').innerHTML=`<table class="stack"><thead><tr><th>Market</th><th class="n">Suppliers</th><th class="n">Checked</th><th class="n">Still to check</th><th class="n">Ship to the UK</th><th class="n">Through a service</th><th class="n">Don’t reach the UK</th><th>Last checked</th></tr></thead><tbody>${SUP.markets.map(m=>`<tr>
     <td data-l="Market"><b>${esc(m.name)}</b></td><td class="n" data-l="Suppliers">${m.suppliers}</td><td class="n" data-l="Checked">${m.verified}${m.needsRecheck?` <span class="est">(${m.needsRecheck} due again)</span>`:''}</td><td class="n" data-l="To check">${m.toCheck}</td>
     <td class="n" data-l="To the UK">${m.directToUK}</td><td class="n" data-l="Via service">${m.viaService}</td><td class="n" data-l="Not to UK">${m.noUK}</td><td data-l="Last checked">${day(m.lastChecked)}</td></tr>`).join('')}</tbody></table>`;

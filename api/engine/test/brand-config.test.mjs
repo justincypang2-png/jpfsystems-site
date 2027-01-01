@@ -64,7 +64,7 @@ test('the old name is gone from everything people read, except the lines that sa
     /NoLag — Project Log/, /replace\(\/NoLag\(\?!Bot\)\/g, ?'Vefra'\)/, /older notes say NoLag/i, /it was called NoLag before/];
   const list = dir => readdirSync(join(root, dir), { withFileTypes: true }).flatMap(e =>
     e.isDirectory() ? (e.name === 'test' ? [] : list(join(dir, e.name))) : [join(dir, e.name)]);
-  const files = ['index.html', 'hq.html', 'engine.html', 'shop-stats.html', 'control.html', 'direct-test.html', 'jpf/index.html', 'robots.txt', 'sitemap.xml',
+  const files = ['index.html', 'hq.html', 'pitch.html', 'vefra.css', 'vefra-charts.js', 'engine.html', 'shop-stats.html', 'control.html', 'direct-test.html', 'jpf/index.html', 'robots.txt', 'sitemap.xml',
     'CLAUDE.md', 'local-shops.json', ...list('api').filter(f => /\.(m?js|sql|toml)$/.test(f)), ...list('data'), ...list('.github').filter(f => /\.ya?ml$/.test(f))];
   const left = [];
   for (const f of files) for (const [i, line] of read(f).split('\n').entries())

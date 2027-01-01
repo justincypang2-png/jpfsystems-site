@@ -49,6 +49,12 @@ try {
   await p.waitForFunction(() => !/Checking/.test(document.querySelector('#ov-head')?.textContent || 'Checking'), null, { timeout: 15000 }).catch(() => {});
   const overall = await p.locator('#ov-head').innerText().catch(() => '');
   step('Vefra HQ answers', !!overall && !/Checking|didn’t answer/.test(overall) && !p.errors.length, overall.slice(0, 90));
+  // The pitch page shows live numbers and draws its charts (1 Jan 2027): it is the page JP sends to people, so it must never be the broken one
+  p = await page();
+  await p.goto(SITE + '/pitch.html', { waitUntil: 'domcontentloaded' });
+  await p.waitForFunction(() => /comes from the live system/.test(document.querySelector('#asof')?.textContent || ''), null, { timeout: 15000 }).catch(() => {});
+  const asof = await p.locator('#asof').innerText().catch(() => ''), rows = await p.locator('#board .bo').count(), pw = await p.evaluate(() => document.documentElement.scrollWidth);
+  step('Pitch page shows live numbers', /live system/.test(asof) && rows === 9 && pw <= 390 && !p.errors.length, `${asof.slice(0, 120)}, ${Math.max(0, rows - 1)} jobs on the board, width ${pw}px${p.errors.length ? ', errors: ' + p.errors.join(' | ') : ''}`);
   // 4) Vefra Direct: the Sell on Vefra page and its form work (an empty form is stopped in the browser, so nothing is sent)
   p = await page();
   await p.goto(SITE + '/#sell', { waitUntil: 'domcontentloaded' });

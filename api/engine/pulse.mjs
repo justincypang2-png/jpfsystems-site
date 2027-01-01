@@ -114,7 +114,9 @@ export async function pulse(env, now = Date.now()) {
       products: last && feed != null ? n(last.engine_products) + feed : null, inStock: last && last.in_stock != null && feed != null ? n(last.in_stock) + feed : null,
       prices: last ? n(last.price_rows) : null, shops: n((shops[0] || {}).n), fast: n((shops[0] || {}).fast), overseas: n((overseas[0] || {}).n),
       allowed: rule.green || 0, partly: rule.amber || 0, refused: rule.red || 0, live: last ? n(last.direct_shops) : 0 },
-    days: days.slice().reverse().map(r => ({ day: r.day, products: n(r.engine_products), shops: n(r.vendors), allowed: n(r.green), prices: n(r.price_rows) })),
+    // Today's row was written just after midnight; the two shop counts are cheap, so today shows them as they are now and agrees with "now" above
+    days: days.slice().reverse().map(r => { const today = r.day === new Date(now).toLocaleDateString('en-CA', { timeZone: 'Europe/London' });
+      return { day: r.day, products: n(r.engine_products), shops: today && shops[0] ? n(shops[0].n) : n(r.vendors), allowed: today && rules.length ? rule.green || 0 : n(r.green), prices: n(r.price_rows) }; }),
     visits,
     hours: { from: since, rows: JOBS.map(([id, name, one, many]) => ({ id, name, one, many, n: work[id] })) },
     health: { uptime: real.length ? Math.round((1000 * real.filter(c => c.status !== 'fail').length) / real.length) / 10 : null, checks: real.length, runs: [...runs.values()].map(r => [r.ts, r.s]) },

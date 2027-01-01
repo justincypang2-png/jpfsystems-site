@@ -192,7 +192,7 @@ async function loadStatus(){
     ? 'No real products yet: every search on the site shows samples'
     : `${live} of ${STATUS.sources.length} sources are switched on`;
   $('lede').textContent=`Live from the engine at ${new Date(STATUS.time).toLocaleTimeString('en-GB',{hour:'2-digit',minute:'2-digit'})}. Products in the database load from shop feeds every night; eBay, Amazon and CJ are asked live for every search.`;
-  $('figs').innerHTML=[[C.products,'products in the database'],[STATUS.sources.filter(s=>s.kind==='live'&&s.on).length+' of 4','live sources switched on'],[W.searches,'searches in the last 7 days'],[W.clicks,'clicks to shops, 7 days'],[ago(W.lastSearch),'last search']]
+  $('figs').innerHTML=[[Number(C.products).toLocaleString('en-GB'),'products in shops’ files'],[STATUS.sources.filter(s=>s.kind==='live'&&s.on).length+' of 4','live sources switched on'],[W.searches,'searches in the last 7 days'],[W.clicks,'clicks to shops, 7 days'],[ago(W.lastSearch),'last search']]
     .map(([b,s])=>`<div class="fig1"><b>${esc(b)}</b><span>${esc(s)}</span></div>`).join('');
   drawSources(LAST&&LAST.trace); drawBlock();
 }

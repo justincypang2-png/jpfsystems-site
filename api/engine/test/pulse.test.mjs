@@ -114,6 +114,18 @@ P.forgetPulse(); P.forgetCatalogue();
 const empty = await P.pulse({ DB: { prepare() { throw new Error('down'); } } });
 ok(empty.now.products === null && empty.now.inStock === null && empty.days.length === 0 && empty.speed.typical === null, 'no database: empty charts, never made-up numbers');
 
+// What's running: "last half hour" is half an hour, "last 24h" is 24 hours, and information is not a warning
+db.exec('DELETE FROM checks'); db.exec('DELETE FROM lab_runs'); db.exec('DELETE FROM tracker_runs');
+chk(5 * 60e3, 'website', 'ok'); chk(5 * 60e3, 'activity', 'info'); chk(5 * 60e3, 'search', 'warn'); chk(3 * H, 'database', 'fail', 'x');
+for (const h of [1, 23, 25, 40]) { run('INSERT INTO lab_runs (ts, experiment, q) VALUES (?, ?, ?)', iso(now - h * H), 'e1', 'x'); run('INSERT INTO tracker_runs (ts, shop, found) VALUES (?, ?, 5)', iso(now - h * H), 's' + h); }
+m = Object.fromEntries((await get('/modules')).modules.map(x => [x.id, x]));
+ok(m.watchdog.made === 'last half hour: 2 of 3 checks fine, 1 with warnings', 'the last half hour only, and only real warnings (' + m.watchdog.made + ')');
+ok(/^last 24h: 2 trial searches/.test(m.trials.made) && /^last 24h: read 2 shops, saw 10 products/.test(m.tracker.made), 'the last 24 hours only (' + m.trials.made + '; ' + m.tracker.made + ')');
+// Today's point agrees with the number beside it
+P.forgetPulse(); db.exec("DELETE FROM lab_cache WHERE k = 'hq|pulse'");
+const q = await P.pulse({ DB: D1 }, Date.parse('2027-01-01T18:00:00Z'));
+ok(q.days[1].day === '2027-01-01' && q.days[1].shops === q.now.shops && q.days[1].allowed === q.now.allowed && q.days[0].shops === 507, 'today’s shops are the live count; past days stay as they were written');
+
 // The midnight row reads the tracked products once, and the price count reads one row
 db.exec('DELETE FROM daily_stats');
 run("INSERT INTO tracked_products (id, shop, name, stock) VALUES ('t1', 's1', 'A', 'in')"); run("INSERT INTO tracked_products (id, shop, name, stock) VALUES ('t2', 's2', 'B', 'out')"); run("INSERT INTO tracked_products (id, shop, name, stock) VALUES ('t3', 's3', 'C', 'gone')");

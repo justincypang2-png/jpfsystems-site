@@ -13,7 +13,7 @@ const head = f => read(f).split(/<\/head>/i)[0];
 let passed = 0, failed = 0;
 const t = (name, fn) => { try { fn(); passed++; } catch (e) { failed++; console.error('FAIL', name, '\n  ', e.message); } };
 
-const PRIVATE = ['hq.html', 'engine.html', 'shop-stats.html', 'control.html', 'direct-test.html'];
+const PRIVATE = ['hq.html', 'pitch.html', 'engine.html', 'shop-stats.html', 'control.html', 'direct-test.html'];
 const PUBLIC = { 'index.html': 'https://www.jpfsystems.co/', 'jpf/index.html': 'https://www.jpfsystems.co/jpf/' };
 const sitemap = read('sitemap.xml'), robots = read('robots.txt');
 
@@ -36,6 +36,8 @@ for (const [f, url] of Object.entries(PUBLIC)) {
   t(`${f} is indexable and listed in the sitemap`, () => { assert.ok(!/name="robots"[^>]*noindex/.test(h)); assert.ok(sitemap.includes(`<loc>${url}</loc>`)); });
   t(`${f} has no tracking scripts`, () => assert.ok(!/googletagmanager|google-analytics|gtag\(|fbq\(|connect\.facebook|hotjar|clarity\.ms|plausible|segment\.com/i.test(read(f))));
 }
+for (const f of ['index.html', 'pitch.html']) t(`${f} has a share picture that exists`, () => { assert.ok(head(f).includes('<meta property="og:image" content="https://www.jpfsystems.co/share.png">'));
+  const b = readFileSync(fileURLToPath(new URL('share.png', root))); assert.deepEqual([b.readUInt32BE(16), b.readUInt32BE(20)], [1200, 630]); assert.ok(b.length < 200e3, 'over 200 KB'); });
 t('index.html metadata makes no "every shop" claim', () => assert.ok(!/every/i.test(head('index.html').split('<style')[0])));
 
 console.log(`${passed} passed, ${failed} failed`);
