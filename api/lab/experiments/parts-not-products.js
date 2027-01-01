@@ -134,6 +134,14 @@ export function partOf(name, words) {
   // with no part word would not have been caught at all. A repair service said outright is never the thing, unless repairs
   // were what the shopper searched for.
   if (/(?<![\p{L}\p{N}])repair services?(?![\p{L}\p{N}])/u.test(n) && !key.some(k => /^(repair|repairs|service|services|fix)$/.test(k))) return 'repair service';
+  // Added in the 16:50 Sprint run, 1 Jan 2027: that hour's R&D live check found "laptop" showing "Screwdriver Set Relife
+  // RL728B Laptop Repair" (£19, Vefra Direct) FIRST — a screwdriver set for repairing laptops, not a laptop, and neither a
+  // part word nor "repair service" caught it. So a name that says "<searched thing> repair" AND names a repair tool
+  // (screwdriver, spudger, pry tool, tweezers, tool kit) is a repair tool, never the thing — unless repairs or tools were
+  // what the shopper searched for ("screwdriver set" and "laptop repair kit" keep their results).
+  if (/(?<![\p{L}\p{N}])(screwdrivers?|spudgers?|pry|tweezers|tool ?kits?)(?![\p{L}\p{N}])/u.test(n)
+    && !key.some(k => /^(repair|repairs|screwdriver|screwdrivers|spudger|spudgers|pry|tweezers|tool|tools|kit|kits)$/.test(k))
+    && key.some(k => new RegExp(`${B}${esc(k)}(?:e?s)?\\s+repairs?${E}`, 'u').test(n))) return 'repair tool';
   // Added in the 03:35 R&D run, 28 Dec: the 03:17 "electric toothbrush" trial flagged "Oral-B Vitality Pro Electric Toothbrush - 2
   // Toothbrush Heads & 3 Modes (Black)" (£18.00) as "heads" by rule (a) ("2 Toothbrush Heads"). It is a toothbrush that comes with
   // two heads. So in rule (a), when a count stands straight before the match ("2 Toothbrush Heads", "x4 heads") and the name has

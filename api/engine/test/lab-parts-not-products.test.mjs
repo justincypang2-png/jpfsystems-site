@@ -94,6 +94,13 @@ ok(PROBES.length >= 6 && PROBES.every(x => typeof x === 'string' && x), 'there i
 ok(partOf('Apple Watch Battery Repair Service', ['watch']) === 'repair service', 'a watch repair service is labelled as a repair service, not a battery');
 ok(partOf('Laptop Repair Service - Next Day Return', L) === 'repair service', 'a repair service with no part word is still not the thing');
 ok(partOf('Apple Watch Battery Repair Service', ['watch', 'repair']) === null, 'when repairs are searched, a repair service is the thing');
+// 16:50 Sprint run, 1 Jan 2027: the R&D live check that hour found this screwdriver set FIRST for live "laptop"
+// (£19, Vefra Direct) — a tool for repairing laptops, not a laptop, caught by nothing.
+ok(partOf('Screwdriver Set Relife RL728B Laptop Repair', L) === 'repair tool', 'a screwdriver set for laptop repair is a repair tool, not a laptop (real 1 Jan name)');
+ok(partOf('Screwdriver Set Relife RL728B Laptop Repair', ['screwdriver', 'set']) === null, 'when screwdrivers are searched, a screwdriver set is the thing');
+ok(partOf('Precision Tool Kit for Watch Repair with Tweezers', ['watch']) === 'repair tool', 'a watch-repair tool kit is not a watch');
+ok(partOf('Precision Tool Kit for Watch Repair with Tweezers', ['watch', 'repair', 'kit']) === null, 'when a repair kit is searched, a repair kit is the thing');
+ok(partOf('Acer TravelMate X X2 14 laptop - Intel Core 5, 16GB RAM', L) === null, 'a real laptop has no repair-tool words and stays');
 ok(partOf('Apple Watch Series 9 GPS 41mm', ['watch']) === null, 'a real watch is untouched');
 // Power banks (07:17 "phone charger" trial, 15 Dec).
 const PC = ['phone', 'charger'];
