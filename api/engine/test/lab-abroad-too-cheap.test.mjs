@@ -5,7 +5,7 @@ import { EXPERIMENTS } from '../../lab/experiments/index.js';
 let pass = 0, fail = 0; const ok = (c, m) => { if (c) { pass++; console.log('ok   ' + m); } else { fail++; console.log('FAIL ' + m); } };
 
 ok(EXPERIMENTS['abroad-too-cheap'] === exp, 'the lab knows the experiment');
-ok(RATIO === 0.4 && TARGETS.includes('ps5 dualsense controller'), 'the 40% line and the 17 Dec search are there');
+ok(RATIO === 0.4 && TARGETS.includes('ps5 controller') && !TARGETS.includes('ps5 dualsense controller'), 'the 40% line is there, and "ps5 controller" (2 overseas results at 08:17 on 1 Jan) replaced "ps5 dualsense controller" (nothing to test in its 3 checks since 09:17 on 31 Dec)');
 ok(brandsIn('Sony DualSense Wireless Controller PS5').join() === 'sony,ps5,dualsense', 'finds every brand word');
 ok(brandsIn('Light switch cover plate').length === 0 && brandsIn('Galaxy projector night light').length === 0, 'generic words are not brands');
 ok(brandsIn('Oral-B iO Series 5').includes('oral-b') && brandsIn('Applesauce pouches').length === 0, 'hyphenated brands match; brands are whole words');
@@ -69,7 +69,7 @@ ok(TARGETS.includes('ps5 console'), '"ps5 console" (abroad from £50.07 vs £549
 // 20:17 on 31 Dec: "airpods pro" had 2 overseas results, both Korean earphone cases (add-ons), so it tested nothing.
 {
   ok(fallbackFor('airpods pro') === 'lego' && fallbackFor('ps5 console') === 'lego' && fallbackFor('lego') === 'ps5 console', 'hand-over goes to "lego" first, else the next in turn');
-  ok(fallbackFor('ps5 console', 'lego') === 'ps5 dualsense controller' && fallbackFor('airpods pro', 'lego') === 'ps5 console', 'never the trial\'s own search');
+  ok(fallbackFor('ps5 console', 'lego') === 'ps5 controller' && fallbackFor('airpods pro', 'lego') === 'ps5 console', 'never the trial\'s own search');
   ok(TARGETS.includes('lego') && !TARGETS.includes('dyson airwrap'), '"lego" (the only search that exercised the rule, 10:17 on 31 Dec) replaced "dyson airwrap" (0 overseas results all of 31 Dec)');
   ok(!testable({ abroad: 2, addOns: 2 }) && !testable({ abroad: 0, addOns: 0 }) && testable({ abroad: 3, addOns: 2 }), 'only non-add-on overseas results make a check testable');
   const at = new Date('2026-12-31T20:17:00Z'), first = targetAt(at), seen = [];

@@ -29,7 +29,11 @@ export const RATIO = 0.4;
 // Star Wars" minifigure set at £3.59), while all six "dyson airwrap" checks in that time found 0 overseas results and the
 // last four "ps5 console" checks met only games. It takes airwrap's turn in the rotation, and the hand-over (fallbackFor)
 // now tries it first.
-export const TARGETS = ['ps5 console', 'ps5 dualsense controller', 'airpods pro', 'lego'];
+// "ps5 controller" replaced "ps5 dualsense controller" on 1 Jan: from 09:17 on 31 Dec to 09:17 on 1 Jan the longer search's
+// live checks found no overseas results twice and only add-ons once, so they tested nothing, while the hour's own
+// "ps5 controller" search at 08:17 on 1 Jan met 2 overseas results and judged one of them. Same item, the words shoppers
+// type; an hour whose own search is "ps5 controller" simply skips the repeat check.
+export const TARGETS = ['ps5 console', 'ps5 controller', 'airpods pro', 'lego'];
 // Targets take turns every two hours, not every hour: the trials mostly land on odd hours (all four 31 Dec afternoon trials
 // did), so with four targets "hour % 4" would only ever pick two of them.
 export const targetAt = at => TARGETS[Math.floor(at.getTime() / 7200000) % TARGETS.length];
