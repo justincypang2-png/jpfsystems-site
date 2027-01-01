@@ -497,6 +497,21 @@ const app = {
         if (!new RegExp('[-–]\\s+' + word + '\\s+' + COLOUR_BASE + '\\b(?!\\s+(?:teas?|powders?|blends?|lattes?)\\b)').test(name)) return false;
         return [...name.matchAll(new RegExp(word, 'g'))].length === [...name.matchAll(new RegExp('[-–]\\s+' + word + '\\s+' + COLOUR_BASE + '\\b', 'g'))].length;
       });
+      // Text after the count "N pc(s)" is the feed's own descriptor column — a genre ("Clementoni Batman Jigsaw puzzle
+      // 1000 pc(s) Television/films", "Cartoons", "Comics"), a colour ("KMP H11 ink cartridge 1 pc(s) Black"), a shape
+      // ("Zebra Z-Select 2000D 190 Tag 8640 pc(s) White Rectangle") — never the thing, which every such row names
+      // BEFORE the count (a 1 Jan 2027 10:5x read of all 649 "pc(s)" feed rows: every tail is a descriptor). That
+      // 10:5x D1 sweep ranked the three Clementoni jigsaw puzzles ("… 1000 pc(s) Television/films", £34.96–£39.43) as
+      // the feeds' top 3 for "tv", above the first real TV (Samsung HG50Q60AAEU, £654.14): "television" appears ONLY
+      // in that genre tail. So a row whose every searched-word match sits after the count is the tail's subject at
+      // best, never the searched thing, and moves below real things, never removed. A searched word written before
+      // the count keeps the row real: "black ink" keeps "KMP H11 ink cartridge 1 pc(s) Black" real ("ink" is before
+      // the count), and "paw patrol" keeps the Paw Patrol jigsaw real (the theme is before the count), so theme
+      // searches keep their merchandise. Same rule as lab/experiments/lib.js.
+      const tailOnly = name => { const m = /\b\d+ ?pc\(s\)(?=\s+\S)/.exec(name); if (!m) return false;
+        const head = name.slice(0, m.index + m[0].length);
+        const hit = words.filter(w => has(name, w));
+        return hit.length > 0 && hit.every(w => !has(head, w)); };
       // An accessory word only counts when it names what the product IS, so two shapes are forgiven (31 Dec 2026,
       // 00:1x D1 sweep of 12 demotion-risk queries — the first sweep to hunt OVER-demotion after a week of new rules):
       // 1) An accessory word right before a searched word describes the searched thing: "StarTech.com 2m (6.6ft) USB-C
@@ -569,6 +584,7 @@ const app = {
         || pairFit(name)
         || zeroOf(name)
         || colourNamed(name)
+        || tailOnly(name)
         || caseMaker(name);
       // Look-alikes move down with the accessories (api/engine/variant.mjs): an electric heat pad for "hot water bottle", a
       // cold-and-flu combo for "paracetamol", a dog shampoo for "shampoo". The care check of 6 Dec found 5 of the top 8 "hot water

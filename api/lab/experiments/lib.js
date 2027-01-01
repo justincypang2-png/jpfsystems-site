@@ -273,6 +273,19 @@ const colourNamed = (name, words) => { const s = String(name || '').toLowerCase(
     if (!new RegExp('[-–]\\s+' + word + '\\s+' + COLOUR_BASE + '\\b(?!\\s+(?:teas?|powders?|blends?|lattes?)\\b)').test(s)) return false;
     return [...s.matchAll(new RegExp(word, 'g'))].length === [...s.matchAll(new RegExp('[-–]\\s+' + word + '\\s+' + COLOUR_BASE + '\\b', 'g'))].length;
   }); };
+// Text after the count "N pc(s)" is the feed's own descriptor column — a genre ("Clementoni Batman Jigsaw puzzle
+// 1000 pc(s) Television/films"), a colour ("KMP H11 ink cartridge 1 pc(s) Black") — never the thing, which every such
+// row names BEFORE the count (1 Jan 2027, 10:5x D1 sweep: that sweep ranked the three Clementoni jigsaws as the
+// feeds' top 3 for "tv", "television" matching only in the genre tail; all 649 "pc(s)" rows read, every tail a
+// descriptor). A name whose every searched-word match sits after the count is the tail's subject, never the searched
+// thing. A searched word before the count keeps the row real ("black ink" keeps the KMP cartridge, "paw patrol" its
+// jigsaw). Same rule as the live copy.
+const tailOnly = (name, words) => { const s = String(name || '').toLowerCase();
+  const m = /\b\d+ ?pc\(s\)(?=\s+\S)/.exec(s); if (!m) return false;
+  const head = s.slice(0, m.index + m[0].length);
+  const word = w => new RegExp('\\b' + stemES(w) + '(?:e?s)?\\b');
+  const hit = words.filter(w => word(w).test(s));
+  return hit.length > 0 && hit.every(w => !word(w).test(head)); };
 // Case and screen-protector makers whose product names never say what the product is (31 Dec 2026, 03:5x D1 sweep):
 // with multiFit in place the "iphone" top 4 were still "Noname SCREENOR EMPERED iPHONE 15" (£19.39, a tempered-glass
 // protector whose name arrives garbled), "Apple Otterbox Iphone 16 MagSafe" (£27.97), "DSLOWN APPLE IPHONE SE 2020
@@ -303,6 +316,7 @@ export const isAccessory = (name, words) => accWord(name, words)
   || pairFit(name, words)
   || zeroOf(name, words)
   || colourNamed(name, words)
+  || tailOnly(name, words)
   || caseMaker(name, words);
 // Waits at most ms for a slow call; gives back null (and calls onLate) instead of making the shopper wait.
 export const withTimeout = (p, ms, onLate) => {
