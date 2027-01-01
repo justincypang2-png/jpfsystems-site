@@ -110,5 +110,15 @@ ok(themeOf('Elephant Family Mug, Large', ['elephant']) === 'mug', 'an elephant m
 ok(themeOf('Mini Rodini Unisex Organic Cotton Elephant T-Shirt', ['elephant']) === 't-shirt', 'an elephant T-shirt is still left out');
 { const a = probeFor(new Date('2026-12-27T10:17:00Z')), b = probeFor(new Date('2026-12-28T10:17:00Z'));
   ok(PROBES.includes(a) && PROBES.includes(b) && a !== b, `the same hour gets a different probe the next day (${a}, ${b})`); }
+// 1 Jan (03:35 R&D run): the 03:17 "slippers" trial showed a nail polish whose colour is called "Ballet Slippers".
+ok(themeOf('Essie Nail Lacquer 6 Ballet Slippers 13.5ml', ['slippers']) === 'shade', 'a polish colour called Ballet Slippers is not slippers');
+ok(themeOf('Halo Mermaid Gel Polish 8ml', ['mermaid']) === 'shade', 'a gel polish called Mermaid is not a mermaid item');
+ok(themeOf('Glitterbels Hazelnut Latte Gel Polish 8ml', ['latte']) === 'shade', 'a latte-coloured polish is not a latte');
+ok(themeOf('Essie Nail Lacquer 6 Ballet Slippers 13.5ml', ['essie', 'ballet', 'slippers']) === null, 'searching the polish by name still finds it');
+ok(themeOf('Essie Nail Lacquer 6 Ballet Slippers 13.5ml', ['nail', 'polish']) === null, 'a nail polish search keeps polishes');
+ok(themeOf('Nails Inc. Salted Caramel Scented Rapid Nail Polish Remover Pot 50ml', ['caramel']) === null, 'a remover is judged the normal way');
+ok(themeOf('Givenchy L\'Interdit Eau De Parfum & Lipstick Gift Set 50ml', ['perfume', 'gift', 'set']) === null, 'a perfume and lipstick set is not a shade');
+ok(themeOf('Dunlop Mens Ballet Slippers Navy', ['slippers']) === null, 'real slippers stay');
+ok(themeOf('The Ordinary Niacinamide 5% Face & Body Emulsion 100ml', ['face']) === null, 'a skincare emulsion is not paint');
 ok(EXPERIMENTS['theme-not-item'] === exp, 'the lab lists the experiment');
 console.log(`${pass} passed, ${fail} failed`); if (fail) process.exit(1);

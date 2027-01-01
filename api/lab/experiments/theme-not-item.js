@@ -69,6 +69,16 @@
 // shirts; Unicorn is a darts brand with 249) and "horse" (a Just Horse Riders gift card). When the shop's own brand field
 // contains a searched word, the name now stays. IzzyBee's "Fox Socks-Kids" and "Make a Shark Keyring Kit" are still left out,
 // because IzzyBee's brand doesn't contain those words.
+// Improved 1 Jan (03:35 R&D run): the 03:17 "slippers" trial on 1 Jan showed "Essie Nail Lacquer 6 Ballet Slippers 13.5ml"
+// (Justmylook) among NoLag Direct's slippers, and the price-history trial even badged it. "Ballet Slippers" is the polish's
+// colour name, not a pair of slippers. A read of 120 real nail polish, gel polish, lip gloss and eyeshadow names in
+// tracked_products the same hour found shade names are everyday words all the time, before or after the product word:
+// "Halo Mermaid Gel Polish 8ml" (a "mermaid" probe), "Essie Nail Lacquer 514 Birthday Girl", "Glitterbels Hazelnut Latte Gel
+// Polish", "Essie Glass Nails Crystal Ball Nail Polish", "Essie Dancing Around The Xmas Tree ... Lip Gloss". So a name that is a
+// shade product (nail polish/lacquer/varnish, gel polish, lipstick, lip gloss, eyeshadow, hair dye, emulsion paint) is now left
+// out as a "shade" when nothing searched is a beauty or paint word. Kept: removers, base and top coats, brushes, lamps and sets
+// or duos (the searched word may name what comes with it: "Salted Caramel Scented ... Nail Polish Remover"), and anything joined
+// with "&"/"and"/"with" ("Eau De Parfum & Lipstick Gift Set" is a perfume set).
 // Publishing plan (only if JP approves in HQ): the same rule joins the live NoLag Direct filter (otherThing in own-engine.js).
 import own from './own-engine.js';
 
@@ -88,6 +98,12 @@ const KIT = /^(t-?shirts?|shirts?|tees?|socks|jerseys?)$/;
 const FOR_WHOM = /^(baby|babies|newborns?|infants?|toddlers?|kids?|child|children|premature|preemie|nursery)$/;
 // Words that say which occasion a thing is for: a search made only of these (with who-it's-for words) keeps everything.
 const OCCASION = /^(christmas|xmas|festive|birthday|easter|halloween|valentines?|valentine's|wedding|anniversary|diwali|eid|hanukkah|chanukah|thanksgiving|new-?year|mothers?|fathers?|day|gift|gifts|present|presents|secret|santa)$/;
+// Products sold in named colours: the searched word in their name is the colour's name, not the thing ("Ballet Slippers" polish).
+const SHADE = /(?<![\p{L}\p{N}])(nail (?:lacquer|polish|varnish|colou?r)|gel (?:polish|nail polish)|lipsticks?|lip ?gloss(?:es)?|lip liners?|eye ?shadows?|hair (?:dye|colou?r)|(?:matt|silk|vinyl|wall) emulsion|emulsion paint)(?![\p{L}\p{N}])/u;
+// A shade product that comes with something else, or is a tool for one, is judged the normal way instead.
+const SHADE_KEEP = /(?<![\p{L}\p{N}])(removers?|base coat|top coat|primers?|brush(?:es)?|lamps?|dryers?|sets?|duo|trio|packs?|kits?|bags?|palettes?|gift)(?![\p{L}\p{N}])|[&+]|(?<![\p{L}\p{N}])(and|with|plus)(?![\p{L}\p{N}])/u;
+// Searches about beauty or paint themselves: the shade rule stays out of them ("essie ballet slippers", "red lipstick", "grey paint").
+const BEAUTY = /^(nails?|polish|lacquer|varnish|gel|manicure|pedicure|lips?|lipsticks?|gloss|liner|eyes?|eyeshadows?|shadow|makeup|make-up|cosmetics?|beauty|shades?|colou?rs?|dye|hair|paint|paints|emulsion|matt|silk|essie|opi|halo|glitterbels|revlon|nyx|rimmel|maybelline|dulux|crown|shellac)$/;
 const esc = s => s.replace(/[.*+?^${}()|[\]\\]/g, '\\$&');
 const stem = w => w.replace(/-/g, '').replace(/(?:es|s)$/, '');
 
@@ -109,6 +125,7 @@ export function themeOf(name, words, brand) {
     for (const m of n.matchAll(new RegExp(`(?<![\\p{L}\\p{N}])${esc(w)}(?:e?s)?(?![\\p{L}\\p{N}])`, 'gu'))) last = Math.max(last, m.index);
   }
   if (last < 0) return null;
+  if (SHADE.test(n) && !SHADE_KEEP.test(n) && !key.some(w => BEAUTY.test(w) || SHADE.test(w))) return 'shade';
   for (const m of n.matchAll(THEME)) {
     if (m.index <= last || searched.has(stem(m[1]))) continue;
     if (JOIN.test(n.slice(last, m.index))) continue;
@@ -184,8 +201,8 @@ export default {
       summary: { checked: items.length, flagged: flagged.length, kept: kept.length, topChanges, flaggedNames: names(flagged),
         probe: p ? p.q : null, probeChecked: p ? p.checked : 0, probeFlagged: p ? p.flagged : 0, probeNames: p ? p.names : '' },
       verdict: (!items.length ? `No NoLag Direct results for this search, so there was nothing to check. ${res.verdict || ''}`.trim()
-        : !flagged.length ? `None of the ${items.length} NoLag Direct results looked like a shirt, mug, poster or similar with the word printed on it; nothing would change.`
-        : `${flagged.length} of ${items.length} NoLag Direct results would be left out as merchandise rather than the thing itself${topChanges ? ', including the first result' : ''}: ${flagged.slice(0, 3).map(f => `"${f.name}" (${f.theme})`).join(', ')}. Check these names: if any is the real thing, the rule is too strict.`) + probeLine,
+        : !flagged.length ? `None of the ${items.length} NoLag Direct results looked like a shirt, mug, poster or similar with the word printed on it, or a nail polish or paint colour named after it; nothing would change.`
+        : `${flagged.length} of ${items.length} NoLag Direct results would be left out as merchandise or a colour name rather than the thing itself${topChanges ? ', including the first result' : ''}: ${flagged.slice(0, 3).map(f => `"${f.name}" (${f.theme})`).join(', ')}. Check these names: if any is the real thing, the rule is too strict.`) + probeLine,
     };
   },
 };
