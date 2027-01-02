@@ -44,7 +44,12 @@ export const HOURLY_QUERIES = ['hdmi cable', 'kettle', 'baby wipes', 'umbrella',
   'phone case', 'nintendo switch game', 'face moisturiser', 'cordless drill', 'printer ink', 'kids headphones', 'running shoes', 'matcha',
   'laptop', 'tv', 'iphone', 'trainers', 'perfume', 'coffee machine', 'toaster', 'monitor', 'office chair', 'duvet', 'jeans', 'dress',
   'watch', 'backpack', 'suitcase', 'vacuum cleaner', 'fan heater', 'advent calendar', 'bike light', 'dog food', 'cat litter',
-  'protein powder', 'foundation', 'nappies', 'pram', 'paint', 'wrapping paper', 'slippers', 'gloves', 'power bank'];
+  'protein powder', 'foundation', 'nappies', 'pram', 'paint', 'wrapping paper', 'slippers', 'gloves', 'power bank',
+  // "photo paper" added 2 Jan 2027 (23:50 sprint run on 1 Jan): the feeds index's first 95,681 barcodes all belong to
+  // one shop (IT-Supplies UK), and the only 51 barcodes it shares with tracked Vefra Direct shops are Hahnemühle photo
+  // paper (onlinepaper) and Faber-Castell sets (theonlinepencompany) — the first products a search can group across
+  // two companies without eBay. No existing query reached them, so trials could never show it working.
+  'photo paper'];
 const ORDER = ['ready', 'testing', 'building', 'idea', 'approved', 'published', 'parked', 'rejected'];
 const DECISIONS = { approve: 'approved', 'not-now': 'parked', reject: 'rejected' };
 const nowIso = () => new Date().toISOString();
