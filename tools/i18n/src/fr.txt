@@ -561,3 +561,7 @@ t64|: {0}, {#1} £
 495|Confidentialité
 496|Confidentialité et comment nous gagnons de l’argent | Vefra
 497|Vefra s'appelait NoLag jusqu'en janvier 2027.
+498|Livraison le jour même avant 21 h ce soir
+499|Avant 21 h
+500|avant 21 h ce soir
+501|Gratuit avec Argos Plus dès 20 £ de commande

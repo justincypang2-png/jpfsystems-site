@@ -561,3 +561,7 @@ t64|: {0}, {#1} £
 495|Datenschutz
 496|Datenschutz und wie wir Geld verdienen | Vefra
 497|Vefra hieß bis Januar 2027 NoLag.
+498|Lieferung am selben Tag bis 21:00
+499|Bis 21:00
+500|bis 21:00 heute Abend
+501|Kostenlos mit Argos Plus ab 20 £ Bestellwert

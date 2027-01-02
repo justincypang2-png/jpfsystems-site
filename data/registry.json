@@ -1,6 +1,6 @@
 {
   "about": "Vefra shop registry: the one place for every delivery fact the site and the engine use. Each service says where its facts come from and when they were last checked. Times are UK time. Edit this file to change a cut-off; the site and the engine pick it up within minutes.",
-  "updated": "2026-12-31",
+  "updated": "2027-01-02",
   "bankHolidays": {
     "england-wales": [
       "2026-12-25",
@@ -24,12 +24,12 @@
       "service": "Fast Track same-day delivery",
       "kind": "same_day",
       "arrives": {
-        "by": "22:00"
+        "by": "21:00"
       },
       "hours": {
         "all": {
           "opens": null,
-          "cutoff": "17:00"
+          "cutoff": "13:00"
         }
       },
       "hoursConfidence": "official",
@@ -37,9 +37,10 @@
         "12-25"
       ],
       "fee": {
-        "min": 5.95,
+        "min": 7.95,
         "max": 7.95,
-        "currency": "GBP"
+        "currency": "GBP",
+        "note": "£7.95; no extra charge for Argos Plus members (£40 a year) on orders of £20 or more"
       },
       "coverage": {
         "type": "national",
@@ -56,16 +57,16 @@
       "sources": [
         {
           "url": "https://help.argos.co.uk/help/delivery-&-collection-guide",
-          "summary": "Order online by 5pm for delivery by 10pm, from £5.95; the cut-off can be earlier in some areas or when busy.",
-          "checked": "2026-12-02"
+          "summary": "Order today for same day delivery by 9pm for £7.95; buy online before 1pm and we'll deliver by 9pm, subject to availability; 90% UK coverage. Argos Plus (£40 for 12 months): same-day at no extra cost on orders of £20 or more.",
+          "checked": "2027-01-02"
         },
         {
-          "url": "https://help.argos.co.uk/help/terms-and-conditions",
-          "summary": "Terms list same-day from £7.95 with some items needing ordering by 1pm.",
-          "checked": "2026-12-02"
+          "url": "https://help.argos.co.uk/help/[[c_fAQCategoryNew]/how-does-fast-track-delivery-work",
+          "summary": "How does Fast Track delivery work? Order today for same day delivery by 9pm for £7.95; in some areas, on larger products or when busy it may be unavailable.",
+          "checked": "2027-01-02"
         }
       ],
-      "nextCheck": "2027-01-02"
+      "nextCheck": "2027-02-02"
     },
     {
       "id": "amazon",
@@ -423,9 +424,9 @@
       "noDeliveryOnBankHolidays": true,
       "fee": {
         "min": 5.99,
-        "max": 6.99,
+        "max": 10.99,
         "currency": "GBP",
-        "note": "£5.99 weekdays, £6.99 weekends, time slots more"
+        "note": "£5.99 all-day next-day (order by 9pm); time slots £9.99 on weekdays, £10.99 weekend mornings"
       },
       "coverage": {
         "type": "national",
@@ -440,11 +441,11 @@
       "sources": [
         {
           "url": "https://www.currys.co.uk/services/delivery-installation/delivery-collection.html",
-          "summary": "Next-day all-day delivery: order by 9pm, £5.99 (weekend £6.99); no deliveries on bank holidays.",
-          "checked": "2026-12-02"
+          "summary": "Small items: next-day, 7 days a week; all-day next-day: order by 9pm, £5.99; time slots £9.99 (weekday) or £10.99 (weekend morning). We don't deliver on bank holidays.",
+          "checked": "2027-01-02"
         }
       ],
-      "nextCheck": "2027-01-02"
+      "nextCheck": "2027-02-02"
     }
   ]
 }

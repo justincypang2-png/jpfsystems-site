@@ -561,3 +561,7 @@ t64|: {0}, {#1} £
 495|Prywatność
 496|Prywatność i jak zarabiamy | Vefra
 497|Do stycznia 2027 Vefra nazywała się NoLag.
+498|Dostawa tego samego dnia do 21:00
+499|Do 21:00
+500|do 21:00 dziś
+501|Za darmo z Argos Plus przy zamówieniach od 20 £

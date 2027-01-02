@@ -26,7 +26,7 @@ console.log(r.map(p=>`${p.speed} | ${p.shop} | ${p.name} | £${p.price}${p.was?'
 ok(/companyId: "7654321"/.test(sent) && /linkCode\(pid: "101010"\)/.test(sent) && /partnerIds: \["111", "222"\]/.test(sent) && /keywords: \["phone", "charger", "usb", "c"\]/.test(sent),'asks CJ with our account, website ID (tracked links), the chosen shops and the search words');
 ok(r.length===3,'keeps 3; drops the one without a tracked link, the sold-out one and the one priced in dollars (got '+r.length+')');
 const a=r.filter(p=>p.shop==='Argos');
-ok(a.length===2 && a.every(p=>p.speed==='today' && p.cutoff===17 && p.arrive==='by 10pm' && /5\.95/.test(p.fee)),'Argos items get Argos same-day facts: today by 10pm, order by 5pm, delivery charge');
+ok(a.length===2 && a.every(p=>p.speed==='today' && p.cutoff===13 && p.arrive==='by 9pm' && /7\.95/.test(p.fee)),'Argos items get Argos same-day facts: today by 9pm, order before 1pm, £7.95 (checked 2 Jan 2027)');
 ok(a.find(p=>/Anker/.test(p.name)).price===14.99 && a.find(p=>/Anker/.test(p.name)).was===19.99,'sale price used, normal price shown as was');
 ok(r.every(p=>p.url.includes('click-999-111')),'every link is CJ\'s tracked link');
 const other=r.find(p=>p.shop==='Some Gadget Shop'); ok(other && other.speed==='unknown','a CJ shop we have no facts for: delivery time shown as not listed, " UK" trimmed from its name');

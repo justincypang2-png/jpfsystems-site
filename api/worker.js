@@ -1649,7 +1649,9 @@ export function daysUntilOpen(days, holidays = [], at = Date.now()) {
 // and CJ_WEBSITE_ID (your website's ID in CJ, for the tracked links). Optional: CJ_ADVERTISER_IDS, comma-separated, to limit to some shops.
 // CJ product files don't say how fast a shop delivers, so we add the delivery facts we have checked for each shop.
 const SHOP_FACTS = [
-  { match: 'argos', name: 'Argos', speed: 'today', cutoff: 17, arrive: 'by 10pm', fee: '£5.95 to £7.95 delivery' },
+  // Argos: order before 1pm for delivery by 9pm, £7.95 (help.argos.co.uk delivery guide and Fast Track FAQ, re-checked 2 Jan 2027;
+  // the 5pm / 10pm / from £5.95 facts from 2 Dec were no longer on either page).
+  { match: 'argos', name: 'Argos', speed: 'today', cutoff: 13, arrive: 'by 9pm', fee: '£7.95 delivery' },
   { match: 'currys', name: 'Currys', speed: 'tomorrow', cutoff: null, arrive: 'next day', fee: '£5.99 next-day delivery' },
   { match: 'john lewis', name: 'John Lewis', speed: 'tomorrow', cutoff: null, arrive: 'next day', fee: '' },
 ];

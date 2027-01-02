@@ -1942,8 +1942,8 @@
      eta:'about 20 to 45 minutes', fee:'app delivery fee, shown at checkout', note:'Search in the Deliveroo app or site', url:q=>`https://deliveroo.co.uk/`},
     {id:'johnlewis', area:/^(E|EC|N|NW|SE|SW|W|WC|BR|CR|DA|EN|HA|IG|KT|RM|SM|TW|UB|AL|WD|ME|CB|L)\d/i, areaNote:'Only near some John Lewis shops in London, Hertfordshire, Kent, Cambridge and Liverpool. The app shows if your area is covered.', how:'From John Lewis shops through Deliveroo and Uber Eats. The app shows the delivery time', etaBig:'30–60 min',etaSmall:'after ordering',promise:'within the hour', opens:9, name:'John Lewis', via:'on Deliveroo and Uber Eats', cats:['tech','home','gift','beauty'], cutoff:19.5, speed:45,
      eta:'about 30 to 60 minutes', fee:'app delivery fee, shown at checkout', url:q=>`https://www.johnlewis.com/search?search-term=${encodeURIComponent(q)}`},
-    {id:'argos', national:true, noNI:true, how:'Same-day delivery by 10pm tonight', etaBig:'By 10pm',etaSmall:'tonight',promise:'by 10pm tonight', name:'Argos', via:'Fast Track same-day delivery', cats:['tech','home','gift'], cutoff:17, speed:240,
-     eta:'by 10pm tonight', fee:'from £5.95 to £7.95', note:'Some items must be ordered by 1pm', url:q=>`https://www.argos.co.uk/search/${encodeURIComponent(q.trim().toLowerCase().replace(/\s+/g,'-'))}/`},
+    {id:'argos', national:true, noNI:true, how:'Same-day delivery by 9pm tonight', etaBig:'By 9pm',etaSmall:'tonight',promise:'by 9pm tonight', name:'Argos', via:'Fast Track same-day delivery', cats:['tech','home','gift'], cutoff:13, speed:240,
+     eta:'by 9pm tonight', fee:'£7.95', note:'Free with Argos Plus on orders of £20 or more', url:q=>`https://www.argos.co.uk/search/${encodeURIComponent(q.trim().toLowerCase().replace(/\s+/g,'-'))}/`},
     {id:'amazon', national:true, how:'Same-day delivery in eligible postcodes', etaBig:'Today',etaSmall:'same-day',promise:'today', name:'Amazon same-day', via:'Amazon same-day delivery, in eligible postcodes', cats:['tech','home','gift','health','beauty'], cutoff:12, speed:420,
      eta:'later today', fee:'Prime: free over £20, £1.99 under. Without Prime: £5.99', note:'Cut-off varies by item', after:'Same-day orders usually close at noon. In some cities Amazon takes them until 5pm, so check the item.', url:q=>amzUrl(q)},
     {id:'currys', national:true, how:'Next-day delivery, or collect from a store', today:false, etaBig:'Tomorrow',etaSmall:'next-day delivery',promise:'tomorrow', name:'Currys', via:'Next-day delivery, or collect from a store', cats:['tech','home'], cutoff:21, speed:1440,
@@ -2163,8 +2163,8 @@
     const jp=r(b*0.55), jpImp=jp>135?Math.round((0.2*(jp+3.2)+12)*100)/100:0, jpSave=Math.round((r(b*0.9)-(jp+3.2+jpImp))*100)/100;
     const day=n=>new Intl.DateTimeFormat('en-CA',{timeZone:'Europe/London'}).format(new Date(Date.now()+n*864e5));
     return [
-      {shop:'Argos',name:label,price:r(b),was:r(b*1.15),stock:'in',speed:'today',cutoff:17,arrive:'by 10pm',fee:'£5.95 to £7.95 delivery'},
-      {shop:'Argos',name:label+', bundle',price:r(b*1.4),stock:'low',speed:'today',cutoff:17,arrive:'by 10pm',fee:'£5.95 to £7.95 delivery'},
+      {shop:'Argos',name:label,price:r(b),was:r(b*1.15),stock:'in',speed:'today',cutoff:13,arrive:'by 9pm',fee:'£7.95 delivery'},
+      {shop:'Argos',name:label+', bundle',price:r(b*1.4),stock:'low',speed:'today',cutoff:13,arrive:'by 9pm',fee:'£7.95 delivery'},
       {shop:'Currys',name:label,price:r(b*0.95),stock:'in',speed:'tomorrow',arrive:'next day',fee:'£5.99 next-day delivery'},
       {shop:'Amazon',live:true,prime:true,name:label,price:r(b*0.92),stock:'in',speed:'tomorrow',arrive:'Prime delivery: Amazon shows your exact date before you pay',fee:'Free delivery with Prime'},
       {shop:'eBay',seller:'example-seller',live:true,name:label+', new',price:r(b*0.9),stock:'in',speed:'tomorrow',arrive:'seller’s estimate',fee:'Free delivery'},

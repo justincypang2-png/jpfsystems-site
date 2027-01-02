@@ -98,9 +98,9 @@ ok(row({ product_name: 'x'.repeat(500) }).name.length === 200 && row({ product_n
 p = row({ merchant_name: 'Currys UK' });
 ok(p.shop === 'Currys' && p.speed === 'tomorrow' && p.dfee === '£5.99 next-day' && p.arrive === 'next day', 'Currys with no delivery text in its feed: Vefra’s checked facts (next day, £5.99)');
 p = row({ merchant_name: 'Argos', delivery_time: '3-5 days', delivery_cost: '3.95' });
-ok(p.speed === 'later' && p.arrive === '3-5 days' && p.dfee === '£3.95 delivery' && p.cutoff === 17, 'the row’s own delivery text and charge win over the shop’s usual facts (a 3-5 day Argos item is not "today")');
+ok(p.speed === 'later' && p.arrive === '3-5 days' && p.dfee === '£3.95 delivery' && p.cutoff === 13, 'the row’s own delivery text and charge win over the shop’s usual facts (a 3-5 day Argos item is not "today")');
 p = row({ merchant_name: 'Argos', delivery_time: 'Same day dispatch' });
-ok(p.speed === 'today' && p.arrive === 'by 10pm', 'a row that only says when it is sent falls back to the shop’s checked facts');
+ok(p.speed === 'today' && p.arrive === 'by 9pm', 'a row that only says when it is sent falls back to the shop’s checked facts');
 p = row({ delivery_time: 'Same day dispatch', delivery_cost: '2.99' });
 ok(p.speed === 'unknown' && p.arrive === 'Same day dispatch', '26 Dec: an unknown shop’s "Same day dispatch" goes in the no-estimate group with the shop’s words shown; it was under "arrives today"');
 ok(row({ merchant_name: 'Some Shop GB' }).shop === 'Some Shop' && row({ merchant_name: 'Lamp World UK' }).shop === 'Lamp World', '"UK" and "GB" are dropped from the end of a shop’s name');
